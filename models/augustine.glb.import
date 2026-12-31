@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://qcnggkxegqta"
-path="res://.godot/imported/augustine_league.glb-0a5147b8a18656d0c4fc7c1994756f49.scn"
+uid="uid://b3t6kgxlbq3ot"
+path="res://.godot/imported/augustine.glb-4e26d75736be67de070d488ebf1f23f8.scn"
 
 [deps]
 
-source_file="res://models/augustine_league.glb"
-dest_files=["res://.godot/imported/augustine_league.glb-0a5147b8a18656d0c4fc7c1994756f49.scn"]
+source_file="res://models/augustine.glb"
+dest_files=["res://.godot/imported/augustine.glb-4e26d75736be67de070d488ebf1f23f8.scn"]
 
 [params]
 

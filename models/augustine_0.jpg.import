@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cvka4hhoaedh3"
-path="res://.godot/imported/augustine_league_0.jpg-075f273f48bd4bcaad62f5a1eb2bf731.ctex"
+uid="uid://chrq7coetrr3s"
+path="res://.godot/imported/augustine_0.jpg-cd321b6a723d04e583e83ce5d8a694c6.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "86c616c076676d8c2c2a20d8dfa900ed"
+"md5": "f22b15fbe2cc47e31491410c822f46b5"
 }
 
 [deps]
 
-source_file="res://models/augustine_league_0.jpg"
-dest_files=["res://.godot/imported/augustine_league_0.jpg-075f273f48bd4bcaad62f5a1eb2bf731.ctex"]
+source_file="res://models/augustine_0.jpg"
+dest_files=["res://.godot/imported/augustine_0.jpg-cd321b6a723d04e583e83ce5d8a694c6.ctex"]
 
 [params]
 

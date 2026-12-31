@@ -39,8 +39,8 @@ gate, so you can enter the base and destroy its summoning circle. Once all four 
 | Lighting and scenery | `scripts/world.gd` and `shaders/` |
 | Menus, bars, shop | `scripts/hud.gd` |
 
-Augustine is sculpted and painted by the scripts in `sculpt/`, in two finishes to choose between. Everyone else is still a plain stand-in.
-To rebuild him: `python augustine.py dota out.pkl`, then `python rig.py out.pkl ../models/augustine_dota.glb` inside `sculpt/`
+Augustine is sculpted and painted by the scripts in `sculpt/`, in the style of League of Legends. `common.py` holds what every hero shares. Everyone else is still a plain stand-in.
+To rebuild him: `python augustine.py out.pkl final`, then `python rig.py out.pkl ../models/augustine.glb` inside `sculpt/`
 (needs numpy, scipy, scikit-image, fast_simplification, trimesh, embreex, xatlas and Pillow). `rig.py` also holds his animations.
 
 ## Test

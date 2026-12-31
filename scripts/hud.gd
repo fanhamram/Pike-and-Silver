@@ -497,7 +497,6 @@ func first_screen() -> void:
 	v.add_child(opts)
 	_choice(opts, "Heroes per side", { 1: "1", 2: "2", 4: "4" }, "size")
 	_choice(opts, "   Computer players", { easy = "Easy", normal = "Normal", hard = "Hard" }, "skill")
-	_choice(opts, "   Augustine's look", { dota = "Dota", league = "League" }, "look")
 	opts.add_child(Look.label("    "))
 	opts.add_child(Look.button("Start match", func(): main.begin(), true))
 	var help := Look.shadowed(Look.label("Click to move and attack. Press Q, W, E or R to see where an ability lands, then left-click to cast it. A attack-moves, B recalls, P opens the shop.", 17))

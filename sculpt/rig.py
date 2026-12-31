@@ -9,11 +9,10 @@ def turn(y=0, p=0, r=0): return Ro.from_euler('YXZ', [y, p, r]).as_matrix()
 
 class Rig:
     def __init__(s, d):
-        s.B = d['bones']; s.id = {b[0]: i for i, b in enumerate(s.B)}; s.J = {b[0]: b[2] for b in s.B}; s.G = d['grips']; s.up = s.J['Hips'][1] - .98; s.heavy = d.get('style') == 'dota'
+        s.B = d['bones']; s.id = {b[0]: i for i, b in enumerate(s.B)}; s.J = {b[0]: b[2] for b in s.B}; s.G = d['grips']; s.up = s.J['Hips'][1] - .98
     def solve(s, k):
         "k: a pose. Gives each bone's turn and place in the model's space."
         J, R, X = s.J, {}, {}; k = dict(k)
-        if s.heavy: h, c, e = k.get('hip', (0, 0, 0)), k['chestR'], k.get('headR', (0, 0, 0)); k['hip'] = (h[0], h[1] - .045, h[2] - .03); k['chestR'] = (c[0], c[1] + .10, c[2]); k['footL'], k['footR'] = [((k[f][0][0] + x, *k[f][0][1:]), *k[f][1:]) for f, x in (('footL', .055), ('footR', -.055))]
         up = A([0, s.up, 0]); root = turn(k.get('root', 0)); R['Root'], X['Root'] = root, A([0, 0, 0.])
         R['Hips'] = turn(*k.get('hipR', (0, 0, 0))); X['Hips'] = J['Hips'] + A(k.get('hip', (0, 0, 0)), float)
         def kid(n, p, r): R[n] = r; X[n] = X[p] + R[p] @ (J[n] - J[p])
@@ -23,9 +22,9 @@ class Rig:
         for sd, x in (('L', 1), ('R', -1)):
             n = [b + '.' + sd for b in ('Thigh', 'Shin', 'Foot')]; fp, yaw, pitch = k['foot' + sd]; X[n[0]] = X['Hips'] + R['Hips'] @ (J[n[0]] - J['Hips']); s.limb(R, X, n, A([fp[0], fp[1], fp[2]], float) + J[n[2]], A([.12 * x, 0, 1.]), A([0, 0, 1.])); R[n[2]] = turn(yaw, pitch)
         # the halberd, placed against the chest, and both hands on it
-        g, dr, bl = [A(v, float) for v in k['hal']]; at = X['Chest'] + c @ (g + up - J['Chest']); y = nrm(c @ dr); b = c @ bl; xx = nrm(b - y * (y @ b)); R['Halberd'] = np.stack([xx, y, np.cross(xx, y)], 1); X['Halberd'] = at - y * k['rg']
+        g, dr, bl = [A(v, float) for v in k['hal']]; at = X['Chest'] + c @ (g + up - J['Chest']); y = nrm(c @ dr); b = c @ bl; xx = nrm(b - y * (y @ b)); R['Weapon'] = np.stack([xx, y, np.cross(xx, y)], 1); X['Weapon'] = at - y * k['rg']
         for sd, x in (('L', 1), ('R', -1)):
-            n = [b + '.' + sd for b in ('UpperArm', 'Forearm', 'Hand')]; X[n[0]] = X['Chest'] + c @ (J[n[0]] - J['Chest']); G, a, gx, p = s.G[sd]; off = np.linalg.norm(G - J[n[2]]); free = k.get('free' + sd); grip = X['Halberd'] + y * k['rg' if sd == 'R' else 'lg'] if free is None else X['Chest'] + c @ (A(free, float) + up - J['Chest'])
+            n = [b + '.' + sd for b in ('UpperArm', 'Forearm', 'Hand')]; X[n[0]] = X['Chest'] + c @ (J[n[0]] - J['Chest']); G, a, gx, p = s.G[sd]; off = np.linalg.norm(G - J[n[2]]); free = k.get('free' + sd); grip = X['Weapon'] + y * k['rg' if sd == 'R' else 'lg'] if free is None else X['Chest'] + c @ (A(free, float) + up - J['Chest'])
             ax = y if free is None else c @ nrm(A([0, .3, 1.])); fd = nrm(grip - X[n[0]])
             for _ in range(5): fa = nrm(fd - ax * (ax @ fd)); s.limb(R, X, n, grip - fa * off, c @ A(k.get('pole' + sd, (x * .7, -.8, -.5)), float), A([x * .3, -.5, -.8])); fd = X[n[2]] - X[n[1]]
             H0 = np.stack([a, gx, np.cross(a, gx)], 1); H1 = np.stack([fa, ax, np.cross(fa, ax)], 1); R[n[2]] = H1 @ H0.T
@@ -80,7 +79,7 @@ def write(d, path):
     for i, p in enumerate(par):
         if p >= 0: nodes[p].setdefault('children', []).append(i)
     ib = np.stack([np.eye(4)] * len(B)).astype(f4); ib[:, 3, :3] = -np.stack([b[2] for b in B]); ibm = put(ib.reshape(-1, 16), 5126, 'MAT4'); meshes = []
-    for g, name in ((0, 'Augustine'), (1, 'Weapon')):
+    for g, name in ((0, d['hero']), (1, 'Weapon')):
         I = R['I'][(R['group'][R['I']] == g).all(1)]; u, inv = np.unique(I, return_inverse=True); W = R['W'][u]; ix = np.argsort(-W, 1)[:, :4]; w = np.take_along_axis(W, ix, 1); w[w < .01] = 0; w /= w.sum(1, keepdims=True); ix[w == 0] = 0
         at = dict(POSITION=put(R['P'][u].astype(f4), 5126, 'VEC3', True, 34962), NORMAL=put(R['N'][u].astype(f4), 5126, 'VEC3', tgt=34962), TEXCOORD_0=put(np.stack([R['uv'][u, 0], 1 - R['uv'][u, 1]], 1).astype(f4), 5126, 'VEC2', tgt=34962), JOINTS_0=put(ix.astype(np.uint8), 5121, 'VEC4', tgt=34962), WEIGHTS_0=put(w.astype(f4), 5126, 'VEC4', tgt=34962))
         meshes.append(dict(name=name, primitives=[dict(attributes=at, indices=put(inv.reshape(-1).astype(np.uint32), 5125, 'SCALAR', tgt=34963), material=0)])); nodes.append(dict(name=name, mesh=g, skin=0))
@@ -95,13 +94,13 @@ def write(d, path):
         ti = put(ts.astype(f4), 5126, 'SCALAR', True); sm, chn = [], []
         for i, b in enumerate(B):
             sm.append(dict(input=ti, output=put(Q[i].astype(f4), 5126, 'VEC4'))); chn.append(dict(sampler=len(sm) - 1, target=dict(node=i, path='rotation')))
-            if b[0] in ('Hips', 'Halberd'): sm.append(dict(input=ti, output=put(X[i].astype(f4), 5126, 'VEC3'))); chn.append(dict(sampler=len(sm) - 1, target=dict(node=i, path='translation')))
+            if b[0] in ('Hips', 'Weapon'): sm.append(dict(input=ti, output=put(X[i].astype(f4), 5126, 'VEC3'))); chn.append(dict(sampler=len(sm) - 1, target=dict(node=i, path='translation')))
         anims.append(dict(name=n, samplers=sm, channels=chn))
     o = io.BytesIO(); d['img'].save(o, 'JPEG', quality=93, subsampling=0); im = np.frombuffer(o.getvalue(), np.uint8)
     while len(buf) % 4: buf.append(0)
     views.append(dict(buffer=0, byteOffset=len(buf), byteLength=len(im))); buf.extend(im.tobytes())
     while len(buf) % 4: buf.append(0)
     G = dict(asset=dict(version='2.0', generator='Pike and Silver sculpt'), scene=0, scenes=[dict(nodes=[0, len(B), len(B) + 1])], nodes=nodes, meshes=meshes, skins=[dict(joints=list(range(len(B))), inverseBindMatrices=ibm, skeleton=0)], animations=anims,
-             materials=[dict(name='painted' if d['style'] == 'dota' else 'painted_light', pbrMetallicRoughness=dict(baseColorTexture=dict(index=0), metallicFactor=0, roughnessFactor=.97))], textures=[dict(source=0, sampler=0)], samplers=[dict(magFilter=9729, minFilter=9987)], images=[dict(bufferView=len(views) - 1, mimeType='image/jpeg')], buffers=[dict(byteLength=len(buf))], bufferViews=views, accessors=acc)
+             materials=[dict(name='painted_light', pbrMetallicRoughness=dict(baseColorTexture=dict(index=0), metallicFactor=0, roughnessFactor=.97))], textures=[dict(source=0, sampler=0)], samplers=[dict(magFilter=9729, minFilter=9987)], images=[dict(bufferView=len(views) - 1, mimeType='image/jpeg')], buffers=[dict(byteLength=len(buf))], bufferViews=views, accessors=acc)
     js = json.dumps(G, separators=(',', ':')).encode(); js += b' ' * (-len(js) % 4); open(path, 'wb').write(struct.pack('<III', 0x46546C67, 2, 28 + len(js) + len(buf)) + struct.pack('<II', len(js), 0x4E4F534A) + js + struct.pack('<II', len(buf), 0x004E4942) + buf); print(path, len(R['I']), 'triangles', (28 + len(js) + len(buf)) // 1024, 'KB')
 if __name__ == '__main__': write(pickle.load(open(sys.argv[1], 'rb')), sys.argv[2])

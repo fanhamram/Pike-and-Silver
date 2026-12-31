@@ -8,7 +8,6 @@ const HEIGHT := { jacques = 150.0, augustine = 160.0, pike = 88.0, shot = 88.0, 
 	tower1 = 300.0, tower2 = 380.0, guardian = 340.0, circle = 80.0, throne = 390.0 }
 
 static var sight_mats: Array[ShaderMaterial] = []
-static var style := "dota"  # which finish to use while both are being compared
 static var cache := {}
 static var plain: ShaderMaterial
 static var steel: ShaderMaterial
@@ -32,7 +31,7 @@ static func _mat(shine: float, glow: float) -> ShaderMaterial:
 # ---------------------------------------------------------------- sculpted models
 
 static func file_for(key: String, team: int) -> String:
-	for f in ["res://models/%s_%s.glb" % [key, style], "res://models/%s_%d.glb" % [key, team], "res://models/%s.glb" % key]:
+	for f in ["res://models/%s_%d.glb" % [key, team], "res://models/%s.glb" % key]:
 		if ResourceLoader.exists(f):
 			return f
 	return ""

@@ -53,14 +53,6 @@ func _ready() -> void:
 	await hud.take_portraits()
 	hud.first_screen()
 
-## Which finish the sculpted heroes wear. Only here while the two are being compared.
-var look := "dota":
-	set(v):
-		look = v
-		Figures.style = v
-		await hud.take_portraits()
-		hud.first_screen()
-
 func _reset() -> void:
 	armed = ""
 	held = false

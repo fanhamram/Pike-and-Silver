@@ -1,21 +1,19 @@
 extends SceneTree
-## Pictures of a sculpted hero's finishes side by side, up close and from the game camera.
-## xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/styles.gd -- out_folder
-
-const NAMES := ["dota", "league"]
+## Pictures of a sculpted hero, up close and from the game camera.
+## xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/hero_pictures.gd -- out_folder augustine
 
 func _init() -> void:
 	var out: String = OS.get_cmdline_user_args()[0]
+	var names := OS.get_cmdline_user_args().slice(1)
 	var m: Main = load("res://scenes/main.tscn").instantiate()
 	root.add_child.call_deferred(m)
 	for i in 12:
 		await process_frame
-	for s in NAMES:
-		m.look = s
+	for s in names:
 		for i in 6:
 			await process_frame
 		root.get_texture().get_image().save_png("%s/start_%s.png" % [out, s])
-		m.pick = "augustine"
+		m.pick = s
 		m.size = 1
 		m.begin()
 		for i in 30 * 9:
@@ -59,14 +57,12 @@ func _init() -> void:
 	w.add_child(c)
 	for m2 in Figures.sight_mats:
 		m2.set_shader_parameter("sight", null)
-	for s in NAMES:
-		Figures.style = s
-		Figures.cache.clear()
+	for s in names:
 		var fs := []
 		var clips := [["idle", 0.0, 0.0], ["idle", 0.0, 3.4], ["walk", 0.1, 0.9], ["attack", 0.0, 0.5], ["attack", 0.16, 0.9], ["ability_e", 0.12, 0.8], ["ability_r", 0.6, 0.3]]
 		for i in clips.size():
 			var u := Unit.new()
-			u.sub = "augustine"
+			u.sub = s
 			u.kind = "hero"
 			var f := Figures.make(u)
 			f.position = Vector3(i * 260, 0, 0)

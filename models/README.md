@@ -19,6 +19,5 @@ A mesh whose name begins with `Weapon` is left out of that measurement, so a lon
 **Animations.** Name them `idle`, `walk`, `attack`, `ability_q`, `ability_w`, `ability_e`, `ability_r` and `stun`.
 Any that are missing fall back to `attack` or `idle`, and a model with no animations simply stands still.
 
-**Budget.** For a low poly look at this camera height, about 2,000 to 4,000 triangles for a hero and 500 to 1,000 for a
-troop is plenty. For comparison, Valve's limits for the far-away version of Dota 2's Axe add up to about 4,400
-(https://dota2.com/workshop/requirements/axe). One 1024 or 2048 colour texture per model is enough.
+**Budget.** Heroes here have up to about 25,000 triangles and one 2048 colour texture. That is about twice what
+fan-made League of Legends skins use (around 11,000 to 13,000). For troops, which come in crowds, 1,000 to 3,000 is plenty.
