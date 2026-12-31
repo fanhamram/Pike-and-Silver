@@ -385,6 +385,8 @@ func frame(dt: float) -> void:
 		if u.kind == "struct":
 			_struct(u, f, dt)
 			continue
+		if f.player:  # nobody sees the others move
+			f.player.active = f.visible
 		if not f.visible:
 			f.position = Vector3(p.x, 0, p.y)
 			continue
@@ -520,6 +522,13 @@ func _shots() -> void:
 		p.node.position = Vector3(q.x, h, q.y)
 		var back := -Vector2.from_angle(p.a)
 		match p.look:
+			"arrow":
+				p.node.rotation = Vector3(0, -p.a, -0.05)
+				_tail(q, back, 60, 4, Color("fff6dc"), 0.45, h)
+			"flame":
+				p.node.rotation = Vector3(clock * 9, -p.a, 0)
+				_tail(q, back, 70, 22, Color("ff6a1a"), 0.5, h)
+				_tail(q, back, 40, 11, Color("ffd34a"), 0.85, h)
 			"ball": _tail(q, back, 40, 6, Color("fff0c8"), 0.7, h)
 			"bolt": _tail(q, back, 90, 26, Data.TEAMS[p.team].glow, 0.55, h)
 			"pierce":

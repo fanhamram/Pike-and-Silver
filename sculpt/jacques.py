@@ -1,14 +1,14 @@
 """Jacques, a French skirmisher who made a pact with a forest spirit: a long green coat, a musket bound in a living vine.
 python jacques.py out.pkl [final]
 
-From the references: men of the 1620s wore soft falling collars, longer hair with one love lock, pointed beards, boots with deep cuffs and
-plumed hats; a musketeer's belt carried 8 to 14 wooden bottles of powder on cords with a pouch of bullets; Louis XIII's gun of about 1620
+From the references: men of the 1620s wore soft falling collars, longer hair with one love lock, pointed beards, boots with deep cuffs, and wide
+hats; a musketeer's belt carried 8 to 14 wooden bottles of powder on cords with a pouch of bullets; Louis XIII's gun of about 1620
 has a slim walnut stock with a scrolled butt, wire inlay and mother-of-pearl buttons."""
 from common import *
 S = dict(hand=1.08, head=.95, waist=.86, leg=1.16, tris=.80, wide=.84)
 
 def build():
-    K = kit(S, lambda J, HC: [('Plume', 'Head', HC + A([-.05, .14, -.06])), ('PlumeTip', 'Plume', HC + A([-.10, .20, -.32])), ('Cape', 'Chest', J['chest'] + A([.08, .16, -.14])), ('CapeTip', 'Cape', J['chest'] + A([.10, -.22, -.24])), ('TailL', 'Hips', J['hips'] + A([.10, .0, -.12])), ('TailR', 'Hips', J['hips'] + A([-.10, .0, -.12]))])
+    K = kit(S, lambda J, HC: [('Cape', 'Chest', J['chest'] + A([.08, .16, -.14])), ('CapeTip', 'Cape', J['chest'] + A([.10, -.22, -.24])), ('TailL', 'Hips', J['hips'] + A([.10, .0, -.12])), ('TailR', 'Hips', J['hips'] + A([-.10, .0, -.12]))])
     J, HC, H, hk, add, Wt, cloth, metal, value, dy = K.J, K.HC, K.H, K.hk, K.add, K.Wt, K.cloth, K.metal, K.value, K.up; wa = S['waist']; gold = metal('gold')
     def sec(P): return np.arctan2(P[:, 0], P[:, 2] / .80), np.hypot(P[:, 0], P[:, 2] / .80)
     # ------------------------------------------------------------ trunk: a cream doublet under the coat
@@ -106,13 +106,6 @@ def build():
     def band(P): q, th, r = hl(P); r = np.hypot(q[:, 0], q[:, 2] * .94); y = q[:, 1] - .034; d = smax(np.abs(r - prof(q[:, 1], [(-.03, .150), (.02, .146), (.10, .124)]) - .004) - .006, np.abs(y) - .022, .004); b = np.abs(q[:, 0] + .055); z = q[:, 2] - .143; bk = smax(rbox(np.stack([b, y, z], 1), (0, 0, 0), (.030, .032, .014), .006), -rbox(np.stack([b, y, z], 1), (0, 0, .01), (.017, .019, .03), .003), .003); return np.minimum(d, bk) * hk
     def bandp(t): q, th, r = hl(t['P']); y = np.abs(q[:, 1] - .034); m = (np.abs(q[:, 0] + .055) < .032) * (q[:, 2] > .10) * ((np.abs(q[:, 0] + .055) > .0165) | (y > .0185)); return mix(cloth('red')(t), gold(t), np.maximum(m, sst(.016, .018, y)))
     add('band', band, HO - [.19, .02, .19], HO + [.19, .10, .19], 380, Wt(Head=1), bandp, h=.0045)
-    PL = [('white', [(.02, .14, -.10), (-.05, .27, -.13), (-.10, .32, -.27), (-.15, .22, -.43), (-.19, .06, -.47), (-.20, .0, -.42)], .112), ('red', [(.05, .13, -.09), (.05, .25, -.16), (.03, .27, -.31), (-.0, .15, -.45), (-.02, .01, -.46)], .094)]
-    for n_, (col, pts, wd) in enumerate(PL):
-        cv = curve([H(*p) for p in pts], 26); sd_ = nrm(np.cross(nrm(cv[12] - cv[0]), nrm(cv[-1] - cv[12]))); L_ = np.linalg.norm(np.diff(cv, axis=0), axis=1).sum() / hk
-        def parts_(P, cv=cv, sd_=sd_, wd=wd, L_=L_): T, O, D = along(P, cv); s = O @ sd_ / hk; n = np.einsum('ij,ij->i', O, np.cross(D, sd_)) / hk; a = np.abs(s) / wd; return T, s, n, a, T * L_ * 15 - a * 1.1 + .15 * np.sign(s), np.einsum('ij,ij->i', O, D)
-        def pl(P, wd=wd, f=parts_): T, s, n, a, ph, e = f(P); clump = np.abs((ph % 1) - .5) * 2; w = wd * prof(T, [(0, .20), (.12, .60), (.45, 1.), (.8, 1.), (1, .72)]) * (1 - .26 * clump ** 3 * sst(.3, .8, a)); th = .013 + .013 * (1 - np.clip(np.abs(s) / w, 0, 1)) + .006 * (1 - clump ** 2) * sst(.12, .4, a) + .006 * np.exp(-(s / .007) ** 2); return (np.sqrt((s / w) ** 2 + ((n + .30 * s * s / wd) / th) ** 2 + (e / .05) ** 2) - 1) * th * .72 * hk
-        def pp(t, col=col, f=parts_): T, s, n, a, ph, e = f(t['P']); k = value(t) + .02 + .12 * np.cos(ph * 2 * pi) * sst(.1, .5, a) + .05 * np.sin(ph * 6 * pi) * sst(.2, .6, a) - .10 * sst(.35, .05, a) + .10 * sst(.6, 1., a); return mix(tone(k, col), tone(k + .22, 'white'), sst(.075, .040, a))
-        lo, hi = around(cv, .11); add('plume%d' % n_, pl, lo, hi, 720, Wt(Head=lambda P, c=cv: sst(.18, .02, along(P, c)[0]) + 1e-3, Plume=lambda P, c=cv: sst(.02, .2, along(P, c)[0]) * sst(.8, .4, along(P, c)[0]), PlumeTip=lambda P, c=cv: sst(.4, .8, along(P, c)[0])), pp, h=.0055, stuff={'white': 'feather', 'red': 'feather'})
     # ------------------------------------------------------------ leaves: one shape used for the mantle, the hat sprig and the vine
     def leaf(P, c, d, n, L, w, bend=.25):
         "a pointed leaf from c along d, its face turned to n"
@@ -124,7 +117,7 @@ def build():
             for i, l in enumerate(LV): d, y, x, z = leaf(t['P'], *l); w = d < best; best[w] = d[w]; Y[w] = y[w]; X[w] = x[w]; I[w] = i
             k = value(t) + k0 + .14 * sst(.3, 1., np.abs(X)) + .05 * np.sin(I * 2.4) - .10 * sst(.4, 0, Y) - .05 * np.cos((Y * 7 - np.abs(X) * 1.6) * 2 * pi) * (np.abs(X) < .95); c = tone(k, col); return mix(c, tone(k + .24, col), sst(.14, .06, np.abs(X)))
         return f, p
-    # the mantle: rows of leaves over the left shoulder, with an old stag's antlers standing out of it
+    # the mantle: rows of leaves over the left shoulder
     sh_ = J['shoulder']; LV = []
     for row, (rr, n, L, wdt, el) in enumerate(((.150, 11, .150, .044, -.45), (.128, 9, .140, .044, -.05), (.085, 7, .125, .042, .45))):
         for i in range(n):
@@ -132,13 +125,14 @@ def build():
             if o[0] < -.75 and row == 0: continue
             dn = nrm(o * .75 + A([.05, -.85 + .28 * row, 0])); LV.append((base, dn, nrm(o * .8 + A([0, .8, 0])), L, wdt, .22))
     f, p = leaves(LV, 'green', .06); add('mantle', lambda P: np.minimum(f(P), ell(P, sh_ + A([-.01, .035, 0]), (.115, .085, .125))), sh_ - [.22, .20, .24], sh_ + [.26, .20, .24], 2100, Wt(Chest=.5, UpperArm_L=lambda P: .9 * sst(-.02, .12, P[:, 0] - sh_[0]) + .05), p, h=.0058, res=.9, stuff={'green': 'leaf'})
-    ants = [([(.00, .10, .02), (.05, .21, .06), (.03, .33, .05), (-.02, .42, .01)], .021), ([(.045, .20, .055), (.10, .26, .11), (.11, .32, .13)], .014), ([(.035, .30, .055), (.09, .37, .06), (.10, .43, .05)], .012), ([(-.02, .08, -.07), (.02, .18, -.12), (.01, .29, -.14), (-.03, .36, -.15)], .019), ([(.015, .17, -.115), (.07, .22, -.16), (.09, .28, -.18)], .012)]
-    acv = [(curve([sh_ + A(p) for p in pts], 12), r) for pts, r in ants]
+    # the pact's mark: a stag's antlers growing through the crown of his hat, one side then the other
+    ants = [([(.085, .10, -.02), (.150, .20, -.05), (.215, .30, -.03), (.215, .42, .02), (.165, .51, .04)], .024), ([(.140, .185, -.045), (.165, .22, .04), (.150, .30, .095)], .015), ([(.212, .295, -.03), (.285, .35, -.06), (.305, .44, -.06)], .015), ([(.216, .40, .012), (.260, .47, .045), (.255, .54, .06)], .012)]
+    acv = [(curve([HO + RH @ (A(p) * [x, 1, 1]) * hk for p in pts], 12), r * hk) for pts, r in ants for x in (1, -1)]
     def antl(P):
         d = np.full(len(P), 9.)
         for c, r in acv: T, O, D = along(P, c); d = smin(d, np.sqrt((O * O).sum(1)) - r * (1 - .80 * T ** 1.4) - .0018 * np.sin(T * 30 + O[:, 0] * 300), .012)
         return d
-    lo, hi = around(np.concatenate([c for c, r in acv]), .035); add('antlers', antl, lo, hi, 620, Wt(Chest=.62, UpperArm_L=.38), lambda t: tone(value(t) + .0 - .26 * sst(.17, .06, t['P'][:, 1] - sh_[1]), 'white') * [1., .93, .78], h=.005, stuff={'white': 'bone'})
+    lo, hi = around(np.concatenate([c for c, r in acv]), .035); add('antlers', antl, lo, hi, 900, Wt(Head=1), lambda t: tone(value(t) + .0 - .26 * sst(.20, .09, t['P'][:, 1] - HO[1]), 'white') * [1., .93, .78], h=.005, stuff={'white': 'bone'})
     # a half cape hanging from it down the back
     ct, cb = 1.51 + dy, .66 + dy * .8
     def cv_(P): v = (ct - P[:, 1]) / (ct - cb); xm = .125 + .03 * v; hw = .155 + .085 * v; u = (P[:, 0] - xm) / hw; return u, v, -(.175 + .20 * np.clip(v, 0, 1.2) ** .9) + .11 * np.clip(np.abs(u), 0, 1.2) ** 2.2 * (1 - .25 * v) + (.010 + .022 * v) * np.sin(u * 9.5 + .7) - .02

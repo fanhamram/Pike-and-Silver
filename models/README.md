@@ -21,4 +21,4 @@ Jacques also has `aim`, played while he takes aim for a basic attack.
 Any that are missing fall back to `attack` or `idle`, and a model with no animations simply stands still.
 
 **Budget.** Heroes here have up to about 25,000 triangles and one 2048 colour texture. That is about twice what
-fan-made League of Legends skins use (around 11,000 to 13,000). For troops, which come in crowds, 1,000 to 3,000 is plenty.
+fan-made League of Legends skins use (around 11,000 to 13,000). Troops come in crowds, so they have about 3,000 to 4,000 triangles and one 1024 colour texture each.

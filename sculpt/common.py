@@ -14,6 +14,8 @@ RAMPS = dict(  # dark to light; the hue shifts as well as the brightness
     skin=['5a1c30', 'a04a40', 'd88058', 'f4aa7c', 'ffc89e', 'ffdfc0', 'fff4e4'], beard=['3a0c18', '7c2214', 'bc4a16', 'e6781f', 'fb9f3c', 'ffc674', 'ffeab8'],
     wood=['240c18', '4c2020', '7c3c28', 'a86038', 'd08c54', 'eebc84', 'ffe6bc'], black=['0a0616', '181228', '2a2440', '423e60', '666888', '9aa2bc', 'dce4f0'],
     green=['0a1c30', '0f4038', '17704a', '2f9e54', '62c866', 'a8ea86', 'e8ffc0'], moss=['120c24', '22283c', '32464c', '4a6a5e', '749572', 'aac49c', 'e4f2d0'],
+    marble=['4a3e66', '8478a0', 'b8aec4', 'dcd4d8', 'f0eae2', 'fbf6ec', 'ffffff'], night=['080616', '12122e', '20244e', '343e74', '5566a0', '8a9ccc', 'cfdcf4'], bronze=['2a1020', '5a2420', '964a20', 'c87a30', 'eaa850', 'ffd68c', 'fff4d0'],
+    teal=['04283c', '065a68', '0c8c8c', '22b8a4', '64dcc0', 'a8f4dc', 'e8fff4'], ember=['a01a08', 'e04010', 'ff7418', 'ffa42c', 'ffd050', 'fff090', 'ffffe0'],
     spirit=['0a3a4a', '0c7a78', '1cc2a0', '5cf0b4', 'b0ffd0', 'e4ffe8', 'ffffff'], hair=['1c0814', '3a1620', '5c2a22', '834430', 'b06c48', 'd8a074', 'f8d4a8'])
 
 def mix(a, b, k): return a + (b - a) * np.asarray(k)[..., None]
@@ -30,8 +32,8 @@ def tone(k, col):
     d, tint = s.marks(m); return ramp(k + d, RAMPS[col]) * tint
 
 def joints(S):
-    k, w = S['leg'], S['wide']; up = (k - 1) * .95; j = dict(hips=(0, .98, 0), spine=(0, 1.13, 0), chest=(0, 1.29, 0), neck=(0, 1.55, -.005), head=(0, 1.66, .01), shoulder=(.262 * w, 1.475, -.01), elbow=(.262 * w + .223, 1.225, -.035), wrist=(.262 * w + .413, 1.015, .03))
-    j = {n: A([x, y + up, z]) for n, (x, y, z) in j.items()}
+    k, w = S['leg'], S['wide']; up = (k - 1) * .95; j = dict(hips=(0, .98, 0), spine=(0, 1.13, 0), chest=(0, 1.29, 0), neck=(0, 1.55 - S.get('sunk', 0) / 2, -.005), head=(0, 1.66 - S.get('sunk', 0), .01), shoulder=(.262 * w, 1.475, -.01), elbow=(.262 * w + .223, 1.225, -.035), wrist=(.262 * w + .413, 1.015, .03))
+    a_ = S.get('arm', 1.); sh0 = j['shoulder']; j.update({n: tuple(sh0[i] + (j[n][i] - sh0[i]) * a_ for i in range(3)) for n in ('elbow', 'wrist')}); j = {n: A([x, y + up, z]) for n, (x, y, z) in j.items()}
     j.update({n: A([x, y * k, z]) for n, (x, y, z) in dict(thigh=(.13, .95, 0), knee=(.175, .53, .02), ankle=(.195, .115, -.025)).items()}); return j
 
 def kit(S, extra):
@@ -124,7 +126,7 @@ def finish(hero, build, out, T=2048, size=1024, only=None, **more):
     t0 = time.time(); K = build(); parts = [p for p in K.parts if not only or any(p['name'].startswith(o) for o in only)]; keep = out + '.bake'
     if 'REPAINT' in os.environ: R, t = pickle.load(open(keep, 'rb'))
     else: R, t = bake(parts, T); pickle.dump((R, t), open(keep, 'wb'))
-    print('bake %.0fs' % (time.time() - t0), len(R['I']), 'triangles'); col = np.zeros((len(t['Y']), 3)); feel = np.ones_like(col)
+    print('bake %.0fs' % (time.time() - t0), len(R['I']), 'triangles', ' '.join('%s:%d' % (p['name'], n) for p, n in zip(parts, np.bincount(R['pid'][R['I'][:, 0]], minlength=len(parts))))); col = np.zeros((len(t['Y']), 3)); feel = np.ones_like(col)
     for j, p in enumerate(parts):
         i = np.nonzero(t['pid'] == j)[0]
         if not len(i): continue

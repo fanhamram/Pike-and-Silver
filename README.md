@@ -39,15 +39,16 @@ gate, so you can enter the base and destroy its summoning circle. Once all four 
 | Lighting and scenery | `scripts/world.gd` and `shaders/` |
 | Menus, bars, shop | `scripts/hud.gd` |
 
-Jacques and Augustine are sculpted and painted by the scripts in `sculpt/`, in the style of League of Legends. Everyone else is still a plain stand-in.
+Jacques and Augustine are sculpted and painted by the scripts in `sculpt/`, in the style of League of Legends. So are the troops: hoplites and putti for the Pantheon, jackal-headed troopers and ba-birds for the Balance (`troops.py`, `troop_moves.py`). Cannons, towers and thrones are still plain stand-ins.
 `common.py` holds what every hero shares, `jacques.py` and `augustine.py` are the heroes, and the `_moves.py` files are their animations.
-To rebuild one, inside `sculpt/`: `python jacques.py out.pkl final`, then `python rig.py out.pkl ../models/jacques.glb`
+To rebuild one, inside `sculpt/`: `python jacques.py out.pkl final`, then `python rig.py out.pkl ../models/jacques.glb`. For a troop: `python troops.py hoplite out.pkl`, then `python rig.py out.pkl ../models/pike_0.glb`
 (needs numpy, scipy, scikit-image, fast_simplification, trimesh, embreex, xatlas and Pillow).
 
 ## Test
 
 ```
 godot --headless -s tests/rules_test.gd
+xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/troop_pictures.gd -- out_folder   # pictures of the troops
 godot --headless -s tests/sim_test.gd -- 4 1 45      # heroes per side, matches, minutes, first seed
 ```
 

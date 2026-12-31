@@ -72,6 +72,8 @@ def mesh(f, lo, hi, h, tris):
     V[[0, -1]] = V[:, [0, -1]] = V[:, :, [0, -1]] = 1
     P, I, _, _ = marching_cubes(V, 0, spacing=tuple(h)); P = P + A([a[0] for a in ax]); D = (P, I)
     if tris < len(I): P, I = fs.simplify(P.astype(np.float32), I.astype(np.int32), 1 - tris / len(I), agg=4)
+    if len(I) > 1.7 * tris:   # a long shaft stops early, its triangles being too thin: squash it to a cube first
+        k = np.ptp(P, 0) ** .7; P, I = fs.simplify((P / k).astype(np.float32), I.astype(np.int32), 1 - tris / len(I), agg=4); P = P * k
     out = []
     for P, I in (D, (P, I)):
         P, I = P.astype(float), I.astype(int)
