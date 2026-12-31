@@ -8,7 +8,7 @@ metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "0ab23eec192a84be9ec0c2ddfdfd5fd9"
+"md5": "621fe28c1df6806c367f0338d98212f9"
 }
 
 [deps]
@@ -18,10 +18,10 @@ dest_files=["res://.godot/imported/augustine_0.jpg-cd321b6a723d04e583e83ce5d8a69
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.9
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

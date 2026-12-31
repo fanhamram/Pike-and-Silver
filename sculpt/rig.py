@@ -82,11 +82,13 @@ def write(d, path):
             sm.append(dict(input=ti, output=put(Q[i].astype(f4), 5126, 'VEC4'))); chn.append(dict(sampler=len(sm) - 1, target=dict(node=i, path='rotation')))
             if b[0] in ('Hips', 'Weapon'): sm.append(dict(input=ti, output=put(X[i].astype(f4), 5126, 'VEC3'))); chn.append(dict(sampler=len(sm) - 1, target=dict(node=i, path='translation')))
         anims.append(dict(name=n, samplers=sm, channels=chn))
-    o = io.BytesIO(); d['img'].save(o, 'JPEG', quality=93, subsampling=0); im = np.frombuffer(o.getvalue(), np.uint8)
-    while len(buf) % 4: buf.append(0)
-    views.append(dict(buffer=0, byteOffset=len(buf), byteLength=len(im))); buf.extend(im.tobytes())
+    vi = []
+    for im_, qual in ((d['img'], 93), (d['orm'], 90)):
+        o = io.BytesIO(); im_.save(o, 'JPEG', quality=qual, subsampling=0); im = np.frombuffer(o.getvalue(), np.uint8)
+        while len(buf) % 4: buf.append(0)
+        vi.append(len(views)); views.append(dict(buffer=0, byteOffset=len(buf), byteLength=len(im))); buf.extend(im.tobytes())
     while len(buf) % 4: buf.append(0)
     G = dict(asset=dict(version='2.0', generator='Pike and Silver sculpt'), scene=0, scenes=[dict(nodes=[0, len(B), len(B) + 1])], nodes=nodes, meshes=meshes, skins=[dict(joints=list(range(len(B))), inverseBindMatrices=ibm, skeleton=0)], animations=anims,
-             materials=[dict(name='painted_light', pbrMetallicRoughness=dict(baseColorTexture=dict(index=0), metallicFactor=0, roughnessFactor=.97))], textures=[dict(source=0, sampler=0)], samplers=[dict(magFilter=9729, minFilter=9987)], images=[dict(bufferView=len(views) - 1, mimeType='image/jpeg')], buffers=[dict(byteLength=len(buf))], bufferViews=views, accessors=acc)
+             materials=[dict(name='painted_light', pbrMetallicRoughness=dict(baseColorTexture=dict(index=0), metallicRoughnessTexture=dict(index=1), metallicFactor=1, roughnessFactor=1))], textures=[dict(source=0, sampler=0), dict(source=1, sampler=0)], samplers=[dict(magFilter=9729, minFilter=9987)], images=[dict(bufferView=v, mimeType='image/jpeg') for v in vi], buffers=[dict(byteLength=len(buf))], bufferViews=views, accessors=acc)
     js = json.dumps(G, separators=(',', ':')).encode(); js += b' ' * (-len(js) % 4); open(path, 'wb').write(struct.pack('<III', 0x46546C67, 2, 28 + len(js) + len(buf)) + struct.pack('<II', len(js), 0x4E4F534A) + js + struct.pack('<II', len(buf), 0x004E4942) + buf); print(path, len(R['I']), 'triangles', (28 + len(js) + len(buf)) // 1024, 'KB')
 if __name__ == '__main__': write(pickle.load(open(sys.argv[1], 'rb')), sys.argv[2])

@@ -1,6 +1,8 @@
 shader_type spatial;
 // Stylised look for every figure and building: painted colour, a soft rim of light, and dark where your team cannot see.
 uniform sampler2D albedo_tex : source_color, hint_default_white;
+uniform sampler2D feel_tex : hint_default_white; // green: how rough, blue: how metallic
+uniform float feel = 0.0; // 1 when the model has such a texture
 uniform vec4 tint : source_color = vec4(1.0);
 uniform sampler2D sight : hint_default_white, filter_linear;
 uniform float map_size = 10400.0;
@@ -17,9 +19,12 @@ void fragment() {
 	vec4 c = texture(albedo_tex, UV) * tint * vec4(pow(COLOR.rgb, vec3(2.2)), 1.0);
 	float seen = texture(sight, where.xz / map_size).r;
 	c.rgb *= mix(vec3(0.34, 0.4, 0.46), vec3(1.0), seen);
-	ALBEDO = c.rgb * (1.0 - painted);
-	ROUGHNESS = 1.0 - shine * 0.8;
-	SPECULAR = shine;
+	vec3 f = texture(feel_tex, UV).rgb;
+	float metal = f.b * feel;
+	ALBEDO = c.rgb * (1.0 - painted) * (1.0 - 0.25 * metal);
+	ROUGHNESS = mix(1.0 - shine * 0.8, max(f.g, 0.2), feel);
+	SPECULAR = mix(shine, mix(0.75 * (1.0 - f.g), 1.0, metal), feel) * (0.3 + 0.7 * seen);
+	METALLIC = 0.35 * metal;
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
-	EMISSION = c.rgb * (glow + painted) + c.rgb * rim * 0.35 * seen;
+	EMISSION = c.rgb * (glow + painted) + c.rgb * rim * mix(0.35, 0.6, metal) * seen;
 }

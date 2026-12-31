@@ -8,7 +8,7 @@ metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "7e1aaffe0d87b146461ba6d7f98b8ac9"
+"md5": "1534e4fb19bcf1bf6f9004ab047c41ec"
 }
 
 [deps]
@@ -18,10 +18,10 @@ dest_files=["res://.godot/imported/jacques_0.jpg-3941d85e21be509f36de5147e0857cd
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.9
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

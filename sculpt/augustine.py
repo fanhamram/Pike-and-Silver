@@ -24,7 +24,7 @@ def build():
     def belly(P): th, r = sec(P); return prof(P[:, 1], tp) + .035 * np.exp(-(th / .7) ** 2) * sst(1.0 + dy, 1.22 + dy, P[:, 1]) * sst(1.5 + dy, 1.34 + dy, P[:, 1])
     def trunk(P): th, r = sec(P); return smax((r - belly(P) * (1 + S['ridge'] * .42 * (tpan(P)[1] - .6))) * .75, np.maximum(P[:, 1] - 1.585 - dy, .95 + dy - P[:, 1]), .02)
     wT = Wt(Hips=lambda P: sst(1.12 + dy, 1.0 + dy, P[:, 1]), Spine=lambda P: sst(1.0 + dy, 1.12 + dy, P[:, 1]) * sst(1.32 + dy, 1.18 + dy, P[:, 1]) + 1e-4, Chest=lambda P: sst(1.18 + dy, 1.32 + dy, P[:, 1]))
-    add('doublet', trunk, (-.30, .93 + dy, -.26), (.30, 1.6 + dy, .28), 760, wT, cloth('red', 'yellow', lambda P: tpan(P)[0], trim='gold', edge=lambda P: .75 * sst(.5, .9, tpan(P)[2])), h=.0055)
+    add('doublet', trunk, (-.30, .93 + dy, -.26), (.30, 1.6 + dy, .28), 760, wT, cloth('red', 'yellow', lambda P: tpan(P)[0], trim='gold', edge=lambda P: .75 * sst(.5, .9, tpan(P)[2])), h=.0055, stuff={'red': 'damask', 'blue': 'damask'})
     # steel collar over the shoulders, gilt edges, an etched band, and the Company's helm on the breast
     gp = [(1.36 + dy, .268 * bw), (1.42 + dy, .274 * bw), (1.49 + dy, .230 * bw), (1.545 + dy, .150), (1.60 + dy, .112), (1.66 + dy, .122)]
     def gy(P): th = sec(P)[0]; return th, P[:, 1] + .055 * np.cos(2 * th) * sst(1.55 + dy, 1.40 + dy, P[:, 1]) - .02 * np.cos(th)
@@ -50,7 +50,7 @@ def build():
         return smax(smax(np.abs((r - R) * .78) - .011, np.maximum(-v, v - 1 + .16 * a ** 3) * .18, .008), (a - (.94 - .10 * v)) * .10, .008)
     side = lambda x: (lambda P: .45 * sst(0, 1., tab(P)[3]) * (P[:, 0] * x > .03))
     add('skirt', skirt, (-.30, .80 + dy, -.26), (.30, 1.03 + dy, .26), 1000, Wt(Hips=lambda P: 1 - .45 * sst(.0, 1., tab(P)[3]) * (np.abs(P[:, 0]) > .03), Thigh_L=side(1), Thigh_R=side(-1)),
-        cloth('red', 'yellow', lambda P: 1 - tcut(P), trim='gold', edge=lambda P: np.maximum(sst(.80, .85, np.abs(tab(P)[2]) + .10 * tab(P)[3]), sst(.82, .87, tab(P)[3] + .16 * np.abs(tab(P)[2]) ** 3))), h=.0055)
+        cloth('red', 'yellow', lambda P: 1 - tcut(P), trim='gold', edge=lambda P: np.maximum(sst(.80, .85, np.abs(tab(P)[2]) + .10 * tab(P)[3]), sst(.82, .87, tab(P)[3] + .16 * np.abs(tab(P)[2]) ** 3))), h=.0055, stuff={'red': 'damask'})
     # belt, buckle, purse, katzbalger
     def belt(P): th, r = sec(P); y = np.abs(P[:, 1] - 1.018 - dy); return smax(np.abs((r - .190 * wa - .003 * np.exp(-((y - .020) / .004) ** 2)) * .8) - .013, y - .027, .006)
     def beltp(t): th = np.arctan2(t['P'][:, 0], t['P'][:, 2] / .8); y = t['P'][:, 1] - 1.018 - dy; c = cloth('glove', k0=.04)(t); s = np.hypot(((th / .19) % 1 - .5) * .19 * .17, y); return dark(mix(c, metal('gold')(t), sst(.0095, .0075, s)), sst(.0105, .0065, s), .4)
@@ -68,7 +68,7 @@ def build():
         X = loc(P); z = X[:, 2]; w = np.interp(z, [0, .42, .50], [.029, .024, .012]); d = smax((np.hypot(X[:, 0] / .62, X[:, 1]) - w) * .62, np.maximum(-z - .01, z - .50), .01); d = np.minimum(d, smax((np.hypot(X[:, 0] / .7, X[:, 1]) - w - .005) * .7, np.minimum(np.abs(z - .10) - .014, np.abs(z - .455) - .040), .004)); g = np.hypot(X[:, 0], X[:, 1]) - np.interp(z, [-.14, -.03], [.021, .014]) - .002 * np.sin(z * 330); d = np.minimum(d, smax(g, np.maximum(-.135 - z, z), .004))
         return np.minimum(d, blend(.006, ell(X, (0, 0, -.148), (.036, .036, .016)), ell(X, (0, 0, -.162), (.018, .018, .012))))
     def swp(t): X = loc(t['P']); z = X[:, 2]; c = cloth('black', k0=.04)(t); c = mix(c, cloth('red')(t), (z < -.005) * (z > -.134)); return mix(c, metal('gold')(t), np.maximum(z < -.134, np.maximum(np.abs(z - .10) < .015, z > .414)))
-    lo, hi = around([sa, sb, sg - sd * .19], .06); add('sword', sword, lo, hi, 420, Wt(Hips=1), swp, h=.005)
+    lo, hi = around([sa, sb, sg - sd * .19], .06); add('sword', sword, lo, hi, 420, Wt(Hips=1), swp, h=.005, stuff={'black': 'leather'})
     th_ = np.linspace(0, 2 * pi, 33); eight = np.stack([.066 * np.sin(th_), .038 * np.sin(2 * th_), 0 * th_], 1)
     def guard(P): X = loc(P); return np.minimum(np.min([cap(X, eight[i], eight[i + 1], .0105) for i in range(32)], 0), np.minimum(ell(X, (.066, 0, 0), (.016, .016, .016)), ell(X, (-.066, 0, 0), (.016, .016, .016))))
     lo, hi = around([sg], .1); add('guard', guard, lo, hi, 420, Wt(Hips=1), metal('gold'), h=.0042)
@@ -92,12 +92,12 @@ def build():
         q, th, r = hl(P); s, ro, R = lobe(th, r); lip = .006 * np.exp(-((np.maximum(s * .235, r) - np.minimum(R, .235 + .03 * ro) + .012) / .007) ** 2); d = smax(np.abs(q[:, 1] - brimy(th, r)) - .009 - .010 * ro * sst(.27, .20, r) - lip, r - R, .012); return smax(d, (s - .90) * r * .33 * (r > .150) - .02 * (r <= .150), .007) * .8 * hk
     def brp(t):
         q, th, r = hl(t['P']); s, ro, R = lobe(th, r); e = np.maximum(sst(R - .020, R - .014, r), sst(.72, .78, s) * sst(.150, .160, r)); k = value(t) - .08; c = tone(k + .04 * np.sin(r * 160 + 3 * s), 'red'); w = sst(.10, .06, np.abs(((r - .165) / .022) % 1 - .5)) * (s < .34) * (r > .165) * (r < .22); c = dark(mix(c, tone(k + .02, 'yellow'), w), w); return dark(mix(c, tone(k + .10, 'gold'), e), e, .42)
-    add('brim', brim, HO - .33, HO + .33, 1700, Wt(Head=1), brp, h=(.0055, .0045, .0055), res=1.2)
+    add('brim', brim, HO - .33, HO + .33, 1700, Wt(Head=1), brp, h=(.0055, .0045, .0055), res=1.2, stuff={'red': 'felt'})
     def under(P): q, th, r = hl(P); b = .5 + .5 * np.cos(th * NB); return smax(np.abs(q[:, 1] - brimy(th, r) + .004) - .006 - .012 * b, np.maximum(r - .222 - .012 * b, .13 - r), .010) * .7 * hk
     add('brim_lining', under, HO - .30, HO + .30, 700, Wt(Head=1), cloth('yellow', k0=-.12), h=(.0065, .005, .0065), res=.7)
     def cp(P): q, th, r = hl(P); return q, th, r, paned(th, np.zeros(len(P)), 8)
     def crown(P): q, th, r, p = cp(P); return smax(ell(q, (0, .045, 0), (.152, .082, .152)) - .016 * (p[1] - .6) * sst(.02, .07, r), -q[:, 1] - .02, .01) * hk
-    add('crown', crown, HO - .21 * hk, HO + .21 * hk, 520, Wt(Head=1), cloth('red', 'yellow', lambda P: np.maximum(cp(P)[3][0], sst(.05, .03, hl(P)[2])), k0=-.10, trim='gold', edge=lambda P: .7 * sst(.5, .9, cp(P)[3][2]) * sst(.03, .06, hl(P)[2])), res=1.15)
+    add('crown', crown, HO - .21 * hk, HO + .21 * hk, 520, Wt(Head=1), cloth('red', 'yellow', lambda P: np.maximum(cp(P)[3][0], sst(.05, .03, hl(P)[2])), k0=-.10, trim='gold', edge=lambda P: .7 * sst(.5, .9, cp(P)[3][2]) * sst(.03, .06, hl(P)[2])), res=1.15, stuff={'red': 'felt'})
     def band(P):
         q, th, r = hl(P); d = np.hypot(np.abs(r - .152), np.abs(np.abs(q[:, 1] - .046) - .012)) - .0075; d = np.minimum(d, smax(np.abs(r - .150) - .007, np.abs(q[:, 1] - .046) - .013, .003)); a = (th / (2 * pi) * 16) % 1 - .5; return np.minimum(d, np.sqrt((a * .058) ** 2 + (r - .158) ** 2 + (q[:, 1] - .046) ** 2) - .0085) * hk
     def bandp(t): q, th, r = hl(t['P']); a = (th / (2 * pi) * 16) % 1 - .5; g = np.hypot(a * .058, q[:, 1] - .046) < .0085; c = metal('gold')(t); c[g] = tone(value(t) + .12, 'white')[g]; return c
@@ -115,7 +115,7 @@ def build():
             return (np.sqrt((s / w) ** 2 + ((n + .30 * s * s / wd) / th) ** 2 + (e / .05) ** 2) - 1) * th * .72 * hk
         def pp(t, col=col, f=parts_):
             T, s, n, a, ph, e = f(t['P']); k = value(t) + .04 + .12 * np.cos(ph * 2 * pi) * sst(.1, .5, a) + .05 * np.sin(ph * 6 * pi) * sst(.2, .6, a) - .10 * sst(.35, .05, a) + .10 * sst(.6, 1., a); c = tone(k, col); c = mix(c, tone(k + .24, 'white'), sst(.075, .040, a)); g = np.hypot(((T * 9) % 1 - .5) * .075, s) ; m = (T > .12) * sst(.0085, .0065, g); return dark(mix(c, tone(.62 + .8 * (.01 - g) / .01 * .3, 'gold'), m), m, .5)
-        lo, hi = around(cv, .11); add('plume%d' % n_, pl, lo, hi, 700, Wt(Head=lambda P, c=cv: sst(.18, .02, along(P, c)[0]) + 1e-3, Plume=lambda P, c=cv: sst(.02, .2, along(P, c)[0]) * sst(.8, .4, along(P, c)[0]), PlumeTip=lambda P, c=cv: sst(.4, .8, along(P, c)[0])), pp, h=.0055)
+        lo, hi = around(cv, .11); add('plume%d' % n_, pl, lo, hi, 700, Wt(Head=lambda P, c=cv: sst(.18, .02, along(P, c)[0]) + 1e-3, Plume=lambda P, c=cv: sst(.02, .2, along(P, c)[0]) * sst(.8, .4, along(P, c)[0]), PlumeTip=lambda P, c=cv: sst(.4, .8, along(P, c)[0])), pp, h=.0055, stuff={'white': 'feather', 'blue': 'feather', 'yellow': 'feather', 'red': 'feather'})
     add('knot', knot, H(-.18, .04, .04), H(.0, .21, .19), 420, Wt(Head=1), cloth('blue', k0=.05), h=.0045)
     # ------------------------------------------------------------ limbs
     def bow(c, out, down, r=1.):
@@ -135,9 +135,9 @@ def build():
             def f(P): t, r, th, p = pn(P); R = prof(t, pts) * pf; w = noise(P * [1, 1, 1], 34) - .5; return (r - R * (1 + S['ridge'] * (p[1] - .7)) - .006 * w * sst(.03, .10, R)) * .60
             return f, dict(on=lambda P: pn(P)[3][0], edge=lambda P: .8 * sst(.45, .9, pn(P)[3][2]) * sst(.05, .08, L(P)[1]))
         f, c = puff(U, [(-.55, 0), (-.46, .075), (-.2, .150), (.12, .174), (.40, .142), (.54, .070), (.60, 0)], 7, -.45, .5, 3); lo, hi = around([U.at(-.5), U.at(.6)], .2)
-        add('puffA' + s, f, lo, hi, 950, Wt(**{ua: .82, 'Chest': lambda P, U=U: .9 * sst(.15, -.45, U(P)[0])}), cloth(main, lin, trim='gold', **c), h=.0055)
+        add('puffA' + s, f, lo, hi, 950, Wt(**{ua: .82, 'Chest': lambda P, U=U: .9 * sst(.15, -.45, U(P)[0])}), cloth(main, lin, trim='gold', **c), h=.0055, stuff=dict(red='damask', blue='damask'))
         f, c = puff(U, [(.46, 0), (.52, .075), (.68, .124), (.88, .120), (1.02, .068), (1.08, 0)], 6, .5, 1.05, 2); lo, hi = around([U.at(.45), U.at(1.1)], .15)
-        add('puffB' + s, f, lo, hi, 560, Wt(**{ua: lambda P, U=U: sst(1.15, .8, U(P)[0]) + .02, fa: lambda P, U=U: .6 * sst(.8, 1.1, U(P)[0])}), cloth(main, lin, trim='gold', **c), h=.0055)
+        add('puffB' + s, f, lo, hi, 560, Wt(**{ua: lambda P, U=U: sst(1.15, .8, U(P)[0]) + .02, fa: lambda P, U=U: .6 * sst(.8, 1.1, U(P)[0])}), cloth(main, lin, trim='gold', **c), h=.0055, stuff=dict(red='damask', blue='damask'))
         def tie(P, U=U): t, r, th = U(P); return smax(np.abs(r - .078 * pf - .003 * np.sin(th * 14)) - .013, np.abs(t - .52) * U.L - .015, .008)
         bf, (bl, bh) = bow(U.at(.52, 0, 0) + nrm(A([x, .75, .25])) * .088 * pf, (x, .75, .25), A([.3 * x, -1, .2]), 1.15); f = lambda P, a=tie, b=bf: np.minimum(a(P), b(P)); lo, hi = around([U.at(.5)], .10); add('tie' + s, f, np.minimum(lo, bl), np.maximum(hi, bh), 620, Wt(**{ua: 1}), cloth(rib, k0=.05), h=.0045)
         # a plain fitted sleeve, a quiet place between the puffs and the hand
@@ -150,7 +150,7 @@ def build():
         K.fist(s, x, F, Wr)
         # wide breeches: heavy panes with the lining sagging out over the knee
         main, lin, rib = ('red', 'yellow', 'white') if x > 0 else ('blue', 'white', 'red'); T = Limb(Th + A([0, .02, 0]), Kn); f, c = puff(T, [(-.30, .02), (-.16, .115), (.2, .148), (.58, .172), (.84, .162), (1.0, .090), (1.07, 0)], 7, -.1, 1.0, 4, sag=.42); lo, hi = around([T.at(-.3), T.at(1.1)], .22)
-        add('breech' + s, f, lo, hi, 1050, Wt(**{'Hips': lambda P, T=T: sst(.28, -.12, T(P)[0]), 'Thigh_' + s: lambda P, T=T: sst(-.12, .28, T(P)[0]) + .02, 'Shin_' + s: lambda P, T=T: .55 * sst(.80, 1.1, T(P)[0])}), cloth(main, lin, trim='gold', **c), h=.006)
+        add('breech' + s, f, lo, hi, 1050, Wt(**{'Hips': lambda P, T=T: sst(.28, -.12, T(P)[0]), 'Thigh_' + s: lambda P, T=T: sst(-.12, .28, T(P)[0]) + .02, 'Shin_' + s: lambda P, T=T: .55 * sst(.80, 1.1, T(P)[0])}), cloth(main, lin, trim='gold', **c), h=.006, stuff=dict(red='damask', blue='damask'))
         Q = Limb(Kn, An)
         def garter(P, Q=Q): t, r, th = Q(P); return smax(np.abs(r - .083 - .003 * np.sin(th * 13)) - .013, np.abs(t - .06) * Q.L - .020, .008)
         bf, (bl, bh) = bow(Q.at(.06, .094 * x, .03), (x, .1, .35), (0, -1, 0), 1.45); f = lambda P, a=garter, b=bf: np.minimum(a(P), b(P)); lo, hi = around([Q.at(.06)], .11); add('garter' + s, f, np.minimum(lo, bl), np.maximum(hi, bh), 640, Wt(**{'Shin_' + s: 1}), cloth(rib, k0=.06), h=.0048)
@@ -165,7 +165,7 @@ def build():
             a_, y, z = fl(P); w = prof(z, [(-.075, .044), (0, .055), (.12, .086), (.19, .098), (.235, .084)]); hg = prof(z, [(-.08, .10), (0, .115), (.08, .088), (.16, .066), (.24, .046)]); X = np.stack([a_ / w, np.maximum(y, -.02) / hg, (z - .08) / .165], 1); d = (np.sum(np.abs(X) ** 3.2, 1) ** (1 / 3.2) - 1) * .058 + .006 * slit(P); d = blend(.02, d, cap(P, fo + [0, .09, 0], fo + [0, .125, 0], .056, .058))
             d = np.minimum(d, smax(d - .008, np.abs(z - .052 - .25 * (y - .08)) - .012, .003)); d = np.minimum(d, ring(P, fo + [0, .135, 0], (0, 1, 0), .056, .010)); return smax(np.minimum(d, smax(d - .010, y - .022, .004)), -y, .006)
         def shp(t, fl=fl, slit=slit): a_, y, z = fl(t['P']); e = slit(t['P']); k = value(t) + .08; c = tone(k, 'black'); c = dark(mix(c, tone(k + .10, 'red'), e), e, .4); g = (np.abs(z - .052 - .25 * (y - .08)) < .0125) * (y > .03); c = mix(c, tone(k + .02, 'leather'), g); return mix(c, tone(k - .04, 'glove'), sst(.024, .020, y))
-        lo, hi = around([fo - tu * .09, fo + tu * .25, fo + [0, .17, 0]], .12); lo[1] = -.02; add('shoe' + s, shoe, lo, hi, 560, Wt(**{'Foot_' + s: 1}), shp, h=.005)
+        lo, hi = around([fo - tu * .09, fo + tu * .25, fo + [0, .17, 0]], .12); lo[1] = -.02; add('shoe' + s, shoe, lo, hi, 560, Wt(**{'Foot_' + s: 1}), shp, h=.005, stuff=dict(black='leather'))
     add('seat', lambda P: ell(P, J['hips'] + A([0, -.035, 0]), (.185, .13, .145)), (-.22, .78 + dy, -.18), (.22, 1.08 + dy, .18), 120, Wt(Hips=1), cloth('red'), h=.009)
     # ------------------------------------------------------------ the blessed halberd: +Y along the shaft, blade toward +X
     hb = Wt(Weapon=1); big = 1.22; y0 = 1.10; oct_ = lambda th, k=1.: poly(th, 8, k)
