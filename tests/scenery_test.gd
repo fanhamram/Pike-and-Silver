@@ -32,5 +32,19 @@ func _init() -> void:
 		var b: String = spots[Vector2i(roundi(q.x), roundi(q.y))]
 		odd += int(Scenery.TWIN.get(a, "") != b and Scenery.TWIN.get(b, "") != a)
 	ok("both sides give the same cover", odd == 0, "%d of %d differ" % [odd, GameMap.trees.size()])
+	var bent := 0.0
+	var close := 1e9
+	for i in 400:
+		var p := Vector2(randf(), randf()) * GameMap.SIZE
+		bent = maxf(bent, absf(Scenery.river(p) + Scenery.river(GameMap.mir(p))))
+	for c in GameMap.camps + Array(GameMap.SHOPS):
+		close = minf(close, absf(Scenery.river(c)))
+	ok("the river is the same seen from both sides", bent < 0.1)
+	ok("the river keeps clear of the camps and shops", close > Scenery.RIVER_HALF + 260, str(roundi(close)))
+	var said := FileAccess.get_file_as_string("res://shaders/land.gdshaderinc")
+	var same := said.contains("RIVER_HALF = %.1f;" % Scenery.RIVER_HALF)
+	for b in Scenery.BENDS:
+		same = same and said.contains("%.1f" % b[0]) and said.contains("%.1f" % b[1])
+	ok("the shaders draw the river where the scripts put it", same)
 	print(failed, " failed")
 	quit(failed)

@@ -27,6 +27,9 @@ var wards: Array[Dictionary] = []
 var falling: Array[Dictionary] = []
 var sinking: Array[ShaderMaterial] = []   ## scenery that ducks when it would hide your hero
 var map_mat := ShaderMaterial.new()
+var water_mat := ShaderMaterial.new()
+var mote_mat := ShaderMaterial.new()
+var noise_tex: ImageTexture      ## what the wind and the clouds are read from
 var lane_tex: ImageTexture
 var map_tex: ImageTexture        ## the minimap's picture
 
@@ -38,8 +41,10 @@ func _ready() -> void:
 	Figures.setup(sight.get_texture())
 	_light()
 	_ground()
+	_river()
 	_gates()
 	_scenery()
+	_motes()
 	cam.fov = FOV
 	cam.near = 80
 	cam.far = 7000
@@ -128,9 +133,17 @@ func _ground() -> void:
 		for j in range(int((o.y - 450) / 50), int((o.y + 450) / 50)):
 			for i in range(int((o.x - 450) / 50), int((o.x + 450) / 50)):
 				worn[j * n + i] = clampf(1.5 - Vector2(i * 50 + 25 - o.x, j * 50 + 25 - o.y).length() / o.z, 0, 1)
+	var wet := PackedFloat32Array()   # how near a boulder in the river, for the foam round it
+	wet.resize(n * n)
+	wet.fill(1.0)
+	for tr in GameMap.trees:
+		if absf(Scenery.river(Vector2(tr.x, tr.y))) < Scenery.RIVER_HALF + 20:
+			for j in range(maxi(0, int(tr.y / 50) - 6), mini(n, int(tr.y / 50) + 7)):
+				for i in range(maxi(0, int(tr.x / 50) - 6), mini(n, int(tr.x / 50) + 7)):
+					wet[j * n + i] = minf(wet[j * n + i], Vector2(i * 50 + 25 - tr.x, j * 50 + 25 - tr.y).length() / 300)
 	for j in n:
 		for i in n:
-			im.set_pixel(i, j, Color(minf(1, GameMap.lane_dist[j * n + i] / 1200), worn[j * n + i], maxf(0, shade[j * n + i])))
+			im.set_pixel(i, j, Color(minf(1, GameMap.lane_dist[j * n + i] / 1200), worn[j * n + i], maxf(0, shade[j * n + i]), wet[j * n + i]))
 	lane_tex = ImageTexture.create_from_image(im)
 	im = Image.create(n, n, false, Image.FORMAT_RGB8)
 	for j in n:
@@ -146,6 +159,8 @@ func _ground() -> void:
 			c = c.lerp(Color("34532c") if greek else Color("8a7a3e"), clampf(shade[j * n + i], 0, 1) * 0.75)
 			if GameMap.lane_dist[j * n + i] < GameMap.LANE_HALF + 20:
 				c = Color("e6d6b0") if greek else Color("a8703c")
+			if absf(Scenery.river(p)) < Scenery.RIVER_HALF:
+				c = Color("63b5ae") if GameMap.lane_dist[j * n + i] < GameMap.LANE_HALF + 20 else Color("3a8a94")
 			if base < 0 and absf(p.distance_to(GameMap.CORNER[0 if p.y > p.x else 1]) - GameMap.BASE_R) < 45 and GameMap.lane_dist[j * n + i] > GameMap.LANE_HALF:
 				c = Color("f4efe4")
 			im.set_pixel(i, j, c)
@@ -157,10 +172,11 @@ func _ground() -> void:
 	nt.generate_mipmaps()
 	map_mat.shader = preload("res://shaders/ground.gdshader")
 	map_mat.set_shader_parameter("lane_map", lane_tex)
-	map_mat.set_shader_parameter("noise", ImageTexture.create_from_image(nt))
+	noise_tex = ImageTexture.create_from_image(nt)
+	map_mat.set_shader_parameter("noise", noise_tex)
 	map_mat.set_shader_parameter("sight", sight.get_texture())
 	var tiles: Array[Image] = []   # in the order the shader numbers them
-	for t in ["grass", "limestone", "path_greek", "paving_greek", "sand", "cracked", "path_desert", "paving_desert"]:
+	for t in ["grass", "limestone", "path_greek", "paving_greek", "sand", "cracked", "path_desert", "paving_desert", "river_bed"]:
 		tiles.append(load("res://scenery/ground_%s.webp" % t).get_image())
 	var stack := Texture2DArray.new()
 	stack.create_from_images(tiles)
@@ -171,6 +187,36 @@ func _ground() -> void:
 	m.mesh = p
 	m.material_override = map_mat
 	m.position = Vector3(GameMap.SIZE / 2, 0, GameMap.SIZE / 2)
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(m)
+
+## The river's surface: a ribbon that follows its course from one edge of the ground to the other.
+func _river() -> void:
+	var v := PackedVector3Array()
+	var from := -10200.0
+	while from <= 10200.0:
+		var c := Scenery.river_at(from)
+		var across := (Scenery.river_at(from + 20) - Scenery.river_at(from - 20)).normalized().orthogonal() * (Scenery.RIVER_HALF + 90)
+		v.append_array([Vector3(c.x - across.x, 0, c.y - across.y), Vector3(c.x + across.x, 0, c.y + across.y)])
+		from += 120
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = v
+	var up := PackedVector3Array()
+	up.resize(v.size())
+	up.fill(Vector3.UP)
+	arr[Mesh.ARRAY_NORMAL] = up
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLE_STRIP, arr)
+	water_mat.shader = preload("res://shaders/water.gdshader")
+	water_mat.set_shader_parameter("lane_map", lane_tex)
+	water_mat.set_shader_parameter("noise", noise_tex)
+	water_mat.set_shader_parameter("marks", load("res://scenery/ground_water.webp"))
+	water_mat.set_shader_parameter("sight", sight.get_texture())
+	var m := MeshInstance3D.new()
+	m.mesh = mesh
+	m.material_override = water_mat
+	m.position.y = 11
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(m)
 
@@ -190,6 +236,10 @@ func _scatter(piece: String, list: Array) -> void:
 	mat.shader = preload("res://shaders/scenery.gdshader")
 	mat.set_shader_parameter("albedo_tex", from.get_active_material(0).albedo_texture)
 	mat.set_shader_parameter("sight", sight.get_texture())
+	mat.set_shader_parameter("noise", noise_tex)
+	mat.set_shader_parameter("tall", mesh.get_aabb().end.y * Scenery.PIECES[piece][0])
+	var grade: Color = Scenery.GRADE.get(piece, Color.WHITE)
+	mat.set_shader_parameter("grade", Vector3(grade.r, grade.g, grade.b))
 	mat.set_shader_parameter("sinks", Scenery.PIECES[piece][1])
 	mat.set_shader_parameter("wind", Scenery.PIECES[piece][2])
 	if Scenery.PIECES[piece][1] > 0:
@@ -202,7 +252,7 @@ func _scatter(piece: String, list: Array) -> void:
 			by[c] = []
 		by[c].append(o)
 	for c: Vector3i in by:
-		var shadow: bool = c.z == 0 and not piece in ["tuft", "bloom", "lavender", "broom", "thyme"]
+		var shadow: bool = c.z == 0 and not piece in ["tuft", "bloom", "lavender", "broom", "thyme", "reed", "papyrus", "lily"]
 		if shadow and plain:
 			_copies(plain, mat, by[c], GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY)
 			shadow = false
@@ -228,6 +278,30 @@ func _scenery() -> void:
 	var all := Scenery.plan()
 	for piece in all:
 		_scatter(piece, all[piece])
+
+## Petals and dust on the wind. The shader moves them, so they cost one draw and no script.
+func _motes() -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = 5
+	var quad := QuadMesh.new()
+	quad.size = Vector2(2, 2)
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
+	mm.mesh = quad
+	mm.instance_count = 110
+	for i in 110:
+		mm.set_instance_transform(i, Transform3D.IDENTITY)
+		mm.set_instance_custom_data(i, Color(r.randf(), r.randf(), r.randf(), float(i % 2)))
+	mote_mat.shader = preload("res://shaders/motes.gdshader")
+	mote_mat.set_shader_parameter("noise", noise_tex)
+	mote_mat.set_shader_parameter("sight", sight.get_texture())
+	var m := MultiMeshInstance3D.new()
+	m.multimesh = mm
+	m.material_override = mote_mat
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	m.custom_aabb = AABB(Vector3(-3000, -10, -3000), Vector3(17000, 500, 17000))
+	add_child(m)
 
 ## The glowing gates between the gate posts, and the ring where each team arrives.
 func _gates() -> void:
@@ -315,6 +389,7 @@ func frame(dt: float) -> void:
 		sight_pen.queue_redraw()
 	for m in sinking:
 		m.set_shader_parameter("hero", Vector3(me.pos.x, 0, me.pos.y) if me and not me.dead else Vector3(-9999, 0, -9999))
+	mote_mat.set_shader_parameter("centre", look_at_point)
 	ink.begin()
 	var live := {}
 	for u in g.units:
@@ -342,6 +417,7 @@ func frame(dt: float) -> void:
 			f.position = Vector3(p.x, 0, p.y)
 			continue
 		f.pose(u, p, clock, dt, clock - last_hit.get(u.id, -9.0))
+		_ripples(u, p)
 		if u.kind == "hero":
 			_hero_marks(u, p)
 	for id in figures.keys():
@@ -386,6 +462,16 @@ func _struct(u: Unit, f: Figure, dt: float) -> void:
 		var d := me.pos.distance_to(u.pos)
 		if d < u.attack_range + 420:
 			ink.dashes(u.pos, u.attack_range + me.r, 8, Color("ff5a45"), 0.95 if d < u.attack_range + u.r else 0.45, clock * 0.01)
+
+## Rings on the water round the legs of whoever is wading, quicker while they walk.
+func _ripples(u: Unit, p: Vector2) -> void:
+	if absf(Scenery.river(p)) > Scenery.RIVER_HALF - 25:
+		return
+	var walks := u.prev.distance_squared_to(u.pos) > 0.5
+	var k := fmod(clock * (1.5 if walks else 0.6) + u.id * 0.37, 1.0)
+	for i in 2 if walks else 1:
+		ink.ring(p, u.r * (0.8 + 1.5 * k), 5 - 3 * k, Color("e8fbf6"), (0.6 if walks else 0.35) * (1 - k), 13)
+		k = fmod(k + 0.5, 1.0)
 
 func _hero_marks(u: Unit, p: Vector2) -> void:
 	var foe := me != null and u.team != me.team

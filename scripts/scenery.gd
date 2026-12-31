@@ -13,13 +13,39 @@ const PIECES := {
 	temple = [165.0, 0.0, 0.0], hypostyle = [165.0, 0.0, 0.0], sphinx = [150.0, 0.0, 0.0],
 	lavender = [44.0, 0.0, 4.0], broom = [44.0, 0.0, 4.0], thyme = [40.0, 0.0, 3.0], aloe = [62.0, 0.0, 2.0], jars = [52.0, 0.0, 0.0],
 	stone_lime = [26.0, 0.0, 0.0], stone_sand = [26.0, 0.0, 0.0], tuft = [30.0, 0.0, 5.0], bloom = [30.0, 0.0, 5.0],
-	wall_greek = [96.0, 0.0, 0.0], gate_greek = [118.0, 0.0, 0.0], wall_desert = [96.0, 0.0, 0.0], gate_desert = [125.0, 0.0, 0.0], stall = [100.0, 0.0, 0.0] }
+	wall_greek = [96.0, 0.0, 0.0], gate_greek = [118.0, 0.0, 0.0], wall_desert = [96.0, 0.0, 0.0], gate_desert = [125.0, 0.0, 0.0], stall = [100.0, 0.0, 0.0],
+	reed = [44.0, 0.0, 7.0], papyrus = [46.0, 0.0, 7.0], lily = [40.0, 0.0, 0.0] }
+## Pieces whose painted colour is shifted a little in the game.
+const GRADE := { palm = Color(0.95, 0.94, 0.80), palm_twin = Color(0.95, 0.94, 0.80), olive = Color(0.90, 0.95, 0.90), reed = Color(1.35, 1.3, 1.1), papyrus = Color(1.35, 1.25, 1.0), lily = Color(1.2, 1.2, 1.1) }
 ## Each Greek piece and what stands in its place across the map.
-const TWIN := { olive = "palm", cypress = "palm_twin", rock_lime_a = "rock_sand_a", rock_lime_b = "rock_sand_b", column = "obelisk", temple = "hypostyle", lavender = "aloe", broom = "aloe", thyme = "tuft", stone_lime = "stone_sand", tuft = "tuft", bloom = "tuft" }
+const TWIN := { olive = "palm", cypress = "palm_twin", rock_lime_a = "rock_sand_a", rock_lime_b = "rock_sand_b", column = "obelisk", temple = "hypostyle", lavender = "aloe", broom = "aloe", thyme = "tuft", stone_lime = "stone_sand", tuft = "tuft", bloom = "tuft", reed = "papyrus", lily = "lily" }
 
-## Above zero on The Balance's half. Bent a little so that the border is not a ruled line, and the same bend from both sides.
+## The river between the two halves. It is only a look: everyone wades through it at full speed.
+## Its course bends round both shops and past the thick of the trees, and is the same seen from either side.
+## It is written twice, here and in shaders/land.gdshaderinc. Change both together.
+const RIVER_HALF := 190.0
+const BENDS := [[-373.0, 8916.0], [311.0, 4947.0], [-125.0, 2574.0]]   ## [how far, over what length]
+
+## How far `p` is from the middle of the river: below zero on The Pantheon's bank, above on The Balance's.
+static func river(p: Vector2) -> float:
+	var a := (p.x + p.y - SIZE) / sqrt(2.0)
+	var mid := 0.0
+	var slope := 0.0
+	for b in BENDS:
+		mid += b[0] * sin(TAU / b[1] * a)
+		slope += b[0] * TAU / b[1] * cos(TAU / b[1] * a)
+	return ((p.x - p.y) / sqrt(2.0) - mid) / sqrt(1 + slope * slope)
+
+## A point in the river's middle, `a` along the line between the other two corners. The map's centre is zero.
+static func river_at(a: float) -> Vector2:
+	var mid := 0.0
+	for b in BENDS:
+		mid += b[0] * sin(TAU / b[1] * a)
+	return Vector2(SIZE + (a + mid) * sqrt(2.0), SIZE + (a - mid) * sqrt(2.0)) / 2
+
+## Above zero on The Balance's half.
 static func side(p: Vector2) -> float:
-	return p.x - p.y + 260 * sin((p.x + p.y - SIZE) / 700.0)
+	return river(p)
 
 ## Everything to draw: piece name -> list of { p, a (turn), s (size), t (stretch upward), c (tint), far (too far out for its shadow to matter) }
 static func plan() -> Dictionary:
@@ -44,6 +70,8 @@ static func plan() -> Dictionary:
 		var k := r.randf()
 		var stony := land.get_noise_2d(p.x, p.y) > 0.12
 		var n := ("rock_lime_a" if k < 0.34 else "rock_lime_b" if k < 0.62 else "column" if k < 0.72 else "olive" if k < 0.9 else "cypress") if stony else ("olive" if k < 0.62 else "cypress" if k < 0.93 else "rock_lime_b")
+		if absf(river(p)) < RIVER_HALF + 20 and not n.begins_with("rock"):   # nothing grows in the current, so what stands there is a boulder
+			n = "rock_lime_a" if k < 0.5 else "rock_lime_b"
 		var a := r.randf() * TAU
 		var t := r.randf_range(0.92, 1.14)
 		for q: Vector2 in [p, GameMap.mir(p)]:
@@ -54,7 +82,7 @@ static func plan() -> Dictionary:
 		for f in [0.16, 0.3, 0.44, 0.58, 0.72, 0.86]:
 			var at: float = f * GameMap.lengths[l]
 			var p := GameMap.beside(l, at, -640.0 if l == 0 else 640.0)
-			if not GameMap.is_outside(p):
+			if not GameMap.is_outside(p) or absf(river(p)) < 520:
 				continue
 			var a := -GameMap.dir(l, at).angle()
 			var greek := side(p) < 0
@@ -65,7 +93,7 @@ static func plan() -> Dictionary:
 		var near := false
 		for q in marks:
 			near = near or q.distance_to(p) < 300
-		if near:
+		if near or absf(river(p)) < RIVER_HALF + 70:
 			continue
 		var greek := side(p) < 0
 		var far := GameMap.road(p) > 850 or p.x < 0 or p.y < 0 or p.x > SIZE or p.y > SIZE
@@ -82,7 +110,7 @@ static func plan() -> Dictionary:
 	for i in 5200:
 		var p := Vector2(r.randf_range(100, SIZE - 100), r.randf_range(100, SIZE - 100))
 		var d := GameMap.road(p)
-		if d < 195 or GameMap.in_base(p) >= 0 or absf(p.distance_to(GameMap.CORNER[0 if side(p) < 0 else 1]) - GameMap.BASE_R) < 90 or (d > 520 and GameMap.is_outside(p)) or _taken(p, 70):
+		if d < 195 or GameMap.in_base(p) >= 0 or absf(p.distance_to(GameMap.CORNER[0 if side(p) < 0 else 1]) - GameMap.BASE_R) < 90 or (d > 520 and GameMap.is_outside(p)) or _taken(p, 70) or absf(river(p)) < RIVER_HALF + 45:
 			continue
 		var greek := side(p) < 0
 		var k := r.randf()
@@ -107,6 +135,27 @@ static func plan() -> Dictionary:
 			var p := GameMap.beside(l, s, (1 if r.randf() < 0.5 else -1) * r.randf_range(176, 206))
 			if GameMap.road(p) > 168 and GameMap.in_base(p) < 0:
 				put.call("stone_lime" if side(p) < 0 else "stone_sand", p, r.randf_range(0.45, 0.95), shade.call(0.9))
+	# Reeds in clumps along the water, clear of the fords, and lilies where the current is slack. Each has its mirror image.
+	var along := -7000.0
+	while along < 0:
+		along += r.randf_range(60, 260)
+		for bank: float in [-1.0, 1.0]:
+			var c := river_at(along)
+			var out_ := (river_at(along + 20) - river_at(along - 20)).normalized().orthogonal() * bank
+			var p := c + out_ * (RIVER_HALF - r.randf_range(-8, 26))
+			if GameMap.road(p) < 300 or _taken(p, 80) or r.randf() < 0.35:
+				continue
+			for j in r.randi_range(1, 4):
+				var q := p + Vector2(r.randf_range(-60, 60), r.randf_range(-60, 60))
+				var s := r.randf_range(0.65, 1.05)
+				var c_: Color = shade.call(0.85)
+				for m: Vector2 in [q, GameMap.mir(q)]:
+					put.call("reed" if side(m) < 0 else "papyrus", m, s, c_)
+			if r.randf() < 0.45:
+				var q := c + out_ * r.randf_range(95, 130) + Vector2(r.randf_range(-40, 40), 0)
+				if not _taken(q, 60):
+					for m: Vector2 in [q, GameMap.mir(q)]:
+						put.call("lily", m, r.randf_range(0.75, 1.0), shade.call(0.9))
 	# A ring of stones round each camp, and jars left at the shops.
 	for c in GameMap.camps:
 		for i in 11:
@@ -149,3 +198,10 @@ static func _walls(put: Callable) -> void:
 			for j in n:
 				var a := lerpf(ends[i], ends[i + 1], (j + 0.5) / n)
 				put.call("wall_" + kind, c + Vector2.from_angle(a) * (GameMap.BASE_R - 1), 1.0, Color.WHITE, -a + PI / 2)
+		# The two straight sides, past where anyone can walk, so that the paving does not just stop.
+		var turn := 1.0 if team == 0 else -1.0
+		for i in 11:
+			var d := (i + 0.5) * 196.0
+			put.call("wall_" + kind, c + Vector2(-34, -d) * turn, 1.0, Color.WHITE, -PI / 2 if team == 0 else PI / 2)
+			put.call("wall_" + kind, c + Vector2(d, 34) * turn, 1.0, Color.WHITE, 0.0 if team == 0 else PI)
+		put.call("gate_" + kind, c + Vector2(-34, 34) * turn, 1.0, Color.WHITE, 0.0)

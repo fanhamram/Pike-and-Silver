@@ -277,9 +277,42 @@ def stall(p):
     def barrel(P): q = P - A([-.86, .26, .90]); r = np.hypot(q[:, 0], q[:, 2]); return smax(r - .19 * (1 - .9 * q[:, 1] ** 2) - .012 * (np.abs(np.abs(q[:, 1]) - .13) < .025), np.abs(q[:, 1]) - .26, .01)
     p.solid(barrel, (-1.1, -.02, .65), (-.6, .55, 1.15), .014, 130, lambda t: mix(tone(p.value(t) + .1 * np.sin(np.arctan2(t['P'][:, 0] + .86, t['P'][:, 2] - .9) * 14), 'trunk'), tone(p.value(t), 'aloe') * .7, np.abs(np.abs(t['P'][:, 1] - .26) - .13) < .025))
 
+# ================================================================ along the river
+def reed(p):
+    "bulrushes: arching blades with a few brown heads standing over them"
+    g = R(41); bits = []; sway = lambda P, a: sst(.1, 2., P[:, 1]) ** 1.3
+    for i in range(20):
+        a = i * 2.4; r = .30 * np.sqrt(g.random()); o = A([np.cos(a), 0, np.sin(a)]); L = g.uniform(1.1, 1.95); P, I, m = blade(o * r, nrm(o * g.uniform(.08, .34) + [0, 1, 0]), np.cross(o, [0, 1, 0]), L, .052, .55 * g.uniform(.4, 1.3), 3, .35, lambda u: (1 - u) ** .6 * (.65 + .6 * u)); bits.append((P, I, [(q[0], q[1], i) for q in m]))
+    def f(t): u, v, l = t['a'].T; k = .16 + .50 * u + .07 * np.sin(l * 7) - .12 * np.exp(-(v / .2) ** 2) + .05 * v; return mix(tone(k, 'cypress'), tone(k + .06, 'turf'), sst(.35, 1., u + .25 * np.sin(l * 5)))
+    p.sheets(*join(bits), f, .6, sway)
+    for i, (x, z, h) in enumerate(((.05, .04, 1.72), (-.20, .10, 1.48), (.16, -.20, 1.56))):
+        t = A([x * 1.5, h, z * 1.5]); b = A([x, 0, z]); e = b + (t - b) * .80
+        p.solid(lambda P, b=b, t=t, e=e: np.minimum(cap(P, b, t + (t - b) * .06, .016, .010), cap(P, e, t, .052, .048)), np.minimum(b, t) - .09, np.maximum(b, t) + [.09, .2, .09], .018, 28, lambda q: mix(tone(p.value(q) + .05, 'turf'), tone(p.value(q) + .02, 'dates'), sst(1.10, 1.14, q['P'][:, 1])), sway)
+def papyrus(p):
+    "tall bare stems, each with a burst of fine rays on top"
+    g = R(43); bits = []; rays = []; sway = lambda P, a: sst(.1, 2., P[:, 1]) ** 1.3
+    for i in range(9):
+        a = i * 2.4; r = .06 + .24 * np.sqrt(i / 9); o = A([np.cos(a), 0, np.sin(a)]); L = g.uniform(1.15, 1.75) * (1.05 - .25 * r); P, I, m = blade(o * r, nrm(o * g.uniform(.12, .38) + [0, 1, 0]), np.cross(o, [0, 1, 0]), L, .026, .18, 3, .5, lambda u: 1 - .4 * u); bits.append((P, I, [(q[0], q[1], i) for q in m])); top = P[-2]; ax = nrm(A(P[-2]) - A(P[-5]))
+        n = 15
+        for j in range(n):
+            b = j * 2 * pi / n + i; q = nrm(np.cross(ax, [1, .1, .3])); w = np.cross(ax, q); d = nrm(ax * g.uniform(.25, .9) + (q * np.cos(b) + w * np.sin(b))); sd = nrm(np.cross(d, ax)); l = g.uniform(.30, .42); mid = top + d * l * .55; end = top + d * l - A([0, .10, 0]); rays.append(([top, mid - sd * .030, end, mid + sd * .030], [(0, 1, 2), (0, 2, 3)], [(0, 0, i), (.55, -1, i), (1, 0, i), (.55, 1, i)]))
+    p.sheets(*join(bits), lambda t: tone(.20 + .38 * t['a'][:, 0] + .08 * t['a'][:, 1], 'palm'), .6, sway); p.sheets(*join(rays), lambda t: mix(tone(.30 + .45 * t['a'][:, 0] + .05 * np.sin(t['a'][:, 2] * 5), 'palm'), tone(.55 + .3 * t['a'][:, 0], 'dry'), .8 * sst(.6, 1., t['a'][:, 0])), .7, sway)
+def lily(p):
+    "pads lying on the water, a third of a unit up, and one open flower"
+    g = R(47); bits = []; y = .33
+    for i, (x, z, r) in enumerate(((0, 0, .50), (.72, .30, .38), (-.55, .52, .42), (.18, .86, .30), (-.62, -.36, .30))):
+        n = 11; a0 = g.random() * 6; P = [(x, y, z)]; a = [(0, 0, i)]; I = []
+        for j in range(n + 1): b = a0 + .22 + (2 * pi - .44) * j / n; P.append((x + r * np.cos(b), y + .035 + .012 * (j % 2), z + r * np.sin(b))); a.append((1, j, i))
+        bits.append((P, [(0, j + 2, j + 1) for j in range(n)], a))
+    p.sheets(*join(bits), lambda t: mix(tone(.30 + .30 * t['a'][:, 0] + .05 * np.sin(t['a'][:, 2] * 5) - .10 * (np.abs(t['a'][:, 1] % 1 - .5) > .42) * (t['a'][:, 0] > .1), 'palm'), tone(A([.5]), 'red'), .55 * sst(.90, 1., t['a'][:, 0])), .8)
+    fl = []
+    for k, (n, el, L) in enumerate(((8, .25, .30), (7, .75, .27), (5, 1.15, .20))):
+        for j in range(n): b = j * 2 * pi / n + k * .4; o = A([np.cos(b), 0, np.sin(b)]); d = o * np.cos(el) + A([0, np.sin(el), 0]); s = A([-np.sin(b), 0, np.cos(b)]); c = A([.40, y + .05, -.12]); fl.append(([c, c + d * L * .5 - s * .075, c + d * L, c + d * L * .5 + s * .075], [(0, 1, 2), (0, 2, 3)], [(0, 0, k), (.5, -1, k), (1, 0, k), (.5, 1, k)]))
+    p.sheets(*join(fl), lambda t: mix(tone(.60 + .30 * t['a'][:, 0], 'plain'), A([.93, .42, .58]), .75 * sst(.25, 1., t['a'][:, 0]) * (t['a'][:, 2] < 1.5)) * mix(A([[1., .86, .42]]), A([[1., 1., 1.]]), sst(.0, .35, t['a'][:, 0])), .8)
+
 LIST = dict(olive=(olive, 768), cypress=(cypress, 512), rock_lime_a=(limerock(31, [((0, .30, 0), .62, .95), ((.52, .14, .30), .36, .8), ((-.50, .12, .26), .32, .8)]), 512, 340), rock_lime_b=(limerock(47, [((.05, .55, 0), .52, 1.5), ((-.42, .30, .10), .42, 1.2), ((.46, .22, .18), .38, .9)]), 512, 460), stone_lime=(limerock(66, [((0, .10, 0), .55, .75)], .4, 10), 256, 60), column=(column, 512), temple=(temple, 1024),
     lavender=(lambda p: cushion(p, 'olive', 'lavender', 21, 130, 54), 512), broom=(lambda p: cushion(p, 'turf', 'broom', 22, 190, 0, 'broom'), 512), thyme=(lambda p: cushion(p, 'olive', 'red', 23, 180, 0), 256), tuft=(tuft, 128), bloom=(bloom, 128), wall_greek=(wall_greek, 512), gate_greek=(gate_greek, 768),
-    palm=(palm, 768), palm_twin=(palm_twin, 768), rock_sand_a=(sandrock(12, [((0, .30, 0), .62, .9), ((.55, .12, .22), .36, .7), ((-.48, .10, .30), .30, .7)]), 512, 420), rock_sand_b=(sandrock(25, [((0, .62, 0), .48, 1.7), ((.42, .26, .12), .40, 1.0), ((-.40, .18, .16), .36, .8)]), 512, 460), stone_sand=(sandrock(38, [((0, .10, 0), .55, .7)]), 256, 60), obelisk=(obelisk, 512), sphinx=(sphinx, 1024), hypostyle=(hypostyle, 1024), aloe=(aloe, 256), jars=(jars, 512), wall_desert=(wall_desert, 512), gate_desert=(gate_desert, 768), stall=(stall, 1024))
+    palm=(palm, 768), palm_twin=(palm_twin, 768), rock_sand_a=(sandrock(12, [((0, .30, 0), .62, .9), ((.55, .12, .22), .36, .7), ((-.48, .10, .30), .30, .7)]), 512, 420), rock_sand_b=(sandrock(25, [((0, .62, 0), .48, 1.7), ((.42, .26, .12), .40, 1.0), ((-.40, .18, .16), .36, .8)]), 512, 460), stone_sand=(sandrock(38, [((0, .10, 0), .55, .7)]), 256, 60), obelisk=(obelisk, 512), sphinx=(sphinx, 1024), hypostyle=(hypostyle, 1024), aloe=(aloe, 256), jars=(jars, 512), wall_desert=(wall_desert, 512), gate_desert=(gate_desert, 768), stall=(stall, 1024), reed=(reed, 256), papyrus=(papyrus, 256), lily=(lily, 256))
 def one(a):
     n, folder = a; f, size, *tris = LIST[n]; p = Prop(n, size); p.tris = tris[0] if tris else 0
     try: f(p); p.save(folder)

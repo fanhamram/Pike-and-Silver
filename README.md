@@ -37,7 +37,11 @@ gate, so you can enter the base and destroy its summoning circle. Once all four 
 | How the computer plays | `scripts/bots.gd` |
 | Hero and troop models | drop `.glb` files in `models/`, see `models/README.md` |
 | Where trees, rocks and ruins stand, and their sizes | `scripts/scenery.gd` |
-| The ground's look: how rocky, how sandy, where the halves meet | `shaders/ground.gdshader` |
+| The ground's look: how rocky, how sandy | `shaders/ground.gdshader` |
+| The river: its course, its width | `BENDS` and `RIVER_HALF` in `scripts/scenery.gd`, and the same numbers in `shaders/land.gdshaderinc` |
+| The water's colours, foam and speed | `shaders/water.gdshader` |
+| The wind and the cloud shadows | `shaders/land.gdshaderinc` |
+| Petals and dust in the air | `shaders/motes.gdshader` |
 | Lighting | `scripts/world.gd` |
 | Menus, bars, shop | `scripts/hud.gd` |
 
@@ -47,7 +51,7 @@ To rebuild one, inside `sculpt/`: `python jacques.py out.pkl final`, then `pytho
 (needs numpy, scipy, scikit-image, fast_simplification, trimesh, embreex, xatlas and Pillow).
 
 The Pantheon's half of the map is a rocky, grassy Greek landscape and The Balance's half is desert. Only the look differs: every tree, rock or ruin
-that blocks the way has a twin of the same size at the mirrored spot. The pieces are sculpted and painted by `sculpt/scenery_props.py`
+that blocks the way has a twin of the same size at the mirrored spot. The river between them is only a look too: everyone wades through it at full speed. The pieces are sculpted and painted by `sculpt/scenery_props.py`
 (shapes and colours, with the shared steps in `scenery_kit.py`), and the ground by `sculpt/scenery_ground.py`. To rebuild some, inside `sculpt/`:
 `python scenery_props.py ../scenery palm olive` or `python scenery_ground.py ../scenery sand` (also needs pymeshlab). Leave the names out to rebuild everything.
 

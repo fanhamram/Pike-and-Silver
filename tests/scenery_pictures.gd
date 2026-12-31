@@ -41,6 +41,7 @@ func _init() -> void:
 			s.shader = preload("res://shaders/scenery.gdshader")
 			s.set_shader_parameter("albedo_tex", m.get_active_material(0).albedo_texture)
 			s.set_shader_parameter("wind", 0.0)
+			s.set_shader_parameter("tall", m.get_aabb().end.y)
 			m.material_override = s
 		w.add_child(n)
 		n.position = Vector3((i % across - (across - 1) / 2.0) * 2.7, 0, (i / across - (rows - 1) / 2.0) * 3.4)
