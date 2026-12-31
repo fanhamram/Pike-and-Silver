@@ -56,6 +56,8 @@ func pose(u: Unit, at: Vector2, clock: float, dt: float, since: float) -> void:
 	scale = Vector3.ONE * (1.18 if hero else 1.1) * (1.05 if u.hurt > 0 else 1.0)
 	if player:
 		_play("stun" if u.stun > 0 else "spin" if u.spin else "charge" if u.dash else u.cast.key if u.cast else "attack" if since < 0.4 else "walk" if moving else "idle")
+		if u.sub == "augustine" and (u.spin or (u.cast and u.cast.key == "Q")):  # keep the halberd on the sweep the rules are drawing
+			player.seek(Data.SPIN_TIME - u.spin.t if u.spin else 0.0, true)
 		player.speed_scale = clampf(sp / 345.0, 0.6, 1.6) if clip == "walk" else 1.0
 		return
 	walk += dt * minf(14, 6 + sp / 45) if moving else 0.0
