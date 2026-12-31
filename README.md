@@ -36,7 +36,13 @@ gate, so you can enter the base and destroy its summoning circle. Once all four 
 | The rules of a match | `scripts/game.gd` |
 | How the computer plays | `scripts/bots.gd` |
 | Hero and troop models | drop `.glb` files in `models/`, see `models/README.md` |
-| Lighting and scenery | `scripts/world.gd` and `shaders/` |
+| Where trees, rocks and ruins stand, and their sizes | `scripts/scenery.gd` |
+| The ground's look: how rocky, how sandy | `shaders/ground.gdshader` |
+| The river: its course, its width | `BENDS` and `RIVER_HALF` in `scripts/scenery.gd`, and the same numbers in `shaders/land.gdshaderinc` |
+| The water's colours, foam and speed | `shaders/water.gdshader` |
+| The wind and the cloud shadows | `shaders/land.gdshaderinc` |
+| Petals and dust in the air | `shaders/motes.gdshader` |
+| Lighting | `scripts/world.gd` |
 | Menus, bars, shop | `scripts/hud.gd` |
 
 Jacques and Augustine are sculpted and painted by the scripts in `sculpt/`, in the style of League of Legends. So are the troops: hoplites and putti for the Pantheon, jackal-headed troopers and ba-birds for the Balance (`troops.py`, `troop_moves.py`). Cannons, towers and thrones are still plain stand-ins.
@@ -44,10 +50,16 @@ Jacques and Augustine are sculpted and painted by the scripts in `sculpt/`, in t
 To rebuild one, inside `sculpt/`: `python jacques.py out.pkl final`, then `python rig.py out.pkl ../models/jacques.glb`. For a troop: `python troops.py hoplite out.pkl`, then `python rig.py out.pkl ../models/pike_0.glb`
 (needs numpy, scipy, scikit-image, fast_simplification, trimesh, embreex, xatlas and Pillow).
 
+The Pantheon's half of the map is a rocky, grassy Greek landscape and The Balance's half is desert. Only the look differs: every tree, rock or ruin
+that blocks the way has a twin of the same size at the mirrored spot. The river between them is only a look too: everyone wades through it at full speed. The pieces are sculpted and painted by `sculpt/scenery_props.py`
+(shapes and colours, with the shared steps in `scenery_kit.py`), and the ground by `sculpt/scenery_ground.py`. To rebuild some, inside `sculpt/`:
+`python scenery_props.py ../scenery palm olive` or `python scenery_ground.py ../scenery sand` (also needs pymeshlab). Leave the names out to rebuild everything.
+
 ## Test
 
 ```
 godot --headless -s tests/rules_test.gd
+godot --headless -s tests/scenery_test.gd    # the scenery blocks nothing extra and is fair to both sides
 xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/troop_pictures.gd -- out_folder   # pictures of the troops
 godot --headless -s tests/sim_test.gd -- 4 1 45      # heroes per side, matches, minutes, first seed
 ```

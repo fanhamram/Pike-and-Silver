@@ -25,8 +25,11 @@ var shots := {}
 var traps := {}
 var wards: Array[Dictionary] = []
 var falling: Array[Dictionary] = []
-var tree_mat := ShaderMaterial.new()
+var sinking: Array[ShaderMaterial] = []   ## scenery that ducks when it would hide your hero
 var map_mat := ShaderMaterial.new()
+var water_mat := ShaderMaterial.new()
+var mote_mat := ShaderMaterial.new()
+var noise_tex: ImageTexture      ## what the wind and the clouds are read from
 var lane_tex: ImageTexture
 var map_tex: ImageTexture        ## the minimap's picture
 
@@ -38,9 +41,10 @@ func _ready() -> void:
 	Figures.setup(sight.get_texture())
 	_light()
 	_ground()
-	_walls()
-	_plants()
-	_shops()
+	_river()
+	_gates()
+	_scenery()
+	_motes()
 	cam.fov = FOV
 	cam.near = 80
 	cam.far = 7000
@@ -111,7 +115,7 @@ func _make_sight() -> void:
 
 func _ground() -> void:
 	var n := GameMap.CELLS
-	var im := Image.create(n, n, false, Image.FORMAT_RGB8)
+	var im := Image.create(n, n, false, Image.FORMAT_RGBAH)   # fine steps, or the road edges turn into stairs
 	var shade := PackedFloat32Array()
 	shade.resize(n * n)
 	for tr in GameMap.trees + GameMap.forest:
@@ -129,22 +133,34 @@ func _ground() -> void:
 		for j in range(int((o.y - 450) / 50), int((o.y + 450) / 50)):
 			for i in range(int((o.x - 450) / 50), int((o.x + 450) / 50)):
 				worn[j * n + i] = clampf(1.5 - Vector2(i * 50 + 25 - o.x, j * 50 + 25 - o.y).length() / o.z, 0, 1)
+	var wet := PackedFloat32Array()   # how near a boulder in the river, for the foam round it
+	wet.resize(n * n)
+	wet.fill(1.0)
+	for tr in GameMap.trees:
+		if absf(Scenery.river(Vector2(tr.x, tr.y))) < Scenery.RIVER_HALF + 20:
+			for j in range(maxi(0, int(tr.y / 50) - 6), mini(n, int(tr.y / 50) + 7)):
+				for i in range(maxi(0, int(tr.x / 50) - 6), mini(n, int(tr.x / 50) + 7)):
+					wet[j * n + i] = minf(wet[j * n + i], Vector2(i * 50 + 25 - tr.x, j * 50 + 25 - tr.y).length() / 300)
 	for j in n:
 		for i in n:
-			im.set_pixel(i, j, Color(minf(1, GameMap.lane_dist[j * n + i] / 1200), worn[j * n + i], maxf(0, shade[j * n + i])))
+			im.set_pixel(i, j, Color(minf(1, GameMap.lane_dist[j * n + i] / 1200), worn[j * n + i], maxf(0, shade[j * n + i]), wet[j * n + i]))
 	lane_tex = ImageTexture.create_from_image(im)
+	im = Image.create(n, n, false, Image.FORMAT_RGB8)
 	for j in n:
 		for i in n:
 			var p := Vector2(i + 0.5, j + 0.5) * GameMap.CELL
-			var c := Color("4c8a3c").lerp(Color("a08a38"), clampf(0.5 + (p.x - p.y) / 7000, 0, 1))
+			var greek := Scenery.side(p) < 0
+			var c := Color("6f8c44") if greek else Color("dcae68")
 			var base := GameMap.in_base(p)
 			if base >= 0:
 				c = Color("c9bfae") if base == 0 else Color("cf9f55")
 			if GameMap.is_outside(p):
-				c = Color("1b3320")
-			c = c.lerp(Color("23461f"), clampf(shade[j * n + i], 0, 1) * 0.75)
+				c = Color("33482c") if greek else Color("a87a48")
+			c = c.lerp(Color("34532c") if greek else Color("8a7a3e"), clampf(shade[j * n + i], 0, 1) * 0.75)
 			if GameMap.lane_dist[j * n + i] < GameMap.LANE_HALF + 20:
-				c = Color("e3c78c")
+				c = Color("e6d6b0") if greek else Color("a8703c")
+			if absf(Scenery.river(p)) < Scenery.RIVER_HALF:
+				c = Color("63b5ae") if GameMap.lane_dist[j * n + i] < GameMap.LANE_HALF + 20 else Color("3a8a94")
 			if base < 0 and absf(p.distance_to(GameMap.CORNER[0 if p.y > p.x else 1]) - GameMap.BASE_R) < 45 and GameMap.lane_dist[j * n + i] > GameMap.LANE_HALF:
 				c = Color("f4efe4")
 			im.set_pixel(i, j, c)
@@ -156,8 +172,15 @@ func _ground() -> void:
 	nt.generate_mipmaps()
 	map_mat.shader = preload("res://shaders/ground.gdshader")
 	map_mat.set_shader_parameter("lane_map", lane_tex)
-	map_mat.set_shader_parameter("noise", ImageTexture.create_from_image(nt))
+	noise_tex = ImageTexture.create_from_image(nt)
+	map_mat.set_shader_parameter("noise", noise_tex)
 	map_mat.set_shader_parameter("sight", sight.get_texture())
+	var tiles: Array[Image] = []   # in the order the shader numbers them
+	for t in ["grass", "limestone", "path_greek", "paving_greek", "sand", "cracked", "path_desert", "paving_desert", "river_bed"]:
+		tiles.append(load("res://scenery/ground_%s.webp" % t).get_image())
+	var stack := Texture2DArray.new()
+	stack.create_from_images(tiles)
+	map_mat.set_shader_parameter("tiles", stack)
 	var p := PlaneMesh.new()
 	p.size = Vector2.ONE * (GameMap.SIZE + 5000)
 	var m := MeshInstance3D.new()
@@ -167,108 +190,126 @@ func _ground() -> void:
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(m)
 
-## Many copies of one mesh, split into squares so that only the ones on screen are drawn.
-func _scatter(mesh: Mesh, mat: Material, list: Array, shadow: bool) -> void:
+## The river's surface: a ribbon that follows its course from one edge of the ground to the other.
+func _river() -> void:
+	var v := PackedVector3Array()
+	var from := -10200.0
+	while from <= 10200.0:
+		var c := Scenery.river_at(from)
+		var across := (Scenery.river_at(from + 20) - Scenery.river_at(from - 20)).normalized().orthogonal() * (Scenery.RIVER_HALF + 90)
+		v.append_array([Vector3(c.x - across.x, 0, c.y - across.y), Vector3(c.x + across.x, 0, c.y + across.y)])
+		from += 120
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = v
+	var up := PackedVector3Array()
+	up.resize(v.size())
+	up.fill(Vector3.UP)
+	arr[Mesh.ARRAY_NORMAL] = up
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLE_STRIP, arr)
+	water_mat.shader = preload("res://shaders/water.gdshader")
+	water_mat.set_shader_parameter("lane_map", lane_tex)
+	water_mat.set_shader_parameter("noise", noise_tex)
+	water_mat.set_shader_parameter("marks", load("res://scenery/ground_water.webp"))
+	water_mat.set_shader_parameter("sight", sight.get_texture())
+	var m := MeshInstance3D.new()
+	m.mesh = mesh
+	m.material_override = water_mat
+	m.position.y = 11
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(m)
+
+## Many copies of one piece of scenery, split into squares so that only the ones on screen are drawn.
+func _scatter(piece: String, list: Array) -> void:
+	var inner: Node = load("res://scenery/%s.glb" % piece).instantiate()
+	var from: MeshInstance3D
+	var mesh: Mesh
+	var plain: Mesh   # a simpler shape for the shadow, where the leaves would cost more than they show
+	for m: MeshInstance3D in inner.find_children("*", "MeshInstance3D", true, false):
+		if m.name == "Shadow":
+			plain = m.mesh
+		else:
+			from = m
+			mesh = m.mesh
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://shaders/scenery.gdshader")
+	mat.set_shader_parameter("albedo_tex", from.get_active_material(0).albedo_texture)
+	mat.set_shader_parameter("sight", sight.get_texture())
+	mat.set_shader_parameter("noise", noise_tex)
+	mat.set_shader_parameter("tall", mesh.get_aabb().end.y * Scenery.PIECES[piece][0])
+	var grade: Color = Scenery.GRADE.get(piece, Color.WHITE)
+	mat.set_shader_parameter("grade", Vector3(grade.r, grade.g, grade.b))
+	mat.set_shader_parameter("sinks", Scenery.PIECES[piece][1])
+	mat.set_shader_parameter("wind", Scenery.PIECES[piece][2])
+	if Scenery.PIECES[piece][1] > 0:
+		sinking.append(mat)
+	inner.free()
 	var by := {}
 	for o in list:
-		var c := Vector2i(floori(o.p.x / 1300), floori(o.p.y / 1300))
+		var c := Vector3i(floori(o.p.x / 1300), floori(o.p.y / 1300), int(o.far))
 		if not by.has(c):
 			by[c] = []
 		by[c].append(o)
-	for c in by:
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.use_colors = true
-		mm.mesh = mesh
-		mm.instance_count = by[c].size()
-		var i := 0
-		for o in by[c]:
-			mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, o.a) * Basis.from_scale(Vector3(o.s, o.s * o.get("t", 1.0), o.s)), Vector3(o.p.x, 0, o.p.y)))
-			mm.set_instance_color(i, o.c)
-			i += 1
-		var node := MultiMeshInstance3D.new()
-		node.multimesh = mm
-		node.material_override = mat
-		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(node)
+	for c: Vector3i in by:
+		var shadow: bool = c.z == 0 and not piece in ["tuft", "bloom", "lavender", "broom", "thyme", "reed", "papyrus", "lily"]
+		if shadow and plain:
+			_copies(plain, mat, by[c], GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY)
+			shadow = false
+		_copies(mesh, mat, by[c], GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 
-func _plants() -> void:
-	tree_mat.shader = preload("res://shaders/tree.gdshader")
-	tree_mat.set_shader_parameter("sight", sight.get_texture())
+func _copies(mesh: Mesh, mat: Material, list: Array, shadow: GeometryInstance3D.ShadowCastingSetting) -> void:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = mesh
+	mm.instance_count = list.size()
+	for i in list.size():
+		var o: Dictionary = list[i]
+		mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, o.a) * Basis.from_scale(Vector3(o.s, o.s * o.t, o.s)), Vector3(o.p.x, 0, o.p.y)))
+		mm.set_instance_color(i, o.c)
+	var node := MultiMeshInstance3D.new()
+	node.multimesh = mm
+	node.material_override = mat
+	node.cast_shadow = shadow
+	add_child(node)
+
+func _scenery() -> void:
+	var all := Scenery.plan()
+	for piece in all:
+		_scatter(piece, all[piece])
+
+## Petals and dust on the wind. The shader moves them, so they cost one draw and no script.
+func _motes() -> void:
 	var r := RandomNumberGenerator.new()
-	r.seed = 99
-	var green := [Color("4f9440"), Color("63a84a"), Color("3f7d3b"), Color("7cb34f")]
-	var gold := [Color("d3a036"), Color("c97f3e"), Color("d8b552"), Color("9aa04a"), Color("b4683f")]
-	var hue := func(p: Vector2) -> Color:
-		var east := clampf(0.5 + (p.x - p.y) / 7000, 0.04, 0.9)
-		return gold[r.randi() % 5] if r.randf() < east else green[r.randi() % 4]
-	var F := Figures
-	var tree := F.join([F.P(F.cyl(8, 14, 70, 5), "7a5433", Vector3(0, 35, 0)), F.P(F.ball(50, 6, 3), "ffffff", Vector3(0, 108, 0), Vector3(0.2, 0, 0.1), Vector3(1, 0.8, 1)), F.P(F.ball(36, 6, 3), "f2f7e6", Vector3(30, 88, 14), Vector3(0, 1, 0.2), Vector3(1, 0.8, 1)), F.P(F.ball(34, 6, 3), "e6eed8", Vector3(-28, 92, -16), Vector3(0.2, 2, 0), Vector3(1, 0.8, 1)), F.P(F.ball(30, 6, 3), "ffffff", Vector3(-2, 146, 4), Vector3(0, 0.5, 0.2), Vector3(1, 0.85, 1))], 0.32)
-	var near := []
-	for tr in GameMap.trees:
-		var p := Vector2(tr.x, tr.y)
-		near.append({ p = p, s = tr.z / 50, t = r.randf_range(0.95, 1.3), a = r.randf() * TAU, c = hue.call(p) })
-	_scatter(tree, tree_mat, near, true)
-	var far := []
-	for tr in GameMap.forest:
-		var p := Vector2(tr.x, tr.y)
-		far.append({ p = p, s = tr.z / 46, t = r.randf_range(0.9, 1.35), a = r.randf() * TAU, c = hue.call(p) })
-	_scatter(F.join([F.P(F.cyl(8, 14, 60, 4), "6b4a2c", Vector3(0, 30, 0)), F.P(F.ball(62, 6, 3), "ffffff", Vector3(0, 100, 0)), F.P(F.ball(36, 5, 3), "f2f7e6", Vector3(6, 146, 8))], 0.35), tree_mat, far, false)
-	var blade := F.join([F.P(F.cyl(0, 3, 24, 3), "ffffff", Vector3(0, 11, 0)), F.P(F.cyl(0, 3, 18, 3), "ffffff", Vector3(6, 8, 3), Vector3(0, 0, -0.35)), F.P(F.cyl(0, 3, 18, 3), "ffffff", Vector3(-6, 8, 2), Vector3(0, 0, 0.35))], 0.5)
-	var bloom := F.join([F.P(F.cyl(1, 1, 13, 3), "6f9a45", Vector3(0, 6, 0)), F.P(F.ball(5, 5, 2), "ffffff", Vector3(0, 14, 0), Vector3.ZERO, Vector3(1, 0.6, 1))], 0.1)
-	var stone := F.join([F.P(F.ball(16, 5, 3), "ffffff", Vector3(0, 6, 0), Vector3(0.3, 0.2, 0), Vector3(1.2, 0.8, 1))], 0.4)
-	var tufts := []
-	var blooms := []
-	var stones := []
-	for i in 9000:
-		var p := Vector2(r.randf_range(100, GameMap.SIZE - 100), r.randf_range(100, GameMap.SIZE - 100))
-		var d := GameMap.road(p)
-		if d < 190 or GameMap.in_base(p) >= 0 or (d > 480 and GameMap.is_outside(p)):
-			continue
-		var east := p.x - p.y > r.randf_range(-3000, 3000)
-		if i % 9 == 0:
-			blooms.append({ p = p, s = r.randf_range(0.9, 1.6), a = 0.0, c = [Color("fff2d0"), Color("f2c94c"), Color("e8786a"), Color("b9a4f0")][r.randi() % 4] })
-		elif i % 31 == 0:
-			stones.append({ p = p, s = r.randf_range(0.6, 1.8), a = r.randf() * TAU, c = Color("a9a79c") })
-		else:
-			tufts.append({ p = p, s = r.randf_range(0.9, 1.7), a = r.randf() * TAU, c = [Color("b89a48"), Color("a3893e")][i % 2] if east else [Color("6f9f48"), Color("8ab553")][i % 2] })
-	for c in GameMap.camps:
-		for i in 10:
-			stones.append({ p = c + Vector2.from_angle(i * 0.628 + r.randf() * 0.3) * r.randf_range(180, 205), s = r.randf_range(0.9, 1.9), a = r.randf() * TAU, c = Color("a9a79c") })
-	_scatter(blade, tree_mat, tufts, false)
-	_scatter(bloom, tree_mat, blooms, false)
-	_scatter(stone, tree_mat, stones, true)
+	r.seed = 5
+	var quad := QuadMesh.new()
+	quad.size = Vector2(2, 2)
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
+	mm.mesh = quad
+	mm.instance_count = 110
+	for i in 110:
+		mm.set_instance_transform(i, Transform3D.IDENTITY)
+		mm.set_instance_custom_data(i, Color(r.randf(), r.randf(), r.randf(), float(i % 2)))
+	mote_mat.shader = preload("res://shaders/motes.gdshader")
+	mote_mat.set_shader_parameter("noise", noise_tex)
+	mote_mat.set_shader_parameter("sight", sight.get_texture())
+	var m := MultiMeshInstance3D.new()
+	m.multimesh = mm
+	m.material_override = mote_mat
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	m.custom_aabb = AABB(Vector3(-3000, -10, -3000), Vector3(17000, 500, 17000))
+	add_child(m)
 
-func _walls() -> void:
+## The glowing gates between the gate posts, and the ring where each team arrives.
+func _gates() -> void:
 	var F := Figures
 	for team in 2:
 		var T: Dictionary = Data.TEAMS[team]
 		var c: Vector2 = GameMap.CORNER[team]
-		var stone: String = T.stone.to_html(false)
-		var dark: String = T.stone2.to_html(false)
-		var top: String = "fbf8f2" if team == 0 else "f0c14b"
-		var q := []
-		var a0 := -PI / 2 if team == 0 else PI / 2
-		var n := 44
-		var seg := PI / 2 / n
-		var long := GameMap.BASE_R * seg * 1.04
-		for i in n:
-			var a := a0 + (i + 0.5) * seg
-			var p := Vector2.from_angle(a) * GameMap.BASE_R
-			if GameMap.gate_at(team, c + p).x < GameMap.GATE_HALF:
-				continue
-			var turn := Vector3(0, -a, 0)
-			q.append(F.P(F.box(70, 116, long), stone, Vector3(p.x, 58, p.y), turn))
-			q.append(F.P(F.box(84, 18, long), dark, Vector3(p.x, 9, p.y), turn))
-			q.append(F.P(F.box(82, 10, long), top, Vector3(p.x, 118, p.y), turn))
-			if i % 2:
-				q.append(F.P(F.box(80, 24, long * 0.5), stone, Vector3(p.x, 134, p.y), turn))
 		for l in GameMap.LANES:
-			for s in [-1, 1]:
-				var p := Vector2.from_angle(GameMap.gates[team][l] + s * (GameMap.GATE_HALF + 45) / GameMap.BASE_R) * GameMap.BASE_R
-				q.append(F.P(F.cyl(56, 66, 176, 8), stone, Vector3(p.x, 88, p.y)))
-				q.append(F.P(F.cyl(74, 58, 22, 8), dark, Vector3(p.x, 184, p.y)))
-				q.append(F.P(F.cyl(0, 74, 84, 8), T.main.to_html(false), Vector3(p.x, 236, p.y)) if team == 0 else F.P(F.cyl(6, 84, 58, 4), "f0c14b", Vector3(p.x, 222, p.y), Vector3(0, PI / 4, 0)))
 			var arc := ArrayMesh.new()
 			var v := PackedVector3Array()
 			var uv := PackedVector2Array()
@@ -289,28 +330,11 @@ func _walls() -> void:
 			w.position = Vector3(c.x, 0, c.y)
 			add_child(w)
 			wards.append({ node = w, team = team, lane = l })
-		var h: Vector2 = GameMap.HOME[team] - c
-		q.append(F.P(F.ring(230, 14, 28), stone, Vector3(h.x, 8, h.y)))
-		q.append(F.P(F.ring(180, 5, 28), T.main.to_html(false), Vector3(h.x, 4, h.y)))
+		var h: Vector2 = GameMap.HOME[team]
 		var m := MeshInstance3D.new()
-		m.mesh = F.join(q, 0.3)
+		m.mesh = F.join([F.P(F.ring(230, 14, 28), T.stone.to_html(false), Vector3(0, 8, 0)), F.P(F.ring(180, 5, 28), T.main.to_html(false), Vector3(0, 4, 0))], 0.3)
 		m.material_override = F.plain
-		m.position = Vector3(c.x, 0, c.y)
-		add_child(m)
-
-func _shops() -> void:
-	var F := Figures
-	for i in 2:
-		var q := [F.P(F.box(180, 46, 44), "8a5d30", Vector3(0, 23, 26)), F.P(F.box(190, 7, 52), "b98548", Vector3(0, 48, 26)), F.P(F.box(180, 120, 8), "6b4522", Vector3(0, 60, -50)), F.P(F.cyl(10, 14, 40, 6), "c98a4a", Vector3(0, 62, -14)), F.P(F.ball(11, 6, 4), "ecbf98", Vector3(0, 92, -14)), F.P(F.cyl(17, 18, 4, 8), "5b3a1e", Vector3(0, 101, -14)), F.P(F.box(30, 30, 30), "a8773e", Vector3(72, 15, 84), Vector3(0, 0.4, 0)), F.P(F.cyl(17, 15, 36, 8), "7d5228", Vector3(-78, 18, 82)), F.P(F.ball(10, 6, 3), "d5303c", Vector3(-56, 60, 24)), F.P(F.cyl(7, 9, 22, 6), "3f7be0", Vector3(-28, 62, 24)), F.P(F.box(56, 4, 9), "e6edf0", Vector3(34, 54, 28), Vector3(0, 0.4, 0))]
-		for k in 7:
-			q.append(F.P(F.box(28, 7, 128), "f6eeda" if k % 2 else "d99a2b", Vector3(-84 + k * 28, 140, 2), Vector3(0.24, 0, 0)))
-		for s in [-1, 1]:
-			q.append(F.P(F.box(9, 124, 9), "5b3a1e", Vector3(s * 88, 62, 48)))
-		var m := MeshInstance3D.new()
-		m.mesh = F.join(q, 0.3)
-		m.material_override = F.plain
-		m.position = Vector3(GameMap.SHOPS[i].x, 0, GameMap.SHOPS[i].y)
-		m.scale = Vector3.ONE * 1.15
+		m.position = Vector3(h.x, 0, h.y)
 		add_child(m)
 
 # ---------------------------------------------------------------- per match and per frame
@@ -363,7 +387,9 @@ func frame(dt: float) -> void:
 	_place_camera()
 	if g.tick % 2 == 0:
 		sight_pen.queue_redraw()
-	tree_mat.set_shader_parameter("hero", Vector3(me.pos.x, 0, me.pos.y) if me and not me.dead else Vector3(-9999, 0, -9999))
+	for m in sinking:
+		m.set_shader_parameter("hero", Vector3(me.pos.x, 0, me.pos.y) if me and not me.dead else Vector3(-9999, 0, -9999))
+	mote_mat.set_shader_parameter("centre", look_at_point)
 	ink.begin()
 	var live := {}
 	for u in g.units:
@@ -391,6 +417,7 @@ func frame(dt: float) -> void:
 			f.position = Vector3(p.x, 0, p.y)
 			continue
 		f.pose(u, p, clock, dt, clock - last_hit.get(u.id, -9.0))
+		_ripples(u, p)
 		if u.kind == "hero":
 			_hero_marks(u, p)
 	for id in figures.keys():
@@ -435,6 +462,16 @@ func _struct(u: Unit, f: Figure, dt: float) -> void:
 		var d := me.pos.distance_to(u.pos)
 		if d < u.attack_range + 420:
 			ink.dashes(u.pos, u.attack_range + me.r, 8, Color("ff5a45"), 0.95 if d < u.attack_range + u.r else 0.45, clock * 0.01)
+
+## Rings on the water round the legs of whoever is wading, quicker while they walk.
+func _ripples(u: Unit, p: Vector2) -> void:
+	if absf(Scenery.river(p)) > Scenery.RIVER_HALF - 25:
+		return
+	var walks := u.prev.distance_squared_to(u.pos) > 0.5
+	var k := fmod(clock * (1.5 if walks else 0.6) + u.id * 0.37, 1.0)
+	for i in 2 if walks else 1:
+		ink.ring(p, u.r * (0.8 + 1.5 * k), 5 - 3 * k, Color("e8fbf6"), (0.6 if walks else 0.35) * (1 - k), 13)
+		k = fmod(k + 0.5, 1.0)
 
 func _hero_marks(u: Unit, p: Vector2) -> void:
 	var foe := me != null and u.team != me.team
