@@ -122,17 +122,19 @@ def bloom(p):
     p.sheets(*join(bits), f, .7, lambda P, a: P[:, 1])
 
 # ================================================================ walls and gates: the piece is 2 long (x), its outside faces +z
-def ashlar(P, h, l, off=.5): row = np.floor(P[:, 1] / h); x = P[:, 0] / l + off * (row % 2); return np.minimum(np.abs(P[:, 1] / h - row - .5) * -h + h / 2, (.5 - np.abs(x % 1 - .5)) * l), row, np.floor(x)
-def blocks(p, col, h, l, moss=None, extra=None, k0=0., cap=0.):
+def ashlar(P, h, l, square=False, off=.5):
+    "square: a tower, whose courses run round all four faces"
+    row = np.floor(P[:, 1] / h); x = (np.where(np.abs(P[:, 0]) > np.abs(P[:, 2]), P[:, 2], P[:, 0]) if square else P[:, 0]) / l + off * (row % 2); return np.minimum(np.abs(P[:, 1] / h - row - .5) * -h + h / 2, (.5 - np.abs(x % 1 - .5)) * l), row, np.floor(x)
+def blocks(p, col, h, l, moss=None, extra=None, k0=0., cap=0., square=False):
     "cut stone. cap: how long the stones along the top are, since the game looks down on them"
     def f(t):
-        P = t['P']; e, r, c_ = ashlar(P, h, l); s = (np.sin(r * 12.9 + c_ * 78.2) * 437.5) % 1; k = p.value(t) + k0 + .13 * (s - .5) + .08 * (noise(P, 6) - .5) + .05 * np.sign(noise(P * [1, .5, 1], 24) - .58); side = np.abs(t['N'][:, 1]) < .6; k = k - .22 * np.exp(-(e / .008) ** 2) * side
+        P = t['P']; e, r, c_ = ashlar(P, h, l, square); s = (np.sin(r * 12.9 + c_ * 78.2) * 437.5) % 1; k = p.value(t) + k0 + .13 * (s - .5) + .08 * (noise(P, 6) - .5) + .05 * np.sign(noise(P * [1, .5, 1], 24) - .58); side = np.abs(t['N'][:, 1]) < .6; k = k - .22 * np.exp(-(e / .008) ** 2) * side
         if cap: u = P[:, 0] / cap; j = (.5 - np.abs(u % 1 - .5)) * cap; z = np.abs(P[:, 2]); k = k + (.10 * (np.sin(np.floor(u) * 37.7) * .5) - .30 * np.exp(-(j / .011) ** 2) - .16 * np.exp(-((z - .27) / .012) ** 2) - .10 * sst(.60, .74, noise(P, 7))) * ~side
         c = tone(k, col)
         if moss: m = sst(.50, .75, noise(P + 4, 5) + .45 * sst(.30, .0, P[:, 1]) - .1 + .2 * t['N'][:, 1]) * sst(.62, .30, P[:, 1]); c = mix(c, tone(.28 + .4 * t['ao'] + .25 * (noise(P, 36) - .5), moss), sst(.4, .6, m) * .85)
         return c if extra is None else extra(t, c, k)
     return f
-def groove(P, h, l, d=.012): e, _, _ = ashlar(P, h, l); return d * np.exp(-(e / .012) ** 2)
+def groove(P, h, l, d=.012, square=False): e, _, _ = ashlar(P, h, l, square); return d * np.exp(-(e / .012) ** 2)
 def wall_greek(p):
     def f(P): d = np.minimum(rbox(P, (0, .10, 0), (1.03, .13, .37), .02), rbox(P, (0, .58, 0), (1.03, .50, .29), .015) + groove(P, .22, .52)); return d + .010 * noise(P, 12)
     def top(P): return np.minimum(rbox(P, (0, 1.11, 0), (1.03, .055, .36), .012), rbox(P, (0, 1.20, 0), (1.03, .045, .41), .015)) + .008 * noise(P, 12)
@@ -141,11 +143,11 @@ def wall_greek(p):
     p.solid(f, (-1.05, -.02, -.4), (1.05, 1.1, .4), .02, 150, blocks(p, 'marble', .22, .52, 'turf', meander)); p.solid(top, (-1.05, 1.04, -.44), (1.05, 1.26, .44), .02, 90, blocks(p, 'marble', 9., 9., None, None, -.02, .41))
 def gate_greek(p):   # a square pier: base, shaft with a half column on each face, entablature, roof with gilded finials
     def base(P): return np.minimum(rbox(P, (0, .06, 0), (.50, .10, .50), .02), rbox(P, (0, .20, 0), (.44, .06, .44), .02)) + .008 * noise(P, 12)
-    def shaft(P): q = np.abs(P[:, [0, 2]]); s = np.stack([q.max(1), P[:, 1], q.min(1)], 1); th = np.arctan2(s[:, 2], s[:, 0] - .30); r = np.hypot(s[:, 2], s[:, 0] - .30); return np.minimum(rbox(P, (0, .78, 0), (.34, .56, .34), .015) + groove(P, .22, .36), smax((r - .125 + .02 * np.abs(np.cos(th * 6)) ** 1.6) * .8, np.abs(P[:, 1] - .78) - .54, .01))
+    def shaft(P): q = np.abs(P[:, [0, 2]]); s = np.stack([q.max(1), P[:, 1], q.min(1)], 1); th = np.arctan2(s[:, 2], s[:, 0] - .30); r = np.hypot(s[:, 2], s[:, 0] - .30); return np.minimum(rbox(P, (0, .78, 0), (.34, .56, .34), .015) + groove(P, .22, .36, square=True), smax((r - .125 + .02 * np.abs(np.cos(th * 6)) ** 1.6) * .8, np.abs(P[:, 1] - .78) - .54, .01))
     def ent(P): return np.min([rbox(P, (0, 1.37, 0), (.46, .06, .46), .012), rbox(P, (0, 1.49, 0), (.42, .07, .42), .01), rbox(P, (0, 1.59, 0), (.53, .045, .53), .014)], 0)
     def roof(P): q = np.abs(P); m = np.maximum(q[:, 0], q[:, 2]); return smax((m * .55 + (P[:, 1] - 1.62) * .92 - .285) , 1.60 - P[:, 1], .01) + .012 * np.abs(np.sin(np.where(q[:, 0] > q[:, 2], P[:, 2], P[:, 0]) * 26)) ** .5
     def band(t, c, k): P = t['P']; u = (np.where(np.abs(P[:, 0]) > np.abs(P[:, 2]), P[:, 2], P[:, 0]) / .168) % 1; b = (P[:, 1] > 1.44) * (P[:, 1] < 1.545) * (np.abs(t['N'][:, 1]) < .5); return mix(c, tone(k, 'red'), .85 * b * (np.abs(u - .5) < .30))
-    M = rocky(p, 'marble', None, .03); p.solid(base, (-.55, -.05, -.55), (.55, .28, .55), .02, 80, blocks(p, 'marble', 9., .5, 'turf')); p.solid(shaft, (-.46, .22, -.46), (.46, 1.36, .46), .014, 460, blocks(p, 'marble', .22, .36)); p.solid(ent, (-.56, 1.30, -.56), (.56, 1.65, .56), .016, 130, blocks(p, 'marble', 9., 9., None, band, .03))
+    M = rocky(p, 'marble', None, .03); p.solid(base, (-.55, -.05, -.55), (.55, .28, .55), .02, 80, blocks(p, 'marble', 9., .5, 'turf')); p.solid(shaft, (-.46, .22, -.46), (.46, 1.36, .46), .014, 460, blocks(p, 'marble', .22, .36, square=True)); p.solid(ent, (-.56, 1.30, -.56), (.56, 1.65, .56), .016, 130, blocks(p, 'marble', 9., 9., None, band, .03))
     p.solid(roof, (-.56, 1.58, -.56), (.56, 1.98, .56), .016, 150, lambda t: tone(p.value(t) + .02 + .10 * np.sin(np.where(np.abs(t['P'][:, 0]) > np.abs(t['P'][:, 2]), t['P'][:, 2], t['P'][:, 0]) * 52), 'red'))
     def fin(P): return np.min([blend(.03, cap(P, (0, 1.88, 0), (0, 2.02, 0), .05, .035), ell(P, (0, 2.10, 0), (.085, .10, .085))) , *[ell(P, (x * .47, 1.70, z * .47), (.055, .085, .055)) for x in (-1, 1) for z in (-1, 1)]], 0)
     p.solid(fin, (-.55, 1.6, -.55), (.55, 2.24, .55), .016, 200, lambda t: tone(p.value(t) * .85 - .02 + .16 * np.sin(t['N'][:, 1] * 7), 'gold'))
@@ -168,7 +170,7 @@ def wall_desert(p):
     p.solid(f, (-1.05, -.05, -.48), (1.05, .96, .48), .02, 150, blocks(p, 'stone', .235, .62, None, glyph)); p.solid(corn, (-1.05, .88, -.5), (1.05, 1.27, .5), .018, 230, lambda t: feathers(.97, 1.23, 7.77)(t, blocks(p, 'stone', 9., 9., None, None, -.03, .515)(t), p.value(t)))
 def gate_desert(p):  # one tower of a pylon: leaning walls, round corner mouldings, the flared cornice, a winged sun on each face
     W = lambda y: .50 - .115 * y
-    def f(P): w = W(P[:, 1]); q = np.abs(P[:, [0, 2]]); return smax((q.max(1) - w) * .96, np.abs(P[:, 1] - .78) - .88, .012) + groove(P, .215, .42) + .010 * noise(P, 12)
+    def f(P): w = W(P[:, 1]); q = np.abs(P[:, [0, 2]]); return smax((q.max(1) - w) * .96, np.abs(P[:, 1] - .78) - .88, .012) + groove(P, .215, .42, square=True) + .010 * noise(P, 12)
     def rolls(P): w = W(P[:, 1]); q = np.abs(P[:, [0, 2]]); return np.minimum(smax(np.hypot(q[:, 0] - w, q[:, 1] - w) - .045, P[:, 1] - 1.68, .01), torus_bar(P, 1.67, W(1.67), W(1.67), .048))
     def sun(t, c, k):
         P = t['P']; N = t['N']; x = np.where(np.abs(N[:, 2]) > np.abs(N[:, 0]), P[:, 0], P[:, 2]); y = P[:, 1] - 1.33; side = np.abs(N[:, 1]) < .4; ax = np.abs(x); wing = (ax > .07) * (ax < .30) * (y < .075 + .02 * np.cos(ax * 9)) * (y > -.055 - .10 * sst(.30, .10, ax) + .10 * sst(.1, .32, ax)); bar_ = np.sin(ax * 105) > -.55; c = mix(c, tone(k + .02 + .1 * bar_, 'blue'), .9 * side * wing * bar_); c = mix(c, tone(k + .1, 'gold'), .9 * side * wing * ~bar_); r = np.hypot(x, y); c = mix(c, tone(k + .05, 'red'), side * (r < .072)); c = mix(c, tone(k + .1, 'gold'), side * (np.abs(r - .078) < .014))
@@ -176,7 +178,7 @@ def gate_desert(p):  # one tower of a pylon: leaning walls, round corner mouldin
     def roof(t):   # seen from above: a sunk panel with a blue border and a gilded sun
         P = t['P']; k = p.value(t); c = feathers(1.70, 2.02, 9.)(t, tone(k + .03, 'stone'), k); up = t['N'][:, 1] > .6; m = np.maximum(np.abs(P[:, 0]), np.abs(P[:, 2])); r = np.hypot(P[:, 0], P[:, 2]); a = np.arctan2(P[:, 0], P[:, 2]); k = k - .12 + .10 * (noise(P, 9) - .5); wear = sst(.30, .40, noise(P, 8)); c = mix(c, tone(k - .02 * (m < .33), 'stone'), up * 1.)
         c = mix(c, tone(k, 'blue'), .85 * up * wear * (m > .335) * (m < .385)); c = mix(c, tone(k, 'gold'), .9 * up * ((np.abs(m - .328) < .008) | (np.abs(m - .392) < .008))); c = mix(c, tone(k - .05, 'red'), .85 * up * wear * (r < .115)); ray = (r > .15) * (r < .255) * (np.abs((a * 12 / (2 * pi)) % 1 - .5) < .26 * (1.25 - r / .255 * .7)); return mix(c, tone(k + .02, 'gold'), .9 * up * wear * (ray | (np.abs(r - .13) < .016)))
-    p.solid(f, (-.56, -.05, -.56), (.56, 1.7, .56), .02, 220, blocks(p, 'stone', .215, .42, None, sun)); p.solid(rolls, (-.58, -.05, -.58), (.58, 1.76, .58), .016, 300, lambda t: mix(tone(p.value(t) + .04, 'stone'), tone(p.value(t), 'red'), .7 * (np.sin(t['P'][:, 1] * 60) > .5))); p.solid(lambda P: cavetto(P, 1.70, 2.02, W(1.67) - .01, W(1.67) - .01, .17), (-.52, 1.68, -.52), (.52, 2.06, .52), .016, 240, roof)
+    p.solid(f, (-.56, -.05, -.56), (.56, 1.7, .56), .02, 220, blocks(p, 'stone', .215, .42, None, sun, square=True)); p.solid(rolls, (-.58, -.05, -.58), (.58, 1.76, .58), .016, 300, lambda t: mix(tone(p.value(t) + .04, 'stone'), tone(p.value(t), 'red'), .7 * (np.sin(t['P'][:, 1] * 60) > .5))); p.solid(lambda P: cavetto(P, 1.70, 2.02, W(1.67) - .01, W(1.67) - .01, .17), (-.52, 1.68, -.52), (.52, 2.06, .52), .016, 240, roof)
 
 # ================================================================ the Balance's half
 def palm_at(p, line, r0, r1, seed, fr=14, L=1.0, dates=True, tris=230):
