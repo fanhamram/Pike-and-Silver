@@ -1,0 +1,1293 @@
+class_name Game
+extends RefCounted
+## The rules of the match. No drawing and no input in here, so it can also run without a window (see tests/).
+
+const STEP := 1.0 / 30.0
+const STATS := ["dmg", "aspd", "ls", "pen", "siege", "crit", "hp", "regen", "armor", "mres", "cheat", "ap", "cdr", "als", "aslow", "ref", "ms", "recall", "mana", "mana_regen"]
+const R := Data.RULES
+const HASH := 400.0
+const HASH_N := 27
+
+var t := 0.0
+var tick := 0
+var wave := 0
+var next_wave: float = R.first_wave
+var units: Array[Unit] = []
+var heroes: Array[Unit] = []
+var projs: Array[Dictionary] = []
+var zones: Array[Dictionary] = []
+var events: Array[Dictionary] = []
+var camps: Array[Dictionary] = []
+var structs := [[], []]           ## [team][lane] -> { tower1, tower2, guardian, circle }
+var thrones: Array[Unit] = []
+var solid_structs: Array[Unit] = []
+var winner := -1
+var rng := RandomNumberGenerator.new()
+var nav: Array[AStarGrid2D] = []
+var bots: Bots
+var cells: Array = []
+var uid := 1
+
+func _init(hero_list: Array, seed_value := 0) -> void:
+	GameMap.build()
+	if seed_value:
+		rng.seed = seed_value
+	bots = Bots.new(self)
+	cells.resize(HASH_N * HASH_N)
+	for i in cells.size():
+		cells[i] = []
+	for c in GameMap.camps:
+		camps.append({ pos = c, at = R.camp_first, alive = 0 })
+	for team in 2:
+		for l in GameMap.LANES:
+			structs[team].append({})
+	for l in GameMap.LANES:
+		var mine: int = GameMap.mir_lane(l)
+		for k in Data.STRUCT_ORDER:
+			var p := struct_pos(k, l)
+			structs[0][l][k] = _add_struct(k, 0, l, p)
+			structs[1][mine][k] = _add_struct(k, 1, mine, GameMap.mir(p))
+	for team in 2:
+		thrones.append(_add_struct("throne", team, -1, GameMap.THRONE[team]))
+	for team in 2:
+		nav.append(AStarGrid2D.new())
+	regrid()
+	for h in hero_list:
+		add_hero(h.id, h.team, h.get("bot", ""), h.get("post", 0))
+	rehash()
+
+static func struct_pos(k: String, l: int) -> Vector2:
+	if k == "circle":
+		return GameMap.at(l, 0)
+	var at: float = Data.STRUCT[k].at * GameMap.lengths[l]
+	if k == "guardian":
+		at = GameMap.along(l, GameMap.CORNER[0] + Vector2.from_angle(GameMap.gates[0][l]) * GameMap.BASE_R) + 230
+	return GameMap.beside(l, at, -175.0 if l < 2 else 175.0)
+
+func add(u: Unit) -> Unit:
+	u.id = uid
+	uid += 1
+	u.prev = u.pos
+	u.face = angle_out(u.team)
+	units.append(u)
+	return u
+
+func angle_out(team: int) -> float:
+	return -PI / 4 if team != 1 else PI * 0.75
+
+func _add_struct(k: String, team: int, l: int, p: Vector2) -> Unit:
+	var d: Dictionary = Data.STRUCT[k]
+	var u := Unit.new()
+	u.kind = "struct"
+	u.sub = k
+	u.team = team
+	u.lane = l
+	u.pos = p
+	u.r = d.r
+	u.hp = d.hp
+	u.max_hp = d.hp
+	u.dmg = d.dmg
+	u.attack_range = d.range
+	u.rate = d.rate
+	u.armor = d.armor
+	u.mres = d.armor
+	u.name = d.name
+	u.splash = d.splash
+	add(u)
+	if l >= 0:
+		u.face = (-GameMap.dir(l, GameMap.along(l, p)) if team else GameMap.dir(l, GameMap.along(l, p))).angle()
+	return u
+
+func add_hero(id: String, team: int, bot: String, post: int) -> Unit:
+	var d: Dictionary = Data.HEROES[id]
+	var h := Unit.new()
+	h.kind = "hero"
+	h.sub = id
+	h.team = team
+	h.name = d.name
+	h.r = d.r
+	h.bot = bot
+	h.post = post
+	h.home = GameMap.HOME[team] + Vector2.from_angle(heroes.size() * 1.9) * (40 + 12 * heroes.size())
+	h.pos = h.home
+	h.offerings = R.start_offerings
+	add(h)
+	recalc(h)
+	h.hp = h.max_hp
+	h.mana = h.max_mana
+	heroes.append(h)
+	return h
+
+func scale_of(h: Unit, cat: String) -> float:
+	var b := 0.0
+	for st in Data.SCALE[cat].steps:
+		if h.spent[cat] >= st[0]:
+			b = st[1]
+	return b
+
+func recalc(h: Unit) -> void:
+	var d: Dictionary = Data.HEROES[h.sub]
+	var l := h.level - 1
+	var s := {}
+	for k in STATS:
+		s[k] = 0.0
+	h.spent = { steel = 0, health = 0, magic = 0 }
+	for id in h.items:
+		h.spent[Data.ITEMS[id].cat] += Data.ITEMS[id].cost
+	for id in h.items + ([h.boots] if h.boots else []):
+		for k in Data.ITEMS[id].s:
+			s[k] += Data.ITEMS[id].s[k]
+	h.s = s
+	var fresh := h.max_hp <= 1.0
+	var old := h.max_hp
+	h.max_hp = roundf((d.hp + d.hp_l * l + s.hp) * (1 + scale_of(h, "health")))
+	if not h.dead and not fresh:
+		h.hp = clampf(h.hp + h.max_hp - old, 1, h.max_hp)
+	h.dmg = (d.dmg + d.dmg_l * l + s.dmg) * (1 + scale_of(h, "steel"))
+	h.rate = minf(2.2, d.rate * (1 + d.rate_l * l + s.aspd))
+	h.attack_range = d.range
+	h.proj = d.proj
+	h.ms = d.ms + s.ms
+	h.armor = d.armor + d.armor_l * l + s.armor
+	h.mres = d.mres + s.mres
+	h.regen = d.regen + l * 0.3 + s.regen
+	var m: float = 1 + scale_of(h, "magic") * Data.SCALE.magic.mana  # mana and its regeneration grow with magic
+	old = h.max_mana
+	h.max_mana = roundf((d.mana + d.mana_l * l + s.mana) * m)
+	h.mana_regen = (d.mana_regen + l * 0.25 + s.mana_regen) * m
+	if not fresh:
+		h.mana = clampf(h.mana + h.max_mana - old, 0, h.max_mana)
+	h.power = 1 + s.ap + scale_of(h, "magic")
+
+func emit(k: String, o := {}) -> void:
+	o.k = k
+	events.append(o)
+
+# ---------------------------------------------------------------- map queries
+
+func regrid() -> void:
+	solid_structs.clear()
+	for u in units:
+		if u.kind == "struct" and not u.dead and u.sub != "circle":
+			solid_structs.append(u)
+	var n := GameMap.CELLS
+	var ground := GameMap.solid.duplicate()
+	var circles: Array[Vector3] = []
+	for tr in GameMap.trees:
+		circles.append(tr)
+	for u in solid_structs:
+		circles.append(Vector3(u.pos.x, u.pos.y, u.r))
+	for c in circles:
+		var rad := c.z + 32
+		for j in range(maxi(0, int((c.y - rad) / GameMap.CELL)), mini(n, int((c.y + rad) / GameMap.CELL) + 1)):
+			for i in range(maxi(0, int((c.x - rad) / GameMap.CELL)), mini(n, int((c.x + rad) / GameMap.CELL) + 1)):
+				if Vector2((i + 0.5) * GameMap.CELL - c.x, (j + 0.5) * GameMap.CELL - c.y).length() < rad:
+					ground[j * n + i] = 1
+	for team in 2:
+		var a := nav[team]
+		a.region = Rect2i(0, 0, n, n)
+		a.cell_size = Vector2.ONE * GameMap.CELL
+		a.offset = Vector2.ONE * GameMap.CELL * 0.5
+		a.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+		a.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE
+		a.default_estimate_heuristic = AStarGrid2D.HEURISTIC_OCTILE
+		a.update()
+		a.fill_solid_region(a.region, false)
+		for j in n:
+			for i in n:
+				if ground[j * n + i]:
+					a.set_point_solid(Vector2i(i, j))
+		for side in 2:
+			for q in _wall_cells(side, team):
+				a.set_point_solid(q)
+
+func _wall_cells(side: int, team: int) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	var n := GameMap.CELLS
+	var reach := int((GameMap.BASE_R + 100) / GameMap.CELL)
+	var i0 := 0 if side == 0 else n - reach
+	var j0 := n - reach if side == 0 else 0
+	for j in range(j0, j0 + reach):
+		for i in range(i0, i0 + reach):
+			var p := Vector2((i + 0.5) * GameMap.CELL, (j + 0.5) * GameMap.CELL)
+			if absf(p.distance_to(GameMap.CORNER[side]) - GameMap.BASE_R) < GameMap.WALL_HALF + 34:
+				var g := GameMap.gate_at(side, p)
+				if g.x > GameMap.GATE_HALF - 34 or (team != side and ward_up(side, int(g.y))):
+					out.append(Vector2i(i, j))
+	return out
+
+## A gate stays shut to the enemy while that lane's guardian stands.
+func ward_up(team: int, l: int) -> bool:
+	var g: Unit = structs[team][l].get("guardian")
+	return g == null or not g.dead
+
+func cell_of(p: Vector2) -> Vector2i:
+	return Vector2i(clampi(int(p.x / GameMap.CELL), 0, GameMap.CELLS - 1), clampi(int(p.y / GameMap.CELL), 0, GameMap.CELLS - 1))
+
+func blocked(p: Vector2, team: int) -> bool:
+	return p.x < 0 or p.y < 0 or p.x >= GameMap.SIZE or p.y >= GameMap.SIZE or nav[team].is_point_solid(cell_of(p))
+
+func clear(a: Vector2, b: Vector2, team: int) -> bool:
+	var n := ceili(a.distance_to(b) / 25.0)
+	for i in range(1, n + 1):
+		if blocked(a.lerp(b, float(i) / n), team):
+			return false
+	return true
+
+func free_near(p: Vector2, team: int) -> Vector2:
+	p = p.clamp(Vector2.ONE * 65, Vector2.ONE * (GameMap.SIZE - 65))
+	if not blocked(p, team):
+		return p
+	for k in range(1, 40):
+		for a in 16:
+			var q := p + Vector2.from_angle(a * PI / 8) * k * 40
+			if not blocked(q, team):
+				return q
+	return p
+
+func find_path(u: Unit, to: Vector2) -> PackedVector2Array:
+	var g := free_near(to, u.team)
+	if u.pos.distance_to(g) < 2500 and clear(u.pos, g, u.team):
+		return PackedVector2Array([g])
+	var from := free_near(u.pos, u.team)
+	var raw := nav[u.team].get_point_path(cell_of(from), cell_of(g), true)
+	if raw.is_empty():
+		return raw
+	if raw[raw.size() - 1].distance_to(g) < GameMap.CELL * 1.5:
+		raw[raw.size() - 1] = g
+	var out := PackedVector2Array()  # pull the string tight
+	var cur := u.pos
+	var i := 0
+	while i < raw.size():
+		var j := mini(raw.size() - 1, i + 40)
+		while j > i and not clear(cur, raw[j], u.team):
+			j -= 4 if j - i > 8 else 1
+		out.append(raw[j])
+		cur = raw[j]
+		i = j + 1
+	return out
+
+func rehash() -> void:
+	for c in cells:
+		c.clear()
+	for u in units:
+		if not u.dead:
+			cells[_hx(u.pos.y) * HASH_N + _hx(u.pos.x)].append(u)
+
+func _hx(v: float) -> int:
+	return clampi(int(v / HASH), 0, HASH_N - 1)
+
+## Everything alive whose edge is within `rad` of a point.
+func near(p: Vector2, rad: float) -> Array[Unit]:
+	var out: Array[Unit] = []
+	var w := rad + 120
+	for y in range(_hx(p.y - w), _hx(p.y + w) + 1):
+		for x in range(_hx(p.x - w), _hx(p.x + w) + 1):
+			for u: Unit in cells[y * HASH_N + x]:
+				if not u.dead and u.pos.distance_to(p) < rad + u.r:
+					out.append(u)
+	return out
+
+## Nearest foe of `u` it could hit: kind "" means any but neutrals.
+func closest(u: Unit, rad: float, kind := "") -> Unit:
+	var b: Unit = null
+	var bd := rad
+	for o in near(u.pos, rad):
+		if o.team != 1 - u.team or (kind and o.kind != kind) or not vulnerable(o):
+			continue
+		var d := u.pos.distance_to(o.pos) - o.r
+		if d < bd:
+			bd = d
+			b = o
+	return b
+
+func collide(u: Unit) -> void:
+	for i in GameMap.trees_near(u.pos):
+		var tr := GameMap.trees[i]
+		_push(u, Vector2(tr.x, tr.y), tr.z + u.r * 0.7)
+	for s in solid_structs:
+		if absf(s.pos.x - u.pos.x) < 190 and absf(s.pos.y - u.pos.y) < 190:
+			_push(u, s.pos, s.r + u.r * 0.7)
+	for side in 2:
+		var c: Vector2 = GameMap.CORNER[side]
+		var d := u.pos.distance_to(c)
+		var p := GameMap.WALL_HALF + u.r * 0.8
+		if absf(d - GameMap.BASE_R) >= p:
+			continue
+		var g := GameMap.gate_at(side, u.pos)
+		var shut := u.team != side and ward_up(side, int(g.y))
+		if g.x < GameMap.GATE_HALF - u.r * 0.5 and not shut:
+			continue
+		u.pos = c + (u.pos - c) / d * (GameMap.BASE_R + (p if d > GameMap.BASE_R else -p))
+	if GameMap.is_outside(u.pos):
+		var back := GameMap.at(GameMap.nearest_lane(u.pos), GameMap.along(GameMap.nearest_lane(u.pos), u.pos))
+		u.pos = u.prev if not GameMap.is_outside(u.prev) else u.pos.move_toward(back, 30)
+
+func _push(u: Unit, c: Vector2, rad: float) -> void:
+	var d := u.pos - c
+	var l := maxf(d.length(), 0.5)
+	if l < rad:  # slide around it rather than stopping dead
+		var side := 1.0 if u.id % 2 else -1.0
+		var n := d / l
+		u.pos = c + n * rad + Vector2(-n.y, n.x) * side * 1.4
+
+func vulnerable(u: Unit) -> bool:
+	if u.kind != "struct":
+		return true
+	if u.sub == "throne":
+		for l in structs[u.team]:
+			if not l.circle.dead:
+				return false
+		return true
+	for k in Data.STRUCT_ORDER:
+		if k == u.sub:
+			return true
+		if not structs[u.team][u.lane][k].dead:
+			return false
+	return true
+
+## What `team` must destroy next in a lane, or null when that lane is finished.
+func next_target(team: int, l: int) -> Unit:
+	for k in Data.STRUCT_ORDER:
+		if not structs[1 - team][l][k].dead:
+			return structs[1 - team][l][k]
+	return thrones[1 - team] if vulnerable(thrones[1 - team]) else null
+
+# ---------------------------------------------------------------- combat
+
+func mitigate(src: Unit, tg: Unit, amt: float, type: String) -> float:
+	var a := tg.mres if type == "magic" else tg.armor
+	var hero := src != null and src.kind == "hero"
+	if hero and type == "phys":
+		a *= 1 - src.s.pen
+	amt *= 100.0 / (100.0 + a)
+	if tg.kind == "struct":
+		if hero:
+			amt *= 1 + src.s.siege
+		if tg.lane >= 0 and not structs[tg.team][tg.lane].circle.dead:  # hitting a tower with no troops beside you
+			var backed := false
+			for u in near(tg.pos, 850):
+				if u.kind == "troop" and u.team != tg.team:
+					backed = true
+					break
+			if not backed:
+				amt *= 1 - R.backdoor_cut
+	return amt
+
+## Drives the white health bars.
+func one_hit(h: Unit, tg: Unit) -> bool:
+	return mitigate(h, tg, h.dmg, "phys") >= tg.hp
+
+## opt: atk (an auto attack), cast (which ability), crit
+func damage(src: Unit, tg: Unit, amt: float, type: String, opt := {}) -> float:
+	if tg.dead or winner >= 0 or tg.immune > 0 or not vulnerable(tg):
+		return 0.0
+	amt = mitigate(src, tg, amt, type)
+	var by_hero := src != null and src.kind == "hero"
+	var on_hero := tg.kind == "hero"
+	if on_hero:
+		var d: Dictionary = Data.HEROES[tg.sub]
+		if d.delay > 0:
+			tg.owed += amt * d.delay
+			tg.owed_rate = tg.owed / d.delay_time
+			tg.owed_to = src
+			amt *= 1 - d.delay
+		tg.combat = 5
+		if by_hero:
+			src.combat = 5
+			tg.last_hero = src
+			tg.last_hero_t = t
+		if tg.recall > 0:
+			tg.recall = 0
+			tg.stun = maxf(tg.stun, R.recall_hit_stun)
+			emit("text", { pos = tg.pos, s = "Recall broken", c = "bad" })
+		if by_hero and opt.has("atk"):  # attack a hero and their troops and towers turn on you
+			for u in near(src.pos, 750):
+				if u.team == tg.team and u.dmg > 0 and u.kind in ["troop", "struct"] and u.pos.distance_to(src.pos) - src.r <= (450.0 if u.kind == "troop" else u.attack_range):
+					u.target = src
+					u.aggro = 2.2
+	if tg.kind == "neutral" and src:
+		for u in near(tg.pos, 500):
+			if u.kind == "neutral" and u.camp == tg.camp:
+				u.target = src
+	if _cheats(tg, amt):
+		return amt
+	tg.hp -= amt
+	tg.hurt = 0.12
+	if by_hero:
+		var cast: Dictionary = opt.get("cast", {})
+		if opt.has("atk") and src.s.ls > 0 and tg.kind != "struct":
+			heal(src, amt * src.s.ls)
+		if on_hero and cast:
+			if src.s.als > 0:
+				heal(src, amt * src.s.als)
+			if src.s.aslow > 0:
+				slow(tg, src.s.aslow, 1.2)
+			if not cast.paid:
+				_landed(src, cast)
+		if on_hero or src == heroes[0]:
+			emit("dmg", { pos = tg.pos, r = tg.r, n = roundi(amt), crit = opt.get("crit", false), src = src.id, id = tg.id })
+	emit("hit", { pos = tg.pos, kind = tg.kind, sub = tg.sub })
+	if tg.hp <= 0:
+		kill(tg, src)
+	return amt
+
+func _cheats(tg: Unit, amt: float) -> bool:
+	if tg.kind != "hero" or tg.hp > amt or tg.s.cheat <= 0 or tg.cheat_cd > 0:
+		return false
+	tg.hp = 1
+	tg.owed = 0
+	tg.immune = 1.5
+	tg.cheat_cd = 120
+	emit("text", { pos = tg.pos, s = "Survived death", c = "gold" })
+	return true
+
+## The reward for hitting a skillshot.
+func _landed(h: Unit, c: Dictionary) -> void:
+	c.paid = true
+	h.landed += 1
+	h.cd[c.key] = maxf(0, h.cd[c.key] - h.cd_max[c.key] * (R.skillshot_refund + h.s.ref))
+	h.mana = minf(h.max_mana, h.mana + Data.HEROES[h.sub].abilities[c.key].mana * R.skillshot_mana)
+	pay(h, R.skillshot_offerings)
+	emit("landed", { pos = h.pos, id = h.id })
+
+func heal(u: Unit, n: float) -> void:
+	if not u.dead:
+		u.hp = minf(u.max_hp, u.hp + n)
+
+func slow(u: Unit, a: float, time: float) -> void:
+	if a >= u.slow or u.slow_t <= 0:
+		u.slow_t = maxf(time, u.slow_t if u.slow == a else 0.0)
+		u.slow = a
+
+func pay(h: Unit, n: float) -> void:
+	h.offerings += n
+	h.earned += n
+	while h.level < R.levels.size() and h.earned >= R.levels[h.level]:
+		h.level += 1
+		recalc(h)
+		emit("level", { pos = h.pos, id = h.id, level = h.level })
+
+func kill(tg: Unit, src: Unit) -> void:
+	tg.dead = true
+	tg.hp = 0
+	var hero: Unit = src if src and src.kind == "hero" else null
+	match tg.kind:
+		"troop":
+			if src and src.team == tg.team:
+				if hero:
+					hero.denies += 1
+					emit("text", { pos = tg.pos, s = "Denied", c = "deny" })
+			else:
+				var share: Array[Unit] = []
+				for h in heroes:
+					if not h.dead and h.team != tg.team and h.pos.distance_to(tg.pos) < R.share_range:
+						share.append(h)
+				for h in share:
+					var n := roundi(float(tg.payout) / share.size())
+					pay(h, n)
+					emit("coin", { pos = tg.pos, n = n, id = h.id })
+		"neutral":
+			if hero:
+				pay(hero, tg.payout)
+				emit("coin", { pos = tg.pos, n = tg.payout, id = hero.id })
+			var c := camps[tg.camp]
+			c.alive -= 1
+			if c.alive == 0:
+				c.at = t + R.camp_respawn
+		"hero":
+			_hero_down(tg, hero)
+		"struct":
+			var foe := 1 - tg.team
+			for h in heroes:
+				if h.team != foe:
+					continue
+				if Data.STRUCT[tg.sub].pay:
+					pay(h, Data.STRUCT[tg.sub].pay)
+				if tg.sub == "tower2" and h.bonus_slots < R.bonus_slots_max:
+					h.bonus_slots += 1
+			regrid()
+			emit("fall", { pos = tg.pos, sub = tg.sub, team = tg.team, lane = tg.lane })
+			if tg.sub == "throne":
+				winner = foe
+	emit("die", { pos = tg.pos, kind = tg.kind, sub = tg.sub, team = tg.team })
+
+func _hero_down(h: Unit, by: Unit) -> void:
+	h.deaths += 1
+	h.respawn = minf(40, 6 + h.level * 2)
+	h.order = ""
+	h.cast = {}
+	h.dash = {}
+	h.spin = {}
+	h.carried = null
+	h.recall = 0
+	h.stun = 0
+	h.root = 0
+	h.slow_t = 0
+	h.owed = 0
+	h.wind = 0
+	h.rally = 0
+	h.target = null
+	for u in units:
+		if u.carried == h:
+			u.carried = null
+			u.stun = 0
+	var k := by if by else (h.last_hero if t - h.last_hero_t < 8 else null)
+	if k:
+		k.kills += 1
+		var n := 200 + h.level * 20
+		pay(k, n)
+		emit("coin", { pos = h.pos, n = n, id = k.id })
+	emit("say", { s = "%s has slain %s" % [k.name, h.name] if k else "%s has fallen" % h.name, team = 1 - h.team })
+
+## An auto attack leaves the weapon.
+func _strike(u: Unit, tg: Unit) -> void:
+	var dmg := u.dmg
+	var crit := false
+	if u.kind == "hero" and u.s.crit > 0 and rng.randf() < u.s.crit:
+		dmg *= 2
+		crit = true
+	if u.kind == "struct":
+		if tg.kind == "hero":  # each shot in a row at a hero hurts more
+			dmg *= 1 + u.heat * 0.25
+			u.heat = minf(4, u.heat + 1)
+		else:
+			u.heat = 0
+			dmg *= 1.35
+	emit("atk", { pos = u.pos, a = u.face, kind = u.kind, sub = u.sub, id = u.id, team = u.team })
+	var sp := 950.0 if u.kind == "struct" else u.proj
+	if sp > 0:
+		var look := "bolt" if u.kind == "struct" else "cannonball" if u.sub == "cannon" else "ball"
+		projs.append({ homing = tg, pos = u.pos + Vector2.from_angle(u.face) * u.r, sp = sp, dmg = dmg, crit = crit, src = u, team = u.team, r = 6.0, look = look, a = u.face, done = false,
+			splash = u.splash if u.kind == "struct" else 70.0 if u.sub == "cannon" else 0.0 })
+	else:
+		damage(u, tg, dmg, "phys", { atk = true, crit = crit })
+
+# ---------------------------------------------------------------- commands
+
+func can_act(h: Unit) -> bool:
+	return not h.dead and h.carried == null and h.stun <= 0 and h.dash.is_empty() and winner < 0
+
+func move(h: Unit, to: Vector2) -> void:
+	if h.dead:
+		return
+	h.recall = 0
+	h.path = find_path(h, to)
+	h.path_i = 0
+	h.order = "move"
+	h.goal = to
+	h.target = null
+	if h.cast.is_empty():
+		h.wind = 0
+
+func attack(h: Unit, tg: Unit) -> void:
+	if h.dead or (tg.team == h.team and not (tg.kind == "troop" and one_hit(h, tg))):
+		return
+	h.recall = 0
+	if h.target != tg:
+		h.wind = 0
+	h.target = tg
+	h.order = "attack"
+	h.chase = PackedVector2Array()
+	h.chase_t = 0
+
+func attack_move(h: Unit, to: Vector2) -> void:
+	if h.dead:
+		return
+	h.recall = 0
+	h.target = null
+	h.order = "amove"
+	h.goal = to
+	h.path = find_path(h, to)
+	h.path_i = 0
+
+func stop(h: Unit) -> void:
+	h.order = ""
+	h.target = null
+	h.wind = 0
+	h.recall = 0
+
+func start_recall(h: Unit) -> void:
+	if not can_act(h) or h.recall > 0 or h.cast:
+		return
+	stop(h)
+	h.recall = R.recall_time - h.s.recall
+	h.recall_max = h.recall
+
+func ready(h: Unit, k: String) -> bool:
+	var a: Dictionary = Data.HEROES[h.sub].abilities[k]
+	return not h.dead and not a.has("passive") and h.cd[k] <= 0 and h.mana >= a.mana and (k != "R" or h.level >= R.ult_level)
+
+func use(h: Unit, key: String, at: Vector2) -> bool:
+	var a: Dictionary = Data.HEROES[h.sub].abilities[key]
+	if not can_act(h) or h.cast or not ready(h, key):
+		return false
+	if key == "E" and h.sub == "augustine" and h.root > 0:
+		return false
+	var lock: Unit = null
+	if a.has("lock"):
+		lock = lock_target(h, at)
+		if lock == null:
+			return false
+		at = lock.pos
+	h.recall = 0
+	h.wind = 0
+	var d := h.pos.distance_to(at)
+	var dir := h.face if d < 1 else (at - h.pos).angle()
+	d = minf(d, a.range)
+	if a.range > 0:
+		h.face = dir
+		if lock == null:
+			h.thrown += 1
+	h.cd_max[key] = maxf(0.1, a.cd * (1 - h.s.cdr))
+	h.cd[key] = h.cd_max[key]
+	h.mana -= a.mana
+	h.cast = { key = key, lock = lock, t = a.cast, dur = a.cast, dir = dir, to = h.pos + Vector2.from_angle(dir) * d }
+	emit("cast", { id = h.id, key = key, pos = h.pos })
+	return true
+
+## The visible enemy hero in range nearest the cursor.
+func lock_target(h: Unit, at: Vector2) -> Unit:
+	var b: Unit = null
+	var bd := 1e9
+	for u in heroes:
+		if u.team != h.team and not u.dead and sees(h.team, u) and u.pos.distance_to(h.pos) < Data.HEROES[h.sub].abilities.R.range:
+			var d := u.pos.distance_to(at)
+			if d < bd:
+				bd = d
+				b = u
+	return b
+
+func _release(h: Unit, c: Dictionary) -> void:
+	var lock: Unit = c.lock
+	if lock:
+		if lock.dead:
+			h.cd[c.key] = 3
+			return
+		h.face = (lock.pos - h.pos).angle()
+		c.dir = h.face
+	var l := h.level - 1
+	var p := h.power
+	var a: Dictionary = Data.HEROES[h.sub].abilities[c.key]
+	var d := Vector2.from_angle(c.dir)
+	var cast := { key = c.key, paid = false }
+	var shot := { pos = h.pos + d * 30, left = a.range, r = a.w / 2, src = h, team = h.team, hit = [], cast = cast, a = c.dir, done = false, pierce = false, fall = 1.0 }
+	emit("use", { id = h.id, sub = h.sub, key = c.key, pos = h.pos, a = c.dir, to = c.to })
+	match h.sub + c.key:
+		"jacquesQ":
+			shot.merge({ look = "pierce", vel = d * 2100, pierce = true, fall = 0.65, dmg = (60 + 20 * l + 0.7 * h.dmg) * p }, true)
+			projs.append(shot)
+		"jacquesW":
+			var mine := zones.filter(func(z): return z.look == "snare" and z.src == h)
+			if mine.size() >= 3:
+				mine[0].t = 0
+			uid += 1
+			zones.append({ id = uid, look = "snare", pos = free_near(c.to, h.team), r = a.w, t = 70.0, arm = 0.7, src = h, team = h.team, cast = cast, dmg = (40 + 12 * l) * p })
+		"jacquesE":
+			shot.merge({ look = "wound", vel = d * 1900, slow = [0.45, 1.5], reveal = 5.0, dmg = (55 + 16 * l + 0.3 * h.dmg) * p }, true)
+			projs.append(shot)
+		"jacquesR":
+			cast.paid = true
+			shot.merge({ look = "pact", lock = lock, sp = 2300.0, dmg = (215 + 38 * l + 0.75 * h.dmg) * p }, true)
+			projs.append(shot)
+		"augustineQ":
+			cast.paid = true
+			h.spin = { t = Data.SPIN_TIME, hit = [], dir = h.face, cast = cast, dmg = (80 + 24 * l + 0.8 * h.dmg) * p }
+		"augustineE":
+			h.dash = { dir = c.dir, t = a.range / Data.CHARGE_SPEED, hit = [], cast = cast, dmg = (60 + 18 * l + 0.4 * h.dmg) * p }
+		"augustineR":
+			emit("cry", { pos = h.pos, r = a.w })
+			for u in heroes:
+				if u.team == h.team and not u.dead and u.pos.distance_to(h.pos) < a.w:
+					u.rally = Data.RALLY_TIME
+
+func sees(team: int, u: Unit) -> bool:
+	return u.team == team or u.kind == "struct" or u.revealed > 0 or not u.hidden[team]
+
+static func sight(u: Unit) -> float:
+	match u.kind:
+		"hero": return R.sight_hero
+		"troop": return R.sight_troop
+		"struct": return R.sight_struct
+	return 0.0
+
+func _look() -> void:
+	for u in units:
+		if u.dead or u.kind == "struct":
+			continue
+		var seen := [false, false]
+		if u.team < 2:
+			seen[u.team] = true
+		for o in near(u.pos, R.sight_hero):
+			if o.team < 2 and not seen[o.team] and o.pos.distance_to(u.pos) < sight(o):
+				seen[o.team] = true
+				if seen[0] and seen[1]:
+					break
+		u.hidden[0] = not seen[0]
+		u.hidden[1] = not seen[1]
+
+# ---------------------------------------------------------------- shop
+
+func at_shop(h: Unit) -> bool:
+	if h.dead or h.pos.distance_to(GameMap.HOME[h.team]) < 420:
+		return true
+	for s in GameMap.SHOPS:
+		if h.pos.distance_to(s) < 290:
+			return true
+	return false
+
+func slots_of(h: Unit) -> int:
+	return R.slots + h.bonus_slots
+
+## Empty when the item can be bought, otherwise the reason it cannot.
+func why_not(h: Unit, id: String) -> String:
+	var i: Dictionary = Data.ITEMS[id]
+	if h.boots == id or id in h.items:
+		return "Owned"
+	if h.offerings < i.cost:
+		return "Not enough offerings"
+	if i.cat == "boots" and h.boots:
+		return "Sell your boots first"
+	if i.cat != "boots" and h.items.size() >= slots_of(h):
+		return "No free slot"
+	return "" if at_shop(h) else "Go to a shop"
+
+func buy(h: Unit, id: String) -> bool:
+	if why_not(h, id):
+		return false
+	h.offerings -= Data.ITEMS[id].cost
+	if Data.ITEMS[id].cat == "boots":
+		h.boots = id
+	else:
+		h.items.append(id)
+	recalc(h)
+	return true
+
+func sell(h: Unit, id: String) -> bool:
+	if not at_shop(h):
+		return false
+	if h.boots == id:
+		h.boots = ""
+	elif id in h.items:
+		h.items.erase(id)
+	else:
+		return false
+	h.offerings += roundi(Data.ITEMS[id].cost * R.sell_back)
+	recalc(h)
+	return true
+
+# ---------------------------------------------------------------- the tick
+
+func step() -> void:
+	var dt := STEP
+	t += dt
+	tick += 1
+	for u in units:
+		u.prev = u.pos
+	if winner >= 0:
+		return
+	rehash()
+	if t >= next_wave:
+		next_wave += R.wave_every
+		wave += 1
+		for team in 2:
+			for l in GameMap.LANES:
+				_spawn_wave(team, l)
+	if tick % 3 == 1:
+		_look()
+	for i in camps.size():
+		if camps[i].alive == 0 and t >= camps[i].at:
+			_spawn_camp(i)
+	for u in units.duplicate():
+		if u.kind == "struct" and u.dead:
+			continue
+		u.stun -= dt
+		u.root -= dt
+		u.slow_t -= dt
+		u.hurt -= dt
+		u.revealed -= dt
+		u.atk_cd -= dt
+		u.immune -= dt
+		u.rally -= dt
+		if u.aggro > 0:
+			u.aggro -= dt
+		if u.kind == "hero":
+			u.cheat_cd -= dt
+			u.combat -= dt
+			_tick_hero(u, dt)
+		elif not u.dead:
+			_tick_minor(u, dt)
+		if not u.dead and u.kind != "struct" and (u.pos != u.prev or u.kind == "hero"):
+			collide(u)
+		u.vel = u.vel.lerp((u.pos - u.prev) / dt, 0.58) if u.pos.distance_to(u.prev) < 200 else Vector2.ZERO
+		if winner >= 0:
+			return
+	_separate()
+	_tick_projs(dt)
+	_tick_zones(dt)
+	_tick_thrones(dt)
+	var keep: Array[Unit] = []
+	for u in units:
+		if not u.dead or u.kind == "hero" or u.kind == "struct":
+			keep.append(u)
+			if u.target and u.target.dead:
+				u.target = null
+		else:
+			u.forget()
+	units = keep
+
+func _spawn_wave(team: int, l: int) -> void:
+	var c: Unit = structs[team][l].circle
+	if c.dead:
+		return  # no circle, no troops
+	var kinds := ["pike", "pike", "pike", "shot", "shot"]
+	if wave % R.cannon_every == 0:
+		kinds.append("cannon")
+	var m := t / 60
+	var path := GameMap.lanes[l]
+	var first := 1 if team == 0 else path.size() - 2
+	var fwd := (path[first] - c.pos).normalized()
+	var side := fwd.orthogonal()
+	emit("summon", { pos = c.pos, team = team })
+	for i in kinds.size():
+		var d: Dictionary = Data.TROOP[kinds[i]]
+		var u := Unit.new()
+		u.kind = "troop"
+		u.sub = kinds[i]
+		u.team = team
+		u.lane = l
+		u.step_at = first
+		u.off = (i % 3 - 1) * 48.0
+		u.pos = c.pos + fwd * (70 if kinds[i] == "pike" else 0 if kinds[i] == "shot" else -60) + side * u.off
+		u.max_hp = d.hp * (1 + m * R.troop_hp_per_min)
+		u.hp = u.max_hp
+		u.dmg = d.dmg * (1 + m * R.troop_dmg_per_min)
+		u.attack_range = d.range
+		u.rate = d.rate
+		u.r = d.r
+		u.ms = d.ms
+		u.armor = d.armor
+		u.payout = d.pay
+		u.proj = d.proj
+		add(u)
+
+func _spawn_camp(i: int) -> void:
+	var c := camps[i]
+	var g := 1 + t / 60 * 0.05
+	c.alive = 3
+	for q in [["stump", Vector2.ZERO], ["sprite", Vector2(-70, 45)], ["sprite", Vector2(65, 50)]]:
+		var d: Dictionary = Data.NEUTRAL[q[0]]
+		var u := Unit.new()
+		u.kind = "neutral"
+		u.sub = q[0]
+		u.team = 2
+		u.camp = i
+		u.pos = c.pos + q[1]
+		u.home = u.pos
+		u.max_hp = d.hp * g
+		u.hp = u.max_hp
+		u.dmg = d.dmg * g
+		u.attack_range = d.range
+		u.rate = d.rate
+		u.r = d.r
+		u.ms = d.ms
+		u.armor = d.armor
+		u.payout = d.pay
+		add(u)
+		u.face = PI / 2
+
+func speed(u: Unit) -> float:
+	return u.ms * (Data.RALLY if u.rally > 0 else 1.0) * (1 - u.slow if u.slow_t > 0 else 1.0)
+
+func _toward(u: Unit, p: Vector2, dt: float) -> bool:
+	if u.root > 0:
+		return false
+	var d := u.pos.distance_to(p)
+	var s := speed(u) * dt
+	if d <= s:
+		u.pos = p
+		return true
+	u.face = (p - u.pos).angle()
+	u.pos += (p - u.pos) / d * s
+	return false
+
+## In range: wind up, then strike.
+func _swing(u: Unit, tg: Unit, dt: float) -> void:
+	u.face = (tg.pos - u.pos).angle()
+	if u.atk_cd > 0 or u.spin:
+		return
+	var k := Data.RALLY if u.rally > 0 else 1.0
+	u.wind += dt * k
+	if u.wind >= (Data.HEROES[u.sub].wind if u.kind == "hero" else 0.2):
+		u.wind = 0
+		u.atk_cd = 1 / (u.rate * k)
+		_strike(u, tg)
+
+func _tick_hero(h: Unit, dt: float) -> void:
+	if t > R.first_wave:
+		pay(h, R.passive_per_sec * dt)
+	if h.dead:
+		h.respawn -= dt
+		if h.respawn <= 0:
+			h.dead = false
+			_teleport(h, h.home)
+			h.hp = h.max_hp
+			h.mana = h.max_mana
+			emit("spawn", { pos = h.pos, id = h.id })
+		elif h.bot:
+			bots.shop(h)
+		return
+	for k in h.cd:
+		if h.cd[k] > 0:
+			h.cd[k] -= dt
+	heal(h, h.regen * dt * (1.0 if h.combat > 0 else 1.8))
+	h.mana = minf(h.max_mana, h.mana + h.mana_regen * dt)
+	if h.pos.distance_to(GameMap.HOME[h.team]) < 340:
+		heal(h, h.max_hp * 0.16 * dt)
+		h.mana = minf(h.max_mana, h.mana + h.max_mana * 0.16 * dt)
+	if h.owed > 0:  # the damage Augustine shrugged off catches up
+		var n := minf(h.owed, h.owed_rate * dt)
+		h.owed -= n
+		if h.immune <= 0 and not _cheats(h, n):
+			h.hp -= n
+			if h.hp <= 0:
+				kill(h, h.owed_to)
+				return
+	if h.carried:
+		h.wind = 0
+		h.cast = {}
+		h.dash = {}
+		if h.carried.dead or h.carried.dash.is_empty():
+			h.carried = null
+		else:
+			return
+	if h.dash:
+		_tick_dash(h, dt)
+		return
+	if h.stun > 0:
+		h.wind = 0
+		h.cast = {}
+		return
+	if h.spin:
+		_tick_spin(h, dt)
+	if h.cast:
+		if h.cast.lock:
+			h.face = (h.cast.lock.pos - h.pos).angle()
+			h.cast.dir = h.face
+		h.cast.t -= dt
+		if h.cast.t <= 0:
+			var c := h.cast
+			h.cast = {}
+			_release(h, c)
+		return
+	if h.recall > 0:
+		h.recall -= dt
+		if h.recall <= 0:
+			h.recall = 0
+			emit("spawn", { pos = h.pos, id = -1 })
+			_teleport(h, h.home)
+			emit("spawn", { pos = h.pos, id = h.id })
+		if not h.bot:
+			return
+	if h.bot:
+		bots.think(h, dt)
+	if h.order == "" or h.recall > 0:
+		return
+	if h.order == "move":
+		_follow(h, dt)
+		return
+	if h.order == "amove":
+		if h.target == null or h.target.dead or h.pos.distance_to(h.target.pos) > h.attack_range + 350:
+			h.target = closest(h, h.attack_range + 200)
+			if h.target and not sees(h.team, h.target):
+				h.target = null
+		if h.target == null:
+			_follow(h, dt)
+			return
+	var tg := h.target
+	if tg and not tg.dead and not sees(h.team, tg):  # lost sight: go where they were
+		if h.order == "attack":
+			move(h, tg.pos)
+		else:
+			h.target = null
+		return
+	if tg == null or tg.dead or not vulnerable(tg):
+		h.target = null
+		if h.order == "attack":
+			h.order = ""
+		else:
+			h.path = find_path(h, h.goal)
+			h.path_i = 0
+		return
+	if h.pos.distance_to(tg.pos) - tg.r <= h.attack_range:
+		_swing(h, tg, dt)
+		return
+	h.wind = 0
+	h.chase_t -= dt
+	if h.chase_t <= 0 or h.chase_i >= h.chase.size():
+		h.chase_t = 0.35
+		h.chase = find_path(h, tg.pos)
+		h.chase_i = 0
+	if h.chase_i < h.chase.size() and _toward(h, h.chase[h.chase_i], dt):
+		h.chase_i += 1
+
+func _teleport(h: Unit, p: Vector2) -> void:
+	h.pos = p
+	h.prev = p
+	h.vel = Vector2.ZERO
+	h.order = ""
+
+func _follow(h: Unit, dt: float) -> void:
+	if h.path_i >= h.path.size():
+		h.order = ""
+		return
+	var p := h.path[h.path_i]
+	if _toward(h, p, dt) or p.distance_to(h.pos) < 12:
+		h.path_i += 1
+	elif h.root <= 0 and p.distance_to(h.pos) < 70:
+		for s in solid_structs:
+			if s.pos.distance_to(p) < s.r + h.r:
+				h.path_i += 1
+				break
+
+func _tick_dash(h: Unit, dt: float) -> void:
+	var d := h.dash
+	var from := h.pos
+	var v := Vector2.from_angle(d.dir)
+	h.pos += v * Data.CHARGE_SPEED * dt
+	h.face = d.dir
+	d.t -= dt
+	collide(h)
+	if h.pos.distance_to(from) < Data.CHARGE_SPEED * dt * 0.35:
+		d.t = 0  # ran into something solid
+	for u in near(h.pos, 48):
+		if u.team == h.team or u.kind == "struct" or u in d.hit:
+			continue
+		d.hit.append(u)
+		damage(h, u, d.dmg, "phys", { cast = d.cast })
+		if u.dead:
+			continue
+		u.carried = h
+		u.stun = maxf(u.stun, d.t)
+		u.wind = 0
+		u.cast = {}
+		u.dash = {}
+		u.recall = 0
+		u.carry_slot = d.hit.size() - 1
+		if u.kind == "hero":
+			attack(h, u)
+	for u: Unit in d.hit:
+		if not u.dead and u.carried == h:
+			var side := (u.carry_slot % 5 - 2) * 0.32 if u.carry_slot else 0.0
+			u.pos = h.pos + Vector2.from_angle(d.dir + side) * (62 + u.carry_slot / 5 * 30)
+	if d.t <= 0:
+		h.dash = {}
+		for u: Unit in d.hit:
+			if u.carried == h:
+				u.carried = null
+				u.stun = 0
+				collide(u)
+		emit("slam", { pos = h.pos, r = 90.0, god = false })
+
+## The blade travels once around him and hits each enemy as it passes.
+func _tick_spin(h: Unit, dt: float) -> void:
+	var s := h.spin
+	s.t -= dt
+	var done: float = (1 - maxf(0, s.t) / Data.SPIN_TIME) * TAU
+	for u in near(h.pos, Data.HEROES.augustine.abilities.Q.w):
+		if u.team == h.team or u.kind == "struct" or u in s.hit:
+			continue
+		if fposmod((u.pos - h.pos).angle() - s.dir, TAU) <= done:
+			s.hit.append(u)
+			damage(h, u, s.dmg, "phys", { cast = s.cast })
+	if s.t <= 0:
+		h.spin = {}
+
+func _tick_minor(u: Unit, dt: float) -> void:
+	if u.carried and (u.carried.dead or u.carried.dash.is_empty()):
+		u.carried = null
+	if u.dmg <= 0 or u.stun > 0:
+		return
+	if u.kind == "neutral":
+		if u.target and (u.target.dead or u.pos.distance_to(u.home) > 520 or u.target.pos.distance_to(u.home) > 800):
+			u.target = null
+			u.going_home = true
+		if u.going_home:
+			heal(u, u.max_hp * 0.3 * dt)
+			if _toward(u, u.home, dt):
+				u.going_home = false
+			return
+		if u.target == null:
+			return
+	else:
+		var tower := u.kind == "struct"
+		var ok := u.target != null and not u.target.dead and vulnerable(u.target) and u.pos.distance_to(u.target.pos) - u.target.r <= (u.attack_range if tower else 560.0)
+		if (not ok and (u.target or (tick + u.id) % 5 == 0)) or (u.aggro <= 0 and u.aggro > -5):
+			u.aggro = -9
+			_pick_target(u, tower)
+		if u.target == null:
+			if not tower:
+				_march(u, dt)
+			return
+	if u.pos.distance_to(u.target.pos) - u.target.r <= u.attack_range:
+		_swing(u, u.target, dt)
+	else:
+		u.wind = 0
+		_toward(u, u.target.pos, dt)
+
+func _pick_target(u: Unit, tower: bool) -> void:
+	var was := u.target
+	if tower:
+		u.target = closest(u, u.attack_range, "troop")
+		if u.target == null:
+			u.target = closest(u, u.attack_range)
+		if u.target != was:
+			u.heat = 0
+		return
+	u.target = closest(u, 470, "troop")
+	if u.target == null:
+		u.target = closest(u, maxf(470, u.attack_range), "struct")
+	if u.target == null:
+		u.target = closest(u, 380)
+
+## Follow the lane, then go for the throne once the lane runs out.
+func _march(u: Unit, dt: float) -> void:
+	var p := GameMap.lanes[u.lane]
+	var way := 1 if u.team == 0 else -1
+	while u.step_at > 0 and u.step_at < p.size() - 1 and (p[u.step_at].distance_to(u.pos) < 110 or p[u.step_at + way].distance_to(u.pos) < p[u.step_at].distance_to(u.pos)):
+		u.step_at += way
+	if u.step_at <= 0 or u.step_at >= p.size() - 1:
+		var th := thrones[1 - u.team].pos
+		if u.pos.distance_to(th) > 200:
+			_toward(u, th, dt)
+		return
+	_toward(u, p[u.step_at] + GameMap.dir(u.lane, u.step_at * GameMap.SAMPLE).orthogonal() * u.off, dt)
+
+func _separate() -> void:
+	for u in units:
+		if u.dead or (u.kind != "troop" and u.kind != "neutral"):
+			continue
+		for y in range(_hx(u.pos.y - 60), _hx(u.pos.y + 60) + 1):
+			for x in range(_hx(u.pos.x - 60), _hx(u.pos.x + 60) + 1):
+				for o: Unit in cells[y * HASH_N + x]:
+					if o.id <= u.id or o.dead or o.kind == "hero" or o.kind == "struct":
+						continue
+					var d := o.pos - u.pos
+					var rad := u.r + o.r + 4
+					if absf(d.x) > rad or absf(d.y) > rad:
+						continue
+					var l := maxf(d.length(), 0.1)
+					if l < rad:
+						if absf(d.y) < 0.01:
+							d.y = 0.5 if u.id % 2 else -0.5
+						var k := d * (rad - l) / l * 0.22
+						u.pos -= k
+						o.pos += k
+
+func _tick_projs(dt: float) -> void:
+	for p in projs:
+		if p.has("homing"):
+			_tick_homing(p, dt)
+		elif p.has("lock"):
+			_tick_pact(p, dt)
+		else:
+			_tick_shot(p, dt)
+	projs = projs.filter(func(p): return not p.done)
+
+func _tick_homing(p: Dictionary, dt: float) -> void:
+	var tg: Unit = p.homing
+	if tg.dead:
+		p.done = true
+		return
+	var s: float = p.sp * dt
+	p.a = (tg.pos - p.pos).angle()
+	if p.pos.distance_to(tg.pos) > s + tg.r * 0.5:
+		p.pos += Vector2.from_angle(p.a) * s
+		return
+	p.done = true
+	damage(p.src, tg, p.dmg, "phys", { atk = true, crit = p.crit })
+	if p.splash > 0:
+		emit("boom", { pos = tg.pos, r = p.splash })
+		for u in near(tg.pos, p.splash):
+			if u != tg and u.team == tg.team and u.kind != "struct":
+				damage(p.src, u, p.dmg * 0.5, "phys")
+
+## The pact bullet follows its victim, and hits the first enemy hero it meets.
+func _tick_pact(p: Dictionary, dt: float) -> void:
+	var tg: Unit = p.lock
+	if tg.dead:
+		p.done = true
+		return
+	var from: Vector2 = p.pos
+	p.a = (tg.pos - from).angle()
+	p.pos = from.move_toward(tg.pos, p.sp * dt)
+	for u in heroes:
+		if u.team != p.team and not u.dead and Geometry2D.get_closest_point_to_segment(u.pos, from, p.pos).distance_to(u.pos) < u.r + p.r:
+			p.done = true
+			damage(p.src, u, p.dmg, "phys", { cast = p.cast, crit = true })
+			emit("boom", { pos = u.pos, r = 90.0 })
+			return
+
+func _tick_shot(p: Dictionary, dt: float) -> void:
+	var from: Vector2 = p.pos
+	p.pos += p.vel * dt
+	p.left -= p.vel.length() * dt
+	if p.left <= 0:
+		p.done = true
+	var hits := near((from + p.pos) / 2, from.distance_to(p.pos) / 2 + p.r)
+	hits.sort_custom(func(a, b): return a.pos.distance_squared_to(from) < b.pos.distance_squared_to(from))
+	for u in hits:
+		if u.dead or u.team == p.team or u.kind == "struct" or u in p.hit:
+			continue
+		if Geometry2D.get_closest_point_to_segment(u.pos, from, p.pos).distance_to(u.pos) > u.r + p.r:
+			continue
+		var k: float = p.fall if p.hit else 1.0
+		p.hit.append(u)
+		if p.has("slow"):
+			slow(u, p.slow[0], p.slow[1])
+		if p.has("reveal"):
+			u.revealed = p.reveal
+			if u.kind == "hero":
+				emit("text", { pos = u.pos, s = "Tracked", c = "gold" })
+		damage(p.src, u, p.dmg * k, "phys", { cast = p.cast })
+		if not p.pierce:
+			p.done = true
+			return
+
+func _tick_zones(dt: float) -> void:
+	for z in zones:
+		z.t -= dt
+		if z.get("arm", 0.0) > 0:
+			z.arm -= dt
+			continue
+		if z.look == "snare":
+			for h in heroes:
+				if h.team != z.team and not h.dead and h.pos.distance_to(z.pos) < z.r:
+					z.t = 0
+					h.root = 1.5
+					h.dash = {}
+					emit("snap", { pos = z.pos })
+					damage(z.src, h, z.dmg, "magic", { cast = z.cast })
+					break
+		elif z.t <= 0:
+			emit("slam", { pos = z.pos, r = z.r, god = true })
+			for u in near(z.pos, z.r - 15):
+				if u.team == 1 - z.team and u.kind != "struct":
+					damage(null, u, 210, "magic")
+	zones = zones.filter(func(z): return z.t > 0)
+
+## A god defends itself with blows you can see coming.
+func _tick_thrones(dt: float) -> void:
+	for s in thrones:
+		if s.dead or not vulnerable(s):
+			continue
+		s.smite -= dt
+		if s.smite > 0:
+			continue
+		var tg := closest(s, 850, "hero")
+		if tg == null:
+			tg = closest(s, 650, "troop")
+		if tg:
+			s.smite = 3.2
+			uid += 1
+			zones.append({ id = uid, look = "smite", pos = tg.pos, r = 165.0, t = 1.05, dur = 1.05, team = s.team })

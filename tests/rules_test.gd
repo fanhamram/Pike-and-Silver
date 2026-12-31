@@ -1,0 +1,177 @@
+extends SceneTree
+## Checks each rule of the match: godot --headless -s tests/rules_test.gd
+
+var failed := 0
+var g: Game
+var j: Unit
+var a: Unit
+const MID := Vector2(5200, 5200)
+
+func ok(what: String, pass_: bool, detail = "") -> void:
+	if not pass_:
+		failed += 1
+	print("%s  %s %s" % ["ok  " if pass_ else "FAIL", what, detail])
+
+func fresh(level := 1) -> void:
+	g = Game.new([{ id = "jacques", team = 0 }, { id = "augustine", team = 1 }], 1)
+	j = g.heroes[0]
+	a = g.heroes[1]
+	var c := GameMap.at(1, GameMap.lengths[1] / 2)
+	put(j, c)
+	put(a, c + Vector2(300, -10))
+	for h in [j, a]:
+		h.level = level
+		g.recalc(h)
+		h.hp = h.max_hp
+		h.mana = h.max_mana
+	g.step()
+
+func put(u: Unit, p: Vector2) -> void:
+	u.pos = p
+	u.prev = p
+
+func run(s: float, f := Callable()) -> void:
+	for i in roundi(s * 30):
+		g.step()
+		if f.is_valid():
+			f.call()
+
+func _init() -> void:
+	fresh()
+	var c := [0, 0]
+	var x := a.pos.x
+	put(j, a.pos + Vector2(-250, 0))
+	var from := j.pos
+	g.use(a, "E", j.pos)
+	run(0.9, func():
+		if j.carried:
+			c[0] += 1
+			c[1] += 1 if j.stun > 0 else 0)
+	ok("charge carries and stuns while carried", c[0] > 5 and c[0] == c[1], c)
+	ok("charge moved the victim, then let go", j.pos.distance_to(from) > 200 and j.carried == null and j.stun <= 0)
+
+	fresh()
+	var h0 := a.hp
+	g.damage(j, a, 200, "pure")
+	var h1 := a.hp
+	a.regen = 0
+	run(4.2)
+	ok("40% of Augustine's damage is delayed over 4 s", absf((h1 - a.hp) / (h0 - a.hp) - 0.4) < 0.03, [h0 - h1, h1 - a.hp])
+
+	fresh()
+	g.use(j, "E", a.pos)
+	run(0.6)
+	ok("wounding shot slows", a.slow_t > 0 and a.slow == 0.45)
+	put(a, GameMap.at(1, 9000))
+	run(1)
+	ok("and reveals out of sight", g.sees(0, a) and a.hidden[0])
+	run(4)
+	ok("for 5 seconds only", not g.sees(0, a))
+
+	fresh()
+	g.use(j, "W", a.pos)
+	run(1.3)
+	ok("trap holds a hero", a.root > 0 and g.zones.is_empty())
+
+	fresh()
+	g.start_recall(j)
+	run(2)
+	g.damage(a, j, 10, "phys")
+	ok("a hit breaks recall and stuns", j.recall == 0 and j.stun == 1.0)
+	fresh()
+	put(a, GameMap.HOME[1])
+	g.start_recall(j)
+	run(10.1)
+	ok("recall takes 10 s", j.pos.distance_to(GameMap.HOME[0]) < 100)
+
+	fresh()
+	var s: Array = g.structs[1]
+	g.damage(j, s[1].tower2, 500, "phys")
+	g.damage(j, g.thrones[1], 500, "phys")
+	ok("structures fall in order", s[1].tower2.hp == s[1].tower2.max_hp and g.thrones[1].hp == g.thrones[1].max_hp)
+	ok("six slots to start", g.slots_of(j) == 6)
+	g.kill(s[1].tower1, j)
+	g.kill(s[1].tower2, j)
+	ok("second tower unlocks a slot", g.slots_of(j) == 7)
+	var inside := GameMap.at(1, GameMap.lengths[1])
+	ok("gate shut to enemies while the guardian stands", g.find_path(j, inside)[-1].distance_to(inside) > 300 and g.blocked(_gate(1, 1), 0) and not g.blocked(_gate(1, 1), 1))
+	g.kill(s[1].guardian, j)
+	ok("its fall opens that gate only", not g.blocked(_gate(1, 1), 0) and g.blocked(_gate(1, 2), 0) and g.find_path(j, inside)[-1].distance_to(inside) < 100, [g.blocked(_gate(1, 1), 0), g.blocked(_gate(1, 2), 0), g.find_path(j, inside)])
+	g.kill(s[1].circle, j)
+	run(9)
+	var n := [0, 0, 0, 0]
+	for u in g.units:
+		if u.kind == "troop" and u.team == 1:
+			n[u.lane] += 1
+	ok("no troops from a dead circle, the other lanes still march", n == [5, 0, 5, 5], n)
+	ok("throne waits for all four circles", not g.vulnerable(g.thrones[1]))
+	for l in [0, 2, 3]:
+		for k in Data.STRUCT_ORDER:
+			g.kill(s[l][k], j)
+	ok("then it can be hit", g.vulnerable(g.thrones[1]) and g.slots_of(j) == 10)
+	g.kill(g.thrones[1], j)
+	ok("and its fall wins the match", g.winner == 0)
+
+	fresh()
+	put(j, GameMap.HOME[0])
+	j.offerings = 9000
+	var m := j.max_mana
+	for i in ["mana", "ap1", "cd1"]:
+		g.buy(j, i)
+	ok("mana grows with magic spending", j.max_mana == roundf((m + 200) * 1.36) or j.max_mana > m + 200, [m, j.max_mana, j.mana_regen])
+	var o := j.offerings
+	ok("sell back for 60%", g.why_not(j, "ap1") == "Owned" and g.sell(j, "ap1") and j.offerings == o + 300)
+
+	fresh(6)
+	var b := g.add_hero("augustine", 1, "", 0)
+	put(b, j.pos + Vector2(150, 0))
+	g.step()
+	var bh := b.hp
+	var ah := a.hp
+	ok("pact shot locks on", g.use(j, "R", a.pos))
+	run(1.6)
+	ok("another hero in the path takes it", b.hp < bh and a.hp == ah)
+	j.cd.R = 0
+	j.mana = j.max_mana
+	put(b, GameMap.HOME[1])
+	run(0.2)
+	g.use(j, "R", a.pos)
+	run(0.8)
+	put(a, a.pos + Vector2(0, 400))
+	ah = a.hp
+	run(1)
+	ok("and it follows its target", a.hp < ah - 50)
+
+	fresh(6)
+	b = g.add_hero("jacques", 1, "", 0)
+	put(b, a.pos + Vector2(600, 0))
+	g.use(a, "R", a.pos)
+	run(0.5)
+	ok("rallying cry: 50% faster for allies in the area", g.speed(a) == a.ms * 1.5 and g.speed(b) == b.ms * 1.5 and g.speed(j) == j.ms)
+	run(8.1)
+	ok("for 8 seconds", g.speed(a) == a.ms)
+	put(j, a.pos + Vector2(-200, 0))
+	j.hp = j.max_hp
+	a.mana = a.max_mana
+	g.use(a, "Q", a.pos)
+	run(0.7)
+	ok("spin hits around him", j.hp < j.max_hp)
+
+	var bad := []
+	fresh()
+	for team in 2:
+		for p in GameMap.camps + Array(GameMap.SHOPS):
+			var w := g.nav[team].get_id_path(g.cell_of(g.free_near(GameMap.HOME[team], team)), g.cell_of(p + Vector2(0, 120)))
+			if w.is_empty():
+				bad.append(p)
+	ok("every camp and shop can be reached from both bases", bad.is_empty(), bad)
+	var fair := true
+	for p in GameMap.lanes[1]:
+		if GameMap.at(2, GameMap.along(2, GameMap.mir(p))).distance_to(GameMap.mir(p)) > 80:
+			fair = false
+	ok("the map is the same from both sides", fair and GameMap.trees.size() % 2 == 0, "%d trees, lanes %s" % [GameMap.trees.size(), GameMap.lengths])
+	print("%d failed" % failed)
+	quit(1 if failed else 0)
+
+func _gate(team: int, l: int) -> Vector2:
+	return GameMap.CORNER[team] + Vector2.from_angle(GameMap.gates[team][l]) * GameMap.BASE_R

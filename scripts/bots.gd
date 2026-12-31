@@ -1,0 +1,275 @@
+class_name Bots
+extends RefCounted
+## The computer players. They only know what their team can see.
+
+var g: Game
+
+func _init(game: Game) -> void:
+	g = game
+
+func wanted(h: Unit) -> String:
+	for i in Data.BUILD[h.sub]:
+		if not i in h.items and h.boots != i:
+			return i
+	return ""
+
+func shop(h: Unit) -> String:
+	var id := wanted(h)
+	if id and not g.why_not(h, id):
+		g.buy(h, id)
+	return id
+
+## Progress along a lane, measured from this team's own circle.
+func _prog(team: int, l: int, p: Vector2) -> float:
+	var s := GameMap.along(l, p)
+	return GameMap.lengths[l] - s if team else s
+
+func _at(team: int, l: int, s: float) -> Vector2:
+	return GameMap.at(l, GameMap.lengths[l] - s if team else s)
+
+func _go(h: Unit, p: Vector2) -> void:
+	if h.order == "move" and h.goal.distance_to(p) < 60:
+		return
+	if h.pos.distance_to(p) < 45:
+		if h.order == "move":
+			g.stop(h)
+		return
+	g.move(h, p)
+
+func _hit(h: Unit, tg: Unit) -> void:
+	if h.target != tg or h.order != "attack":
+		g.attack(h, tg)
+
+func _tanks(h: Unit, s: Unit) -> int:  # own troops soaking up a tower's fire
+	var n := 0
+	for u in g.near(s.pos, s.attack_range):
+		if u.kind == "troop" and u.team == h.team:
+			n += 1
+	return n
+
+## Which lane to look after: its own post, unless another lane is in trouble and empty.
+func _plan(h: Unit) -> void:
+	h.plan_t = 5.0
+	var mates := 0
+	for o in g.heroes:
+		if o.team == h.team:
+			mates += 1
+	if mates == 1:  # alone, so follow the enemy it last saw
+		if h.seen_foe and g.t - h.seen_foe.t < 25:
+			h.post = GameMap.nearest_lane(h.seen_foe.pos)
+	var best := h.lane if h.lane >= 0 else h.post
+	var score := -1e9
+	for l in GameMap.LANES:
+		var v := 0.0
+		var goal := g.next_target(h.team, l)
+		if l == h.post:
+			v += 600
+		if l == h.lane:
+			v += 250
+		if goal == null:
+			v -= 2000
+		elif goal.sub == "throne":
+			v += 300
+		var mine := g.next_target(1 - h.team, l)
+		if mine and mine.lane >= 0:
+			var danger := 0
+			for u in g.near(mine.pos, 900):
+				if u.team == 1 - h.team and u.kind in ["troop", "hero"] and g.sees(h.team, u):
+					danger += 3 if u.kind == "hero" else 1
+			if danger >= 3:
+				v += 500 + (400 if mine.sub in ["guardian", "circle"] else 0)
+		for o in g.heroes:
+			if o != h and o.team == h.team and not o.dead and GameMap.nearest_lane(o.pos) == l:
+				v -= 450
+		v -= h.pos.distance_to(_at(h.team, l, clampf(_prog(h.team, l, h.pos), 1500, 7000))) * 0.06
+		if v > score:
+			score = v
+			best = l
+	h.lane = best
+
+func think(h: Unit, dt: float) -> void:
+	h.think -= dt
+	h.plan_t -= dt
+	if h.think > 0:
+		return
+	var skill: Dictionary = Data.BOT[h.bot]
+	h.think = skill.react * g.rng.randf_range(0.7, 1.3)
+	var foe: Unit = null
+	var fd := 9999.0
+	for u in g.heroes:
+		if u.team != h.team and not u.dead and g.sees(h.team, u):
+			h.seen_foe = { pos = u.pos, t = g.t }
+			var d := h.pos.distance_to(u.pos)
+			if d < fd and d < 3200:
+				fd = d
+				foe = u
+	if h.plan_t <= 0:
+		_plan(h)
+	var l := h.lane
+	var home: Vector2 = GameMap.HOME[h.team]
+	var hpf := h.hp / h.max_hp
+	var next := shop(h) if g.at_shop(h) else wanted(h)
+
+	# sidestep what is coming
+	for p in g.projs:
+		if not p.has("vel") or p.team == h.team or p.pos.distance_to(h.pos) > 900:
+			continue
+		var v: Vector2 = p.vel.normalized()
+		var rel: Vector2 = h.pos - p.pos
+		var side := rel.cross(v)
+		if rel.dot(v) > 0 and absf(side) < h.r + p.r + 25:
+			if not p.has("seen"):
+				p.seen = {}
+			if not p.seen.has(h.id):
+				p.seen[h.id] = g.rng.randf() < skill.dodge
+			if p.seen[h.id]:
+				g.move(h, h.pos + Vector2(v.y, -v.x) * (1 if side >= 0 else -1) * 150)
+				return
+	for z in g.zones:
+		if z.look == "smite" and z.team != h.team and z.pos.distance_to(h.pos) < z.r + 30 and g.rng.randf() < 0.3 + skill.dodge:
+			g.move(h, z.pos + (h.pos - z.pos + Vector2(1, 0)).normalized() * 240)
+			return
+
+	# home, hurt or shopping
+	if h.pos.distance_to(home) < 340 and hpf < 0.92:
+		g.stop(h)
+		return
+	if hpf < 0.3:
+		h.flee = true
+	elif hpf > 0.7:
+		h.flee = false
+	var around := g.near(h.pos, 760)
+	var threat := 0
+	var friends := 0
+	for u in around:
+		if u.kind == "troop" and u.team == h.team:
+			friends += 1
+		elif u.team == 1 - h.team and u.dmg > 0 and u.kind != "hero":
+			threat += 1
+	if h.flee:
+		if foe and fd < 450 and h.sub == "jacques" and g.rng.randf() < skill.abil:
+			g.use(h, "E", foe.pos)
+		if fd > 1150 and threat == 0:
+			if h.recall <= 0:
+				g.start_recall(h)
+		else:
+			h.recall = 0
+			_go(h, home)
+		return
+	if h.recall > 0:
+		if fd < 900:
+			h.recall = 0
+		else:
+			return
+	var cost: float = Data.ITEMS[next].cost if next else 0.0
+	if cost > 0 and h.offerings >= cost and (fd > 1000 or h.offerings > cost + 600) and friends == 0:
+		for s in GameMap.SHOPS:
+			if h.pos.distance_to(s) < 1900:
+				_go(h, s + (home - s).normalized() * 150)
+				return
+		if threat == 0 and fd > 1200:
+			g.start_recall(h)
+			return
+
+	# the lane's fight
+	var goal := g.next_target(h.team, l)
+	var tower: Unit = goal if goal and goal.dmg > 0 else null
+	for u in around:  # any enemy tower close by counts, not only this lane's
+		if u.kind == "struct" and u.team != h.team and u.dmg > 0 and (tower == null or h.pos.distance_to(u.pos) < h.pos.distance_to(tower.pos)):
+			tower = u
+	var soak := _tanks(h, tower) if tower else 9
+	var killable := false
+	var brave := false
+	var covered := false
+	if foe:
+		killable = foe.hp < foe.max_hp * 0.35
+		var ours := h.hp + h.dmg * 4
+		var theirs := foe.hp + foe.dmg * 4
+		for o in g.heroes:
+			if o != h and not o.dead and o.pos.distance_to(foe.pos) < 900:
+				if o.team == h.team:
+					ours += (o.hp + o.dmg * 4) * 0.7
+				elif g.sees(h.team, o):
+					theirs += (o.hp + o.dmg * 4) * 0.7
+		brave = ours * skill.aggr > theirs * 0.85
+		covered = tower != null and foe.pos.distance_to(tower.pos) < tower.attack_range + 40 and soak < 2 and not (foe.hp < h.dmg * 1.6 and hpf > 0.7 and fd < h.attack_range + 60)
+		if h.cast.is_empty() and g.rng.randf() < skill.abil and _cast(h, foe, fd, brave, covered, skill):
+			return
+	if h.cast:
+		return
+	if tower and h.combat > 4.6 and tower.target == h and not killable and h.pos.distance_to(tower.pos) < tower.attack_range + 60:
+		var away := tower.pos + (h.pos - tower.pos).normalized() * (tower.attack_range + 260)
+		_go(h, away.lerp(_at(h.team, l, _prog(h.team, l, tower.pos) - tower.attack_range - 260), 0.5))
+		return
+	if h.sub == "jacques" and foe and fd < 400 and h.atk_cd > 0.3:  # keep the halberd at arm's length
+		g.move(h, h.pos + ((h.pos - foe.pos).normalized() + (home - h.pos).normalized()) * 130)
+		return
+	if h.sub == "augustine" and g.ready(h, "Q") and h.mana > h.max_mana * 0.55:
+		var n := 0
+		for u in around:
+			if u.kind == "troop" and u.team != h.team and u.pos.distance_to(h.pos) < 260:
+				n += 1
+		if n >= 3 and g.use(h, "Q", h.pos):
+			return
+
+	# targets, best first
+	var reach := h.attack_range + (120.0 if h.attack_range > 300 else 260.0)
+	if foe and not covered and (fd < reach + 250 if killable else (fd < reach + 60 and brave)):
+		_hit(h, foe)
+		return
+	var white: Unit = null
+	var weak: Unit = null
+	for u in around:
+		if u.kind != "troop" or h.pos.distance_to(u.pos) - u.r > reach:
+			continue
+		if tower and soak < 2 and u.pos.distance_to(tower.pos) < tower.attack_range - h.attack_range + 40:
+			continue
+		if g.one_hit(h, u) and (white == null or (u.team != h.team and white.team == h.team) or (u.team == white.team and u.hp < white.hp)):
+			white = u
+		if u.team != h.team and (weak == null or u.hp < weak.hp):
+			weak = u
+	if white and g.rng.randf() < skill.last:
+		_hit(h, white)
+		return
+	if goal and h.pos.distance_to(goal.pos) < 1150 and (goal.attack_range <= 0 or soak >= 2 or (soak and goal.target != h and goal.hp < goal.max_hp * 0.2)):
+		_hit(h, goal)
+		return
+	if weak and hpf > 0.4:
+		_hit(h, weak)
+		return
+	_hold(h, l, goal, tower, soak, skill)
+
+## Nothing to fight: stand somewhere sensible in the lane.
+func _hold(h: Unit, l: int, goal: Unit, tower: Unit, soak: int, skill: Dictionary) -> void:
+	if goal and goal.sub == "throne":
+		_go(h, goal.pos + (GameMap.HOME[h.team] - goal.pos).normalized() * 500)
+		return
+	var lead := 0.0
+	for u in g.units:
+		if u.kind == "troop" and u.team == h.team and u.lane == l and not u.dead:
+			lead = maxf(lead, u.step_at * GameMap.SAMPLE if h.team == 0 else GameMap.lengths[l] - u.step_at * GameMap.SAMPLE)
+	var own := g.next_target(1 - h.team, l)
+	var p := maxf(lead - (330 if h.attack_range > 300 else 120), _prog(h.team, l, own.pos) - 140 if own and own.lane >= 0 else 300.0)
+	if tower and tower.lane == l and soak < 2:
+		p = minf(p, _prog(h.team, l, tower.pos) - tower.attack_range - 130)
+	var spot := _at(h.team, l, p)
+	_go(h, spot + GameMap.dir(l, GameMap.along(l, spot)).orthogonal() * sin(g.t * 0.7 + h.id) * 90 * skill.aggr)
+
+func _cast(h: Unit, foe: Unit, fd: float, brave: bool, covered: bool, skill: Dictionary) -> bool:
+	var lead := func(sp: float, delay: float) -> Vector2:
+		return foe.pos + foe.vel * (delay + fd / sp) * skill.aim + Vector2(g.rng.randf_range(-1, 1), g.rng.randf_range(-1, 1)) * skill.noise
+	if h.sub == "jacques":
+		if fd < 900 and (brave or fd < 350) and g.ready(h, "E") and g.use(h, "E", lead.call(1900.0, 0.2)):
+			return true
+		if fd < 1150 and g.ready(h, "Q") and g.use(h, "Q", lead.call(2100.0, 0.5)):
+			return true
+		if fd < 700 and g.ready(h, "W") and g.use(h, "W", foe.pos if foe.root > 0 or foe.stun > 0 else h.pos.lerp(foe.pos, 0.6)):
+			return true
+		return fd < 2900 and foe.hp < (200 + 36 * h.level) * h.power * 1.05 and g.ready(h, "R") and g.use(h, "R", foe.pos)
+	if covered:
+		return false
+	if fd < 270 and g.ready(h, "Q") and g.use(h, "Q", foe.pos):
+		return true
+	if fd < 600 and fd > 170 and brave and g.ready(h, "E") and g.use(h, "E", lead.call(1000.0, 0.18)):
+		return true
+	return fd < 600 and brave and g.ready(h, "R") and g.use(h, "R", h.pos)

@@ -1,0 +1,65 @@
+class_name Sounds
+extends Node
+## Short made-up bangs, clashes and chimes, built when the game starts. Replace any of them with a recorded sound later.
+
+const RATE := 22050
+var clips := {}
+var players: Array[AudioStreamPlayer] = []
+var next := 0
+var mute := false
+
+func _ready() -> void:
+	clips.bang = _noise(0.35, 0.12, 0.35)
+	clips.boom = _noise(0.7, 0.03, 0.8)
+	clips.clash = _noise(0.12, 0.9, 0.18)
+	clips.thud = _noise(0.18, 0.05, 0.5)
+	clips.coin = _notes([1150, 1550], 0.22)
+	clips.land = _notes([660, 990], 0.22)
+	clips.level = _notes([440, 550, 660, 880], 0.22)
+	clips.horn = _notes([196, 294], 0.9, true)
+	clips.bad = _notes([220, 165], 0.22)
+	for i in 12:
+		var p := AudioStreamPlayer.new()
+		add_child(p)
+		players.append(p)
+
+func play(what: String, vol := 1.0) -> void:
+	if mute:
+		return
+	var p := players[next]
+	next = (next + 1) % players.size()
+	p.stream = clips[what]
+	p.volume_db = linear_to_db(clampf(vol, 0.02, 1.6)) - 6
+	p.play()
+
+func _wav(s: PackedFloat32Array) -> AudioStreamWAV:
+	var b := PackedByteArray()
+	b.resize(s.size() * 2)
+	for i in s.size():
+		b.encode_s16(i * 2, int(clampf(s[i], -1, 1) * 32000))
+	var w := AudioStreamWAV.new()
+	w.format = AudioStreamWAV.FORMAT_16_BITS
+	w.mix_rate = RATE
+	w.data = b
+	return w
+
+func _noise(time: float, open: float, gain: float) -> AudioStreamWAV:
+	var s := PackedFloat32Array()
+	s.resize(int(time * RATE))
+	var low := 0.0
+	for i in s.size():
+		var k := float(i) / s.size()
+		low += (randf_range(-1, 1) - low) * open * (1 - k * 0.8)
+		s[i] = low * gain * pow(1 - k, 2.5) / sqrt(open) * 1.4
+	return _wav(s)
+
+func _notes(notes: Array, time: float, horn := false) -> AudioStreamWAV:
+	var s := PackedFloat32Array()
+	s.resize(int((time + 0.08 * notes.size()) * RATE))
+	for n in notes.size():
+		var from := int(n * 0.08 * RATE)
+		for i in int(time * RATE):
+			var x := fposmod(i * float(notes[n]) / RATE, 1.0)
+			var v := (x * 2 - 1) * 0.6 if horn else absf(x * 4 - 2) - 1
+			s[from + i] += v * 0.12 * exp(-i / (time * RATE) * 5.0)
+	return _wav(s)

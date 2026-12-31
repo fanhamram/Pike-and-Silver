@@ -1,0 +1,75 @@
+class_name Overlay
+extends Control
+## Health bars, floating numbers and the death screen, drawn over the 3D view.
+
+var world: World
+var texts: Array[Dictionary] = []
+
+func _init() -> void:
+	set_anchors_preset(PRESET_FULL_RECT)
+	mouse_filter = MOUSE_FILTER_IGNORE
+
+func word(p: Vector2, s: String, c: Color, size := 22) -> void:
+	if world.in_view(p, 100):
+		texts.append({ p = p + Vector2(randf_range(-14, 14), 0), s = s, c = c, size = size, l = 1.1 })
+
+func tick(dt: float) -> void:
+	for t in texts:
+		t.l -= dt
+	texts = texts.filter(func(t): return t.l > 0)
+	queue_redraw()
+
+func _say(at: Vector2, s: String, size: int, c: Color, a := 1.0) -> void:
+	var w := Look.bold.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	var p := at - Vector2(w / 2, 0)
+	draw_string_outline(Look.bold, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 6, Color(0.03, 0.06, 0.04, 0.85 * a))
+	draw_string(Look.bold, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(c, a))
+
+func _draw() -> void:
+	if world == null or world.g == null:
+		return
+	for u in world.g.units:
+		if not u.dead and world.shown(u) and world.in_view(u.pos, 150):
+			_bar(u)
+	for t in texts:
+		_say(world.on_screen(t.p, 90 + (1.1 - t.l) * 70), t.s, t.size, t.c, clampf(t.l * 2, 0, 1))
+	var me := world.me
+	if me and me.dead and world.g.winner < 0:
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.05, 0.08, 0.06, 0.55))
+		_say(Vector2(size.x / 2, size.y * 0.4), "You have fallen", 44, Look.INK)
+		_say(Vector2(size.x / 2, size.y * 0.4 + 38), "Back in %d. You can shop while you wait" % ceili(me.respawn), 24, Look.GOLD)
+
+func _bar(u: Unit) -> void:
+	var me := world.me
+	var p := world.at(u)
+	var q := world.on_screen(p, world.height_of(u) + (30 if u.kind == "hero" else 14))
+	if u.kind == "struct" and q.y < 100 and world.on_screen(p).y > 130:
+		q.y = 100
+	var hero := u.kind == "hero"
+	var st := u.kind == "struct"
+	var k := maxf(size.y / World.VIEW_HEIGHT * world.zoom, 0.72)
+	var w := (118.0 if hero else 150.0 if st else 50.0) * k
+	var h := (13.0 if hero or st else 7.0) * k
+	var o := q - Vector2(w / 2, h)
+	draw_rect(Rect2(o - Vector2(2, 2), Vector2(w + 4, h + 4 + (6 * k if hero else 0.0))), Color("0a120d"))
+	if st and not world.g.vulnerable(u):
+		draw_rect(Rect2(o, Vector2(w, h)), Color("8d958f"))
+		return
+	var f := clampf(u.hp / u.max_hp, 0, 1)
+	var white := me != null and not me.dead and u.kind in ["troop", "neutral"] and world.g.one_hit(me, u)  # one auto attack would kill it
+	var mine := me == null and u.team == 0 or me != null and u.team == me.team
+	var c := Color.WHITE if white else Color("58c25a") if u == me else Color("4b9be0") if mine else Color("e0a63c") if u.team == 2 else Color("e0412f")
+	draw_rect(Rect2(o, Vector2(w * f, h)), c)
+	if white:
+		draw_rect(Rect2(o - Vector2(3, 3), Vector2(w + 6, h + 6)), Color.WHITE, false, 2)
+	if not hero:
+		return
+	if u.owed > 1:  # the damage Augustine has put off
+		var part := minf(f, u.owed / u.max_hp)
+		draw_rect(Rect2(o + Vector2(w * (f - part), 0), Vector2(w * part, h)), Color("ffb347"))
+	draw_rect(Rect2(o + Vector2(0, h + 1), Vector2(w * u.mana / u.max_mana, 5 * k)), Color("5b8cff"))
+	for i in range(200, int(u.max_hp), 200):
+		draw_rect(Rect2(o + Vector2(w * i / u.max_hp, 0), Vector2(1.5, h)), Color(0, 0, 0, 0.45))
+	draw_circle(o + Vector2(-13, 8) * k, 14 * k, Color("0a120d"))
+	_say(o + Vector2(-13, 14) * k, str(u.level), int(17 * k), Look.GOLD)
+	_say(q + Vector2(0, -h - 7 * k), u.name, int(18 * k), Look.INK)

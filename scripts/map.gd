@@ -1,0 +1,240 @@
+class_name GameMap
+## The battlefield: four lanes joining two corner bases, traced from Adam's sketch.
+## The sketch was evened out so that turning the map half way round gives the same map, which keeps it fair.
+## Only two lanes are written down. The other two are those same lanes turned around.
+
+const SIZE := 10400.0
+const CELL := 50.0
+const CELLS := 208
+const LANES := 4
+## Lane 1, the outer lane along the left and top edges, from The Pantheon's circle to The Balance's.
+const OUTER: Array[Vector2] = [Vector2(358, 8964), Vector2(520, 8314), Vector2(640, 7500), Vector2(610, 6700), Vector2(660, 5500), Vector2(900, 4190), Vector2(1420, 2950), Vector2(2250, 2010), Vector2(3300, 1400), Vector2(4550, 1070), Vector2(5890, 850), Vector2(7230, 660), Vector2(8314, 520), Vector2(8964, 358)]
+## Lane 2, the upper of the two middle lanes.
+const MIDDLE: Array[Vector2] = [Vector2(828, 9173), Vector2(1202, 8618), Vector2(1700, 7750), Vector2(2280, 6780), Vector2(2940, 5870), Vector2(3650, 5000), Vector2(4390, 4200), Vector2(5130, 3410), Vector2(5930, 2690), Vector2(6840, 2080), Vector2(7750, 1590), Vector2(8618, 1202), Vector2(9173, 828)]
+
+const LANE_HALF := 165.0      ## half the width of the road
+const SAMPLE := 75.0          ## spacing of the points a lane is stored as
+const BASE_R := 2150.0        ## the wall is a quarter circle around the corner
+const WALL_HALF := 38.0
+const GATE_HALF := 190.0
+const CORNER: Array[Vector2] = [Vector2(0, SIZE), Vector2(SIZE, 0)]
+const HOME: Array[Vector2] = [Vector2(360, SIZE - 360), Vector2(SIZE - 360, 360)]
+const THRONE: Array[Vector2] = [Vector2(760, SIZE - 760), Vector2(SIZE - 760, 760)]
+const SHOPS: Array[Vector2] = [Vector2(3050, 3050), Vector2(SIZE - 3050, SIZE - 3050)]
+## Neutral camps for one half of the map: [lane, share of the lane, distance to the side]. Mirrored for the other half.
+const CAMP_SPOTS := [[0, 0.33, 640.0], [1, 0.31, -640.0], [2, 0.42, -720.0], [3, 0.33, -640.0]]
+
+static var lanes: Array[PackedVector2Array] = []
+static var lengths: Array[float] = []
+static var gates: Array[PackedFloat32Array] = [PackedFloat32Array(), PackedFloat32Array()]  ## angle of each lane's gate, seen from the base's corner
+static var camps: Array[Vector2] = []
+static var trees: PackedVector3Array = []   ## x, y, radius
+static var forest: PackedVector3Array = []  ## scenery outside the playable edge
+static var lane_dist := PackedFloat32Array()
+static var border := PackedVector2Array()
+static var solid := PackedByteArray()       ## the ground alone: 1 where nobody can walk
+static var tree_cells: Dictionary = {}
+
+static func mir(p: Vector2) -> Vector2:
+	return Vector2(SIZE - p.x, SIZE - p.y)
+
+## The same lane, as the other team numbers it.
+static func mir_lane(l: int) -> int:
+	return LANES - 1 - l
+
+static func build() -> void:
+	if not lanes.is_empty():
+		return
+	var a := _smooth(OUTER)
+	var b := _smooth(MIDDLE)
+	lanes = [a, b, _turned(b), _turned(a)]
+	for l in lanes:
+		lengths.append((l.size() - 1) * SAMPLE)
+	for team in 2:
+		for l in LANES:
+			var g := _crossing(l, team)
+			gates[team].append((g - CORNER[team]).angle())
+	for c in CAMP_SPOTS:
+		camps.append(beside(c[0], c[1] * lengths[c[0]], c[2]))
+	for i in CAMP_SPOTS.size():
+		camps.append(mir(camps[i]))
+	_measure()
+	_plant()
+
+static func _smooth(pts: Array[Vector2]) -> PackedVector2Array:
+	var c := Curve2D.new()
+	for i in pts.size():
+		var t := (pts[mini(i + 1, pts.size() - 1)] - pts[maxi(i - 1, 0)]) / 6.0
+		c.add_point(pts[i], -t, t)
+	c.bake_interval = 20.0
+	var n := roundi(c.get_baked_length() / SAMPLE)
+	var out := PackedVector2Array()
+	for i in n + 1:
+		out.append(c.sample_baked(c.get_baked_length() * i / n))
+	return out
+
+static func _turned(p: PackedVector2Array) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for i in range(p.size() - 1, -1, -1):
+		out.append(mir(p[i]))
+	return out
+
+static func _crossing(l: int, team: int) -> Vector2:
+	var best := Vector2.ZERO
+	var bd := 1e9
+	for p in lanes[l]:
+		var d := absf(p.distance_to(CORNER[team]) - BASE_R)
+		if d < bd:
+			bd = d
+			best = p
+	return best
+
+## A point `s` along a lane, measured from The Pantheon's end.
+static func at(l: int, s: float) -> Vector2:
+	var p := lanes[l]
+	var f := clampf(s / SAMPLE, 0.0, p.size() - 1.001)
+	var i := int(f)
+	return p[i].lerp(p[i + 1], f - i)
+
+static func dir(l: int, s: float) -> Vector2:
+	return (at(l, s + 60) - at(l, s - 60)).normalized()
+
+static func beside(l: int, s: float, off: float) -> Vector2:
+	return at(l, s) + dir(l, s).orthogonal() * -off
+
+## How far along a lane the nearest point to `p` is.
+static func along(l: int, p: Vector2) -> float:
+	var q := lanes[l]
+	var b := 0
+	var bd := 1e18
+	for i in range(0, q.size(), 3):
+		var d := q[i].distance_squared_to(p)
+		if d < bd:
+			bd = d
+			b = i
+	for i in range(maxi(0, b - 2), mini(q.size(), b + 3)):
+		var d := q[i].distance_squared_to(p)
+		if d < bd:
+			bd = d
+			b = i
+	return b * SAMPLE
+
+static func nearest_lane(p: Vector2) -> int:
+	var b := 0
+	var bd := 1e18
+	for l in LANES:
+		var d := at(l, along(l, p)).distance_squared_to(p)
+		if d < bd:
+			bd = d
+			b = l
+	return b
+
+static func road(p: Vector2) -> float:
+	var i := clampi(int(p.x / CELL), 0, CELLS - 1)
+	var j := clampi(int(p.y / CELL), 0, CELLS - 1)
+	return lane_dist[j * CELLS + i]
+
+static func in_base(p: Vector2) -> int:
+	for t in 2:
+		if p.distance_to(CORNER[t]) < BASE_R:
+			return t
+	return -1
+
+## Distance along the wall from the middle of the nearest gate, and which lane that gate is on.
+static func gate_at(team: int, p: Vector2) -> Vector2:
+	var a := (p - CORNER[team]).angle()
+	var b := Vector2(1e9, -1)
+	for l in LANES:
+		var d := absf(angle_difference(a, gates[team][l])) * BASE_R
+		if d < b.x:
+			b = Vector2(d, l)
+	return b
+
+static func _measure() -> void:
+	lane_dist.resize(CELLS * CELLS)
+	lane_dist.fill(1200.0)
+	var reach := 23
+	for l in lanes:
+		for k in range(0, l.size()):
+			var p := l[k]
+			var ci := int(p.x / CELL)
+			var cj := int(p.y / CELL)
+			for j in range(maxi(0, cj - reach), mini(CELLS, cj + reach + 1)):
+				var dy := (j + 0.5) * CELL - p.y
+				var row := j * CELLS
+				for i in range(maxi(0, ci - reach), mini(CELLS, ci + reach + 1)):
+					var dx := (i + 0.5) * CELL - p.x
+					var d := sqrt(dx * dx + dy * dy)
+					if d < lane_dist[row + i]:
+						lane_dist[row + i] = d
+	border = PackedVector2Array()
+	for i in range(0, lanes[0].size(), 3):
+		border.append(lanes[0][i])
+	border.append(CORNER[1])
+	for i in range(lanes[3].size() - 1, -1, -3):
+		border.append(lanes[3][i])
+	border.append(CORNER[0])
+	solid.resize(CELLS * CELLS)
+	solid.fill(0)
+	for j in CELLS:
+		for i in CELLS:
+			var p := Vector2((i + 0.5) * CELL, (j + 0.5) * CELL)
+			if is_outside(p):
+				solid[j * CELLS + i] = 1
+
+## Past the edge of the playable ground: the deep forest beyond the outer lanes.
+static func is_outside(p: Vector2) -> bool:
+	if p.x < 60 or p.y < 60 or p.x > SIZE - 60 or p.y > SIZE - 60:
+		return true
+	return road(p) > 470 and in_base(p) < 0 and not Geometry2D.is_point_in_polygon(p, border)
+
+static func _plant() -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = 1622
+	var n := FastNoiseLite.new()
+	n.seed = 7
+	n.frequency = 0.0011
+	n.fractal_octaves = 2
+	var gap := 150.0
+	var k := int(SIZE / gap)
+	for j in k:
+		for i in k:
+			var p := Vector2((i + 0.5 + r.randf_range(-0.3, 0.3)) * gap, (j + 0.5 + r.randf_range(-0.3, 0.3)) * gap)
+			var size := r.randf_range(46, 64)
+			if p.y < p.x + 90:
+				continue  # plant one half, then turn it around
+			var d := road(p)
+			if d < 400 or in_base(p) >= 0 or p.distance_to(CORNER[0]) < BASE_R + 260 or is_outside(p):
+				continue
+			if n.get_noise_2d(p.x, p.y) < (-0.12 if d < 520 else 0.02):
+				continue
+			var ok := true
+			for c in camps:
+				if p.distance_to(c) < 330:
+					ok = false
+			for s in SHOPS:
+				if p.distance_to(s) < 420:
+					ok = false
+			if ok:
+				trees.append(Vector3(p.x, p.y, size))
+				var q := mir(p)
+				trees.append(Vector3(q.x, q.y, size))
+	for i in trees.size():
+		var t := trees[i]
+		for y in range(int((t.y - 130) / 200), int((t.y + 130) / 200) + 1):
+			for x in range(int((t.x - 130) / 200), int((t.x + 130) / 200) + 1):
+				var c := Vector2i(x, y)
+				if not tree_cells.has(c):
+					tree_cells[c] = PackedInt32Array()
+				tree_cells[c].append(i)
+	gap = 190.0
+	for j in range(-7, int(SIZE / gap) + 7):
+		for i in range(-7, int(SIZE / gap) + 7):
+			var p := Vector2((i + 0.5 + r.randf_range(-0.35, 0.35)) * gap, (j + 0.5 + r.randf_range(-0.35, 0.35)) * gap)
+			var inside := p.x > -150 and p.y > -150 and p.x < SIZE + 150 and p.y < SIZE + 150
+			if inside and (p.x < 0 or p.y < 0 or p.x > SIZE or p.y > SIZE or not is_outside(p) or road(p) < 540 or in_base(p) >= 0):
+				continue
+			forest.append(Vector3(p.x, p.y, r.randf_range(62, 90)))
+
+static func trees_near(p: Vector2) -> PackedInt32Array:
+	return tree_cells.get(Vector2i(int(p.x / 200), int(p.y / 200)), PackedInt32Array())

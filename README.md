@@ -1,0 +1,56 @@
+# Pike and Silver
+
+A 1622 pike-and-shot MOBA prototype in Godot 4.8. Two heroes, four lanes, one player against the computer.
+
+## Open it
+
+1. Get [Godot 4.8](https://godotengine.org/download) (the standard version, not .NET).
+2. Clone this repository, then in Godot choose Import and pick `project.godot`.
+3. Press F5 to play.
+
+## Play
+
+Break the first tower, the second tower (which opens an item slot) and the base guardian in a lane. That opens the lane's
+gate, so you can enter the base and destroy its summoning circle. Once all four circles are gone, destroy the throne.
+
+| Key | What it does |
+| --- | --- |
+| Click | move, or attack what you clicked |
+| Q, W, E, R | show where the ability lands, then left-click casts it. Right-click or Escape cancels |
+| | Augustine's spin (Q) and rallying cry (R) fire straight away |
+| A, then click | walk there and attack anything on the way |
+| S | stop |
+| B | recall to base |
+| P | shop, in your base or at either jungle shop |
+| Y | lock or free the camera |
+| Space | centre the camera on your hero |
+| Arrow keys, screen edges, mouse wheel | move and zoom a free camera |
+| M | sound on or off |
+
+## Change it
+
+| Want to change | Look in |
+| --- | --- |
+| Any number: heroes, abilities, items, towers, troops, offerings | `scripts/data.gd` |
+| The lanes, gates, camps, shops and trees | `scripts/map.gd` |
+| The rules of a match | `scripts/game.gd` |
+| How the computer plays | `scripts/bots.gd` |
+| Hero and troop models | drop `.glb` files in `models/`, see `models/README.md` |
+| Lighting and scenery | `scripts/world.gd` and `shaders/` |
+| Menus, bars, shop | `scripts/hud.gd` |
+
+The figures in the game now are plain stand-ins until sculpted models are added.
+
+## Test
+
+```
+godot --headless -s tests/rules_test.gd
+godot --headless -s tests/sim_test.gd -- 4 1 45      # heroes per side, matches, minutes, first seed
+```
+
+## Export
+
+`export_presets.cfg` has Web and Windows. Godot needs its export templates first (Editor, Manage Export Templates).
+`python3 tools/web_page.py` turns the web export into `build/page`, for hosts that refuse `.pck` files.
+
+Fonts: Alegreya Sans and IM Fell English, both under the SIL Open Font License (see `fonts/`).

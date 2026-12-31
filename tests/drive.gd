@@ -1,0 +1,215 @@
+extends SceneTree
+## Plays the real game with made-up clicks and keys and saves pictures:
+## xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/drive.gd -- out_folder [scene names...]
+
+var m: Main
+var out := ""
+
+func _init() -> void:
+	var a := OS.get_cmdline_user_args()
+	out = a[0]
+	var want := a.slice(1)
+	m = load("res://scenes/main.tscn").instantiate()
+	root.add_child.call_deferred(m)
+	await frames(12)
+	RenderingServer.render_loop_enabled = false  # only draw the frames that are saved; needs --fixed-fps 60
+	for s in ["start", "lane", "fight", "jacques", "base", "enemy", "shop", "end"]:
+		if want.is_empty() or s in want:
+			var t := Time.get_ticks_msec()
+			await call(s)
+			print(s, " ok ", Time.get_ticks_msec() - t, " ms")
+	quit()
+
+func frames(n: int) -> void:
+	for i in n:
+		await process_frame
+
+func snap(n: String) -> void:
+	RenderingServer.render_loop_enabled = true
+	for i in 2:
+		await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png(out.path_join(n + ".png"))
+	RenderingServer.render_loop_enabled = false
+
+func key(k: Key) -> void:
+	for down in [true, false]:
+		var e := InputEventKey.new()
+		e.keycode = k
+		e.physical_keycode = k
+		e.pressed = down
+		root.push_input(e)
+
+func click(p: Vector2, b := MOUSE_BUTTON_LEFT) -> void:
+	aim(p)
+	for down in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = b
+		e.position = p
+		e.global_position = p
+		e.pressed = down
+		root.push_input(e)
+
+func aim(p: Vector2) -> void:
+	root.warp_mouse(p)
+	var e := InputEventMouseMotion.new()
+	e.position = p
+	e.global_position = p
+	root.push_input(e)
+
+func ff(s: float) -> void:
+	for i in int(s * 30):
+		m.g.step()
+	m.g.events.clear()
+
+func put(u: Unit, p: Vector2) -> void:
+	u.pos = p
+	u.prev = p
+
+func new_match(hero: String, n: int) -> void:
+	m.pick = hero
+	m.size = n
+	m.begin()
+	await frames(2)
+
+func start() -> void:
+	m.to_start()
+	await frames(4)
+	await snap("start")
+
+func lane() -> void:
+	await new_match("augustine", 4)
+	click(Vector2(1000, 300))
+	await frames(5)
+	print("  click to move: order=", m.me.order, " path=", m.me.path.size())
+	await snap("home")
+	put(m.me, GameMap.at(1, 4600))
+	ff(26)
+	put(m.me, GameMap.at(1, 5000))
+	await frames(25)
+	await snap("lane")
+
+func fight() -> void:
+	await new_match("augustine", 1)
+	ff(24)
+	var foe := m.g.heroes[1]
+	foe.bot = ""
+	put(m.me, GameMap.at(1, 5600))
+	put(foe, GameMap.at(1, 5950))
+	m.me.level = 6
+	m.g.recalc(m.me)
+	m.me.mana = m.me.max_mana
+	m.me.hp = m.me.max_hp
+	await frames(40)
+	key(KEY_E)
+	aim(m.world.on_screen(foe.pos))
+	await frames(3)
+	print("  E waits for a click: armed=", m.armed, " cast=", m.me.cast.size())
+	await snap("aim")
+	click(m.world.on_screen(foe.pos))
+	await frames(2)
+	print("  clicked: cast=", m.me.cast.get("key", "none"))
+	for i in 60:
+		await process_frame
+		if foe.carried:
+			break
+	await snap("charge")
+	print("  carried=", foe.carried != null)
+	while m.me.dash:
+		await process_frame
+	m.me.cd.Q = 0
+	key(KEY_Q)
+	await frames(1)
+	print("  Q fired straight away: cast=", m.me.cast.get("key", "none"), " armed=", m.armed)
+	while not m.me.spin or m.me.spin.t > 0.2:
+		await process_frame
+	await snap("spin")
+	while m.me.spin:
+		await process_frame
+	key(KEY_R)
+	await frames(30)
+	print("  rally=", m.me.rally)
+	await snap("rally")
+
+func jacques() -> void:
+	await new_match("jacques", 2)
+	ff(24)
+	var foe := m.g.heroes[2]
+	foe.bot = ""
+	put(m.me, GameMap.at(2, 5500))
+	put(foe, GameMap.at(2, 6100))
+	m.me.level = 6
+	m.g.recalc(m.me)
+	m.me.mana = m.me.max_mana
+	m.me.hp = m.me.max_hp
+	await frames(40)
+	key(KEY_Q)
+	click(m.world.on_screen(foe.pos))
+	await frames(2)
+	await snap("windup")
+	while m.me.cast:
+		await process_frame
+	await frames(3)
+	await snap("shot")
+	m.me.cd.R = 0
+	key(KEY_R)
+	click(m.world.on_screen(foe.pos))
+	await frames(14)
+	await snap("pact")
+	key(KEY_W)
+	key(KEY_ESCAPE)
+	print("  escape cancels the aim: armed='", m.armed, "' paused=", m.paused)
+
+func base() -> void:
+	await new_match("augustine", 4)
+	m.world.zoom = 1
+	m.locked = false
+	m.world.look_at_point = Vector2(1500, 9000)
+	ff(9)
+	m.me.pos = Vector2(5000, 5000)
+	await frames(6)
+	m.world.look_at_point = Vector2(1300, 9100)
+	await frames(2)
+	await snap("base")
+
+func enemy() -> void:
+	await new_match("jacques", 1)
+	ff(9)
+	m.locked = false
+	for l in 4:
+		for k in Data.STRUCT_ORDER:
+			if l == 1 or k == "tower1":
+				m.g.kill(m.g.structs[1][l][k], null)
+	put(m.me, GameMap.at(1, GameMap.lengths[1] - 500))
+	for i in 6:
+		await process_frame
+		m.world.look_at_point = GameMap.CORNER[1] + Vector2(-1250, 1100)
+	await snap("enemy")
+	print("  open gate 2: ", not m.g.ward_up(1, 1), ", shut gate 3: ", m.g.ward_up(1, 2))
+
+func shop() -> void:
+	await new_match("augustine", 1)
+	m.me.offerings = 4000
+	key(KEY_P)
+	await frames(3)
+	m.trade("dmg1")
+	m.trade("boot1")
+	m.trade("hp2")
+	await frames(3)
+	await snap("shop")
+	print("  bought ", m.me.items, " ", m.me.boots)
+	key(KEY_ESCAPE)
+	key(KEY_ESCAPE)
+	await frames(3)
+	await snap("pause")
+	m.pause(false)
+
+func end() -> void:
+	await new_match("augustine", 4)
+	for i in 17:
+		m.cheat("fall")
+	await frames(4)
+	await snap("end")
+	print("  winner=", m.g.winner, " ended=", m.ended)
+	m.begin()
+	await frames(3)
+	print("  play again: t=", m.g.t, " ended=", m.ended)

@@ -1,0 +1,105 @@
+class_name Unit
+extends RefCounted
+## One thing on the battlefield: a hero, troop, neutral creature or structure.
+
+var id := 0
+var kind := ""            ## hero, troop, neutral, struct
+var sub := ""             ## which one: jacques, pike, stump, tower1...
+var team := 0             ## 0 The Pantheon, 1 The Balance, 2 neutral
+var name := ""
+var pos := Vector2.ZERO
+var prev := Vector2.ZERO  ## where it was last tick, so drawing can blend between ticks
+var vel := Vector2.ZERO
+var face := 0.0
+var r := 20.0
+var hp := 1.0
+var max_hp := 1.0
+var dmg := 0.0
+var attack_range := 0.0
+var rate := 1.0
+var ms := 0.0
+var armor := 0.0
+var mres := 0.0
+var proj := 0.0
+var splash := 0.0
+var payout := 0
+var dead := false
+var target: Unit = null
+var atk_cd := 0.0
+var wind := 0.0
+var aggro := -9.0
+var heat := 0.0
+var lane := -1
+var step_at := 0          ## next point of the lane to walk to
+var off := 0.0            ## place in the marching line
+var camp := -1
+var home := Vector2.ZERO
+var going_home := false
+# conditions, in seconds left
+var stun := 0.0
+var root := 0.0
+var slow := 0.0
+var slow_t := 0.0
+var hurt := 0.0
+var revealed := 0.0
+var immune := 0.0
+var rally := 0.0
+var carried: Unit = null
+var carry_slot := 0
+var hidden := [false, false]  ## out of sight of each team
+var smite := 2.0
+
+# heroes only
+var bot := ""
+var offerings := 0.0
+var earned := 0.0
+var level := 1
+var items: Array[String] = []
+var boots := ""
+var bonus_slots := 0
+var s := {}               ## stats added by items
+var spent := { steel = 0, health = 0, magic = 0 }
+var cd := { Q = 0.0, W = 0.0, E = 0.0, R = 0.0 }
+var cd_max := { Q = 1.0, W = 1.0, E = 1.0, R = 1.0 }
+var mana := 0.0
+var max_mana := 1.0
+var mana_regen := 0.0
+var regen := 0.0
+var power := 1.0
+var owed := 0.0           ## damage Augustine has delayed
+var owed_rate := 0.0
+var owed_to: Unit = null
+var order := ""           ## "", move, attack, amove
+var path := PackedVector2Array()
+var path_i := 0
+var goal := Vector2.ZERO
+var chase := PackedVector2Array()
+var chase_i := 0
+var chase_t := 0.0
+var recall := 0.0
+var recall_max := 1.0
+var cast := {}            ## the ability being wound up
+var dash := {}
+var spin := {}
+var cheat_cd := 0.0
+var combat := 0.0
+var respawn := 0.0
+var last_hero: Unit = null
+var last_hero_t := -99.0
+var kills := 0
+var deaths := 0
+var denies := 0
+var landed := 0
+var thrown := 0
+# the computer player's notes
+var think := 0.0
+var flee := false
+var plan_t := 0.0
+var post := 0             ## the lane it looks after
+var seen_foe := {}
+
+func forget() -> void:  # drop links to other units so they can be freed
+	target = null
+	carried = null
+	owed_to = null
+	last_hero = null

@@ -1,0 +1,550 @@
+class_name Main
+extends Node
+## Runs the match, listens to the player, and turns what happens in the rules into sights and sounds.
+
+const TIPS := {
+	buy = "You have 500 offerings. Press P to buy your first item.",
+	go = "Click to walk. Pick any of the four roads and go with your troops.",
+	white = "White health bar: one attack kills it. Attack your own troops at white to deny the enemy.",
+	skill = "Press Q to see where it will land, then left-click to cast.",
+	tower = "Let your troops enter the red circle first, or the tower shoots you.",
+	shop = "You can afford an item. Walk to a jungle shop, or press B to recall.",
+}
+const SMOKE := Color("e8e4d6")
+const FIRE := Color("ffbe50")
+
+var world := World.new()
+var hud := Hud.new()
+var sounds := Sounds.new()
+var g: Game
+var me: Unit
+var pick := "augustine"
+var skill := "normal"
+var size := 4
+var playing := false
+var paused := false
+var ended := false
+var armed := ""            ## the ability whose aim is showing
+var held := false
+var held_t := 0.0
+var acc := 0.0
+var locked := true
+var centre := false
+var peek := Vector2.INF
+var pan := Vector2.ZERO
+var marks: Array[Dictionary] = []
+var rings: Array[Dictionary] = []
+var told := {}
+var tip_t := 0.0
+var mouse := Vector2.ZERO  ## the cursor, on the ground
+
+func _ready() -> void:
+	add_child(world)
+	add_child(sounds)
+	add_child(hud)
+	hud.setup(self)
+	hud.minimap.looked.connect(func(p): peek = p)
+	hud.minimap.let_go.connect(func(): peek = Vector2.INF)
+	hud.minimap.sent.connect(func(p):
+		armed = ""
+		if not paused and not ended:
+			g.move(me, p))
+	to_start()
+	await hud.take_portraits()
+	hud.first_screen()
+
+func _reset() -> void:
+	armed = ""
+	held = false
+	peek = Vector2.INF
+	pan = Vector2.ZERO
+	marks.clear()
+	rings.clear()
+	acc = 0
+	ended = false
+	paused = false
+	tip_t = 0
+	hud.close()
+	hud.tip.visible = false
+	hud.slot_key = ""
+	for l in hud.feed_box.get_children():
+		l.free()
+
+func to_start() -> void:
+	_reset()
+	playing = false
+	me = null
+	g = Game.new([{ id = "jacques", team = 0, bot = "normal", post = 1 }, { id = "augustine", team = 1, bot = "normal", post = 1 }], 5)
+	for i in 900:
+		g.step()
+	g.events.clear()
+	world.set_game(g, null)
+	world.look_at_point = GameMap.at(1, GameMap.lengths[1] / 2)
+	hud.play.visible = false
+	hud.start.visible = true
+	hud.first_screen()
+
+func begin() -> void:
+	_reset()
+	var other := "augustine" if pick == "jacques" else "jacques"
+	var posts: Array = { 1: [1], 2: [1, 2], 4: [1, 0, 2, 3] }[size]
+	var list := []
+	for i in size:
+		list.append({ id = pick if i % 2 == 0 else other, team = 0, bot = "" if i == 0 else skill, post = posts[i] })
+	for i in size:
+		list.append({ id = other if i % 2 == 0 else pick, team = 1, bot = skill, post = posts[i] })
+	g = Game.new(list, randi() | 1)
+	me = g.heroes[0]
+	world.set_game(g, me)
+	world.zoom = 1
+	world.look_at_point = me.pos
+	locked = true
+	playing = true
+	told = {}
+	hud.face.texture = hud.portraits.get(pick)
+	for k in ["Q", "W", "E", "R"]:
+		hud.skills[k].b.icon = load("res://ui/%s_%s.svg" % [pick, k.to_lower()])
+		var passive: bool = Data.HEROES[pick].abilities[k].has("passive")
+		hud.skills[k].key.text = "Passive" if passive else k
+	hud.skills.B.b.icon = load("res://ui/recall.svg")
+	hud.start.visible = false
+	hud.play.visible = true
+	hud.feed("The Pantheon against The Balance. Troops march in %d seconds" % Data.RULES.first_wave)
+
+func pause(on: bool) -> void:
+	if ended:
+		return
+	paused = on
+	armed = ""
+	if on:
+		hud.pause()
+	else:
+		hud.close()
+
+func toggle_shop() -> void:
+	if paused or ended:
+		return
+	armed = ""
+	if hud.sheet_is == "shop":
+		hud.close()
+	else:
+		hud.shop()
+
+func trade(id: String) -> void:
+	var own := id in me.items or me.boots == id
+	sounds.play("coin" if (g.sell(me, id) if own else g.buy(me, id)) else "bad")
+	hud.shop()
+
+func cheat(what: String) -> void:
+	match what:
+		"gold": g.pay(me, 2000)
+		"cd":
+			for k in me.cd:
+				me.cd[k] = 0.0
+			me.mana = me.max_mana
+		"fall":
+			var s := g.next_target(me.team, GameMap.nearest_lane(me.pos))
+			for l in GameMap.LANES:  # this lane is finished, so go on to another
+				if s == null:
+					s = g.next_target(me.team, l)
+			if s:
+				g.kill(s, null)
+	pause(false)
+
+# ---------------------------------------------------------------- input
+
+func _unhandled_input(e: InputEvent) -> void:
+	if not playing:
+		return
+	if e is InputEventMouseButton:
+		if e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN] and e.pressed:
+			world.zoom = clampf(world.zoom * (1.1 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 1 / 1.1), 1.0, 1.9)
+		elif e.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
+			_click(e)
+	elif e is InputEventKey and not e.echo:
+		_key(e)
+
+func _click(e: InputEventMouseButton) -> void:
+	if not e.pressed:
+		held = false
+		return
+	if paused or ended:
+		return
+	mouse = world.ground_at(e.position)
+	if hud.sheet_is == "shop":
+		hud.close()
+		return
+	if armed:
+		var k := armed
+		armed = ""
+		if e.button_index == MOUSE_BUTTON_LEFT:
+			_fire(k)
+			return
+	held = true  # a right click cancels the aim and moves
+	held_t = 0.18
+	_order(true)
+
+func _key(e: InputEventKey) -> void:
+	var k := e.physical_keycode if e.physical_keycode else e.keycode
+	match k:
+		KEY_LEFT, KEY_RIGHT: pan.x = 0.0 if not e.pressed else -1.0 if k == KEY_LEFT else 1.0
+		KEY_UP, KEY_DOWN: pan.y = 0.0 if not e.pressed else -1.0 if k == KEY_UP else 1.0
+		KEY_SPACE: centre = e.pressed
+	if not e.pressed or ended:
+		return
+	if k == KEY_ESCAPE:
+		if hud.sheet_is == "shop":
+			hud.close()
+		elif armed:
+			armed = ""
+		else:
+			pause(not paused)
+		return
+	if paused:
+		return
+	match k:
+		KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN:
+			if locked:
+				_lock(false)
+		KEY_Q: press("Q")
+		KEY_W: press("W")
+		KEY_E: press("E")
+		KEY_R: press("R")
+		KEY_B: press("B")
+		KEY_P: toggle_shop()
+		KEY_Y: _lock(not locked)
+		KEY_S: g.stop(me)
+		KEY_A:
+			g.attack_move(me, mouse)
+			marks.append({ p = mouse, l = 0.5, c = Color("ff6a55") })
+		KEY_M:
+			sounds.mute = not sounds.mute
+			hud.feed("Sound off" if sounds.mute else "Sound on")
+
+func _lock(on: bool) -> void:
+	locked = on
+	hud.feed("Camera follows your hero" if on else "Free camera. Space returns to your hero")
+
+## Show where an ability will land; a left click then casts it.
+func press(k: String) -> void:
+	if not playing or paused or ended or me.dead:
+		return
+	if k == "B":
+		g.start_recall(me)
+		return
+	var a: Dictionary = Data.HEROES[me.sub].abilities[k]
+	if a.has("passive"):
+		return
+	if armed == k:
+		armed = ""
+		return
+	if not g.ready(me, k):
+		sounds.play("bad")
+		if me.cd[k] <= 0 and me.mana < a.mana:
+			hud.overlay.word(me.pos, "Not enough mana", Color("9dbcff"))
+		return
+	if a.range <= 0:  # centred on the hero: nothing to aim, so it fires at once
+		armed = ""
+		_fire(k)
+	else:
+		armed = k
+
+func _fire(k: String) -> void:
+	if g.use(me, k, mouse) or me.dead or me.cast:
+		return
+	sounds.play("bad")
+	if Data.HEROES[me.sub].abilities[k].has("lock"):
+		hud.overlay.word(me.pos, "No enemy hero in sight", Look.BAD)
+
+func _order(first: bool) -> void:
+	var u := _under() if first else null
+	if u and g.vulnerable(u):
+		g.attack(me, u)
+		return
+	g.move(me, mouse)
+	if first:
+		marks.append({ p = mouse, l = 0.5, c = Look.GOOD })
+
+## The unit under the cursor, judged by where its body is on screen.
+func _under() -> Unit:
+	var m := get_viewport().get_mouse_position()
+	var best: Unit = null
+	var bd := 1e9
+	var k := get_viewport().get_visible_rect().size.y / World.VIEW_HEIGHT * world.zoom
+	for u in g.near(mouse, 420):
+		if u == me or not world.shown(u) or (u.team == me.team and not (u.kind == "troop" and g.one_hit(me, u))):
+			continue
+		var foot := world.on_screen(world.at(u))
+		var head := world.on_screen(world.at(u), 5.0 if u.sub == "circle" else world.height_of(u) * 0.8)
+		var d := Geometry2D.get_closest_point_to_segment(m, foot, head).distance_to(m) - u.r * k
+		if d < (18 if u.kind == "hero" else 9) and d < bd:
+			bd = d
+			best = u
+	return best
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and playing:
+		held = false
+		pan = Vector2.ZERO
+		centre = false
+
+# ---------------------------------------------------------------- the loop
+
+func _process(delta: float) -> void:
+	var dt := minf(delta, 0.1)
+	if g == null:
+		return
+	mouse = world.ground_at(get_viewport().get_mouse_position())
+	if not paused:
+		acc += dt
+		var n := 0
+		while acc >= Game.STEP and n < 4:
+			n += 1
+			acc -= Game.STEP
+			if held and not ended:
+				held_t -= Game.STEP
+				if held_t <= 0:
+					held_t = 0.12
+					if me.target == null:
+						_order(false)
+			g.step()
+		if n == 4:
+			acc = 0
+		_events()
+		if g.winner >= 0:
+			if playing and not ended:
+				_finish()
+			elif not playing:
+				to_start()
+	world.blend = clampf(acc / Game.STEP, 0, 1)
+	_camera(dt)
+	world.frame(0.0 if paused else dt)
+	_draw_ground(dt)
+	world.ink.end()
+	hud.overlay.tick(dt)
+	if playing:
+		hud.refresh()
+		if not paused and not ended:
+			_tips(dt)
+
+func _camera(dt: float) -> void:
+	var follow := me == null or locked or centre
+	if me == null:
+		var l := GameMap.lengths[1]
+		world.look_at_point = GameMap.at(1, l / 2 + sin(world.clock * 0.05) * 1400)
+		return
+	if not follow and not paused and not ended and hud.sheet_is == "":
+		var m := get_viewport().get_mouse_position()
+		var v := get_viewport().get_visible_rect().size
+		var d := pan
+		if d == Vector2.ZERO and DisplayServer.window_is_focused():
+			d = Vector2(float(m.x >= v.x - 14) - float(m.x <= 14), float(m.y >= v.y - 14) - float(m.y <= 14))
+		world.look_at_point += d * 2600 * dt / world.zoom
+	if peek != Vector2.INF or follow:
+		var to := peek if peek != Vector2.INF else world.at(me)
+		world.look_at_point = world.look_at_point.lerp(to + Vector2(0, 55), 1 - pow(0.00001, dt))
+	world.look_at_point = world.look_at_point.clamp(Vector2(200, 200), Vector2(GameMap.SIZE - 200, GameMap.SIZE - 50))
+
+func _finish() -> void:
+	ended = true
+	armed = ""
+	sounds.play("horn", 1.4)
+	hud.finish()
+
+func _draw_ground(dt: float) -> void:
+	var ink := world.ink
+	for m in marks:
+		m.l -= dt
+		ink.ring(m.p, 12 + m.l * 60, 7, m.c, clampf(m.l * 3, 0, 1), 5)
+	marks = marks.filter(func(m): return m.l > 0)
+	for r in rings:
+		r.l -= dt
+		var k := clampf(r.l / r.m, 0, 1)
+		ink.ring(r.p, r.r * (1.1 - k * 0.8), 18 * k + 2, r.c, k, 7)
+	rings = rings.filter(func(r): return r.l > 0)
+	for h in g.heroes:
+		if h.cast and h != me and world.shown(h) and not h.dead and not h.cast.lock and (Data.HEROES[h.sub].abilities[h.cast.key].range > 0 or h.cast.key == "Q"):
+			_aim(h, h.cast.key, h.cast.to, me != null and h.team != me.team)
+	if me == null or me.dead:
+		return
+	if armed:
+		_aim(me, armed, mouse, false)
+	elif me.cast and not me.cast.lock:
+		_aim(me, me.cast.key, me.cast.to, false)
+	if me.target and not me.target.dead:
+		ink.ring(world.at(me.target), me.target.r + 14, 6, Color("d9a6ff") if me.target.team == me.team else Color("ff6a55"), 1, 4)
+
+## Where an ability will land.
+func _aim(h: Unit, key: String, to: Vector2, foe: bool) -> void:
+	var ink := world.ink
+	var a: Dictionary = Data.HEROES[h.sub].abilities[key]
+	var c := Color("ff4a30") if foe else Color("a0ebff")
+	var p := world.at(h)
+	var d := (to - p).normalized() if to.distance_to(p) > 1 else Vector2.from_angle(h.face)
+	if a.has("lock"):
+		ink.ring(p, a.range, 10, c, 0.6)
+		var t := g.lock_target(h, to)
+		if t:
+			ink.ring(world.at(t), 80, 9, Color("9dffc0"), 1, 5)
+			ink.line(p, world.at(t), 6, Color("9dffc0"), 0.5, 5)
+	elif a.range <= 0:
+		ink.disc(p, a.w, c, 0.14)
+		ink.ring(p, a.w, 7, c, 0.85)
+	elif h.sub == "jacques" and key == "W":
+		var q := p + d * minf(a.range, p.distance_to(to))
+		ink.ring(p, a.range, 6, c, 0.5)
+		ink.disc(q, a.w, c, 0.3)
+		ink.ring(q, a.w, 6, c, 0.9)
+	else:
+		var w := maxf(a.w, 40)
+		var end: Vector2 = p + d * a.range
+		var side := d.orthogonal() * w / 2
+		ink.line(p + d * 40, end, w, c, 0.32 if foe else 0.26, 4)
+		for s in [-1, 1]:
+			ink.line(p + d * 40 + side * s, end + side * s, 5, c, 0.85, 5)
+		ink.line(end - d * 4, end + d * 38, w * 1.7, c, 0.7, 5, 0)
+
+func _ring(p: Vector2, r: float, l: float, c: Color) -> void:
+	rings.append({ p = p, r = r, l = l, m = l, c = c })
+
+func _events() -> void:
+	for e in g.events:
+		var seen: bool = e.has("pos") and world.in_view(e.pos, 100)
+		var mine: bool = me != null and e.get("id", -1) == me.id
+		match e.k:
+			"atk":
+				world.last_hit[e.id] = world.clock
+				if seen:
+					_attack_seen(e)
+			"hit":
+				if seen:
+					world.puff(e.pos, 50, null, 4, Color("e1cdaa") if e.kind == "struct" else Color("d83434") if e.kind == "hero" else Color("ffefbe"), 130, 4, 0.35)
+			"dmg":
+				if me:
+					hud.overlay.word(e.pos, str(e.n), Look.BAD if mine else Color("ffd54a") if e.crit else Color.WHITE, 32 if e.crit else 22)
+			"text": hud.overlay.word(e.pos, e.s, { bad = Look.BAD, deny = Color("d9a6ff"), gold = Color("ffd54a") }[e.c], 24)
+			"coin":
+				if mine:
+					hud.overlay.word(e.pos + Vector2(0, -40), "+%d" % e.n, Color("ffd54a"), 22)
+					sounds.play("coin", 0.5)
+			"landed":
+				if mine:
+					hud.overlay.word(e.pos + Vector2(0, -75), "Landed!", Color("9df0ff"), 24)
+					sounds.play("land", 1.2)
+			"level":
+				world.puff(e.pos, 40, null, 18, Color("ffd65a"), 230, 6, 0.8)
+				if mine:
+					sounds.play("level")
+					hud.feed("Level %d. %s is ready: press R" % [e.level, Data.HEROES[me.sub].abilities.R.name] if e.level == Data.RULES.ult_level else "Level %d" % e.level)
+			"use":
+				world.last_hit[e.id] = world.clock
+				if seen:
+					_ability_seen(e)
+			"cry":
+				for i in 3:
+					_ring(e.pos, e.r * (1 - i * 0.3), 0.9 - i * 0.2, Color("ffd54a"))
+				world.puff(e.pos, 40, null, 26, Color("ffd65a"), 420, 7, 0.8)
+				if seen:
+					sounds.play("horn", 1.5)
+			"boom":
+				if seen:
+					world.puff(e.pos, 40, null, 10, SMOKE, 150, 22, 0.9, true)
+					world.puff(e.pos, 40, null, 8, FIRE, 220, 7, 0.35)
+					sounds.play("boom", 0.4)
+			"slam":
+				if seen:
+					_ring(e.pos, e.r, 0.45, Color("ff785a") if e.god else Color("ffe082"))
+					world.puff(e.pos, 20, null, 14, Color("d2b482"), 260, 14, 0.7, true)
+					sounds.play("boom", 0.7)
+					world.shake = 7
+			"snap":
+				if seen:
+					_ring(e.pos, 80, 0.4, Color("dce4e8"))
+					sounds.play("thud", 1.5)
+			"spawn", "summon":
+				if e.k == "spawn" and mine:
+					world.look_at_point = me.pos
+				if seen:
+					_ring(e.pos, 110, 0.7, Color("aae1ff"))
+			"die":
+				if seen and e.kind != "struct":
+					world.puff(e.pos, 30, null, 7, SMOKE, 90, 16, 0.7, true)
+			"fall":
+				world.puff(e.pos, 90, null, 40, SMOKE, 330, 46, 2.0, true)
+				if seen:
+					world.shake = 16
+					sounds.play("boom", 1.3)
+				if me and e.sub != "throne":
+					sounds.play("horn")
+					hud.feed(_fall_text(e))
+			"say":
+				if me:
+					hud.feed(e.s)
+	g.events.clear()
+
+func _attack_seen(e: Dictionary) -> void:
+	if e.kind == "struct":
+		sounds.play("thud", 0.5)
+	elif e.sub == "augustine":
+		sounds.play("clash")
+	elif e.sub in ["jacques", "shot", "cannon"]:
+		var big: bool = e.sub == "cannon"
+		var p: Vector2 = e.pos + Vector2.from_angle(e.a) * (120 if e.kind == "hero" else 66)
+		world.puff(p, 34 if big else 80 if e.kind == "hero" else 52, e.a, 8 if big else 4, SMOKE, 130, 16 if big else 11, 1.0, true)
+		world.puff(p, 34 if big else 80 if e.kind == "hero" else 52, e.a, 3, FIRE, 200, 6, 0.18)
+		sounds.play("boom" if big else "bang", 0.8 if e.kind == "hero" else 0.22)
+
+func _ability_seen(e: Dictionary) -> void:
+	if e.sub == "jacques" and e.key != "W":
+		var p: Vector2 = e.pos + Vector2.from_angle(e.a) * 105
+		world.puff(p, 88, e.a, 14, SMOKE, 260, 20, 1.2, true)
+		world.puff(p, 88, e.a, 8, FIRE, 320, 9, 0.25)
+		sounds.play("bang", 1.4)
+		if e.key == "R":
+			world.shake = 8
+	elif e.sub == "augustine" and e.key == "Q":
+		sounds.play("clash", 1.6)
+
+func _fall_text(e: Dictionary) -> String:
+	var us: bool = e.team != me.team
+	var lane := "" if e.lane < 0 else " in lane %d" % (e.lane + 1)
+	match e.sub:
+		"tower2": return ("Second tower destroyed%s. You unlocked an item slot" if us else "Your second tower fell%s. The enemy unlocked an item slot") % lane
+		"guardian": return ("Base guardian destroyed%s. That gate is open" if us else "Your base guardian fell%s. That gate is open") % lane
+		"circle": return ("Summoning circle destroyed. No more enemy troops%s" if us else "Your summoning circle is gone. No more of your troops%s") % lane
+	return ("First tower destroyed%s" if us else "Your first tower was destroyed%s") % lane
+
+func _tip_due(k: String) -> bool:
+	match k:
+		"buy": return g.t < 25 and me.items.is_empty() and not me.boots and g.at_shop(me)
+		"go": return g.t < 60 and GameMap.in_base(me.pos) == me.team and not g.at_shop(me)
+		"white":
+			for u in g.near(me.pos, 750):
+				if u.kind == "troop" and g.one_hit(me, u):
+					return true
+		"skill":
+			for h in g.heroes:
+				if me.thrown == 0 and h.team != me.team and not h.dead and g.sees(me.team, h) and h.pos.distance_to(me.pos) < 900:
+					return true
+		"tower":
+			for u in g.near(me.pos, 1050):
+				if u.kind == "struct" and u.team != me.team and u.attack_range > 0:
+					return true
+		"shop": return me.offerings > 1250 and not g.at_shop(me)
+	return false
+
+## First-match hints, each shown once.
+func _tips(dt: float) -> void:
+	if tip_t > 0:
+		tip_t -= dt
+		if tip_t <= 0:
+			hud.tip.visible = false
+		return
+	for k in TIPS:
+		if not told.has(k) and _tip_due(k):
+			told[k] = true
+			hud.tip_text.text = TIPS[k]
+			hud.tip.reset_size()
+			hud.tip.visible = true
+			tip_t = 7
+			return
