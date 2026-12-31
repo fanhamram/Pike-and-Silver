@@ -43,10 +43,10 @@ void fragment() {
 	if (r0 < base_r) c = mix(paving(p, vec2(0.0, map_size), vec3(0.80, 0.76, 0.69), vec3(0.68, 0.63, 0.56), n2), dirt * 0.95, (1.0 - smoothstep(120.0, 150.0, road)) * 0.55);
 	if (r1 < base_r) c = mix(paving(p, vec2(map_size, 0.0), vec3(0.82, 0.68, 0.45), vec3(0.70, 0.55, 0.33), n2), dirt * 0.95, (1.0 - smoothstep(120.0, 150.0, road)) * 0.55);
 	vec2 past = max(max(-p, p - map_size), vec2(0.0));
-	c = mix(c, grass * 0.6, smoothstep(0.0, 30.0, max(past.x, past.y)));
+	c = mix(c, grass / mix(1.0, 0.72, m.b) * 0.9, smoothstep(0.0, 30.0, max(past.x, past.y)));
 	c *= 0.9 + n1 * 0.2;
 	float seen = texture(sight, uv).r;
-	ALBEDO = pow(c, vec3(2.2)) * mix(vec3(0.34, 0.4, 0.46), vec3(1.0), seen);
+	ALBEDO = pow(c, vec3(2.2)) * mix(vec3(0.42, 0.47, 0.54), vec3(1.0), seen);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 }
