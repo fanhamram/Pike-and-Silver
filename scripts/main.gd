@@ -489,16 +489,16 @@ func _attack_seen(e: Dictionary) -> void:
 		sounds.play("clash")
 	elif e.sub in ["jacques", "shot", "cannon"]:
 		var big: bool = e.sub == "cannon"
-		var p: Vector2 = e.pos + Vector2.from_angle(e.a) * (120 if e.kind == "hero" else 66)
-		world.puff(p, 34 if big else 80 if e.kind == "hero" else 52, e.a, 8 if big else 4, SMOKE, 130, 16 if big else 11, 1.0, true)
-		world.puff(p, 34 if big else 80 if e.kind == "hero" else 52, e.a, 3, FIRE, 200, 6, 0.18)
+		var p: Vector2 = e.pos + Vector2.from_angle(e.a) * (150 if e.kind == "hero" else 66)
+		world.puff(p, 34 if big else 110 if e.kind == "hero" else 52, e.a, 8 if big else 4, SMOKE, 130, 16 if big else 11, 1.0, true)
+		world.puff(p, 34 if big else 110 if e.kind == "hero" else 52, e.a, 3, FIRE, 200, 6, 0.18)
 		sounds.play("boom" if big else "bang", 0.8 if e.kind == "hero" else 0.22)
 
 func _ability_seen(e: Dictionary) -> void:
 	if e.sub == "jacques" and e.key != "W":
-		var p: Vector2 = e.pos + Vector2.from_angle(e.a) * 105
-		world.puff(p, 88, e.a, 14, SMOKE, 260, 20, 1.2, true)
-		world.puff(p, 88, e.a, 8, FIRE, 320, 9, 0.25)
+		var p: Vector2 = e.pos + Vector2.from_angle(e.a) * 150
+		world.puff(p, 110, e.a, 14, SMOKE, 260, 20, 1.2, true)
+		world.puff(p, 110, e.a, 8, FIRE, 320, 9, 0.25)
 		sounds.play("bang", 1.4)
 		if e.key == "R":
 			world.shake = 8

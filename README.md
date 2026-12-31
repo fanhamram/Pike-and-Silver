@@ -39,9 +39,10 @@ gate, so you can enter the base and destroy its summoning circle. Once all four 
 | Lighting and scenery | `scripts/world.gd` and `shaders/` |
 | Menus, bars, shop | `scripts/hud.gd` |
 
-Augustine is sculpted and painted by the scripts in `sculpt/`, in the style of League of Legends. `common.py` holds what every hero shares. Everyone else is still a plain stand-in.
-To rebuild him: `python augustine.py out.pkl final`, then `python rig.py out.pkl ../models/augustine.glb` inside `sculpt/`
-(needs numpy, scipy, scikit-image, fast_simplification, trimesh, embreex, xatlas and Pillow). `rig.py` also holds his animations.
+Jacques and Augustine are sculpted and painted by the scripts in `sculpt/`, in the style of League of Legends. Everyone else is still a plain stand-in.
+`common.py` holds what every hero shares, `jacques.py` and `augustine.py` are the heroes, and the `_moves.py` files are their animations.
+To rebuild one, inside `sculpt/`: `python jacques.py out.pkl final`, then `python rig.py out.pkl ../models/jacques.glb`
+(needs numpy, scipy, scikit-image, fast_simplification, trimesh, embreex, xatlas and Pillow).
 
 ## Test
 

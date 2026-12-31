@@ -58,7 +58,11 @@ def kit(S, extra):
         return f
     # ---- a head: the face is one sculpted solid, its features painted on
     H = lambda x, y, z: HC + A([x, y, z]) * hk
-    def skull(P, jaw=1.):
+    def gash(q):
+        "an old sword cut from the brow over the eye to the cheek: how far across it, and how wide it is there"
+        y = q[:, 1]; path = prof(y, [(-.062, -.0790), (-.040, -.0690), (-.022, -.0655), (-.002, -.0580), (.024, -.0530), (.040, -.0475), (.054, -.0465), (.078, -.0360)]) + .0009 * np.sin(y * 260) + .0003 * np.sin(y * 700 + 1)
+        w = .0062 * prof(y, [(-.064, 0), (-.050, .45), (-.026, 1.), (-.004, .62), (.024, .62), (.042, 1.), (.062, .7), (.080, 0)]) * (1 + .22 * np.sin(y * 300 + 2)); eye = sst(-.003, -.009, y) + sst(.0195, .0235, y); return (q[:, 0] - path) * .93, np.maximum(w, 1e-4), eye * (q[:, 2] > .05) * (w > 2e-4)
+    def skull(P, jaw=1., scar=False):
         X = P.copy(); X[:, 0] = np.abs(X[:, 0]); h = H
         d = blend(.05, ell(X, h(0, .015, 0), A([.108, .125, .122]) * hk), rbox(X, h(0, -.075, .045), A([.070 * jaw, .055, .062]) * hk, .035)); d = blend(.03, d, ell(X, h(.060, -.030, .082), A([.034, .026, .030]) * hk)); d = blend(.025, d, ell(X, h(0, -.118, .092), A([.030, .020, .022]) * hk))
         d = blend(.018, d, cap(X, h(.014, .040, .119), h(.076, .046, .088), .018 * hk, .013 * hk)); d = smax(d, -ell(X, h(.043, .010, .137), A([.027, .017, .023]) * hk), .012)
@@ -66,6 +70,7 @@ def kit(S, extra):
         d = blend(.008, d, ell(X, h(.043, .008, .108), A([.0195, .0145, .0145]) * hk)); d = blend(.005, d, cap(X, h(.022, .021, .121), h(.064, .018, .106), .0055 * hk, .005 * hk))   # upper lids
         ear = smax(ell(X, h(.114, -.004, -.004), A([.014, .036, .024]) * hk), -ell(X, h(.127, -.002, .004), A([.008, .022, .013]) * hk), .006); d = blend(.008, d, ear)
         d = blend(.007, d, cap(X, h(0, -.071, .128), h(.022, -.074, .119), .0085 * hk, .005 * hk)); d = blend(.007, d, cap(X, h(0, -.086, .125), h(.017, -.084, .118), .0095 * hk, .006 * hk))
+        if scar: s, w, on = gash((P - HC) / hk); a = np.abs(s) / w; d = d + hk * on * np.minimum(w / .0062, 1) * (.0042 * np.exp(-(a / .62) ** 2) - .0024 * np.exp(-((a - 1.35) / .45) ** 2))   # a groove between two raised lips
         return blend(.03, d, cap(X, J['neck'] + [0, -.02, 0], h(0, -.05, -.01), .074, .068))
     def face(brow, eyes='1f8cf0', scar=False):
         def f(t):
@@ -78,8 +83,10 @@ def kit(S, extra):
             e = ((x - .043) / .0212) ** 2 + ((y - .008 - .10 * (x - .043)) / .0112) ** 2; c = mix(c, A([.97, .94, .92]) * (1 - .30 * sst(.004, .018, y - .0))[:, None], fr * sst(1.08, .90, e)); ir = np.hypot(x - .042, y - .0085); inn = sst(1.0, .92, e)
             c = mix(c, hexc(eyes) * .55, fr * inn * sst(.0112, .0100, ir)); c = mix(c, hexc(eyes) * (1.25 - 40 * np.clip(y - .0085, -.008, .008))[:, None], fr * inn * sst(.0096, .0080, ir)); c = mix(c, A([.04, .02, .06]), fr * inn * sst(.0055, .0044, ir)); c = mix(c, A([1, 1, 1.]), fr * inn * sst(.0034, .0024, np.hypot(sx - .042 * np.sign(sx) - .0035, y - .0135)))
             c = mix(c, A([.13, .04, .07]), fr * np.exp(-((e - 1.10) / .20) ** 2) * sst(.003, .008, y + .0 * x)); c = mix(c, c * [.7, .42, .42], .6 * fr * np.exp(-((e - 1.12) / .16) ** 2) * (y < .004))
-            b = np.abs(y - .040 - .10 * (x - .02) + 1.6 * np.maximum(x - .06, 0) ** 1.2) / (.0100 - .05 * np.maximum(x - .05, 0)); c = mix(c, tone(k - .10 + .10 * np.sin((x * 1.4 + y) * 520), brow), fr * sst(1.15, .7, b) * sst(.008, .016, x) * sst(.090, .078, x))
-            if scar: s = np.abs((sx + .058) * .92 - (y + .005) * .25); m = fr * (y > -.045) * (y < .062); c = mix(c, tone(k + .16, 'skin') * [1.02, .84, .82], m * sst(.0042, .0022, s)); c = c * (1 - .35 * m * np.exp(-((s - .0048) / .0016) ** 2))[:, None]
+            b = np.abs(y - .040 - .10 * (x - .02) + 1.6 * np.maximum(x - .06, 0) ** 1.2) / (.0100 - .05 * np.maximum(x - .05, 0)); c = mix(c, tone(k - (.28 if brow == 'hair' else .10) + .10 * np.sin((x * 1.4 + y) * 520), brow), fr * sst(1.15, .7, b) * sst(.008, .016, x) * sst(.090, .078, x))
+            if scar:   # healed skin: a pale shiny floor, pink swollen lips, stitch marks, and no eyebrow where it crosses
+                s, w, on = gash(q); a = np.abs(s) / w; heal = tone(value(t) + .10, 'skin'); c = mix(c, heal * [1.0, .80, .76], on * sst(2.3, 1.5, a)); c = mix(c, heal * [1.0, .68, .63], .7 * on * np.exp(-((a - 1.25) / .5) ** 2)); c = mix(c, heal * [.74, .42, .42], .65 * on * np.exp(-((a - .72) / .22) ** 2)); c = mix(c, heal * [1.06, .90, .86], on * sst(.55, .30, a))
+                st = np.exp(-(((y / .0125) % 1 - .5) / .13) ** 2) * sst(3.0, 2.6, a) * sst(1.2, 1.5, a) * (w > .003); c = mix(c, heal * [.84, .56, .54], .5 * on * st)
             return c
         return f
     def comb(P, n, d=.0045, tw=16): return d * hk * (np.abs(np.sin(np.arctan2(P[:, 0] - HC[0], P[:, 2] - HC[2] + .05) * n + P[:, 1] * tw + 1.2 * np.sin(P[:, 1] * 38))) - .5)
@@ -102,8 +109,8 @@ def kit(S, extra):
         lo, hi = around([Wr - a * .05, Wr + a * .15 * hs], .10 * hs); add('hand' + s, hand, lo, hi, tris, Wt(**{'Hand_' + s: 1}), paint, h=.0045, res=1.15)
     return SimpleNamespace(**{k: v for k, v in locals().items() if k not in ('S', 'extra')})
 
-def finish(hero, build, out, T=2048, size=1024, **more):
-    t0 = time.time(); K = build(); parts = K.parts; print('sculpt %.0fs' % (time.time() - t0), sum(len(p['high'][1]) for p in parts), 'full')
+def finish(hero, build, out, T=2048, size=1024, only=None, **more):
+    t0 = time.time(); K = build(); parts = [p for p in K.parts if not only or any(p['name'].startswith(o) for o in only)]; print('sculpt %.0fs' % (time.time() - t0), sum(len(p['high'][1]) for p in parts), 'full')
     R, t = bake(parts, T); print('bake %.0fs' % (time.time() - t0), len(R['I']), 'triangles'); col = np.zeros((len(t['Y']), 3))
     for j, p in enumerate(parts):
         i = np.nonzero(t['pid'] == j)[0]

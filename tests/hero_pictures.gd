@@ -72,7 +72,7 @@ func _init() -> void:
 			f.player.seek(clips[i][1], true)
 			f.player.pause()
 			fs.append(f)
-		for shot in [["close", Vector3(130, 95, 0), Vector3(130, 190, 640), 26.0], ["poses", Vector3(910, 95, 0), Vector3(910, 420, 1500), 30.0], ["face", Vector3(10, 142, 0), Vector3(120, 165, 330), 24.0]]:
+		for shot in [["close", Vector3(130, 95, 0), Vector3(130, 190, 640), 26.0], ["poses", Vector3(910, 95, 0), Vector3(910, 420, 1500), 30.0], ["face", Vector3(10, 142, 0), Vector3(120, 165, 330), 24.0], ["head", Vector3(4, 141, 0), Vector3(75, 146, 330), 8.0]]:
 			c.position = shot[2]
 			c.fov = shot[3]
 			c.look_at(shot[1])

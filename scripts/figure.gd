@@ -6,6 +6,7 @@ extends Node3D
 const CLIPS := {
 	idle = ["idle"], walk = ["walk", "run"], attack = ["attack", "attack1"], Q = ["ability_q", "attack"], E = ["ability_e", "attack"],
 	R = ["ability_r", "attack"], W = ["ability_w", "attack"], stun = ["stun", "idle"], spin = ["ability_q", "attack"], charge = ["ability_e", "run", "walk"],
+	aim = ["aim", "idle"], fired = ["attack"],
 }
 
 var body: Node3D
@@ -18,6 +19,8 @@ var float_by := 0.0
 var walk := 0.0
 var player: AnimationPlayer
 var clip := ""
+var was_cast := ""  # the shot being aimed, so the gun can kick when it goes off
+var kick := 9.0  # seconds since an aimed shot went off
 
 func sculpt(model: Node3D) -> void:
 	body = model
@@ -55,7 +58,12 @@ func pose(u: Unit, at: Vector2, clock: float, dt: float, since: float) -> void:
 	var hero := u.kind == "hero"
 	scale = Vector3.ONE * (1.18 if hero else 1.1) * (1.05 if u.hurt > 0 else 1.0)
 	if player:
-		_play("stun" if u.stun > 0 else "spin" if u.spin else "charge" if u.dash else u.cast.key if u.cast else "attack" if since < 0.4 else "walk" if moving else "idle")
+		kick += dt
+		if u.sub == "jacques":
+			if was_cast in ["Q", "E", "R"] and not u.cast and u.stun <= 0 and not u.dead:
+				kick = 0.0
+			was_cast = u.cast.key if u.cast else ""
+		_play("stun" if u.stun > 0 else "spin" if u.spin else "charge" if u.dash else u.cast.key if u.cast else "fired" if kick < 0.4 else "attack" if since < 0.4 else "aim" if u.sub == "jacques" and u.wind > 0 and not moving else "walk" if moving else "idle")
 		if u.sub == "augustine" and (u.spin or (u.cast and u.cast.key == "Q")):  # keep the halberd on the sweep the rules are drawing
 			player.seek(Data.SPIN_TIME - u.spin.t if u.spin else 0.0, true)
 		player.speed_scale = clampf(sp / 345.0, 0.6, 1.6) if clip == "walk" else 1.0
