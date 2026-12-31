@@ -497,6 +497,7 @@ func first_screen() -> void:
 	v.add_child(opts)
 	_choice(opts, "Heroes per side", { 1: "1", 2: "2", 4: "4" }, "size")
 	_choice(opts, "   Computer players", { easy = "Easy", normal = "Normal", hard = "Hard" }, "skill")
+	_choice(opts, "   Augustine's look", { dota = "Dota", league = "League" }, "look")
 	opts.add_child(Look.label("    "))
 	opts.add_child(Look.button("Start match", func(): main.begin(), true))
 	var help := Look.shadowed(Look.label("Click to move and attack. Press Q, W, E or R to see where an ability lands, then left-click to cast it. A attack-moves, B recalls, P opens the shop.", 17))
@@ -555,7 +556,7 @@ func take_portraits() -> void:
 		vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 		var env := Environment.new()
 		env.background_mode = Environment.BG_COLOR
-		env.background_color = Color("35604a") if id == "jacques" else Color("c98f3e")
+		env.background_color = Color("35604a") if id == "jacques" else Color("44566a")
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 		env.ambient_light_color = Color("c8d6f0")
 		env.ambient_light_energy = 0.95
@@ -574,7 +575,7 @@ func take_portraits() -> void:
 		var f := Figures.make(u)
 		vp.add_child(f)
 		var c := Camera3D.new()
-		c.fov = 28
+		c.fov = 31
 		c.far = 2000
 		c.near = 10
 		c.position = Vector3(6, 135, 430)

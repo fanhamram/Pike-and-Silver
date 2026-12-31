@@ -8,6 +8,7 @@ const HEIGHT := { jacques = 150.0, augustine = 160.0, pike = 88.0, shot = 88.0, 
 	tower1 = 300.0, tower2 = 380.0, guardian = 340.0, circle = 80.0, throne = 390.0 }
 
 static var sight_mats: Array[ShaderMaterial] = []
+static var style := "dota"  # which finish to use while both are being compared
 static var cache := {}
 static var plain: ShaderMaterial
 static var steel: ShaderMaterial
@@ -31,7 +32,7 @@ static func _mat(shine: float, glow: float) -> ShaderMaterial:
 # ---------------------------------------------------------------- sculpted models
 
 static func file_for(key: String, team: int) -> String:
-	for f in ["res://models/%s_%d.glb" % [key, team], "res://models/%s.glb" % key]:
+	for f in ["res://models/%s_%s.glb" % [key, style], "res://models/%s_%d.glb" % [key, team], "res://models/%s.glb" % key]:
 		if ResourceLoader.exists(f):
 			return f
 	return ""
@@ -48,8 +49,9 @@ static func _sculpted(path: String, height: float) -> Node3D:
 			t = n.transform * t
 			n = n.get_parent()
 		var b := t * m.get_aabb()
-		box = b if first else box.merge(b)
-		first = false
+		if not m.name.begins_with("Weapon"):  # a long weapon should not shrink its owner
+			box = b if first else box.merge(b)
+			first = false
 		for i in m.mesh.get_surface_count():
 			m.set_surface_override_material(i, _sighted(m.get_active_material(i)))
 	var k := height / maxf(box.size.y, 0.001)
@@ -67,10 +69,11 @@ static func _sighted(from: Material) -> Material:
 	if sight_mats.size() > 1:
 		m.set_shader_parameter("sight", sight_mats[0].get_shader_parameter("sight"))
 	if from is BaseMaterial3D:
-		m.set_shader_parameter("tint", from.albedo_color)
+		m.set_shader_parameter("tint", from.albedo_color * Color(0.8, 0.8, 0.8) if from.resource_name == "painted" else from.albedo_color)
 		if from.albedo_texture:
 			m.set_shader_parameter("albedo_tex", from.albedo_texture)
 		m.set_shader_parameter("shine", 1.0 - from.roughness)
+		m.set_shader_parameter("painted", 0.6 if from.resource_name == "painted_light" else 0.0)
 	cache[from] = m
 	return m
 

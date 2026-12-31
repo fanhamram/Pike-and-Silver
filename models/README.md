@@ -14,6 +14,8 @@ No code needs to change. Godot imports it the next time the project is opened.
 **Size and direction.** Any size works, because the game scales each model to the right height. The model should stand
 upright and face forward the usual glTF way (+Z). In Blender that means facing the front view (Numpad 1).
 
+A mesh whose name begins with `Weapon` is left out of that measurement, so a long weapon does not shrink its owner.
+
 **Animations.** Name them `idle`, `walk`, `attack`, `ability_q`, `ability_w`, `ability_e`, `ability_r` and `stun`.
 Any that are missing fall back to `attack` or `idle`, and a model with no animations simply stands still.
 
