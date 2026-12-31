@@ -18,9 +18,10 @@ class Rig:
         def kid(n, p, r): R[n] = r; X[n] = X[p] + R[p] @ (J[n] - J[p])
         c = turn(*k.get('chestR', (0, 0, 0))); mid = Ro.from_matrix(np.stack([R['Hips'], c])).mean().as_matrix(); kid('Spine', 'Hips', mid); kid('Chest', 'Spine', c)
         h = turn(*k.get('headR', (0, 0, 0))); kid('Neck', 'Chest', Ro.from_matrix(np.stack([c, h])).mean().as_matrix()); kid('Head', 'Neck', h)
-        pl = k.get('plume', (0, 0)); kid('Plume', 'Head', h @ turn(pl[1], pl[0], 0)); kid('PlumeTip', 'Plume', R['Plume'] @ turn(pl[1], pl[0] * 1.3, 0))
+        pl = k.get('plume', (0, 0))
+        if 'Plume' in J: kid('Plume', 'Head', h @ turn(pl[1], pl[0], 0)); kid('PlumeTip', 'Plume', R['Plume'] @ turn(pl[1], pl[0] * 1.3, 0))
         for n, p, _ in s.B:   # a hero's own hanging pieces, such as a cape
-            if n not in R and p in ('Hips', 'Chest', 'Head', 'Cape'): kid(n, p, R[p] @ turn(*k.get(n, (0, 0, 0))))
+            if n not in R and p in ('Hips', 'Chest', 'Head', 'Cape', 'WingL', 'WingR'): kid(n, p, R[p] @ turn(*k.get(n, (0, 0, 0))))
         for sd, x in (('L', 1), ('R', -1)):
             n = [b + '.' + sd for b in ('Thigh', 'Shin', 'Foot')]; fp, yaw, pitch = k['foot' + sd]; X[n[0]] = X['Hips'] + R['Hips'] @ (J[n[0]] - J['Hips']); s.limb(R, X, n, A([fp[0], fp[1], fp[2]], float) + J[n[2]], A([.12 * x, 0, 1.]), A([0, 0, 1.])); R[n[2]] = turn(yaw, pitch)
         # the weapon, placed against the chest, and both hands on it
@@ -30,6 +31,9 @@ class Rig:
             ax = y if free is None else c @ nrm(A([0, .3, 1.])); fd = nrm(grip - X[n[0]])
             for _ in range(5): fa = nrm(fd - ax * (ax @ fd)); s.limb(R, X, n, grip - fa * off, c @ A(k.get('pole' + sd, (x * .7, -.8, -.5)), float), A([x * .3, -.5, -.8])); fd = X[n[2]] - X[n[1]]
             H0 = np.stack([a, gx, np.cross(a, gx)], 1); H1 = np.stack([fa, ax, np.cross(fa, ax)], 1); R[n[2]] = H1 @ H0.T
+        if 'String' in J: R['String'] = R['Weapon']; X['String'] = X['Weapon'] + R['Weapon'] @ (J['String'] - A([k.get('draw', 0.), 0, 0]))
+        if 'Shield' in J:   # its place and the way it faces, both on the chest
+            q, f = [A(v, float) for v in k['shield']]; z = nrm(c @ f); y = nrm(A([0, 1., 0]) - z * z[1]); R['Shield'] = np.stack([np.cross(y, z), y, z], 1); X['Shield'] = X['Chest'] + c @ (q + up - J['Chest'])
         for n in R:
             if n != 'Root': R[n] = root @ R[n]; X[n] = root @ X[n]
         return R, X
@@ -55,8 +59,11 @@ def run(ph, k, step=.46, lift=.30, bob=.045, tw=.20, low=.06):
     a = np.sin(ph + .6); k = dict(k); k['footL'] = stride(ph, 1, step, lift, w=-.05); k['footR'] = stride(ph + pi, -1, step, lift, w=-.05); y = bob * np.cos(2 * ph + .9)
     h = k.get('hip', (0, 0, 0)); k['hip'] = (h[0], h[1] - low + y, h[2]); r = k['hipR']; c = k['chestR']; k['hipR'] = (r[0] - tw * a, r[1], r[2] + .06 * np.sin(ph)); k['chestR'] = (c[0] + tw * .8 * a, c[1] + .03 * np.cos(2 * ph), c[2]); k['plume'] = (-.18 + .13 * np.sin(2 * ph + .4), .06 * np.sin(ph)); return k
 # ---------------------------------------------------------------- the file
+def clips_of(d):
+    "a hero's moves are in <name>_moves.py; a troop names its own"
+    f, _, n = d.get('moves', d['hero'].lower() + '_moves:CLIPS').partition(':'); return getattr(importlib.import_module(f), n)
 def write(d, path):
-    R = d['R']; rig = Rig(d); B = d['bones']; par = [rig.id[b[1]] if b[1] else -1 for b in B]; buf = bytearray(); views, acc = [], []
+    R = d['R']; m_ = d.get('moves', ''); rig = (importlib.import_module(m_.split(':')[0]).Bird if m_.endswith('BA') else Rig)(d); B = d['bones']; par = [rig.id[b[1]] if b[1] else -1 for b in B]; buf = bytearray(); views, acc = [], []
     def put(a, ct, ty, mm=False, tgt=None):
         while len(buf) % 4: buf.append(0)
         views.append(dict(buffer=0, byteOffset=len(buf), byteLength=a.nbytes, **({'target': tgt} if tgt else {}))); buf.extend(a.tobytes())
@@ -66,11 +73,13 @@ def write(d, path):
         if p >= 0: nodes[p].setdefault('children', []).append(i)
     ib = np.stack([np.eye(4)] * len(B)).astype(f4); ib[:, 3, :3] = -np.stack([b[2] for b in B]); ibm = put(ib.reshape(-1, 16), 5126, 'MAT4'); meshes = []
     for g, name in ((0, d['hero']), (1, 'Weapon')):
-        I = R['I'][(R['group'][R['I']] == g).all(1)]; u, inv = np.unique(I, return_inverse=True); W = R['W'][u]; ix = np.argsort(-W, 1)[:, :4]; w = np.take_along_axis(W, ix, 1); w[w < .01] = 0; w /= w.sum(1, keepdims=True); ix[w == 0] = 0
+        I = R['I'][(R['group'][R['I']] == g).all(1)]
+        if not len(I): continue
+        u, inv = np.unique(I, return_inverse=True); W = R['W'][u]; ix = np.argsort(-W, 1)[:, :4]; w = np.take_along_axis(W, ix, 1); w[w < .01] = 0; w /= w.sum(1, keepdims=True); ix[w == 0] = 0
         at = dict(POSITION=put(R['P'][u].astype(f4), 5126, 'VEC3', True, 34962), NORMAL=put(R['N'][u].astype(f4), 5126, 'VEC3', tgt=34962), TEXCOORD_0=put(np.stack([R['uv'][u, 0], 1 - R['uv'][u, 1]], 1).astype(f4), 5126, 'VEC2', tgt=34962), JOINTS_0=put(ix.astype(np.uint8), 5121, 'VEC4', tgt=34962), WEIGHTS_0=put(w.astype(f4), 5126, 'VEC4', tgt=34962))
         meshes.append(dict(name=name, primitives=[dict(attributes=at, indices=put(inv.reshape(-1).astype(np.uint32), 5125, 'SCALAR', tgt=34963), material=0)])); nodes.append(dict(name=name, mesh=g, skin=0))
     anims = []
-    for n, (T, fps, fn) in importlib.import_module(d['hero'].lower() + '_moves').CLIPS.items():
+    for n, (T, fps, fn) in clips_of(d).items():
         m = int(round(T * fps)) + 1; ts = np.linspace(0, T, m); Q = np.zeros((len(B), m, 4)); X = np.zeros((len(B), m, 3))
         for j, t in enumerate(ts):
             r, x = rig.solve(fn(t))
@@ -80,7 +89,7 @@ def write(d, path):
         ti = put(ts.astype(f4), 5126, 'SCALAR', True); sm, chn = [], []
         for i, b in enumerate(B):
             sm.append(dict(input=ti, output=put(Q[i].astype(f4), 5126, 'VEC4'))); chn.append(dict(sampler=len(sm) - 1, target=dict(node=i, path='rotation')))
-            if b[0] in ('Hips', 'Weapon'): sm.append(dict(input=ti, output=put(X[i].astype(f4), 5126, 'VEC3'))); chn.append(dict(sampler=len(sm) - 1, target=dict(node=i, path='translation')))
+            if b[0] in ('Hips', 'Weapon', 'String', 'Shield'): sm.append(dict(input=ti, output=put(X[i].astype(f4), 5126, 'VEC3'))); chn.append(dict(sampler=len(sm) - 1, target=dict(node=i, path='translation')))
         anims.append(dict(name=n, samplers=sm, channels=chn))
     vi = []
     for im_, qual in ((d['img'], 93), (d['orm'], 90)):
@@ -88,7 +97,7 @@ def write(d, path):
         while len(buf) % 4: buf.append(0)
         vi.append(len(views)); views.append(dict(buffer=0, byteOffset=len(buf), byteLength=len(im))); buf.extend(im.tobytes())
     while len(buf) % 4: buf.append(0)
-    G = dict(asset=dict(version='2.0', generator='Pike and Silver sculpt'), scene=0, scenes=[dict(nodes=[0, len(B), len(B) + 1])], nodes=nodes, meshes=meshes, skins=[dict(joints=list(range(len(B))), inverseBindMatrices=ibm, skeleton=0)], animations=anims,
+    G = dict(asset=dict(version='2.0', generator='Pike and Silver sculpt'), scene=0, scenes=[dict(nodes=[0] + list(range(len(B), len(nodes))))], nodes=nodes, meshes=meshes, skins=[dict(joints=list(range(len(B))), inverseBindMatrices=ibm, skeleton=0)], animations=anims,
              materials=[dict(name='painted_light', pbrMetallicRoughness=dict(baseColorTexture=dict(index=0), metallicRoughnessTexture=dict(index=1), metallicFactor=1, roughnessFactor=1))], textures=[dict(source=0, sampler=0), dict(source=1, sampler=0)], samplers=[dict(magFilter=9729, minFilter=9987)], images=[dict(bufferView=v, mimeType='image/jpeg') for v in vi], buffers=[dict(byteLength=len(buf))], bufferViews=views, accessors=acc)
     js = json.dumps(G, separators=(',', ':')).encode(); js += b' ' * (-len(js) % 4); open(path, 'wb').write(struct.pack('<III', 0x46546C67, 2, 28 + len(js) + len(buf)) + struct.pack('<II', len(js), 0x4E4F534A) + js + struct.pack('<II', len(buf), 0x004E4942) + buf); print(path, len(R['I']), 'triangles', (28 + len(js) + len(buf)) // 1024, 'KB')
 if __name__ == '__main__': write(pickle.load(open(sys.argv[1], 'rb')), sys.argv[2])

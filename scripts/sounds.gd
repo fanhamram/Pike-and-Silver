@@ -13,6 +13,8 @@ func _ready() -> void:
 	clips.boom = _noise(0.7, 0.03, 0.8)
 	clips.clash = _noise(0.12, 0.9, 0.18)
 	clips.thud = _noise(0.18, 0.05, 0.5)
+	clips.bow = _notes([330, 247], 0.07)
+	clips.spit = _noise(0.3, 0.3, 0.3)
 	clips.coin = _notes([1150, 1550], 0.22)
 	clips.land = _notes([660, 990], 0.22)
 	clips.level = _notes([440, 550, 660, 880], 0.22)

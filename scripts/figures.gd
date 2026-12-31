@@ -4,11 +4,15 @@ class_name Figures
 ## Each figure looks for a sculpted model first: res://models/<name>.glb (see models/README.md for the names).
 ## When there is none it builds a plain stand-in from a few blocks, so the game always runs.
 
-const HEIGHT := { jacques = 150.0, augustine = 160.0, pike = 88.0, shot = 88.0, cannon = 60.0, sprite = 60.0, stump = 120.0,
+const HEIGHT := { jacques = 168.0, augustine = 160.0, pike = 100.0, shot = 104.0, cannon = 60.0, sprite = 60.0, stump = 120.0,
 	tower1 = 300.0, tower2 = 380.0, guardian = 340.0, circle = 80.0, throne = 390.0 }
+
+## How tall each sculpted troop is from foot to crown, where that differs from the height its health bar needs (putti and ba-birds hover).
+const SIZE := { pike_0 = 98.0, pike_1 = 104.0, shot_0 = 72.0, shot_1 = 64.0 }
 
 static var sight_mats: Array[ShaderMaterial] = []
 static var cache := {}
+static var scenes := {}  # the sculpted models, kept so that a new wave never waits for a file
 static var plain: ShaderMaterial
 static var steel: ShaderMaterial
 static var bright: ShaderMaterial
@@ -19,6 +23,11 @@ static func setup(sight: Texture2D) -> void:
 	bright = _mat(0.0, 1.0)
 	for m in sight_mats:
 		m.set_shader_parameter("sight", sight)
+	for k in ["pike", "shot"]:
+		for t in 2:
+			var f := file_for(k, t)
+			if f and not scenes.has(f):
+				scenes[f] = load(f)
 
 static func _mat(shine: float, glow: float) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
@@ -38,7 +47,9 @@ static func file_for(key: String, team: int) -> String:
 
 ## Loads a model, stands it on the ground, scales it to the right height and turns it to face the way the game expects.
 static func _sculpted(path: String, height: float) -> Node3D:
-	var inner: Node3D = load(path).instantiate()
+	if not scenes.has(path):
+		scenes[path] = load(path)
+	var inner: Node3D = scenes[path].instantiate()
 	var box := AABB()
 	var first := true
 	for m: MeshInstance3D in inner.find_children("*", "MeshInstance3D", true, false):
@@ -178,7 +189,7 @@ static func make(u: Unit) -> Figure:
 	f.height = HEIGHT[u.sub]
 	var file := file_for(u.sub, u.team)
 	if file:
-		f.sculpt(_sculpted(file, f.height))
+		f.sculpt(_sculpted(file, SIZE.get("%s_%d" % [u.sub, u.team], f.height)))
 		return f
 	f.body = Node3D.new()
 	f.add_child(f.body)
@@ -320,6 +331,12 @@ static func trap() -> Node3D:
 static func shot(p: Dictionary) -> Node3D:
 	var n := Node3D.new()
 	var look: String = p.look
+	if look == "arrow":
+		part(n, "shot_arrow", func(): return [L(Vector3(-24, 0, 0), Vector3(20, 0, 0), 1.3, 1.3, "8a5a30"), L(Vector3(18, 0, 0), Vector3(34, 0, 0), 4.6, 0.1, "ffd257"), P(box(15, 7.5, 0.8), "e23b3b", Vector3(-20, 0, 0)), P(box(15, 0.8, 7.5), "fff6e6", Vector3(-20, 0, 0))])
+		return n
+	if look == "flame":
+		part(n, "shot_flame", func(): return [P(ball(8, 7, 4), "ff7a1f", Vector3(-3, 0, 0), Vector3.ZERO, Vector3(1.7, 1, 1)), P(ball(6.2, 7, 4), "ffc53a", Vector3(3, 1.5, 0), Vector3.ZERO, Vector3(1.3, 1, 1.15)), P(ball(4.2, 6, 3), "fff3b0", Vector3(8, 2.5, 0))], bright)
+		return n
 	var col: String = { ball = "4a3c2c", cannonball = "2b2a2a", bolt = Data.TEAMS[p.team].glow.to_html(false), pierce = "fff2bd", wound = "ffb0a0", pact = "d8ffe2" }[look]
 	var size: float = { ball = 5.0, cannonball = 11.0, bolt = 14.0, pierce = 9.0, wound = 9.0, pact = 18.0 }[look]
 	part(n, "shot_%s%s" % [look, col], func(): return [P(ball(size, 6, 3), col)], plain if look == "cannonball" else bright)

@@ -47,6 +47,8 @@ func _play(state: String) -> void:
 		var n := _find(want)
 		if n:
 			player.play(n, 0.12)
+			if player.get_animation(n).loop_mode != Animation.LOOP_NONE:  # so a line of troops does not march as one
+				player.seek(randf() * player.get_animation(n).length)
 			return
 
 ## since: seconds since this unit last attacked
@@ -63,7 +65,7 @@ func pose(u: Unit, at: Vector2, clock: float, dt: float, since: float) -> void:
 			if was_cast in ["Q", "E", "R"] and not u.cast and u.stun <= 0 and not u.dead:
 				kick = 0.0
 			was_cast = u.cast.key if u.cast else ""
-		_play("stun" if u.stun > 0 else "spin" if u.spin else "charge" if u.dash else u.cast.key if u.cast else "fired" if kick < 0.4 else "attack" if since < 0.4 else "aim" if u.sub == "jacques" and u.wind > 0 and not moving else "walk" if moving else "idle")
+		_play("stun" if u.stun > 0 else "spin" if u.spin else "charge" if u.dash else u.cast.key if u.cast else "fired" if kick < 0.4 else "attack" if since < 0.4 else "aim" if u.sub in ["jacques", "pike", "shot"] and u.wind > 0 and not moving else "walk" if moving else "idle")
 		if u.sub == "augustine" and (u.spin or (u.cast and u.cast.key == "Q")):  # keep the halberd on the sweep the rules are drawing
 			player.seek(Data.SPIN_TIME - u.spin.t if u.spin else 0.0, true)
 		player.speed_scale = clampf(sp / 345.0, 0.6, 1.6) if clip == "walk" else 1.0

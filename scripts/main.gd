@@ -487,7 +487,12 @@ func _attack_seen(e: Dictionary) -> void:
 		sounds.play("thud", 0.5)
 	elif e.sub == "augustine":
 		sounds.play("clash")
-	elif e.sub in ["jacques", "shot", "cannon"]:
+	elif e.sub == "shot" and e.team == 0:
+		sounds.play("bow", 0.3)
+	elif e.sub == "shot":  # a ba-bird spits fire
+		world.puff(e.pos + Vector2.from_angle(e.a) * 34, 62, e.a, 6, FIRE, 190, 8, 0.28)
+		sounds.play("spit", 0.25)
+	elif e.sub in ["jacques", "cannon"]:
 		var big: bool = e.sub == "cannon"
 		var p: Vector2 = e.pos + Vector2.from_angle(e.a) * (150 if e.kind == "hero" else 66)
 		world.puff(p, 34 if big else 110 if e.kind == "hero" else 52, e.a, 8 if big else 4, SMOKE, 130, 16 if big else 11, 1.0, true)

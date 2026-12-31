@@ -557,7 +557,7 @@ func _strike(u: Unit, tg: Unit) -> void:
 	emit("atk", { pos = u.pos, a = u.face, kind = u.kind, sub = u.sub, id = u.id, team = u.team })
 	var sp := 950.0 if u.kind == "struct" else u.proj
 	if sp > 0:
-		var look := "bolt" if u.kind == "struct" else "cannonball" if u.sub == "cannon" else "ball"
+		var look: String = "bolt" if u.kind == "struct" else "cannonball" if u.sub == "cannon" else ["arrow", "flame"][u.team] if u.sub == "shot" else "ball"
 		projs.append({ homing = tg, pos = u.pos + Vector2.from_angle(u.face) * u.r, sp = sp, dmg = dmg, crit = crit, src = u, team = u.team, r = 6.0, look = look, a = u.face, done = false,
 			splash = u.splash if u.kind == "struct" else 70.0 if u.sub == "cannon" else 0.0 })
 	else:

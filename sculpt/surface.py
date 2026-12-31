@@ -10,9 +10,9 @@ _g = np.random.default_rng(3); _C = 20; _pts = (np.stack(np.meshgrid(*[np.arange
 def cells(P, size):
     "irregular cells: how near a border (0 on it), and a number of the cell's own"
     d, i = _tree.query((P / size) % _C, k=2, workers=-1); return d[:, 1] - d[:, 0], _val[i[:, 0]], d[:, 0]
-MATERIAL = dict(red='wool', yellow='wool', blue='wool', green='wool', moss='wool', black='wool', white='linen', steel='steel', gold='gold', leather='leather', glove='leather', skin='skin', beard='hair', hair='hair', wood='wood', spirit='leaf')
+MATERIAL = dict(red='wool', yellow='wool', blue='wool', green='wool', moss='wool', black='wool', white='linen', steel='steel', gold='gold', leather='leather', glove='leather', skin='skin', beard='hair', hair='hair', wood='wood', spirit='leaf', marble='marble', night='hide', bronze='gold', teal='wool', ember='none')
 #             rough, metal
-FEEL = dict(wool=(.97, 0), linen=(.92, 0), damask=(.72, 0), felt=(1., 0), leather=(.56, 0), wood=(.50, 0), steel=(.30, .9), gold=(.32, .9), skin=(.70, 0), hair=(.62, 0), leaf=(.60, 0), feather=(.88, 0), bone=(.66, 0), lace=(.95, 0))
+FEEL = dict(wool=(.97, 0), linen=(.92, 0), damask=(.72, 0), felt=(1., 0), leather=(.56, 0), wood=(.50, 0), steel=(.30, .9), gold=(.32, .9), skin=(.70, 0), hair=(.62, 0), leaf=(.60, 0), feather=(.88, 0), bone=(.66, 0), lace=(.95, 0), marble=(.42, 0), hide=(.58, 0), none=(.9, 0))
 
 class Surface:
     def __init__(s, t, swap):
@@ -43,6 +43,10 @@ class Surface:
             dirt = sst(.75, .25, ao) * .6 + sst(-.15, -.7, cv); dirt = np.clip(dirt * (.5 + noise(P, 60)), 0, 1); a = 1. if m == 'steel' else .75
             k = a * (.10 * br + .085 * (.42 - d) * sst(0, .25, e) + .20 * sc + .11 * blot) + .16 * worn - .15 * dirt; tint = 1 - (.42 * dirt)[:, None] * (A([.05, .30, .55]) if m == 'steel' else A([.10, .42, .55]))
         elif m == 'skin': k = .060 * (noise(P, 330) - .5) + .05 * blot; tint = 1 - (.16 * sst(.50, .80, noise(P + 2, 60)))[:, None] * A([0, .6, .55])
+        elif m == 'marble':   # grey and honey veins, chisel marks, and a few cracks
+            Q = P + .05 * np.stack([noise(P + i, 12) - .5 for i in (0, 5, 9)], 1) * 2; vn = sst(.045, .004, np.abs(noise(Q, 9) - .5)) * sst(.35, .6, noise(P + 3, 7)); fn = sst(.030, .004, np.abs(noise(Q + 7, 21) - .5)) * sst(.45, .65, noise(P + 8, 10)); chis = noise(P * [1, .3, 1], 130) - .5; crack = sst(.010, .002, np.abs(noise(Q + 13, 15) - .5)) * sst(.55, .68, noise(P + 11, 8))
+            k = -.13 * vn - .07 * fn + .07 * chis + .12 * blot + .16 * worn - .34 * crack; tint = 1 - (.30 * fn + .12 * vn)[:, None] * A([.1, .35, .8])
+        elif m == 'hide': k = .10 * (noise(P * [1, .25, 1], 160) - .5) + .10 * blot + .10 * worn
         elif m == 'bone': k = -.15 * sst(.05, .01, np.abs(noise(P * [1, .10, 1], 75) - .5)) + .13 * (noise(P, 190) - .5) + .15 * blot
         elif m == 'leaf': k = .10 * (noise(P, 130) - .5) + .12 * blot; tint = 1 - (.30 * sst(.62, .80, noise(P + 6, 48)))[:, None] * A([0, .15, .6])
         elif m == 'feather': k = .06 * (noise(P, 240) - .5)
