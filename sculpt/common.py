@@ -1,9 +1,10 @@
 """What every hero shares: proportions, colours, the painter, a head, gloved hands, and the steps from sculpt to file.
 The look follows League of Legends: clean shapes, big folds, light painted in from above, brightest at the head."""
-import sys, pickle, time
+import sys, os, pickle, time
 from types import SimpleNamespace
 from clay import *
 from bake import *
+from surface import Surface, FEEL
 pi = np.pi
 RAMPS = dict(  # dark to light; the hue shifts as well as the brightness
     red=['2c0720', '6d1030', 'b01c30', 'dc3230', 'f25a38', 'ff8f58', 'ffd2a0'], yellow=['5a2418', 'a4541a', 'dc8e1c', 'f8bc2c', 'ffd84e', 'fff08a', 'fffbd8'],
@@ -17,8 +18,16 @@ RAMPS = dict(  # dark to light; the hue shifts as well as the brightness
 
 def mix(a, b, k): return a + (b - a) * np.asarray(k)[..., None]
 def around(pts, r): p = A(pts, float); return p.min(0) - r, p.max(0) + r
-def dark(c, e, k=.38, w=.28): return c * (1 - k * np.exp(-((e - .5) / w) ** 2))[:, None]   # a drawn line where two colours meet
-def tone(k, col): return ramp(k, RAMPS[col])
+def dark(c, e, k=.38, w=.28):
+    if NOW['skin'] is not None and NOW['skin'].feel: return c
+    return c * (1 - k * np.exp(-((e - .5) / w) ** 2))[:, None]   # a drawn line where two colours meet
+NOW = dict(skin=None)   # the surface being painted, so each colour picks up the marks of its material
+def tone(k, col):
+    s = NOW['skin']; k = np.asarray(k, float)
+    if s is None or k.shape != (s.n,): return ramp(k, RAMPS[col])
+    m = s.of(col)
+    if s.feel: return s.code(m)
+    d, tint = s.marks(m); return ramp(k + d, RAMPS[col]) * tint
 
 def joints(S):
     k, w = S['leg'], S['wide']; up = (k - 1) * .95; j = dict(hips=(0, .98, 0), spine=(0, 1.13, 0), chest=(0, 1.29, 0), neck=(0, 1.55, -.005), head=(0, 1.66, .01), shoulder=(.262 * w, 1.475, -.01), elbow=(.262 * w + .223, 1.225, -.035), wrist=(.262 * w + .413, 1.015, .03))
@@ -38,8 +47,9 @@ def kit(S, extra):
             for n, v in k.items(): o[:, ids[n.replace('_', '.')]] = v(P) if callable(v) else v
             return o / np.maximum(o.sum(1, keepdims=True), 1e-9)
         return f
-    def add(name, f, lo, hi, tris, w, paint, h=.0065, group=0, res=1.):
-        a, b = mesh(f, lo, hi, h, int(tris * S['tris'])); parts.append(dict(name=name, f=f, lo=lo, hi=hi, high=a, low=b, w=w, paint=paint, group=group, res=res))
+    def add(name, f, lo, hi, tris, w, paint, h=.0065, group=0, res=1., stuff=None):
+        "stuff: which material each colour is here, where it is not the usual one"
+        a, b = (None, None) if 'REPAINT' in os.environ else mesh(f, lo, hi, h, int(tris * S['tris'])); parts.append(dict(name=name, f=f, lo=lo, hi=hi, high=a, low=b, w=w, paint=paint, group=group, res=res, stuff=stuff or {}))
     def value(t):
         "one brightness from 0 to 1: painted light, shade in the folds, bright edges, lighter toward the head"
         L = .5 + .5 * (t['N'] @ key); ao = sst(.08, .95, t['ao']); gy = sst(-.1, top, t['P'][:, 1]); br = noise(t['P'] * [1, .4, 1], 26) * .6 + noise(t['P'], 60) * .4 - .5; bounce = .07 * np.clip(-t['N'][:, 1], 0, 1) * ao
@@ -110,11 +120,14 @@ def kit(S, extra):
     return SimpleNamespace(**{k: v for k, v in locals().items() if k not in ('S', 'extra')})
 
 def finish(hero, build, out, T=2048, size=1024, only=None, **more):
-    t0 = time.time(); K = build(); parts = [p for p in K.parts if not only or any(p['name'].startswith(o) for o in only)]; print('sculpt %.0fs' % (time.time() - t0), sum(len(p['high'][1]) for p in parts), 'full')
-    R, t = bake(parts, T); print('bake %.0fs' % (time.time() - t0), len(R['I']), 'triangles'); col = np.zeros((len(t['Y']), 3))
+    "sculpt, bake, paint, save. With REPAINT=1 set it reuses the last bake and only paints again."
+    t0 = time.time(); K = build(); parts = [p for p in K.parts if not only or any(p['name'].startswith(o) for o in only)]; keep = out + '.bake'
+    if 'REPAINT' in os.environ: R, t = pickle.load(open(keep, 'rb'))
+    else: R, t = bake(parts, T); pickle.dump((R, t), open(keep, 'wb'))
+    print('bake %.0fs' % (time.time() - t0), len(R['I']), 'triangles'); col = np.zeros((len(t['Y']), 3)); feel = np.ones_like(col)
     for j, p in enumerate(parts):
         i = np.nonzero(t['pid'] == j)[0]
-        if len(i): col[i] = p['paint']({k: v[i] for k, v in t.items() if isinstance(v, np.ndarray) and len(v) == len(t['Y'])})
-    img = sheet(t, col, size); R['group'] = A([p['group'] for p in parts])[R['pid']]; R['names'] = [p['name'] for p in parts]
-    n = np.bincount(R['pid'][R['I'][:, 0]], minlength=len(parts)); print(' '.join('%s:%d' % (a, b) for a, b in zip(R['names'], n)))
-    pickle.dump(dict(hero=hero, R=R, bones=K.bones, grips=K.grips, img=img, **more), open(out, 'wb')); print('done %.0fs' % (time.time() - t0))
+        if not len(i): continue
+        q = {k: v[i] for k, v in t.items() if isinstance(v, np.ndarray) and len(v) == len(t['Y'])}; s = NOW['skin'] = Surface(q, p['stuff']); col[i] = p['paint'](q); s.feel = True; feel[i] = p['paint'](q) if p['name'] != 'head' else s.code('skin')
+    NOW['skin'] = None; img = sheet(t, col, size); orm = sheet(t, np.clip(feel, 0, 1)[:, [2, 0, 1]], size // 2); R['group'] = A([p['group'] for p in parts])[R['pid']]; R['names'] = [p['name'] for p in parts]
+    pickle.dump(dict(hero=hero, R=R, bones=K.bones, grips=K.grips, img=img, orm=orm, **more), open(out, 'wb')); print('done %.0fs' % (time.time() - t0))

@@ -77,7 +77,7 @@ def build():
     def collar(P): th, r, R = cl(P); d = smax((np.abs(P[:, 1] - coly(th, r)) - .009) * .62, np.maximum(r - R, .066 - r), .008); return smax(d, (.030 - r * np.abs(np.sin(th)) * 1.) * (np.cos(th) > 0) - 1. * (np.cos(th) <= 0), .006)
     def colp(t):
         th, r, R = cl(t['P']); k = value(t) - .02; c = tone(k, 'white'); e = R - r; u = th * 9 / pi; f = np.hypot((u % 1 - .5) * .070, e - .021); hol = np.maximum(sst(.0052, .0036, f), (e > .006) * (e < .040) * sst(.0035, .002, np.abs(f - .0115)) * (np.sin(np.arctan2(e - .021, (u % 1 - .5) * .07) * 6) > -.2)); hol = np.maximum(hol, sst(.002, .001, np.abs(e - .044))); return mix(c, tone(k - .34, 'white'), hol * .85)
-    add('collar', collar, (-.26, 1.42 + dy, -.24), (.26, 1.67 + dy, .24), 800, Wt(Chest=lambda P: sst(1.62 + dy, 1.54 + dy, P[:, 1]) + .1, Neck=lambda P: sst(1.54 + dy, 1.62 + dy, P[:, 1])), colp, h=(.0055, .0045, .0055), res=1.2)
+    add('collar', collar, (-.26, 1.42 + dy, -.24), (.26, 1.67 + dy, .24), 800, Wt(Chest=lambda P: sst(1.62 + dy, 1.54 + dy, P[:, 1]) + .1, Neck=lambda P: sst(1.54 + dy, 1.62 + dy, P[:, 1])), colp, h=(.0055, .0045, .0055), res=1.2, stuff={'white': 'linen'})
     tie = A([0, 1.545 + dy, .150]); add('tie', lambda P: np.minimum(ell(P, tie, (.017, .015, .014)), np.min([cap(P, tie, tie + A([x, -.085 + .012 * abs(x) * 30, .018]), .006, .010) for x in (-.03, .02)] + [ring(P, tie + A([x * .027, .004, .002]), (.2 * x, .3, 1), .016, .006, 1.5) for x in (-1, 1)], 0)), tie - .11, tie + .06, 300, Wt(Chest=1), cloth('red', k0=.05), h=.0042)
     # ------------------------------------------------------------ head
     wH = Wt(Head=lambda P: sst(HC[1] - .17, HC[1] - .09, P[:, 1]) + .02, Neck=lambda P: sst(HC[1] - .09, HC[1] - .17, P[:, 1])); fp_ = K.face('hair', eyes='22d890')
@@ -100,9 +100,9 @@ def build():
     def by_(th, r): up_ = np.exp(-((((th - 1.9 + pi) % (2 * pi)) - pi) / .75) ** 2); return .010 + (.055 * sst(.13, .29, r)) * (.25 + .5 * np.cos(2 * th + .3)) + up_ * .30 * np.maximum(r - .15, 0) ** .9 * 1.6 - .035 * sst(.15, .29, r) * np.exp(-(th / .6) ** 2)
     def brim(P): q, th, r = hl(P); up_ = np.exp(-((((th - 1.9 + pi) % (2 * pi)) - pi) / .75) ** 2); R = .285 - .075 * up_ + .006 * np.sin(th * 3); lip = .0065 * np.exp(-((r - R + .010) / .008) ** 2); return smax((np.abs(q[:, 1] - by_(th, r)) - .0085 - lip) * .75, np.maximum(r - R, .05 - r) * .9, .010) * hk
     def brimp(t): q, th, r = hl(t['P']); up_ = np.exp(-((((th - 1.9 + pi) % (2 * pi)) - pi) / .75) ** 2); R = .285 - .075 * up_ + .006 * np.sin(th * 3); k = value(t) - .02 + .02 * np.sin(r * 90); e = sst(R - .020, R - .015, r); c = tone(k - .06, 'leather') * [.78, .72, .78]; return dark(mix(c, tone(k + .10, 'gold'), e), e, .4)
-    add('brim', brim, HO - .34, HO + .34, 1150, Wt(Head=1), brimp, h=(.0055, .005, .0055), res=1.15)
+    add('brim', brim, HO - .34, HO + .34, 1150, Wt(Head=1), brimp, h=(.0055, .005, .0055), res=1.15, stuff={'leather': 'felt'})
     def crown(P): q, th, r = hl(P); y = q[:, 1]; dent = .020 * np.exp(-((q[:, 0] - 0) / .045) ** 2) * sst(.06, .15, y) * (q[:, 2] > -.2) + .014 * np.exp(-((np.abs(q[:, 0]) - .085) / .03) ** 2) * sst(.02, .12, q[:, 2]) * sst(.07, .13, y); return (smax(np.hypot(q[:, 0], q[:, 2] * .94) - prof(y, [(-.03, .150), (.02, .146), (.10, .124), (.16, .106)]), np.maximum(y - .158 + dent * 1.6, -.03 - y), .035) + dent * .5) * .85 * hk
-    add('crown', crown, HO - [.19, .05, .19], HO + .22, 460, Wt(Head=1), lambda t: tone(value(t) - .08, 'leather') * [.78, .72, .78], h=.0055)
+    add('crown', crown, HO - [.19, .05, .19], HO + .22, 460, Wt(Head=1), lambda t: tone(value(t) - .08, 'leather') * [.78, .72, .78], h=.0055, stuff={'leather': 'felt'})
     def band(P): q, th, r = hl(P); r = np.hypot(q[:, 0], q[:, 2] * .94); y = q[:, 1] - .034; d = smax(np.abs(r - prof(q[:, 1], [(-.03, .150), (.02, .146), (.10, .124)]) - .004) - .006, np.abs(y) - .022, .004); b = np.abs(q[:, 0] + .055); z = q[:, 2] - .143; bk = smax(rbox(np.stack([b, y, z], 1), (0, 0, 0), (.030, .032, .014), .006), -rbox(np.stack([b, y, z], 1), (0, 0, .01), (.017, .019, .03), .003), .003); return np.minimum(d, bk) * hk
     def bandp(t): q, th, r = hl(t['P']); y = np.abs(q[:, 1] - .034); m = (np.abs(q[:, 0] + .055) < .032) * (q[:, 2] > .10) * ((np.abs(q[:, 0] + .055) > .0165) | (y > .0185)); return mix(cloth('red')(t), gold(t), np.maximum(m, sst(.016, .018, y)))
     add('band', band, HO - [.19, .02, .19], HO + [.19, .10, .19], 380, Wt(Head=1), bandp, h=.0045)
@@ -112,7 +112,7 @@ def build():
         def parts_(P, cv=cv, sd_=sd_, wd=wd, L_=L_): T, O, D = along(P, cv); s = O @ sd_ / hk; n = np.einsum('ij,ij->i', O, np.cross(D, sd_)) / hk; a = np.abs(s) / wd; return T, s, n, a, T * L_ * 15 - a * 1.1 + .15 * np.sign(s), np.einsum('ij,ij->i', O, D)
         def pl(P, wd=wd, f=parts_): T, s, n, a, ph, e = f(P); clump = np.abs((ph % 1) - .5) * 2; w = wd * prof(T, [(0, .20), (.12, .60), (.45, 1.), (.8, 1.), (1, .72)]) * (1 - .26 * clump ** 3 * sst(.3, .8, a)); th = .013 + .013 * (1 - np.clip(np.abs(s) / w, 0, 1)) + .006 * (1 - clump ** 2) * sst(.12, .4, a) + .006 * np.exp(-(s / .007) ** 2); return (np.sqrt((s / w) ** 2 + ((n + .30 * s * s / wd) / th) ** 2 + (e / .05) ** 2) - 1) * th * .72 * hk
         def pp(t, col=col, f=parts_): T, s, n, a, ph, e = f(t['P']); k = value(t) + .02 + .12 * np.cos(ph * 2 * pi) * sst(.1, .5, a) + .05 * np.sin(ph * 6 * pi) * sst(.2, .6, a) - .10 * sst(.35, .05, a) + .10 * sst(.6, 1., a); return mix(tone(k, col), tone(k + .22, 'white'), sst(.075, .040, a))
-        lo, hi = around(cv, .11); add('plume%d' % n_, pl, lo, hi, 720, Wt(Head=lambda P, c=cv: sst(.18, .02, along(P, c)[0]) + 1e-3, Plume=lambda P, c=cv: sst(.02, .2, along(P, c)[0]) * sst(.8, .4, along(P, c)[0]), PlumeTip=lambda P, c=cv: sst(.4, .8, along(P, c)[0])), pp, h=.0055)
+        lo, hi = around(cv, .11); add('plume%d' % n_, pl, lo, hi, 720, Wt(Head=lambda P, c=cv: sst(.18, .02, along(P, c)[0]) + 1e-3, Plume=lambda P, c=cv: sst(.02, .2, along(P, c)[0]) * sst(.8, .4, along(P, c)[0]), PlumeTip=lambda P, c=cv: sst(.4, .8, along(P, c)[0])), pp, h=.0055, stuff={'white': 'feather', 'red': 'feather'})
     # ------------------------------------------------------------ leaves: one shape used for the mantle, the hat sprig and the vine
     def leaf(P, c, d, n, L, w, bend=.25):
         "a pointed leaf from c along d, its face turned to n"
@@ -131,14 +131,14 @@ def build():
             a = (i + .5 * (row % 2)) / n * 2 * pi; o = A([np.cos(a), 0, np.sin(a)]); up1 = A([.35, 1., 0]); base = sh_ + A([-.015, .030 + .040 * row, 0]) + o * rr * .74
             if o[0] < -.75 and row == 0: continue
             dn = nrm(o * .75 + A([.05, -.85 + .28 * row, 0])); LV.append((base, dn, nrm(o * .8 + A([0, .8, 0])), L, wdt, .22))
-    f, p = leaves(LV, 'green', .06); add('mantle', lambda P: np.minimum(f(P), ell(P, sh_ + A([-.01, .035, 0]), (.115, .085, .125))), sh_ - [.22, .20, .24], sh_ + [.26, .20, .24], 2100, Wt(Chest=.5, UpperArm_L=lambda P: .9 * sst(-.02, .12, P[:, 0] - sh_[0]) + .05), p, h=.0058, res=.9)
+    f, p = leaves(LV, 'green', .06); add('mantle', lambda P: np.minimum(f(P), ell(P, sh_ + A([-.01, .035, 0]), (.115, .085, .125))), sh_ - [.22, .20, .24], sh_ + [.26, .20, .24], 2100, Wt(Chest=.5, UpperArm_L=lambda P: .9 * sst(-.02, .12, P[:, 0] - sh_[0]) + .05), p, h=.0058, res=.9, stuff={'green': 'leaf'})
     ants = [([(.00, .10, .02), (.05, .21, .06), (.03, .33, .05), (-.02, .42, .01)], .021), ([(.045, .20, .055), (.10, .26, .11), (.11, .32, .13)], .014), ([(.035, .30, .055), (.09, .37, .06), (.10, .43, .05)], .012), ([(-.02, .08, -.07), (.02, .18, -.12), (.01, .29, -.14), (-.03, .36, -.15)], .019), ([(.015, .17, -.115), (.07, .22, -.16), (.09, .28, -.18)], .012)]
     acv = [(curve([sh_ + A(p) for p in pts], 12), r) for pts, r in ants]
     def antl(P):
         d = np.full(len(P), 9.)
         for c, r in acv: T, O, D = along(P, c); d = smin(d, np.sqrt((O * O).sum(1)) - r * (1 - .80 * T ** 1.4) - .0018 * np.sin(T * 30 + O[:, 0] * 300), .012)
         return d
-    lo, hi = around(np.concatenate([c for c, r in acv]), .035); add('antlers', antl, lo, hi, 620, Wt(Chest=.62, UpperArm_L=.38), lambda t: tone(value(t) + .0 - .26 * sst(.17, .06, t['P'][:, 1] - sh_[1]), 'white') * [1., .93, .78], h=.005)
+    lo, hi = around(np.concatenate([c for c, r in acv]), .035); add('antlers', antl, lo, hi, 620, Wt(Chest=.62, UpperArm_L=.38), lambda t: tone(value(t) + .0 - .26 * sst(.17, .06, t['P'][:, 1] - sh_[1]), 'white') * [1., .93, .78], h=.005, stuff={'white': 'bone'})
     # a half cape hanging from it down the back
     ct, cb = 1.51 + dy, .66 + dy * .8
     def cv_(P): v = (ct - P[:, 1]) / (ct - cb); xm = .125 + .03 * v; hw = .155 + .085 * v; u = (P[:, 0] - xm) / hw; return u, v, -(.175 + .20 * np.clip(v, 0, 1.2) ** .9) + .11 * np.clip(np.abs(u), 0, 1.2) ** 2.2 * (1 - .25 * v) + (.010 + .022 * v) * np.sin(u * 9.5 + .7) - .02
@@ -178,7 +178,7 @@ def build():
             d = blend(.025, a, b); sole = smax(b - .008, np.maximum(y - .030, -y), .004); heel = rbox(np.stack([u, y, z], 1), (0, .020, -.040), (.040, .022, .034), .010); d = smax(np.minimum(np.minimum(d, sole), heel), -np.maximum(np.abs(z - .012) - .020, y - .018), .006)
             st_ = smax(np.abs(d) - .009, np.maximum(np.abs(z - .035 + .5 * (y - .10)) - .017, y - .150), .004); fly = smax(ell(np.stack([u, y, z], 1), (0, .118, .062), (.052, .012, .042), None), -9 + 0 * u, .001); return smax(np.minimum(d, np.minimum(st_, fly)), -y, .005)
         def bootp(t, fl=fl): u, y, z = fl(t['P']); k = value(t) + .0; c = tone(k, 'leather') * [.86, .80, .82]; g = (np.abs(z - .035 + .5 * (y - .10)) < .0175) * (y < .20) * (y > .03); c = mix(c, tone(k - .06, 'glove'), g); f = np.hypot(u / .052, (z - .062) / .042) < 1.0; c = mix(c, tone(k + .02, 'leather'), f * (y > .10) * (y < .14)); c = mix(c, gold(t), (np.hypot(u, z - .062) < .012) * (y > .12)); return mix(c, tone(k - .06, 'black'), sst(.032, .028, y))
-        lo, hi = around([Q.at(-.1), fo - tu_ * .09, fo + tu_ * .25], .10); lo[1] = -.02; add('boot' + s, boot, lo, hi, 900, Wt(**{'Shin_' + s: lambda P, Q=Q: sst(1.08, .86, Q(P)[0]) + .001, 'Foot_' + s: lambda P, Q=Q: sst(.86, 1.08, Q(P)[0])}), bootp, h=.0058)
+        lo, hi = around([Q.at(-.1), fo - tu_ * .09, fo + tu_ * .25], .10); lo[1] = -.02; add('boot' + s, boot, lo, hi, 900, Wt(**{'Shin_' + s: lambda P, Q=Q: sst(1.08, .86, Q(P)[0]) + .001, 'Foot_' + s: lambda P, Q=Q: sst(.86, 1.08, Q(P)[0])}), bootp, h=.0058, stuff=dict(black='leather'))
         def top(P, Q=Q): t, r, th = Q(P); f = .008 * np.sin(th * 5 + 1); R = prof(t, [(-.12, .128), (-.04, .134), (.10, .120), (.26, .100), (.34, .088)]) + f; a = smax(np.abs((r - R) * .85) - .010 - .004 * np.exp(-((t + .10) / .03) ** 2), np.maximum(-.115 - .03 * np.cos(th) - t, t - .30 - .025 * np.cos(th * 2)) * Q.L, .010); return a
         def topp(t, Q=Q): u, r, th = Q(t['P']); k = value(t) + .02; c = tone(k, 'leather'); e = sst(.262, .27, u - .025 * np.cos(th * 2)); st1 = (np.abs(u - .235 - .025 * np.cos(th * 2)) < .006) * (np.sin(th * 48) > -.2); c = mix(c, tone(k + .22, 'leather'), st1 * .8); return dark(mix(c, tone(k + .06, 'gold'), e), e, .3)
         lo, hi = around([Q.at(-.15), Q.at(.35)], .16); add('boottop' + s, top, lo, hi, 560, Wt(**{'Shin_' + s: 1}), topp, h=.006)
@@ -191,7 +191,7 @@ def build():
         X, Y, Z = sx(t['P']); k = value(t) + .04 + .04 * np.sin(Y * 60 + X * 90 + 3 * np.sin(Y * 14)); c = tone(k, 'wood'); s_ = np.abs(Z) > .012; w = np.full(len(k), 9.)
         for cx, cy, r0, tn, a0, f in ((-.085, -.250, .040, 1.6, 0, 1), (-.060, -.150, .024, 1.4, 2, -1), (-.105, -.330, .020, 1.2, 1, -1)): r = np.hypot(X - cx, Y - cy); an = (np.arctan2(X - cx, Y - cy) * f - a0) / (2 * pi); w = np.minimum(w, np.where(r < r0, np.abs(((r / r0 * tn - an + .5) % 1) - .5) / tn * r0, 9))
         w = np.minimum(w, np.where((Y > .36) & (Y < 1.), np.abs(X - .010 * np.sin(Y * 40)), 9)); c = mix(c, tone(k + .22, 'gold'), s_ * sst(.0036, .0018, w)); b = np.hypot(X + .150, Y + .335); c = mix(c, tone(k + .18, 'white'), s_ * sst(.013, .011, b)); pb = np.hypot(((Y / .11) % 1 - .5) * .11, X - .0) ; c = mix(c, tone(k + .24, 'white'), s_ * (Y > .42) * sst(.0075, .006, pb)); return mix(c, gold(t), np.maximum(Y < -.372, np.maximum(Y > .985, np.maximum(np.abs(Y - .36) < .010, np.abs(Y - .68) < .012))))
-    add('stock', stock, (-.20, -.42, -.05), (.06, 1.05, .05), 900, hb, stockp, h=(.0045, .0065, .0042), group=1, res=1.2)
+    add('stock', stock, (-.20, -.42, -.05), (.06, 1.05, .05), 900, hb, stockp, h=(.0045, .0065, .0042), group=1, res=1.2, stuff={'white': 'bone'})
     def barrel(P):
         X, Y, Z = P[:, 0] - .030, P[:, 1], P[:, 2]; r, th = np.hypot(X, Z), np.arctan2(X, Z); R = prof(Y, [(.10, .026), (.45, .0235), (.52, .0215), (1.40, .0185), (1.46, .0215), (1.52, .0305), (1.545, .0310)]) * np.where(Y < .5, poly(th, 8, 1.), 1.); b = .004 * sum(np.exp(-((Y - c) / .010) ** 4) for c in (.50, .985, 1.12, 1.40)); d = smax((r - R - b) * .9, np.maximum(.10 - Y, Y - 1.545), .004); d = smax(d, -np.maximum(r - .0135, 1.44 - Y), .003); return np.minimum(d, rbox(P, (.062, 1.44, 0), (.010, .016, .0045), .003))
     def barp(t): Y = t['P'][:, 1]; r = np.hypot(t['P'][:, 0] - .030, t['P'][:, 2]); c = metal('steel', k0=-.06)(t); g = np.maximum(Y > 1.455, np.max([np.abs(Y - c_) < .012 for c_ in (.50, .985, 1.12, 1.40)], 0)); c = mix(c, gold(t), g); return mix(c, A([.05, .03, .08]), (r < .0145) * (Y > 1.40))
@@ -209,7 +209,7 @@ def build():
         for c in segs: T, O, D = along(P, c); d = np.minimum(d, np.sqrt((O * O).sum(1)) - .0100 - .0018 * np.sin(T * len(c) * 1.7))
         for c in shoots: T, O, D = along(P, c); d = smin(d, np.sqrt((O * O).sum(1)) - .0105 * (1 - .70 * T), .008)
         return d
-    lo, hi = around(np.concatenate([vx] + shoots), .03); add('vine', vine, lo, hi, 1500, hb, lambda t: (lambda k: mix(tone(k, 'green'), tone(k + .1, 'spirit'), .75 * sst(-.05, .5, np.sin(t['P'][:, 1] * 38 + t['P'][:, 2] * 90))))(value(t) + .02), h=(.005, .006, .005), group=1)
+    lo, hi = around(np.concatenate([vx] + shoots), .03); add('vine', vine, lo, hi, 1500, hb, lambda t: (lambda k: mix(tone(k, 'green'), tone(k + .1, 'spirit'), .75 * sst(-.05, .5, np.sin(t['P'][:, 1] * 38 + t['P'][:, 2] * 90))))(value(t) + .02), h=(.005, .006, .005), group=1, stuff={'green': 'leaf'})
     VL = []
     for i in (14, 32, 44, 56, 68, 80):
         c = vx[i]; o = nrm(A([c[0] - .015, 0, c[2]])); VL.append((c, nrm(o * .8 + A([0, .75, 0])), nrm(o * .6 - A([0, .6, 0]) + A([.3, 0, .1])), .105, .030, .25))

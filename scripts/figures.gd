@@ -71,6 +71,9 @@ static func _sighted(from: Material) -> Material:
 		m.set_shader_parameter("tint", from.albedo_color * Color(0.8, 0.8, 0.8) if from.resource_name == "painted" else from.albedo_color)
 		if from.albedo_texture:
 			m.set_shader_parameter("albedo_tex", from.albedo_texture)
+		if from.roughness_texture:
+			m.set_shader_parameter("feel_tex", from.roughness_texture)
+			m.set_shader_parameter("feel", 1.0)
 		m.set_shader_parameter("shine", 1.0 - from.roughness)
 		m.set_shader_parameter("painted", 0.6 if from.resource_name == "painted_light" else 0.0)
 	cache[from] = m
