@@ -10,6 +10,7 @@ No code needs to change. Godot imports it the next time the project is opened.
 | `pike_0.glb`, `shot_0.glb`, `cannon_0.glb` | The Pantheon's troops |
 | `pike_1.glb`, `shot_1.glb`, `cannon_1.glb` | The Balance's troops |
 | `tower1_0.glb`, `tower2_0.glb`, `guardian_0.glb`, `circle_0.glb`, `throne_0.glb` | The Pantheon's structures (`_1` for The Balance) |
+| `rubble_0.glb`, `rubble_1.glb` | what is left of a fallen tower or guardian |
 | `sprite.glb`, `stump.glb` | neutral creatures |
 
 **Size and direction.** Any size works, because the game scales each model to the right height. The model should stand
@@ -20,6 +21,8 @@ A mesh whose name begins with `Weapon` is left out of that measurement, so a lon
 **Animations.** Name them `idle`, `walk`, `attack`, `ability_q`, `ability_w`, `ability_e`, `ability_r`, `stun` and `die`.
 Jacques and Augustine also have `ready`, how they stand while there is a fight on. Augustine has `charge`, his run with the halberd levelled. Kratt has `stalk`, his walk while unseen, and `whirl`, one turn of his storm.
 Kratt's wheel is turned by the game, not by the animations, except in `whirl` and `die`. Troops can have `aim`, played while they take aim.
+Towers and guardians have `idle`, `aim` and `attack`, and the second tower has `beam` instead of `attack`. The game turns every bone directly under `Root` to face the target, so weight whatever should stand still to `Root` itself.
+A bone called `Mirror` is also tipped down at the target, and shots leave from a bone called `Muzzle`. A bone called `Sun` is the shot itself: it vanishes when it is thrown and grows back.
 Any that are missing fall back to `attack` or `idle`, and a model with no animations simply stands still.
 
 **Budget.** Heroes here have up to about 25,000 triangles and one 2048 colour texture. That is about twice what

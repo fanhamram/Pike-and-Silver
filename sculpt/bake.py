@@ -13,12 +13,13 @@ def assemble(parts):
     "join the slim pieces and drop what is buried inside other pieces"
     P, I, N, pid, W = [], [], [], [], []; o = 0
     for j, p in enumerate(parts):
-        v, f = p['low']; deep = np.zeros(len(v), bool)
+        v, f = p['low']; deep = np.zeros(len(v), bool); mid = np.concatenate([v[f].mean(1), v[f[:, [0, 1]]].mean(1), v[f[:, [1, 2]]].mean(1), v[f[:, [2, 0]]].mean(1)]); under = np.zeros(len(mid), bool)
         for i, q in enumerate(parts):
             if i == j or q['group'] != p['group']: continue
-            m = ((v > A(q['lo']) - .01) & (v < A(q['hi']) + .01)).all(1)
-            if m.any(): d = np.zeros(len(v)); d[m] = q['f'](v[m]); deep |= d < -.022
-        f = f[~deep[f].all(1)]; u, inv = np.unique(f, return_inverse=True); v = v[u]; f = inv.reshape(-1, 3)
+            for at, out in ((v, deep), (mid, under)):   # a long triangle can have all its corners buried and still show
+                m = ((at > A(q['lo']) - .01) & (at < A(q['hi']) + .01)).all(1)
+                if m.any(): d = np.zeros(len(at)); d[m] = q['f'](at[m]); out |= d < -.022
+        f = f[~(deep[f].all(1) & under.reshape(4, -1).all(0))]; u, inv = np.unique(f, return_inverse=True); v = v[u]; f = inv.reshape(-1, 3)
         P.append(v); I.append(f + o); N.append(grad(p['f'], v)); pid.append(np.full(len(v), j)); W.append(p['w'](v)); o += len(v)
     return [np.concatenate(x) for x in (P, I, N, pid, W)]
 

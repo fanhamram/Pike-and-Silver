@@ -51,6 +51,19 @@ class Rig:
         J = s.J; a0, b0, c0 = J[n[0]], J[n[1]], J[n[2]]; l1, l2 = np.linalg.norm(b0 - a0), np.linalg.norm(c0 - b0); o = X[n[0]]; v = goal - o; L = np.clip(np.linalg.norm(v), abs(l1 - l2) + .02, (l1 + l2) * .998); v = nrm(v); p = nrm(pole - v * (v @ pole)); q = (l1 * l1 + L * L - l2 * l2) / (2 * L); e = o + v * q + p * np.sqrt(max(l1 * l1 - q * q, 0))
         X[n[1]] = e; X[n[2]] = o + v * L; R[n[0]] = frame(e - o, p) @ frame(b0 - a0, pole0).T; R[n[1]] = frame(X[n[2]] - e, p) @ frame(c0 - b0, pole0).T
 
+class Chain:
+    "no arms, as in a bird, a beast or a tower: every bone turns on the one before it. hip: moves the whole body; at: bone -> how far it is moved"
+    def __init__(s, d): s.B = d['bones']; s.id = {b[0]: i for i, b in enumerate(s.B)}; s.J = {b[0]: b[2] for b in s.B}; s.legs = d['grips'].get('legs', [])
+    def solve(s, k):
+        "step: a beast's foot -> how far it stands from its place, and how it is turned. Legs bend so that the feet stay there whatever the body does"
+        R, X = {}, {}; J = s.J; at = dict(k.get('at', {}), Hips=k.get('hip', (0, 0, 0)))
+        for n, p, j in s.B:
+            if p is None: R[n], X[n] = np.eye(3), A([0, 0, 0.]); continue
+            R[n] = R[p] @ turn(*k.get(n, (0, 0, 0))); X[n] = X[p] + R[p] @ (j - J[p] + A(at.get(n, (0, 0, 0)), float))
+            for up, lo, foot, pole in s.legs:
+                if n == foot: off, r = k.get('step', {}).get(foot, ((0, 0, 0), (0, 0, 0))); Rig.limb(s, R, X, (up, lo, foot), J[foot] + A(off, float), A(pole, float), A(pole, float)); R[foot] = turn(*r)
+        return R, X
+
 # ---------------------------------------------------------------- poses
 F0 = dict(footL=((.05, 0, .10), .30, 0), footR=((-.07, 0, -.14), -.45, 0))
 def lerp(a, b, t):
@@ -91,7 +104,7 @@ def moves(rig, clips, put):
         anims.append(dict(name=n, samplers=sm, channels=chn))
     return anims
 def write(d, path):
-    R = d['R']; m_ = d.get('moves', ''); rig = (importlib.import_module(m_.split(':')[0]).Bird if m_.endswith('BA') else Rig)(d); B = d['bones']; par = [rig.id[b[1]] if b[1] else -1 for b in B]; buf = bytearray(); views, acc = [], []
+    R = d['R']; rig = (Rig if 'Hand.L' in {b[0] for b in d['bones']} else Chain)(d); B = d['bones']; par = [rig.id[b[1]] if b[1] else -1 for b in B]; buf = bytearray(); views, acc = [], []
     def put(a, ct, ty, mm=False, tgt=None):
         while len(buf) % 4: buf.append(0)
         views.append(dict(buffer=0, byteOffset=len(buf), byteLength=a.nbytes, **({'target': tgt} if tgt else {}))); buf.extend(a.tobytes())
@@ -103,7 +116,7 @@ def write(d, path):
     for g, name in ((0, d['hero']), (1, 'Weapon')):
         I = R['I'][(R['group'][R['I']] == g).all(1)]
         if not len(I): continue
-        u, inv = np.unique(I, return_inverse=True); W = R['W'][u]; ix = np.argsort(-W, 1)[:, :4]; w = np.take_along_axis(W, ix, 1); w[w < .01] = 0; w /= w.sum(1, keepdims=True); ix[w == 0] = 0
+        u, inv = np.unique(I, return_inverse=True); W = R['W'][u]; W = np.pad(W, ((0, 0), (0, max(4 - W.shape[1], 0)))); ix = np.argsort(-W, 1)[:, :4]; w = np.take_along_axis(W, ix, 1); w[w < .01] = 0; w /= w.sum(1, keepdims=True); ix[w == 0] = 0
         at = dict(POSITION=put(R['P'][u].astype(f4), 5126, 'VEC3', True, 34962), NORMAL=put(R['N'][u].astype(f4), 5126, 'VEC3', tgt=34962), TEXCOORD_0=put(np.stack([R['uv'][u, 0], 1 - R['uv'][u, 1]], 1).astype(f4), 5126, 'VEC2', tgt=34962), JOINTS_0=put(ix.astype(np.uint8), 5121, 'VEC4', tgt=34962), WEIGHTS_0=put(w.astype(f4), 5126, 'VEC4', tgt=34962))
         meshes.append(dict(name=name, primitives=[dict(attributes=at, indices=put(inv.reshape(-1).astype(np.uint32), 5125, 'SCALAR', tgt=34963), material=0)])); nodes.append(dict(name=name, mesh=g, skin=0))
     anims = moves(rig, clips_of(d), put)

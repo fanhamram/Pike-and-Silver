@@ -8,6 +8,8 @@ const TIPS := {
 	white = "White health bar: one attack kills it. Attack your own troops at white to deny the enemy.",
 	skill = "Press Q to see where it will land, then left-click to cast.",
 	tower = "Let your troops enter the red circle first, or the tower shoots you.",
+	dive = "You hurt an enemy hero beside their tower. It shoots you until you leave its reach.",
+	beam = "The second tower's beam burns hotter the longer it stays on you. Step out of its reach and it starts over.",
 	brush = "You are in brush. Enemies outside it cannot see you until you attack or use an ability.",
 	shop = "You can afford an item. Walk to a jungle shop, or press B to recall.",
 }
@@ -329,6 +331,7 @@ func _process(delta: float) -> void:
 	_camera(dt)
 	world.pointed = _under() if me and not paused and not ended else null
 	world.frame(0.0 if paused else dt)
+	sounds.hum(world.beams.loud if me and not paused and not ended else 0.0, world.beams.heat, dt)
 	_draw_ground(dt)
 	world.ink.end()
 	world.marks.end()
@@ -441,8 +444,11 @@ func _events() -> void:
 				world.last_hit[e.id] = world.clock
 				if seen:
 					_attack_seen(e)
-			"hit":
+			"burn":
 				if seen:
+					sounds.play("kindle", 0.7)
+			"hit":
+				if seen and not e.get("beam"):  # the beam throws its own sparks
 					if e.get("dot"):
 						world.puff(e.pos, 60, null, 2, FIRE if e.burn else Growths.ROT, 90, 5, 0.5)
 						continue
@@ -534,7 +540,7 @@ func _events() -> void:
 
 func _attack_seen(e: Dictionary) -> void:
 	if e.kind == "struct":
-		sounds.play("thud", 0.5)
+		sounds.play("thud" if e.sub != "guardian" else "buzz" if e.team else "bellow", 0.5 if e.sub != "guardian" else 0.9)
 	elif e.sub == "augustine":
 		sounds.play("clash")
 	elif e.sub == "kratt":
@@ -604,6 +610,8 @@ func _tip_due(k: String) -> bool:
 			for u in g.near(me.pos, 1050):
 				if u.kind == "struct" and u.team != me.team and u.attack_range > 0:
 					return true
+		"dive": return g.structs[1 - me.team].any(func(l): return l.values().any(func(u): return not u.dead and u.target == me and u.grudge == me))
+		"beam": return g.structs[1 - me.team].any(func(l): return not l.tower2.dead and l.tower2.burning and l.tower2.target == me)
 		"brush": return me.brush >= 0
 		"shop":
 			var id := g.next_buy(me)

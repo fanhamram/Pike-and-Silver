@@ -5,10 +5,10 @@ class_name Figures
 ## When there is none it builds a plain stand-in from a few blocks, so the game always runs.
 
 const HEIGHT := { jacques = 150.0, augustine = 160.0, leshy = 190.0, kratt = 252.0, pike = 100.0, shot = 104.0, cannon = 60.0, sprite = 60.0, stump = 120.0,
-	tower1 = 300.0, tower2 = 380.0, guardian = 340.0, circle = 80.0, throne = 390.0 }
+	tower1 = 300.0, tower2 = 390.0, guardian = 430.0, circle = 80.0, throne = 390.0 }
 
-## How tall each sculpted troop is from foot to crown, where that differs from the height its health bar needs (putti and ba-birds hover).
-const SIZE := { pike_0 = 98.0, pike_1 = 104.0, shot_0 = 72.0, shot_1 = 64.0 }
+## How tall each sculpted troop is from foot to crown, where that differs from the height its health bar needs (putti and ba-birds hover, the scarab rears up).
+const SIZE := { pike_0 = 98.0, pike_1 = 104.0, shot_0 = 72.0, shot_1 = 64.0, guardian_1 = 335.0 }
 
 ## The colour of each hero's power.
 const MAGIC := { jacques = Color("a8bcf0"), augustine = Color("ffb938"), leshy = Color("7df0b0"), kratt = Color("ff8434") }
@@ -49,8 +49,8 @@ static func file_for(key: String, team: int) -> String:
 	return ""
 
 ## Loads a model, stands it on the ground, scales it to the right height and turns it to face the way the game expects.
-## mats: given for a hero, who gets materials of their own to show what is happening to them. They are added to it.
-static func _sculpted(path: String, height: float, mats = null, magic := Color.WHITE) -> Node3D:
+## mats: given for a hero or a tower, which get materials of their own to show what is happening to them. They are added to it.
+static func _sculpted(path: String, height: float, mats = null, magic := Color.WHITE, tower := false) -> Node3D:
 	if not scenes.has(path):
 		scenes[path] = load(path)
 	var inner: Node3D = scenes[path].instantiate()
@@ -68,10 +68,11 @@ static func _sculpted(path: String, height: float, mats = null, magic := Color.W
 			first = false
 		for i in m.mesh.get_surface_count():
 			var from := m.get_active_material(i)
-			m.set_surface_override_material(i, _sighted(from) if mats == null or not from is BaseMaterial3D else _heroic(from, mats, magic))
+			m.set_surface_override_material(i, _sighted(from) if mats == null or not from is BaseMaterial3D else _towering(from, mats, magic) if tower else _heroic(from, mats, magic))
 	var k := height / maxf(box.size.y, 0.001)
 	inner.scale = Vector3.ONE * k
-	inner.position = Vector3(-box.get_center().x, -box.position.y, -box.get_center().z) * k
+	inner.set_meta("tall", box.size.y)
+	inner.position = Vector3(0, -box.position.y, 0) * k if tower else Vector3(-box.get_center().x, -box.position.y, -box.get_center().z) * k  # a tower turns about its own middle
 	var turn := Node3D.new()
 	turn.rotation.y = PI / 2  # glTF models face +Z, the game's figures face +X
 	turn.add_child(inner)
@@ -86,6 +87,17 @@ static func _heroic(from: BaseMaterial3D, mats: Array, magic: Color) -> ShaderMa
 	m.next_pass = line
 	for x in [m, line]:
 		x.set_shader_parameter("albedo_tex", from.albedo_texture)
+	m.set_shader_parameter("feel_tex", from.roughness_texture)
+	m.set_shader_parameter("tint", from.albedo_color)
+	m.set_shader_parameter("magic", magic)
+	m.set_shader_parameter("sight", sight_mats[0].get_shader_parameter("sight"))
+	mats.append(m)
+	return m
+
+static func _towering(from: BaseMaterial3D, mats: Array, magic: Color) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/tower.gdshader")
+	m.set_shader_parameter("albedo_tex", from.albedo_texture)
 	m.set_shader_parameter("feel_tex", from.roughness_texture)
 	m.set_shader_parameter("tint", from.albedo_color)
 	m.set_shader_parameter("magic", magic)
@@ -213,6 +225,9 @@ static func make(u: Unit) -> Figure:
 		if u.kind == "hero":
 			f.who = u.sub
 			f.sculpt(_sculpted(file, f.height, f.mats, MAGIC.get(u.sub, Color("ffd76a"))))
+		elif u.kind == "struct" and u.dmg > 0:
+			f.sculpt(_sculpted(file, SIZE.get("%s_%d" % [u.sub, u.team], f.height), f.mats, Beams.GLOW[u.team], true))
+			f.stand()
 		else:
 			f.sculpt(_sculpted(file, SIZE.get("%s_%d" % [u.sub, u.team], f.height)))
 		return f
@@ -331,6 +346,12 @@ static func _throne(f: Figure, u: Unit) -> void:
 
 static func rubble(u: Unit) -> Node3D:
 	var n := Node3D.new()
+	var file := file_for("rubble", u.team) if u.dmg > 0 else ""
+	if file:
+		var heap := _sculpted(file, 1.0)
+		heap.scale = Vector3.ONE * u.r * 2.1 * heap.get_child(0).get_meta("tall", 1.0)
+		n.add_child(heap)
+		return n
 	part(n, "rubble%d%s" % [u.team, u.sub], func():
 		var r := RandomNumberGenerator.new()
 		r.seed = 9
@@ -356,6 +377,14 @@ static func trap() -> Node3D:
 static func shot(p: Dictionary) -> Node3D:
 	var n := Node3D.new()
 	var look: String = p.look
+	if look == "bolt":  # what a tower throws: a ball of fire, white or blue, the bull's breath or the scarab's sun
+		if p.src.sub == "guardian" and p.team == 0:
+			part(n, "shot_breath", func(): return [P(ball(18, 10, 6), "fff3b0", Vector3(20, 0, 0)), P(ball(23, 10, 6), "ffb52e", Vector3(3, 0, 0)), P(ball(21, 9, 5), "ff7a1f", Vector3(-17, 5, 3), Vector3.ZERO, Vector3(1.2, 1, 1)), P(ball(13, 8, 4), "ff5a14", Vector3(-38, 12, 7)), P(ball(12, 8, 4), "ff5a14", Vector3(-34, -11, -10)), P(ball(8, 7, 4), "e23c10", Vector3(-54, 2, 4))], bright)
+		elif p.src.sub == "guardian":
+			part(n, "shot_sun", func(): return [P(ball(27, 12, 8), "49b4ff"), P(ball(20, 10, 6), "eafcff", Vector3(10, 7, 0)), P(ring(33, 4.5, 18), "ffd257", Vector3.ZERO, Vector3(PI / 2, 0, 0)), P(ring(33, 4.5, 18), "ffd257", Vector3.ZERO, Vector3(0, 0, PI / 2))], bright)
+		else:
+			part(n, "shot_bolt%d" % p.team, func(): return [P(ball(9.5, 8, 5), Beams.CORE[p.team].to_html(false), Vector3.ZERO, Vector3.ZERO, Vector3(1.3, 1, 1))], bright)
+		return n
 	if look == "arrow":
 		part(n, "shot_arrow", func(): return [L(Vector3(-24, 0, 0), Vector3(20, 0, 0), 1.3, 1.3, "8a5a30"), L(Vector3(18, 0, 0), Vector3(34, 0, 0), 4.6, 0.1, "ffd257"), P(box(15, 7.5, 0.8), "e23b3b", Vector3(-20, 0, 0)), P(box(15, 0.8, 7.5), "fff6e6", Vector3(-20, 0, 0))])
 		return n
@@ -367,7 +396,7 @@ static func shot(p: Dictionary) -> Node3D:
 	if look == "flame":
 		part(n, "shot_flame", func(): return [P(ball(8, 7, 4), "ff7a1f", Vector3(-3, 0, 0), Vector3.ZERO, Vector3(1.7, 1, 1)), P(ball(6.2, 7, 4), "ffc53a", Vector3(3, 1.5, 0), Vector3.ZERO, Vector3(1.3, 1, 1.15)), P(ball(4.2, 6, 3), "fff3b0", Vector3(8, 2.5, 0))], bright)
 		return n
-	var col: String = { ball = "4a3c2c", cannonball = "2b2a2a", bolt = Data.TEAMS[p.team].glow.to_html(false), pierce = "fff2bd", wound = "ffb0a0", pact = "f6f8ff", spore = "b6ffd6" }[look]
-	var size: float = { ball = 5.0, cannonball = 11.0, bolt = 14.0, pierce = 9.0, wound = 9.0, pact = 18.0, spore = 8.0 }[look]
+	var col: String = { ball = "4a3c2c", cannonball = "2b2a2a", pierce = "fff2bd", wound = "ffb0a0", pact = "f6f8ff", spore = "b6ffd6" }[look]
+	var size: float = { ball = 5.0, cannonball = 11.0, pierce = 9.0, wound = 9.0, pact = 18.0, spore = 8.0 }[look]
 	part(n, "shot_%s%s" % [look, col], func(): return [P(ball(size, 6, 3), col)], plain if look == "cannonball" else bright)
 	return n
