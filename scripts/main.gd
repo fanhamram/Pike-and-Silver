@@ -23,7 +23,7 @@ var g: Game
 var me: Unit
 var pick := "augustine"
 var skill := "normal"
-var size := 4
+var size := 6               ## heroes per side
 var playing := false
 var paused := false
 var ended := false

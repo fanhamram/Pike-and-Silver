@@ -676,7 +676,7 @@ func first_screen() -> void:
 	opts.alignment = BoxContainer.ALIGNMENT_CENTER
 	opts.add_theme_constant_override("separation", 8)
 	v.add_child(opts)
-	_choice(opts, "Heroes per side", { 1: "1", 2: "2", 4: "4" }, "size")
+	_choice(opts, "Heroes per side", { 1: "1", 2: "2", 4: "4", 6: "6" }, "size")
 	_choice(opts, "   Computer players", { easy = "Easy", normal = "Normal", hard = "Hard" }, "skill")
 	opts.add_child(Look.label("    "))
 	opts.add_child(Look.button("Start match", func(): main.begin(), true))
