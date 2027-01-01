@@ -5,8 +5,8 @@ extends Node3D
 ## A sculpted model can name its animations any of these ways. A missing one falls back to the next, then to idle.
 const CLIPS := {
 	idle = ["idle"], walk = ["walk", "run"], attack = ["attack", "attack1"], Q = ["ability_q", "attack"], E = ["ability_e", "attack"],
-	R = ["ability_r", "attack"], W = ["ability_w", "attack"], stun = ["stun", "idle"], spin = ["ability_q", "attack"], charge = ["ability_e", "run", "walk"],
-	aim = ["aim", "idle"], fired = ["attack"], stalk = ["stalk", "walk"], whirl = ["whirl", "ability_r"], die = ["die", "stun"],
+	R = ["ability_r", "attack"], W = ["ability_w", "attack"], stun = ["stun", "idle"], charge = ["charge", "ability_e", "run", "walk"],
+	aim = ["aim", "idle"], ready = ["ready", "idle"], stalk = ["stalk", "walk"], whirl = ["whirl", "ability_r"], die = ["die", "stun"],
 }
 ## The speed at which the feet in a hero's walk keep hold of the ground. It is the speed the clip was made for, see sculpt/.
 const STRIDE := { jacques = 325.0, augustine = 345.0, leshy = 330.0, kratt = 342.0 }
@@ -23,14 +23,14 @@ var float_by := 0.0
 var walk := 0.0
 var player: AnimationPlayer
 var clip := ""
-var was_cast := ""  # the shot being aimed, so the gun can kick when it goes off
+var was_cast := ""  # the last ability they used
 var mats: Array[ShaderMaterial] = []  # a hero's own materials, see shaders/hero.gdshader
 var shown := {}  # what each effect in them stands at
 var flash := 0.0  # power let go when an ability goes off, fading
 var casting := ""
 var age := 9.0  # seconds since they arrived
 var storm := 0.0  # how long Kratt's pieces have been flying
-var kick := 9.0  # seconds since an aimed shot went off
+var kick := 9.0  # seconds since an ability went off
 var who := ""
 var quirks: Quirks
 var hurt := 0.0
@@ -49,7 +49,7 @@ func sculpt(model: Node3D) -> void:
 	var found := model.find_children("*", "AnimationPlayer", true, false)
 	if found:
 		player = found[0]
-		for a in ["idle", "walk", "run", "stun", "stalk"]:
+		for a in ["idle", "walk", "run", "stun", "stalk", "ready", "charge"]:
 			var n := _find(a)
 			if n:
 				player.get_animation(n).loop_mode = Animation.LOOP_LINEAR
@@ -74,7 +74,14 @@ func _play(state: String) -> void:
 
 ## since: seconds since this unit last attacked
 ## How long a hero's clips run on after an ability has gone off.
-const REST := { leshy = { Q = 0.3, W = 0.36, E = 0.5, R = 0.84 }, kratt = { Q = 0.54, W = 0.36, E = 0.62, R = 0.0 } }
+const REST := {
+	leshy = { Q = 0.6, W = 0.5, E = 0.7, R = 0.94 }, kratt = { Q = 0.54, W = 0.36, E = 0.62, R = 0.0 },
+	augustine = { Q = 0.3, R = 0.85 }, jacques = { Q = 0.45, W = 0.35, E = 0.36, R = 0.7 },
+}
+## And how long after a blow, standing still.
+const FOLLOW := { leshy = 0.6 }
+## How long after a fight a hero stays ready for the next, before they stand at ease.
+const WARY := 2.5
 const SEEN := preload("res://shaders/hero.gdshader")
 const UNSEEN := preload("res://shaders/hero_veil.gdshader")
 const SIDES := { me = Color("ffe9b8"), ally = Color("9fd4ff"), foe = Color("ff5a3c") }
@@ -145,6 +152,44 @@ func _strike(u: Unit, since: float) -> void:
 		player.seek(lands + maxf(since, 0))
 	winding = u.wind > 0
 
+## What a sculpted hero is doing. sp: how fast they go.
+func _hero(u: Unit, sp: float, moving: bool, dt: float, since: float) -> void:
+	kick += dt
+	if u.cast:
+		was_cast = u.cast.key
+	if u.cast or u.spin or u.dash:
+		kick = 0.0
+	if u.whirl:  # kept in step with the rules: he has to be whole again when it ends
+		var t: float = Data.KRATT.whirl_time - u.whirl.t
+		storm = t if clip != "whirl" or absf(storm + dt - t) > 0.08 else storm + dt
+		_play("whirl")
+		quirks.loose = true
+		player.speed_scale = 0.0
+		player.seek(storm, true)
+		return
+	if clip == "whirl":
+		for s: Skeleton3D in find_children("*", "Skeleton3D", true, false):
+			s.reset_bone_poses()
+		player.stop()
+		quirks.loose = false
+		quirks.turned = 0.0
+	var after: bool = kick < REST[who].get(was_cast, 0.0) and not moving
+	var struck: bool = since < (0.3 if moving else FOLLOW.get(who, 0.45)) and kick > since + 0.05
+	var wary: bool = (u.target != null or minf(since, kick) < WARY) and _find("ready") != ""
+	_play("stun" if u.stun > 0 else "charge" if u.dash else was_cast if u.cast or u.sweep or u.spin or after else "attack" if u.wind > 0 or struck
+		else ("stalk" if u.veil > 0 else "walk") if moving else "ready" if wary else "idle")
+	player.speed_scale = clampf(sp / STRIDE[who] / (1 + Data.KRATT.stalk_speed if clip == "stalk" else 1.0), 0.5, 2.0) if clip in ["walk", "stalk"] else 1.0
+	if clip == "attack":
+		_strike(u, since)
+	else:
+		winding = false
+	if u.spin:  # keep the halberd on the sweep the rules are drawing
+		var t: float = Data.HEROES[who].abilities.Q.cast + Data.SPIN_TIME - u.spin.t
+		if absf(player.current_animation_position - t) > 0.05:
+			player.seek(t)
+	if quirks.wheel >= 0:
+		quirks.spin((9.0 if clip == "E" or u.veil > 0 else 5.0 if clip in ["Q", "attack", "R"] else -2.0 if clip == "stun" else 2.2) + sp / 55.0, dt)
+
 func _wear(s: Shader) -> void:
 	for m in mats:
 		m.shader = s
@@ -195,42 +240,10 @@ func pose(u: Unit, at: Vector2, clock: float, dt: float, since: float) -> void:
 			quirks.hit()
 		hurt = u.hurt
 	if player:
-		kick += dt
-		if u.sub == "jacques":
-			if was_cast in ["Q", "E", "R"] and not u.cast and u.stun <= 0 and not u.dead:
-				kick = 0.0
-			was_cast = u.cast.key if u.cast else ""
-		if REST.has(u.sub):
-			if u.cast:
-				was_cast = u.cast.key
-				kick = 0.0
-			if u.whirl:  # kept in step with the rules: he has to be whole again when it ends
-				var t: float = Data.KRATT.whirl_time - u.whirl.t
-				storm = t if clip != "whirl" or absf(storm + dt - t) > 0.08 else storm + dt
-				_play("whirl")
-				quirks.loose = true
-				player.speed_scale = 0.0
-				player.seek(storm, true)
-				return
-			if clip == "whirl":
-				for s: Skeleton3D in find_children("*", "Skeleton3D", true, false):
-					s.reset_bone_poses()
-				player.stop()
-				quirks.loose = false
-				quirks.turned = 0.0
-			var after: bool = was_cast and kick < REST[u.sub].get(was_cast, 0.0) and not moving
-			_play("stun" if u.stun > 0 else was_cast if u.cast or u.sweep or after else "attack" if u.wind > 0 or (since < (0.3 if moving else 0.45) and kick > since + 0.05) else ("stalk" if u.veil > 0 else "walk") if moving else "idle")
-			player.speed_scale = clampf(sp / STRIDE[u.sub] / (1 + Data.KRATT.stalk_speed if clip == "stalk" else 1.0), 0.5, 2.0) if clip in ["walk", "stalk"] else 1.0
-			if clip != "attack":
-				winding = false
-			else:  # the blow in the clip lands when the rules say it does, however fast they attack
-				_strike(u, since)
-			if quirks and quirks.wheel >= 0:
-				quirks.spin((9.0 if clip == "ability_e" or u.veil > 0 else 5.0 if clip in ["ability_q", "attack", "ability_r"] else -2.0 if clip == "stun" else 2.2) + sp / 55.0, dt)
+		if hero:
+			_hero(u, sp, moving, dt, since)
 			return
-		_play("stun" if u.stun > 0 else "spin" if u.spin else "charge" if u.dash else u.cast.key if u.cast else "fired" if kick < 0.4 else "attack" if since < 0.4 else "aim" if u.sub in ["jacques", "pike", "shot"] and u.wind > 0 and not moving else "walk" if moving else "idle")
-		if u.sub == "augustine" and (u.spin or (u.cast and u.cast.key == "Q")):  # keep the halberd on the sweep the rules are drawing
-			player.seek(Data.SPIN_TIME - u.spin.t if u.spin else 0.0, true)
+		_play("stun" if u.stun > 0 else "attack" if since < 0.4 else "aim" if u.sub in ["pike", "shot"] and u.wind > 0 and not moving else "walk" if moving else "idle")
 		player.speed_scale = clampf(sp / 345.0, 0.6, 1.6) if clip == "walk" else 1.0
 		return
 	walk += dt * minf(14, 6 + sp / 45) if moving else 0.0
