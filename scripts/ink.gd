@@ -46,8 +46,8 @@ func disc(p: Vector2, r: float, c: Color, a := 1.0, h := 3.0) -> void:
 func ring(p: Vector2, r: float, w: float, c: Color, a := 1.0, h := 3.0) -> void:
 	_put(_round(p, r + w / 2, h), c, a, Color(1, (r - w / 2) / (r + w / 2), 0, 0))
 
-func dashes(p: Vector2, r: float, w: float, c: Color, a: float, turn: float) -> void:
-	_put(_round(p, r + w / 2, 3), c, a, Color(2, (r - w / 2) / (r + w / 2), turn, roundf(r / 18)))
+func dashes(p: Vector2, r: float, w: float, c: Color, a: float, turn: float, count := 0) -> void:
+	_put(_round(p, r + w / 2, 3), c, a, Color(2, (r - w / 2) / (r + w / 2), turn, count if count else roundf(r / 18)))
 
 ## A sweep that fades toward its start: from angle a0, going round by `turn` radians.
 func arc(p: Vector2, r0: float, r1: float, a0: float, turn: float, c: Color, a := 1.0, h := 3.0) -> void:

@@ -46,5 +46,21 @@ func _init() -> void:
 	for b in Scenery.BENDS:
 		same = same and said.contains("%.1f" % b[0]) and said.contains("%.1f" % b[1])
 	ok("the shaders draw the river where the scripts put it", same)
+	var lopsided := 0
+	for i in 4000:
+		var p := Vector2(randf(), randf()) * GameMap.SIZE
+		lopsided += int((GameMap.brush_at(p) < 0) != (GameMap.brush_at(GameMap.mir(p)) < 0))
+	ok("brush grows at mirrored spots", lopsided < 8, "%d of 4000 differ" % lopsided)
+	var bare := 0
+	var stray := 0
+	var grown := {}
+	for n in ["brush_greek", "brush_desert"]:
+		for o in all[n]:
+			var b := GameMap.brush_near(o.p, 60.0)
+			stray += int(b < 0)
+			grown[b] = grown.get(b, 0) + 1
+	for n in GameMap.brush.size():
+		bare += int(grown.get(n, 0) < 10)
+	ok("every strip of brush has plants, and none grow outside one", bare == 0 and stray == 0, "%d bare, %d astray, %s" % [bare, stray, str(grown.values())])
 	print(failed, " failed")
 	quit(failed)

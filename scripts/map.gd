@@ -24,6 +24,17 @@ const SHOPS: Array[Vector2] = [Vector2(3050, 3050), Vector2(SIZE - 3050, SIZE - 
 ## Neutral camps for one half of the map: [lane, share of the lane, distance to the side]. Mirrored for the other half.
 const CAMP_SPOTS := [[0, 0.33, 640.0], [1, 0.31, -640.0], [2, 0.42, -720.0], [3, 0.33, -640.0]]
 
+## Brush: strips of tall plants that hide whoever stands in them. Written down for The Pantheon's half and mirrored for the other,
+## so both teams get the same cover. Beside the lanes: [lane, share of the lane, distance to the side].
+const BRUSH_LANE := [[0, 0.43, 250.0], [0, 0.30, 250.0], [1, 0.435, 250.0], [1, 0.30, 250.0], [2, 0.435, -250.0], [2, 0.30, -250.0], [3, 0.43, -250.0], [3, 0.30, -250.0]]
+## Off the lanes: [middle, which way it runs in degrees, length]. The last stands at the centre of the map and is its own mirror image.
+const BRUSH_WILD := [[Vector2(2300, 4200), 135.0, 330.0], [Vector2(5100, 8800), 135.0, 330.0], [Vector2(4400, 5800), 135.0, 340.0], [Vector2(3655, 3060), 77.0, 330.0], [Vector2(5200, 5200), 48.0, 380.0]]
+const BRUSH_LENGTH := 400.0   ## of a strip beside a lane
+const BRUSH_R := 78.0         ## half the width of a strip
+const BRUSH_CELLS := 416      ## a finer grid than the ground's, so that its edge is where it looks
+
+static var brush: Array[Dictionary] = []    ## { a, b } the two ends of each strip's middle line
+static var brush_grid := PackedByteArray()  ## 0 outside, or the strip's number plus one
 static var lanes: Array[PackedVector2Array] = []
 static var lengths: Array[float] = []
 static var gates: Array[PackedFloat32Array] = [PackedFloat32Array(), PackedFloat32Array()]  ## angle of each lane's gate, seen from the base's corner
@@ -60,6 +71,7 @@ static func build() -> void:
 		camps.append(mir(camps[i]))
 	_measure()
 	_plant()
+	_sow()
 
 static func _smooth(pts: Array[Vector2]) -> PackedVector2Array:
 	var c := Curve2D.new()
@@ -235,6 +247,50 @@ static func _plant() -> void:
 			if inside and (p.x < 0 or p.y < 0 or p.x > SIZE or p.y > SIZE or not is_outside(p) or road(p) < 540 or in_base(p) >= 0):
 				continue
 			forest.append(Vector3(p.x, p.y, r.randf_range(62, 90)))
+
+static func _sow() -> void:
+	var strips := []
+	for c in BRUSH_LANE:
+		var s: float = c[1] * lengths[c[0]]
+		strips.append([beside(c[0], s, c[2]), dir(c[0], s), BRUSH_LENGTH])
+	for c in BRUSH_WILD:
+		strips.append([c[0], Vector2.from_angle(deg_to_rad(c[1])), c[2]])
+	for c in strips:
+		var half: Vector2 = c[1] * (c[2] / 2 - BRUSH_R)
+		brush.append({ a = c[0] - half, b = c[0] + half })
+		if c[0] != mir(c[0]):
+			brush.append({ a = mir(c[0] - half), b = mir(c[0] + half) })
+	brush_grid.resize(BRUSH_CELLS * BRUSH_CELLS)
+	brush_grid.fill(0)
+	var k := SIZE / BRUSH_CELLS
+	for n in brush.size():
+		var box := Rect2(brush[n].a, Vector2.ZERO).expand(brush[n].b).grow(BRUSH_R)
+		for j in range(int(box.position.y / k), int(box.end.y / k) + 1):
+			for i in range(int(box.position.x / k), int(box.end.x / k) + 1):
+				if brush_gap(n, Vector2(i + 0.5, j + 0.5) * k) < 0:
+					brush_grid[j * BRUSH_CELLS + i] = n + 1
+
+## How far `p` is from the edge of a strip of brush: below zero inside it.
+static func brush_gap(n: int, p: Vector2) -> float:
+	return p.distance_to(Geometry2D.get_closest_point_to_segment(p, brush[n].a, brush[n].b)) - BRUSH_R
+
+## Which strip of brush `p` is in, or -1.
+static func brush_at(p: Vector2) -> int:
+	var k := SIZE / BRUSH_CELLS
+	return brush_grid[clampi(int(p.y / k), 0, BRUSH_CELLS - 1) * BRUSH_CELLS + clampi(int(p.x / k), 0, BRUSH_CELLS - 1)] - 1
+
+static func brush_middle(n: int) -> Vector2:
+	return (brush[n].a + brush[n].b) / 2
+
+## The strip nearest to `p` whose edge is within `reach`, or -1.
+static func brush_near(p: Vector2, reach: float) -> int:
+	var b := -1
+	for n in brush.size():
+		var d := brush_gap(n, p)
+		if d < reach:
+			reach = d
+			b = n
+	return b
 
 static func trees_near(p: Vector2) -> PackedInt32Array:
 	return tree_cells.get(Vector2i(int(p.x / 200), int(p.y / 200)), PackedInt32Array())
