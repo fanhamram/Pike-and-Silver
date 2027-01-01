@@ -286,6 +286,7 @@ func refresh() -> void:
 		s.n.text = text
 		s.armed.visible = main.armed == k
 	shop_button.text = "%d\nShop (P)" % me.offerings
+	shop_button.pivot_offset = shop_button.size / 2
 	shop_button.modulate = Color(1.35, 1.2, 0.8) if g.at_shop(me) else Color.WHITE
 	channel.visible = me.recall > 0 or not me.cast.is_empty()
 	if me.recall > 0:
@@ -798,3 +799,8 @@ func take_portraits() -> void:
 		await RenderingServer.frame_post_draw
 		portraits[id] = ImageTexture.create_from_image(vp.get_texture().get_image())
 		vp.queue_free()
+
+## The offerings jump when you earn some with a kill.
+func earn() -> void:
+	shop_button.scale = Vector2.ONE * 1.16
+	create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).tween_property(shop_button, "scale", Vector2.ONE, 0.25)

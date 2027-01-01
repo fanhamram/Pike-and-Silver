@@ -7,6 +7,9 @@ var texts: Array[Dictionary] = []
 var mist := ColorRect.new()  # closes in round the view while nobody can see you
 var hid := 0.0
 var spotted := 0.0
+var sting := 0.0                 # the red at the edges when you are hit, fading
+var red := ColorRect.new()
+var lag := {}                    # unit id -> { hp, wait }: the health a blow took stays pale for a moment, so you see how much it was
 
 func _init() -> void:
 	set_anchors_preset(PRESET_FULL_RECT)
@@ -17,6 +20,18 @@ func _init() -> void:
 	mist.material = ShaderMaterial.new()
 	mist.material.shader = preload("res://shaders/mist.gdshader")
 	add_child(mist)
+	red.set_anchors_preset(PRESET_FULL_RECT)
+	red.mouse_filter = MOUSE_FILTER_IGNORE
+	red.show_behind_parent = true
+	red.material = ShaderMaterial.new()
+	red.material.shader = preload("res://shaders/sting.gdshader")
+	add_child(red)
+
+## The number of a blow: it jumps out large and settles, then drifts up.
+func blow(p: Vector2, s: String, c: Color, size: int, jumps: bool) -> void:
+	word(p, s, c, size)
+	if jumps and texts and world.in_view(p, 100):
+		texts[-1].jump = true
 
 func word(p: Vector2, s: String, c: Color, size := 22) -> void:
 	if world.in_view(p, 100):
@@ -35,7 +50,32 @@ func tick(dt: float) -> void:
 		mist.material.set_shader_parameter("noise", world.noise_tex)
 		mist.material.set_shader_parameter("strength", hid)
 		mist.material.set_shader_parameter("spotted", spotted)
+	sting = move_toward(sting, 0.0, dt * 2.2)
+	var low := 0.0
+	if me and not me.dead and me.hp < me.max_hp * 0.25:
+		low = 0.22 + 0.08 * sin(world.clock * 5)
+	red.visible = maxf(sting, low) > 0 and me != null
+	if red.visible:
+		red.material.set_shader_parameter("strength", maxf(sting, low))
+	_lag(dt)
 	queue_redraw()
+
+func _lag(dt: float) -> void:
+	var keep := {}
+	if world and world.g:
+		for u in world.g.units:
+			if u.dead:
+				continue
+			var l: Dictionary = lag.get(u.id, { hp = u.hp, was = u.hp, wait = 0.0 })
+			if u.hp < l.was - u.max_hp * 0.004:
+				l.wait = 0.22
+			l.was = u.hp
+			l.wait -= dt
+			if l.wait <= 0:
+				l.hp = move_toward(l.hp, u.hp, maxf((l.hp - u.hp) * 9, u.max_hp * 0.15) * dt)
+			l.hp = maxf(l.hp, u.hp)
+			keep[u.id] = l
+	lag = keep
 
 func _say(at: Vector2, s: String, size: int, c: Color, a := 1.0) -> void:
 	var w := Look.bold.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
@@ -50,7 +90,14 @@ func _draw() -> void:
 		if not u.dead and world.shown(u) and world.in_view(u.pos, 150):
 			_bar(u)
 	for t in texts:
-		_say(world.on_screen(t.p, 90 + (1.1 - t.l) * 70), t.s, t.size, t.c, clampf(t.l * 2, 0, 1))
+		var p := world.on_screen(t.p, 90 + (1.1 - t.l) * 70)
+		if t.get("jump"):
+			var old: float = 1.1 - t.l
+			draw_set_transform(p, 0, Vector2.ONE * (lerpf(0.7, 1.45, old / 0.05) if old < 0.05 else 1 + 0.45 * pow(1 - minf(1, (old - 0.05) / 0.14), 2)))
+			_say(Vector2.ZERO, t.s, t.size, t.c, clampf(t.l * 2, 0, 1))
+			draw_set_transform(Vector2.ZERO)
+			continue
+		_say(p, t.s, t.size, t.c, clampf(t.l * 2, 0, 1))
 	var me := world.me
 	if me and me.dead and world.g.winner < 0:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0.05, 0.08, 0.06, 0.55))
@@ -93,6 +140,9 @@ func _bar(u: Unit) -> void:
 	var white := me != null and not me.dead and u.kind in ["troop", "neutral"] and world.g.one_hit(me, u)  # one auto attack would kill it
 	var mine := me == null and u.team == 0 or me != null and u.team == me.team
 	var c := Color.WHITE if white else Color("58c25a") if u == me else Color("4b9be0") if mine else Color("e0a63c") if u.team == 2 else Color("e0412f")
+	var was := clampf(lag.get(u.id, { hp = u.hp }).hp / full, f, 1)
+	if was > f:
+		draw_rect(Rect2(o + Vector2(w * f, 0), Vector2(w * (was - f), h)), Color(Color("ffe9c4") if c != Color.WHITE else Color("d8a070"), a))
 	draw_rect(Rect2(o, Vector2(w * f, h)), Color(c, a))
 	if white:
 		draw_rect(Rect2(o - Vector2(3, 3), Vector2(w + 6, h + 6)), Color.WHITE, false, 2)

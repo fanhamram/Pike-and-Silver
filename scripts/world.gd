@@ -16,6 +16,7 @@ var growths := Growths.new(self)  ## what Leshy's abilities look like
 var winds := Winds.new(self)      ## and what Kratt's do
 var flames := Flames.new(self)    ## and Condamne's fire
 var beams := Beams.new(self)      ## and the towers'
+var impacts := Impacts.new(self)  ## what a blow does to whoever it hits
 var sun := DirectionalLight3D.new()
 var look_at_point := Vector2.ONE * GameMap.SIZE / 2
 var zoom := 1.0
@@ -66,6 +67,7 @@ func _ready() -> void:
 	add_child(winds)
 	add_child(flames)
 	add_child(beams)
+	add_child(impacts)
 
 func _light() -> void:
 	var e := Environment.new()
@@ -383,6 +385,7 @@ func set_game(game: Game, hero: Unit) -> void:
 	winds.clear()
 	flames.clear()
 	beams.clear()
+	impacts.clear()
 	for f in falling:
 		f.node.queue_free()
 	falling.clear()
@@ -421,7 +424,8 @@ func height_of(u: Unit) -> float:
 func _place_camera() -> void:
 	var dist := VIEW_HEIGHT / zoom / 2 / tan(deg_to_rad(FOV / 2))
 	var j := Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake
-	cam.position = Vector3(look_at_point.x + j.x, dist * sin(deg_to_rad(PITCH)) + j.y, look_at_point.y + dist * cos(deg_to_rad(PITCH)))
+	j += impacts.push
+	cam.position = Vector3(look_at_point.x + j.x, dist * sin(deg_to_rad(PITCH)), look_at_point.y + j.y + dist * cos(deg_to_rad(PITCH)))
 	cam.rotation_degrees = Vector3(-PITCH, 0, 0)
 	sun.directional_shadow_max_distance = dist + 1100
 
@@ -463,6 +467,7 @@ func frame(dt: float) -> void:
 		if not f.visible:
 			f.position = Vector3(p.x, 0, p.y)
 			continue
+		impacts.sway(u.id, f)
 		f.pose(u, p, clock, dt, clock - last_hit.get(u.id, -9.0))
 		_ripples(u, p)
 		if u.kind == "hero":
@@ -502,6 +507,7 @@ func frame(dt: float) -> void:
 	winds.frame(dt)
 	flames.frame(dt)
 	beams.frame(dt)
+	impacts.frame(dt)
 
 func arrive(id: int) -> void:
 	arrived[id] = clock
