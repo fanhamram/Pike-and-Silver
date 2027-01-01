@@ -6,6 +6,7 @@ const RATE := 22050
 var clips := {}
 var players: Array[AudioStreamPlayer] = []
 var next := 0
+var hummer := AudioStreamPlayer.new()  ## the beam, which goes on for as long as it burns
 var mute := false
 
 func _ready() -> void:
@@ -31,6 +32,12 @@ func _ready() -> void:
 	clips.level = _notes([440, 550, 660, 880], 0.22)
 	clips.horn = _notes([196, 294], 0.9, true)
 	clips.bad = _notes([220, 165], 0.22)
+	clips.kindle = _noise(0.4, 0.45, 0.3)
+	clips.bellow = _throat(1.0, [[0.0, 62], [0.12, 104], [0.45, 92], [1.0, 48]], 0.30)
+	clips.buzz = _throat(0.55, [[0.0, 90], [0.15, 190], [0.6, 165], [1.0, 80]], 0.14)
+	hummer.stream = _hum()
+	hummer.volume_db = -80
+	add_child(hummer)
 	for i in 12:
 		var p := AudioStreamPlayer.new()
 		add_child(p)
@@ -44,6 +51,54 @@ func play(what: String, vol := 1.0) -> void:
 	p.stream = clips[what]
 	p.volume_db = linear_to_db(clampf(vol, 0.02, 1.6)) - 6
 	p.play()
+
+## level: 0 for no beam in earshot, 1 right beside one. The hotter it is the higher it sings.
+func hum(level: float, heat: float, dt: float) -> void:
+	var to := 0.0 if mute else level * lerpf(0.10, 0.42, heat)
+	var now := lerpf(db_to_linear(hummer.volume_db), to, 1 - exp(-dt * 14))
+	if now < 0.003 and to == 0:
+		hummer.stop()
+		hummer.volume_db = -80
+		return
+	if not hummer.playing:
+		hummer.play()
+	hummer.volume_db = linear_to_db(maxf(now, 0.0001))
+	hummer.pitch_scale = lerpf(0.8, 1.75, heat)
+
+## One second that joins up with itself: a low chord that beats, with a rasp on top.
+func _hum() -> AudioStreamWAV:
+	var s := PackedFloat32Array()
+	s.resize(RATE)
+	for i in RATE:
+		var t := float(i) / RATE
+		var v := 0.0
+		for n in [[110, 0.30], [111, 0.22], [220, 0.16], [331, 0.12], [440, 0.07], [663, 0.06]]:
+			v += sin(t * TAU * n[0]) * n[1]
+		s[i] = (v + 0.25 * absf(sin(t * TAU * 55)) * sin(t * TAU * 1320 + 3 * sin(t * TAU * 17))) * 0.7
+	var w := _wav(s)
+	w.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	w.loop_end = RATE
+	return w
+
+## A bellow, or a beat of wings: a rough voice whose pitch goes through `bends`, [share of its length, Hz], with breath in it.
+func _throat(time: float, bends: Array, breath: float) -> AudioStreamWAV:
+	var s := PackedFloat32Array()
+	s.resize(int(time * RATE))
+	var turn := 0.0
+	var low := 0.0
+	var air := 0.0
+	for i in s.size():
+		var k := float(i) / s.size()
+		var hz := 0.0
+		for n in bends.size() - 1:
+			if k >= bends[n][0]:
+				hz = lerpf(bends[n][1], bends[n + 1][1], smoothstep(bends[n][0], bends[n + 1][0], k))
+		turn += hz * (1 + 0.05 * sin(i * 0.011)) / RATE
+		var x := fposmod(turn, 1.0)
+		air += (randf_range(-1, 1) - air) * 0.25
+		low += ((x * 2 - 1) * (0.75 + 0.25 * sin(turn * PI)) + air * breath * 3 - low) * 0.14
+		s[i] = tanh(low * 2.2) * 0.5 * smoothstep(0.0, 0.06, k) * pow(1 - k, 1.2)
+	return _wav(s)
 
 func _wav(s: PackedFloat32Array) -> AudioStreamWAV:
 	var b := PackedByteArray()

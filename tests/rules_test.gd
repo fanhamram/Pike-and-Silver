@@ -239,12 +239,92 @@ func _brush() -> void:
 	ok("a tower aims at a hero in the open", g.closest(tw, 700) == a)
 	a.hidden[0] = true
 	ok("and not at one it cannot see", g.closest(tw, 700) == null)
+	_towers()
 	var odd := 0
 	for i in 3000:
 		var p := Vector2(g.rng.randf(), g.rng.randf()) * (GameMap.SIZE - 60) + Vector2(30, 30)
 		if (GameMap.brush_at(p) >= 0) != (GameMap.brush_at(GameMap.mir(p)) >= 0):
 			odd += 1
 	ok("both sides have the same brush", odd <= 3, str(odd))
+
+## Jacques beside his own side's tower of this kind, Augustine 300 away on its far side, and one of Augustine's troops nearer to it than he is.
+func _at_tower(kind: String) -> Array:
+	fresh(6)
+	for h in [j, a]:
+		h.max_hp = 9000
+		h.hp = 9000
+		h.regen = 0
+	var tw: Unit = g.structs[0][1][kind]
+	for u in g.near(tw.pos, 1500):
+		if u.kind in ["troop", "neutral"]:
+			u.dead = true
+	put(j, tw.pos + Vector2(-200, 0))
+	put(a, tw.pos + Vector2(420, 0))
+	g._spawn_wave(1, 1)
+	var t: Unit = null
+	for u in g.units:
+		if u.kind == "troop" and not u.dead:
+			if t == null and u.team == 1:
+				t = u
+				put(t, tw.pos + Vector2(0, 260))
+				t.max_hp = 9000
+				t.hp = 9000
+			else:
+				u.dead = true
+	g.rehash()
+	g._look()
+	run(0.4)
+	return [tw, t]
+
+func _towers() -> void:
+	for kind in ["tower1", "tower2", "guardian"]:
+		var s := _at_tower(kind)
+		var tw: Unit = s[0]
+		ok("%s starts on a troop" % kind, tw.target == s[1])
+		g.damage(a, j, 10, "phys", { atk = true })
+		ok("and turns on a hero who attacks an ally in its reach", tw.target == a)
+		run(4)
+		ok("and stays on them", tw.target == a)
+		put(a, tw.pos + Vector2(900, 0))
+		run(0.2)
+		ok("until they leave its reach", tw.target == s[1])
+	var s := _at_tower("tower2")
+	g.damage(a, j, 10, "magic", { cast = { key = "Q", paid = true } })
+	ok("an ability counts as well", s[0].target == a)
+	s = _at_tower("tower2")
+	g.damage(a, j, 10, "magic", { dot = true })
+	ok("poison still working does not", s[0].target == s[1])
+	g.damage(a, s[0], 10, "phys", { atk = true })
+	ok("nor does hitting the tower", s[0].target == s[1])
+	put(j, s[0].pos + Vector2(-900, 0))
+	g.damage(a, j, 10, "phys", { atk = true })
+	ok("nor an ally outside its reach", s[0].target == s[1])
+	put(j, s[0].pos + Vector2(-200, 0))
+	put(a, s[0].pos + Vector2(900, 0))
+	g.damage(a, j, 10, "phys", { atk = true })
+	ok("nor someone it cannot reach", s[0].target == s[1])
+
+	# the beam
+	s = _at_tower("tower2")
+	var tw: Unit = s[0]
+	s[1].dead = true
+	a.armor = 0
+	run(0.3)
+	var took := []
+	var last := [a.hp + a.owed]
+	for i in 7:
+		run(1)
+		took.append(roundi(last[0] - a.hp - a.owed * 0))
+		last[0] = a.hp
+	ok("the second tower's beam grows while it stays on someone", took[1] > took[0] and took[2] > took[1] and took[3] > took[2], took)
+	ok("and then holds", absf(took[6] - took[5]) < took[6] * 0.1, took)
+	ok("and never shoots", g.projs.filter(func(p): return p.src == tw).is_empty())
+	put(a, tw.pos + Vector2(900, 0))
+	run(0.3)
+	ok("it goes out when they leave", not tw.burning and tw.target == null)
+	put(a, tw.pos + Vector2(420, 0))
+	run(0.5)
+	ok("and starts over when they come back", tw.burning and tw.heat < 0.15, tw.heat)
 
 ## Leshy and Jacques against Augustine, all level 6 and half hurt.
 func _with_leshy() -> Unit:

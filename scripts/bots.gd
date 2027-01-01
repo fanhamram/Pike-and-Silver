@@ -41,6 +41,10 @@ func _tanks(h: Unit, s: Unit) -> int:  # own troops soaking up a tower's fire
 			n += 1
 	return n
 
+## Its circle is gone, so no more troops come down this lane, and heroes have to take the towers there together.
+func _dry(team: int, l: int) -> bool:
+	return g.structs[team][l].circle.dead
+
 ## Which lane to look after: its own post, unless another lane is in trouble and empty.
 func _plan(h: Unit) -> void:
 	h.plan_t = 5.0
@@ -61,10 +65,12 @@ func _plan(h: Unit) -> void:
 		if l == h.lane:
 			v += 250
 		if goal == null:
-			v -= 2000
+			v -= 2600
 		elif goal.sub == "throne":
 			v += 300
 		var mine := g.next_target(1 - h.team, l)
+		if _dry(h.team, l) and goal and goal.lane >= 0:
+			v -= 600  # its circle is gone, so no troops will come to soak up the towers there
 		if mine and mine.lane >= 0:
 			var danger := 0
 			for u in g.near(mine.pos, 900):
@@ -255,8 +261,9 @@ func think(h: Unit, dt: float) -> void:
 				elif g.sees(h.team, o):
 					theirs += (o.hp + o.dmg * 4) * 0.7
 		brave = ours * skill.aggr > theirs * 0.85
-		covered = tower != null and foe.pos.distance_to(tower.pos) < tower.attack_range + 40 and soak < 2 and not (foe.hp < h.dmg * 1.6 and hpf > 0.7 and fd < h.attack_range + 60)
-		if h.cast.is_empty() and g.rng.randf() < skill.abil and _cast(h, foe, fd, brave, covered, skill):
+		var bait := tower != null and h.pos.distance_to(tower.pos) < tower.attack_range + h.r + 20  # troops are no shield for whoever hits a hero there
+		covered = tower != null and foe.pos.distance_to(tower.pos) < tower.attack_range + 40 and (soak < 2 or bait) and not (foe.hp < h.dmg * 1.6 and hpf > 0.7 and fd < h.attack_range + 60)
+		if h.cast.is_empty() and not (covered and bait) and g.rng.randf() < skill.abil and _cast(h, foe, fd, brave, covered, skill):
 			return
 	if h.sub == "leshy" and h.cast.is_empty() and g.rng.randf() < skill.abil and _mend(h):
 		return
@@ -307,7 +314,8 @@ func think(h: Unit, dt: float) -> void:
 	if white and g.rng.randf() < skill.last:
 		_hit(h, white)
 		return
-	if goal and h.pos.distance_to(goal.pos) < 1150 and (goal.attack_range <= 0 or soak >= 2 or (soak and goal.target != h and goal.hp < goal.max_hp * 0.2)):
+	var storm := goal and hpf > 0.55 and _dry(h.team, l) and g.heroes.filter(func(o): return o.team == h.team and not o.dead and o.pos.distance_to(goal.pos) < 1300).size() >= mini(2, g.heroes.size() / 2)
+	if goal and h.pos.distance_to(goal.pos) < 1150 and (storm or goal.attack_range <= 0 or soak >= 2 or (soak and goal.target != h and goal.hp < goal.max_hp * 0.2)):
 		_hit(h, goal)
 		return
 	if weak and hpf > 0.4:
@@ -374,7 +382,8 @@ func _hold(h: Unit, l: int, goal: Unit, tower: Unit, soak: int, skill: Dictionar
 	var own := g.next_target(1 - h.team, l)
 	var p := maxf(lead - (330 if h.attack_range > 300 else 120), _prog(h.team, l, own.pos) - 140 if own and own.lane >= 0 else 300.0)
 	if tower and tower.lane == l and soak < 2:
-		p = minf(p, _prog(h.team, l, tower.pos) - tower.attack_range - 130)
+		var edge := _prog(h.team, l, tower.pos) - tower.attack_range - 130
+		p = edge if _dry(h.team, l) else minf(p, edge)
 	var spot := _at(h.team, l, p)
 	var n := GameMap.brush_near(spot, 300)
 	if n >= 0 and (int(g.t / 20) + h.id) % 2 == 0 and (tower == null or GameMap.brush_middle(n).distance_to(tower.pos) > tower.attack_range + 60):

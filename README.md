@@ -66,10 +66,10 @@ In the shop, click an item to see what it is made from and builds into, and doub
 | Lighting | `scripts/world.gd` |
 | Menus, bars, shop | `scripts/hud.gd` |
 
-Jacques, Augustine, Leshy, Kratt and Condamne are sculpted and painted by the scripts in `sculpt/`, in the style of League of Legends. So are the troops: hoplites and putti for the Pantheon, jackal-headed troopers and ba-birds for the Balance (`troops.py`, `troop_moves.py`). Cannons, towers and thrones are still plain stand-ins.
+Jacques, Augustine, Leshy, Kratt and Condamne are sculpted and painted by the scripts in `sculpt/`, in the style of League of Legends. So are the troops: hoplites and putti for the Pantheon, jackal-headed troopers and ba-birds for the Balance (`troops.py`, `troop_moves.py`), the towers and the rubble they leave (`towers.py`, `tower_moves.py`), and the base guardians, a brazen bull and a giant scarab (`guardians.py`, `guardian_moves.py`). Cannons, summoning circles and thrones are still plain stand-ins.
 `common.py` holds what every hero shares, `jacques.py`, `augustine.py`, `leshy.py`, `kratt.py` and `condamne.py` are the heroes, `leshy_growths.py` is the roots and mushrooms Leshy makes grow, and the `_moves.py` files are their animations.
-To rebuild one, inside `sculpt/`: `python jacques.py out.pkl final`, then `python rig.py out.pkl ../models/jacques.glb`. For a troop: `python troops.py hoplite out.pkl`, then `python rig.py out.pkl ../models/pike_0.glb`
-(needs numpy, scipy, scikit-image, fast_simplification, trimesh, embreex, xatlas and Pillow).
+To rebuild one, inside `sculpt/`: `python jacques.py out.pkl final`, then `python rig.py out.pkl ../models/jacques.glb`. For a troop: `python troops.py hoplite out.pkl`, then `python rig.py out.pkl ../models/pike_0.glb`. For a tower: `python towers.py mirror out.pkl`, then `python rig.py out.pkl ../models/tower2_0.glb`. For a guardian: `python guardians.py bull out.pkl`, then `python rig.py out.pkl ../models/guardian_0.glb`
+(needs numpy, scipy, scikit-image, fast_simplification, trimesh, embreex, xatlas and Pillow, and pymeshlab for the towers and guardians).
 To change only how a hero moves, edit their `_moves.py` and run `python move.py ../models/jacques.glb`, which leaves the shape and the paint alone and takes seconds.
 
 Every hero moves in a way of their own, and a new hero needs one too. Kratt twitches, freezes and lurches, with a calmer, limping walk. Leshy is slow and heavy. Augustine swaggers. Jacques is upright and alert, his musket ready across him.
@@ -85,6 +85,11 @@ that blocks the way has a twin of the same size at the mirrored spot. The river 
 (shapes and colours, with the shared steps in `scenery_kit.py`), and the ground by `sculpt/scenery_ground.py`. To rebuild some, inside `sculpt/`:
 `python scenery_props.py ../scenery palm olive` or `python scenery_ground.py ../scenery sand` (also needs pymeshlab). Leave the names out to rebuild everything.
 
+**Towers.** A tower shoots the nearest troop in its reach, and a hero only when there is no troop, unless an enemy hero hurts one of its own heroes while both stand in its reach. Then it turns on that hero and stays on them until they
+die, leave its reach or go unseen. Attacks and abilities count, poison that is still working does not, and neither does hitting troops. The rule is `_defend` in `scripts/game.gd`.
+The second tower does not shoot. It burns its target with a beam that does 90 damage a second at first and climbs to 360 over 4 seconds, and starts over whenever it changes target (`BEAM` in `scripts/data.gd`).
+What stands on a tower turns to its target by itself (`scripts/turret.gd`), and the beam, the fire and the flashes are drawn by `scripts/beams.gd` with `shaders/beam.gdshader`, `flare.gdshader` and `brazier.gdshader`. `shaders/tower.gdshader` heats up what glows on them.
+
 Brush hides heroes and troops from every enemy outside that strip, towers included. Attacking or using an ability from it shows you for a moment, and so does anything that reveals you.
 All sight goes through `_spots` and `sees` in `scripts/game.gd`, so the computer players are fooled by brush too.
 
@@ -94,6 +99,7 @@ All sight goes through `_spots` and `sees` in `scripts/game.gd`, so the computer
 godot --headless -s tests/rules_test.gd
 godot --headless -s tests/scenery_test.gd    # the scenery blocks nothing extra and is fair to both sides
 xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/troop_pictures.gd -- out_folder   # pictures of the troops
+xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/tower_pictures.gd -- out_folder game   # the towers shooting, leave out game for the models by themselves
 xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/marks_pictures.gd -- out_folder   # every ability's marker on grass, sand and river
 xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/hero_effects.gd -- out_folder   # the heroes in every state
 xvfb-run -s "-screen 0 1280x720x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/hero_film.gd -- out_folder kratt side walk idle attack Q   # films how a hero moves, see the top of the file

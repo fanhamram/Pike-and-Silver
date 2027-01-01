@@ -6,7 +6,7 @@ extends Node3D
 const CLIPS := {
 	idle = ["idle"], walk = ["walk", "run"], attack = ["attack", "attack1"], Q = ["ability_q", "attack"], E = ["ability_e", "attack"],
 	R = ["ability_r", "attack"], W = ["ability_w", "attack"], stun = ["stun", "idle"], charge = ["charge", "ability_e", "run", "walk"],
-	aim = ["aim", "idle"], ready = ["ready", "idle"], stalk = ["stalk", "walk"], whirl = ["whirl", "ability_r"], die = ["die", "stun"],
+	beam = ["beam", "aim"], aim = ["aim", "idle"], ready = ["ready", "idle"], stalk = ["stalk", "walk"], whirl = ["whirl", "ability_r"], die = ["die", "stun"],
 }
 ## The speed at which the feet in a hero's walk keep hold of the ground. It is the speed the clip was made for, see sculpt/.
 const STRIDE := { jacques = 325.0, augustine = 345.0, leshy = 330.0, kratt = 342.0, condamne = 328.0 }
@@ -33,6 +33,7 @@ var storm := 0.0  # how long Kratt's pieces have been flying
 var kick := 9.0  # seconds since an ability went off
 var who := ""
 var quirks: Quirks
+var turret: Turret  # on towers and guardians: what turns toward the target
 var hurt := 0.0
 var drawn := 0.0  # how far into a wind-up the clip is
 var winding := false
@@ -52,10 +53,32 @@ func sculpt(model: Node3D) -> void:
 	var found := model.find_children("*", "AnimationPlayer", true, false)
 	if found:
 		player = found[0]
-		for a in ["idle", "walk", "run", "stun", "stalk", "ready", "charge"]:
+		for a in ["idle", "walk", "run", "stun", "stalk", "ready", "charge", "beam"]:
 			var n := _find(a)
 			if n:
 				player.get_animation(n).loop_mode = Animation.LOOP_LINEAR
+
+## For what stands on a base and turns on it.
+func stand() -> void:
+	for s: Skeleton3D in find_children("*", "Skeleton3D", true, false):
+		turret = Turret.new()
+		s.add_child(turret)
+		turret.fit(s)
+
+## Towers and guardians. Their feet stay where they were built; what stands on them turns to the target, gathers the shot and throws it.
+func guard(u: Unit, aimed: Vector2, dt: float, since: float) -> void:
+	var rest := (u.home - u.pos).angle()
+	position = Vector3(u.pos.x, 0, u.pos.y)
+	rotation.y = -rest
+	var far := maxf(u.pos.distance_to(aimed), 1.0)
+	var on := u.target != null
+	turret.aim(rest - (aimed - u.pos).angle() if on else 0.0, atan2(height * 0.82 - 70, far) if on else 0.0, dt, 14.0 if on else 2.2)
+	var throws: float = 0.0 if u.beam else player.get_animation(_find("attack")).length
+	_play("beam" if u.burning else "attack" if since < throws and u.wind <= 0 else "aim" if u.wind > 0 or on and u.beam else "idle")
+	player.speed_scale = 1.0
+	turret.held = clampf((since - 0.55) / 0.2, 0, 1) if since > 0.1 else 0.0  # the next bolt grows in its hand
+	_fx("heat", 0.25 + 0.75 * u.heat if u.burning else maxf(clampf(u.wind / 0.2, 0, 1) * 0.6, 1 - since / 0.35), dt, 22.0)
+	_fx("hit", clampf(u.hurt / 0.12, 0, 1), dt, 60.0 if u.hurt > 0 else 14.0)
 
 func _find(want: String) -> String:
 	for n in player.get_animation_list():

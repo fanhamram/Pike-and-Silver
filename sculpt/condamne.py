@@ -182,7 +182,7 @@ def build():
         yb = prof(x, [(1.0, 3.98), (2.4, 4.62), (4.3, 5.22), (6.2, 4.55)]) + .24 * (sx > 0) * sst(1.5, 4., x); th = prof(x, [(1.0, .30), (1.8, .40), (4.0, .33), (6.2, .06)]); stroke = .5 + .5 * np.sin((x * 1.5 - (y - yb) * 2.4) * 8 + 2 * noise(t['P'], 60)); w = sst(1.25, .55, np.abs(y - yb) / th + .30 * stroke) * sst(.95, 1.35, x) * sst(6.3, 5.9, x); c = mix(c, tone(k - .36 + .10 * stroke, 'hair'), .93 * fr * w); c = mix(skinp(t, .03), c, sst(-12.5, -9.5, y))
         an = np.arctan2(sx - 2.4, 14 - y); root = bare(q) + 1.1 * noise(np.stack([an * 1.1, 0 * an, 0 * an], 1), 60) + .9 * noise(np.stack([an * 1.1, 0 * an, 0 * an], 1), 190); c = m(c, [.80, .62, .62], sst(1.9, .2, root)); return mix(c, tone(k - .44, 'hair') * [.95, .80, .88], .92 * sst(.95, .25, root) * sst(-2.2, -.8, y))   # fine hairs at the hairline
     wH = Wt(Head=lambda P: sst(HC[1] - .165, HC[1] - .09, P[:, 1]) + .02, Neck=lambda P: sst(HC[1] - .09, HC[1] - .165, P[:, 1]))
-    add('head', skull, H(-.14, -.30, -.15), H(.14, .17, .18), 3300, wH, facep, h=.0026, res=3.6, flat=(1, 1, .42), soft=.0065)
+    add('head', skull, H(-.14, -.30, -.15), H(.14, .17, .18), 3300, wH, facep, h=.0026, res=3.6, squash=(1, 1, .42), soft=.0065)
     for s, x in (('L', 1), ('R', -1)):
         at_ = FC.m(BALL * [x, 1, 1])
         def eyep(t, x=x):

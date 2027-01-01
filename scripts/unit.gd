@@ -28,7 +28,11 @@ var target: Unit = null
 var atk_cd := 0.0
 var wind := 0.0
 var aggro := -9.0
-var heat := 0.0
+var heat := 0.0           ## towers: shots in a row at one hero, or how far the beam has grown, from 0 to 1
+var beam := false         ## burns its target without a break instead of shooting
+var burning := false      ## the beam is on its target now
+var beat := 0.0
+var grudge: Unit = null   ## towers: the hero it turned on for hurting one of its own
 var lane := -1
 var step_at := 0          ## next point of the lane to walk to
 var off := 0.0            ## place in the marching line
@@ -133,6 +137,7 @@ var ward_id := 0          ## the ally a support walks with
 
 func forget() -> void:  # drop links to other units so they can be freed
 	target = null
+	grudge = null
 	carried = null
 	owed_to = null
 	poisons.clear()
