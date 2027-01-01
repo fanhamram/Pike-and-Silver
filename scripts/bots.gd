@@ -131,6 +131,11 @@ func think(h: Unit, dt: float) -> void:
 	var fd := 9999.0
 	for u in g.heroes:
 		if u.team != h.team and not u.dead and g.sees(h.team, u):
+			if u.whirl:  # get clear of the storm, nothing can be done to him now
+				if h.whirl.is_empty() and h.pos.distance_to(u.pos) < Data.HEROES.kratt.abilities.R.w + 80 and g.rng.randf() < 0.3 + skill.dodge:
+					g.move(h, h.pos + (h.pos - u.pos + Vector2(1, 0)).normalized() * 350)
+					return
+				continue
 			h.seen_foe = { pos = u.pos, t = g.t, hpf = u.hp / u.max_hp }
 			var d := h.pos.distance_to(u.pos)
 			if d < fd and d < 3200:
@@ -192,6 +197,8 @@ func think(h: Unit, dt: float) -> void:
 			g.use(h, "E", foe.pos)
 		if h.sub == "leshy" and foe and fd < 900 and h.cast.is_empty():
 			g.use(h, "W", h.pos)
+		if h.sub == "kratt" and foe and fd > 250 and fd < 1000 and h.veil <= 0 and g.rng.randf() < skill.abil:
+			g.use(h, "W", h.pos)
 		if fd > 1150 and threat == 0:
 			_slip_home(h)
 		else:
@@ -214,6 +221,10 @@ func think(h: Unit, dt: float) -> void:
 			return
 
 	if foe == null and _flush(h, hpf, skill):
+		return
+
+	if h.whirl:  # stay on top of whoever is caught in it
+		_go(h, foe.pos if foe and fd < 700 else h.pos)
 		return
 
 	# the lane's fight
@@ -251,13 +262,18 @@ func think(h: Unit, dt: float) -> void:
 	if h.attack_range > 300 and foe and fd < 400 and h.atk_cd > 0.3:  # keep the halberd at arm's length
 		g.move(h, h.pos + ((h.pos - foe.pos).normalized() + (home - h.pos).normalized()) * 130)
 		return
-	if h.sub == "augustine" and g.ready(h, "Q") and h.mana > h.max_mana * 0.55:
+	if h.sub in ["augustine", "kratt"] and h.veil <= 0 and g.ready(h, "Q") and h.mana > h.max_mana * 0.55:
 		var n := 0
+		var mid := Vector2.ZERO
 		for u in around:
-			if u.kind == "troop" and u.team != h.team and u.pos.distance_to(h.pos) < 260:
+			if u.kind == "troop" and u.team != h.team and u.pos.distance_to(h.pos) < (260 if h.sub == "augustine" else 320):
 				n += 1
-		if n >= 3 and g.use(h, "Q", h.pos):
+				mid += u.pos
+		if n >= 3 and g.use(h, "Q", mid / n):
 			return
+	if h.veil > 0 and foe and brave and not covered:  # unseen, so walk right up
+		_go(h, foe.pos)
+		return
 
 	if ward and h.pos.distance_to(ward.pos) > 620:
 		_go(h, _behind(h, ward, foe, tower, soak))
@@ -375,6 +391,17 @@ func _cast(h: Unit, foe: Unit, fd: float, brave: bool, covered: bool, skill: Dic
 		return fd < 880 and h.mana > h.max_mana * 0.3 and g.ready(h, "Q") and g.use(h, "Q", lead.call(1350.0, 0.3))
 	if covered:
 		return false
+	if h.sub == "kratt":
+		if h.veil > 0 and fd > 480:
+			return false  # not yet: the closer he is, the surer the wind
+		var many := g.near(h.pos, 420).filter(func(u): return u.kind == "hero" and u.team != h.team and g.sees(h.team, u)).size()
+		if fd < 330 and brave and (many > 1 or foe.hp < foe.max_hp * 0.7) and g.ready(h, "R") and g.use(h, "R", h.pos):
+			return true
+		if fd < 325 and g.ready(h, "Q") and g.use(h, "Q", lead.call(4000.0, 0.34)):
+			return true
+		if fd < 760 and fd > 230 and brave and g.ready(h, "E") and g.use(h, "E", lead.call(1500.0, 0.38)):
+			return true
+		return fd < 2200 and fd > 600 and brave and h.veil <= 0 and g.ready(h, "E") and h.mana > 140 and g.ready(h, "W") and g.use(h, "W", h.pos)
 	if fd < 270 and g.ready(h, "Q") and g.use(h, "Q", foe.pos):
 		return true
 	if fd < 600 and fd > 170 and brave and g.ready(h, "E") and g.use(h, "E", lead.call(1000.0, 0.18)):

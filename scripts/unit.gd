@@ -86,6 +86,10 @@ var recall_max := 1.0
 var cast := {}            ## the ability being wound up
 var dash := {}
 var spin := {}
+var sweep := {}           ## Kratt's scythe on its way round
+var veil := 0.0           ## seconds left of Kratt going unseen
+var whirl := {}           ## Kratt's storm: nothing touches him while it turns
+var drag := {}            ## a wind is pulling it: by, left
 var cheat_cd := 0.0
 var combat := 0.0
 var respawn := 0.0
@@ -113,4 +117,5 @@ func forget() -> void:  # drop links to other units so they can be freed
 	carried = null
 	owed_to = null
 	poisons.clear()
+	drag = {}
 	last_hero = null

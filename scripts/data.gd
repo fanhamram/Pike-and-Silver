@@ -56,6 +56,18 @@ const LESHY := {
 	troop_share = 0.33,                        # troops are healed this much of what a hero is
 }
 
+## Kratt. Distances are from his own middle.
+const KRATT := {
+	sweep_time = 0.22, sweep_arc = 2.2,         # Scythe Sweep: how long the blade takes, and how wide it swings, in radians
+	tip = 205.0, near = 0.6,                   # past this far the blade does full damage, and closer in only this much of it
+	stalk_time = 8.0, stalk_speed = 0.3,       # On the Wind: how long it lasts, and the move speed it adds
+	seen_from = 420.0,                         # enemy heroes and towers this close see him all the same; troops and creatures never notice
+	drag_speed = 950.0, drag_far = 450.0, drag_stop = 235.0,   # Drawing Wind: how fast and how far it drags, and how near to him it lets go
+	whirl_time = 2.25, blades = 300.0,         # Whirlwind: how long it lasts, and how far out its blades cut
+	beat = 0.45, first = 0.2,                  # it cuts and interrupts once a beat
+	pull = 170.0, whirl_speed = 0.85,          # how fast it draws people in, and his own speed meanwhile
+}
+
 ## Three basic abilities and an ultimate each. A passive takes the place of a basic.
 ## range 0 means centred on the hero, so it fires the moment the key is pressed.
 ## lock: follows an enemy hero. pick: cast on one hero or troop of either side, whoever is nearest the cursor.
@@ -91,6 +103,17 @@ const HEROES := {
 			W = { name = "Spore Cloud", cd = 11.0, mana = 70, range = 800.0, w = 230.0, cast = 0.26, pick = true, text = "Put a cloud on one hero or troop, friend or enemy. It follows them for 6 seconds, healing allies inside it and poisoning enemies." },
 			E = { name = "Grasping Roots", cd = 14.0, mana = 60, range = 850.0, w = 84.0, cast = 0.34, text = "Roots tear along the ground in a line and hold every enemy they reach for 1.25 seconds." },
 			R = { name = "Fungal Bloom", cd = 90.0, mana = 120, range = 0.0, w = 650.0, cast = 0.46, text = "Mushrooms erupt all around Leshy for 6 seconds. They heal every ally among them, and poisoned enemies among them take extra damage." },
+		},
+	},
+	kratt = {
+		name = "Kratt", role = "Melee ambusher",
+		hp = 650.0, hp_l = 95.0, dmg = 60.0, dmg_l = 4.6, rate = 0.66, rate_l = 0.022, mana = 290.0, mana_l = 26.0, mana_regen = 3.2,
+		range = 225.0, ms = 340.0, armor = 26.0, armor_l = 3.5, mres = 28.0, regen = 3.0, r = 30.0, proj = 0.0, wind = 0.24, delay = 0.0, delay_time = 1.0,
+		abilities = {
+			Q = { name = "Scythe Sweep", cd = 7.0, mana = 45, range = 330.0, w = 330.0, cast = 0.3, text = "Sweep the scythe in a long arc, damaging every enemy it crosses. The outer end of the blade does full damage, closer in it does 60%." },
+			W = { name = "On the Wind", cd = 18.0, mana = 60, range = 0.0, w = 420.0, cast = 0.12, text = "For 8 seconds Kratt is 30% faster, and invisible to enemies outside the dashed ring. Attacking or being attacked ends it." },
+			E = { name = "Drawing Wind", cd = 13.0, mana = 60, range = 800.0, w = 120.0, cast = 0.38, text = "A gust blows back along a line and drags every enemy in it toward Kratt. They cannot act while they are dragged." },
+			R = { name = "Whirlwind", cd = 85.0, mana = 100, range = 0.0, w = 480.0, cast = 0.25, text = "Spin into a storm of blades and straw for 2.25 seconds. It draws in everyone around, cuts them and interrupts their abilities. Nothing can target or hurt Kratt meanwhile." },
 		},
 	},
 }
@@ -140,4 +163,5 @@ const BUILD := {
 	jacques = ["dmg1", "boot1", "as1", "ls1", "pen", "crit", "hp1", "siege"],
 	augustine = ["hp1", "boot1", "dmg1", "arm", "ls1", "hp2", "pen", "crit"],
 	leshy = ["mana", "boot1", "ap1", "cd1", "hp1", "als", "ap2", "ref"],
+	kratt = ["dmg1", "boot1", "hp1", "pen", "ls1", "cd1", "arm", "crit"],
 }

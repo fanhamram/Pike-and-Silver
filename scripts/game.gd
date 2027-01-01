@@ -56,18 +56,20 @@ func _init(hero_list: Array, seed_value := 0) -> void:
 		add_hero(h.id, h.team, h.get("bot", ""), h.get("post", 0))
 	rehash()
 
-## Who plays when you pick a hero: [your side, the other side]. Each side has one Leshy as soon as there is an ally to heal.
-static func line_up(pick: String, size: int) -> Array:
+## Who plays when you pick a hero: [your side, the other side]. Each side has one Leshy as soon as there is an ally to heal,
+## and nobody twice. `roll` decides who of the rest you meet.
+static func line_up(pick: String, size: int, roll := 0) -> Array:
 	var fighters := Data.HEROES.keys().filter(func(k): return not Data.HEROES[k].has("support"))
-	var support := Data.HEROES.keys().filter(func(k): return Data.HEROES[k].has("support"))
-	var a: String = pick if pick in fighters else fighters[1]
-	var b: String = fighters[0] if a == fighters[1] else fighters[1]
+	var support: String = Data.HEROES.keys().filter(func(k): return Data.HEROES[k].has("support"))[0]
+	var others := fighters.filter(func(k): return k != pick)
+	for i in posmod(roll, others.size()):
+		others.append(others.pop_front())
+	var foe: String = others.pop_front()
+	var us := [pick, support] + others + [foe] if pick != support else [support] + others + [foe]
 	if size == 1:
-		return [[pick], [a if pick in support else b]]
-	var us := [a, support[0], b, a]
-	if pick in support:
-		us = [support[0], a, b, a]
-	return [us.slice(0, size), [b, support[0], a, b].slice(0, size)]
+		return [[pick], [foe]]
+	var them := [foe, support] + fighters.filter(func(k): return k != foe)
+	return [us.slice(0, size), them.slice(0, size)]
 
 ## The lanes those heroes look after at first. Both sides meet in the two middle lanes, and each has a fourth hero in an outer one.
 static func posts(team: int, size: int) -> Array:
@@ -310,7 +312,7 @@ func closest(u: Unit, rad: float, kind := "") -> Unit:
 	var b: Unit = null
 	var bd := rad
 	for o in near(u.pos, rad):
-		if o.team != 1 - u.team or (kind and o.kind != kind) or not vulnerable(o) or not sees(u.team, o):
+		if o.team != 1 - u.team or (kind and o.kind != kind) or not vulnerable(o) or o.whirl or not sees(u.team, o):
 			continue
 		var d := u.pos.distance_to(o.pos) - o.r
 		if d < bd:
@@ -397,8 +399,10 @@ func one_hit(h: Unit, tg: Unit) -> bool:
 
 ## opt: atk (an auto attack), cast (which ability), crit
 func damage(src: Unit, tg: Unit, amt: float, type: String, opt := {}) -> float:
-	if tg.dead or winner >= 0 or tg.immune > 0 or not vulnerable(tg):
+	if tg.dead or winner >= 0 or tg.immune > 0 or tg.whirl or not vulnerable(tg):
 		return 0.0
+	if not opt.has("dot"):
+		_unveil(tg)
 	amt = mitigate(src, tg, amt, type)
 	var by_hero := src != null and src.kind == "hero"
 	var on_hero := tg.kind == "hero"
@@ -505,7 +509,7 @@ func mend(src: Unit, u: Unit, n: float, from: Unit = null) -> void:
 
 ## Each source keeps one poison on a victim; casting again starts its time over.
 func poison(src: Unit, u: Unit, dps: float, time: float, cast: Dictionary, drains := false) -> void:
-	if u.dead or u.kind == "struct":
+	if u.dead or u.kind == "struct" or u.whirl:
 		return
 	fought(src, u)
 	for p in u.poisons:
@@ -606,6 +610,10 @@ func _hero_down(h: Unit, by: Unit) -> void:
 	h.cast = {}
 	h.dash = {}
 	h.spin = {}
+	h.sweep = {}
+	h.whirl = {}
+	h.drag = {}
+	h.veil = 0
 	h.carried = null
 	h.recall = 0
 	h.stun = 0
@@ -665,7 +673,7 @@ func _strike(u: Unit, tg: Unit) -> void:
 # ---------------------------------------------------------------- commands
 
 func can_act(h: Unit) -> bool:
-	return not h.dead and h.carried == null and h.stun <= 0 and h.dash.is_empty() and winner < 0
+	return not h.dead and h.carried == null and h.stun <= 0 and h.dash.is_empty() and h.whirl.is_empty() and winner < 0
 
 func move(h: Unit, to: Vector2) -> void:
 	if h.dead:
@@ -754,7 +762,7 @@ func lock_target(h: Unit, at: Vector2) -> Unit:
 	var b: Unit = null
 	var bd := 1e9
 	for u in heroes:
-		if u.team != h.team and not u.dead and sees(h.team, u) and u.pos.distance_to(h.pos) < Data.HEROES[h.sub].abilities.R.range:
+		if u.team != h.team and not u.dead and not u.whirl and sees(h.team, u) and u.pos.distance_to(h.pos) < Data.HEROES[h.sub].abilities.R.range:
 			var d := u.pos.distance_to(at)
 			if d < bd:
 				bd = d
@@ -766,7 +774,7 @@ func pick_target(h: Unit, at: Vector2, reach: float) -> Unit:
 	var b: Unit = h
 	var bd := h.pos.distance_to(at)
 	for u in heroes:
-		if not u.dead and sees(h.team, u) and u.pos.distance_to(h.pos) < reach + u.r and u.pos.distance_to(at) < bd:
+		if not u.dead and (u.team == h.team or not u.whirl) and sees(h.team, u) and u.pos.distance_to(h.pos) < reach + u.r and u.pos.distance_to(at) < bd:
 			bd = u.pos.distance_to(at)
 			b = u
 	if bd < 110:
@@ -836,6 +844,17 @@ func _release(h: Unit, c: Dictionary) -> void:
 			cast.paid = true
 			uid += 1
 			zones.append({ id = uid, look = "bloom", pos = h.pos, r = a.w, t = Data.LESHY.bloom_time, beat = Data.LESHY.beat, src = h, team = h.team, cast = cast, heal = (22 + 6 * l) * p, dps = (18 + 5 * l) * p })
+		"krattQ":
+			h.sweep = { t = Data.KRATT.sweep_time, hit = [], dir = c.dir, cast = cast, dmg = (85 + 25 * l + 0.8 * h.dmg) * p }
+		"krattW":
+			h.veil = Data.KRATT.stalk_time
+			_watch(h)
+		"krattE":
+			shot.merge({ look = "gust", vel = d * 1500, pierce = true, drag = true, dmg = (45 + 13 * l + 0.3 * h.dmg) * p }, true)
+			projs.append(shot)
+		"krattR":
+			cast.paid = true
+			h.whirl = { t = Data.KRATT.whirl_time, beat = Data.KRATT.first, cast = cast, dmg = (28 + 7 * l + 0.14 * h.dmg) * p }
 
 func sees(team: int, u: Unit) -> bool:
 	return u.team == team or u.kind == "struct" or u.revealed > 0 or not u.hidden[team]
@@ -848,7 +867,10 @@ static func sight(u: Unit) -> float:
 	return 0.0
 
 ## Whether `o` can make out `u`. Brush hides whoever stands in it from everyone outside, towers included, until they strike from it.
+## Kratt on the wind is seen only by heroes and towers close to him.
 func _spots(o: Unit, u: Unit) -> bool:
+	if u.veil > 0 and (not o.kind in ["hero", "struct"] or o.pos.distance_to(u.pos) >= Data.KRATT.seen_from):
+		return false
 	if o.pos.distance_to(u.pos) >= sight(o):
 		return false
 	return u.brush < 0 or u.brush == o.brush or u.stirred > 0
@@ -876,8 +898,15 @@ func _watch(u: Unit) -> void:
 ## An attack or ability gives away whoever makes it from the brush, at once and for a moment after.
 func _stir(u: Unit) -> void:
 	u.stirred = R.brush_stir
+	_unveil(u)
 	if u.brush >= 0:
 		_watch(u)
+
+func _unveil(u: Unit) -> void:
+	if u.veil > 0:
+		u.veil = 0
+		_watch(u)
+		emit("unveil", { pos = u.pos, id = u.id })
 
 # ---------------------------------------------------------------- shop
 
@@ -967,6 +996,8 @@ func step() -> void:
 			u.aggro -= dt
 		if u.poisons:
 			_tick_poison(u, dt)
+		if u.drag:
+			_tick_drag(u, dt)
 		if u.kind == "hero":
 			u.cheat_cd -= dt
 			u.combat -= dt
@@ -1053,7 +1084,7 @@ func _spawn_camp(i: int) -> void:
 		u.face = PI / 2
 
 func speed(u: Unit) -> float:
-	return u.ms * (Data.RALLY if u.rally > 0 else 1.0) * (1 - u.slow if u.slow_t > 0 else 1.0)
+	return u.ms * (Data.RALLY if u.rally > 0 else 1.0) * (1 - u.slow if u.slow_t > 0 else 1.0) * (1 + Data.KRATT.stalk_speed if u.veil > 0 else Data.KRATT.whirl_speed if u.whirl else 1.0)
 
 func _toward(u: Unit, p: Vector2, dt: float) -> bool:
 	if u.root > 0:
@@ -1070,7 +1101,10 @@ func _toward(u: Unit, p: Vector2, dt: float) -> bool:
 ## In range: wind up, then strike.
 func _swing(u: Unit, tg: Unit, dt: float) -> void:
 	u.face = (tg.pos - u.pos).angle()
-	if u.atk_cd > 0 or u.spin:
+	if tg.whirl:
+		u.wind = 0
+		return
+	if u.atk_cd > 0 or u.spin or u.sweep or u.whirl:
 		return
 	var k := Data.RALLY if u.rally > 0 else 1.0
 	u.wind += dt * k
@@ -1096,6 +1130,10 @@ func _tick_hero(h: Unit, dt: float) -> void:
 	for k in h.cd:
 		if h.cd[k] > 0:
 			h.cd[k] -= dt
+	if h.veil > 0:
+		if h.veil <= dt:
+			_unveil(h)
+		h.veil -= dt
 	heal(h, h.regen * dt * (1.0 if h.combat > 0 else 1.8))
 	h.mana = minf(h.max_mana, h.mana + h.mana_regen * dt)
 	if h.pos.distance_to(GameMap.HOME[h.team]) < 340:
@@ -1126,6 +1164,10 @@ func _tick_hero(h: Unit, dt: float) -> void:
 		return
 	if h.spin:
 		_tick_spin(h, dt)
+	if h.sweep:
+		_tick_sweep(h, dt)
+	if h.whirl:
+		_tick_whirl(h, dt)
 	if h.cast:
 		if h.cast.lock:
 			if h.cast.lock != h:
@@ -1218,7 +1260,7 @@ func _tick_dash(h: Unit, dt: float) -> void:
 	if h.pos.distance_to(from) < Data.CHARGE_SPEED * dt * 0.35:
 		d.t = 0  # ran into something solid
 	for u in near(h.pos, 48):
-		if u.team == h.team or u.kind == "struct" or u in d.hit:
+		if u.team == h.team or u.kind == "struct" or u.whirl or u in d.hit:
 			continue
 		d.hit.append(u)
 		damage(h, u, d.dmg, "phys", { cast = d.cast })
@@ -1260,6 +1302,71 @@ func _tick_spin(h: Unit, dt: float) -> void:
 	if s.t <= 0:
 		h.spin = {}
 
+## The scythe goes round from his right to his left, and hits each enemy as it passes.
+func _tick_sweep(h: Unit, dt: float) -> void:
+	var s := h.sweep
+	s.t -= dt
+	var done: float = (1 - maxf(0, s.t) / Data.KRATT.sweep_time) * Data.KRATT.sweep_arc
+	for u in near(h.pos, Data.HEROES.kratt.abilities.Q.range):
+		if u.team == h.team or u.kind == "struct" or u in s.hit:
+			continue
+		var wide := atan2(u.r, h.pos.distance_to(u.pos))  # the edge of a body counts
+		if angle_difference((u.pos - h.pos).angle(), s.dir + Data.KRATT.sweep_arc / 2) <= done + wide and absf(angle_difference(s.dir, (u.pos - h.pos).angle())) < Data.KRATT.sweep_arc / 2 + wide:
+			s.hit.append(u)
+			var tip: bool = h.pos.distance_to(u.pos) >= Data.KRATT.tip
+			damage(h, u, s.dmg * (1.0 if tip else Data.KRATT.near), "phys", { cast = s.cast, crit = tip and u.kind == "hero" })
+	if s.t <= 0:
+		h.sweep = {}
+
+## The storm draws everyone in, and once a beat its blades cut and break off whatever they were doing.
+func _tick_whirl(h: Unit, dt: float) -> void:
+	var w := h.whirl
+	w.t -= dt
+	w.beat -= dt
+	var cut: bool = w.beat <= 0.001
+	if cut:
+		w.beat += Data.KRATT.beat
+	for u in near(h.pos, Data.HEROES.kratt.abilities.R.w):
+		if u.team == h.team or u.kind == "struct" or u.whirl or u.immune > 0:
+			continue
+		var d := u.pos.distance_to(h.pos)
+		if d > 105 and u.carried == null:
+			u.pos = u.pos.move_toward(h.pos, minf(Data.KRATT.pull * dt, d - 105))
+			collide(u)
+		fought(h, u)
+		if cut:
+			interrupt(u)
+			if d - u.r < Data.KRATT.blades:
+				damage(h, u, w.dmg, "phys", { cast = w.cast })
+	if w.t <= 0:
+		h.whirl = {}
+
+## Breaks off what someone is casting or doing. What it cost is lost.
+func interrupt(u: Unit) -> void:
+	if u.kind == "hero" and (u.cast or u.dash or u.spin or u.sweep):
+		emit("text", { pos = u.pos, s = "Interrupted", c = "gold" })
+	u.cast = {}
+	u.dash = {}
+	u.spin = {}
+	u.sweep = {}
+	u.wind = 0
+	u.recall = 0
+
+## Dragged by the wind toward whoever called it, and helpless on the way.
+func _tick_drag(u: Unit, dt: float) -> void:
+	var by: Unit = u.drag.by
+	var from := u.pos
+	var step_ := minf(Data.KRATT.drag_speed * dt, minf(u.drag.left, u.pos.distance_to(by.pos) - Data.KRATT.drag_stop))
+	if step_ <= 0 or u.dead or u.carried or by.dead:
+		u.drag = {}
+		return
+	u.pos = u.pos.move_toward(by.pos, step_)
+	collide(u)
+	u.drag.left -= step_
+	u.stun = maxf(u.stun, dt * 1.5)
+	if u.pos.distance_to(from) < step_ * 0.35:
+		u.drag = {}  # caught on something solid
+
 func _tick_minor(u: Unit, dt: float) -> void:
 	if u.carried and (u.carried.dead or u.carried.dash.is_empty()):
 		u.carried = null
@@ -1278,7 +1385,7 @@ func _tick_minor(u: Unit, dt: float) -> void:
 			return
 	else:
 		var tower := u.kind == "struct"
-		var ok := u.target != null and not u.target.dead and vulnerable(u.target) and sees(u.team, u.target) and u.pos.distance_to(u.target.pos) - u.target.r <= (u.attack_range if tower else 560.0)
+		var ok := u.target != null and not u.target.dead and not u.target.whirl and vulnerable(u.target) and sees(u.team, u.target) and u.pos.distance_to(u.target.pos) - u.target.r <= (u.attack_range if tower else 560.0)
 		if (not ok and (u.target or (tick + u.id) % 5 == 0)) or (u.aggro <= 0 and u.aggro > -5):
 			u.aggro = -9
 			_pick_target(u, tower)
@@ -1353,7 +1460,7 @@ func _tick_projs(dt: float) -> void:
 
 func _tick_homing(p: Dictionary, dt: float) -> void:
 	var tg: Unit = p.homing
-	if tg.dead:
+	if tg.dead or tg.whirl:
 		p.done = true
 		return
 	var s: float = p.sp * dt
@@ -1372,14 +1479,14 @@ func _tick_homing(p: Dictionary, dt: float) -> void:
 ## The pact bullet follows its victim, and hits the first enemy hero it meets.
 func _tick_pact(p: Dictionary, dt: float) -> void:
 	var tg: Unit = p.lock
-	if tg.dead:
+	if tg.dead or (tg.whirl and p.pos.distance_to(tg.pos) < p.sp * dt):  # it cannot find him in the storm
 		p.done = true
 		return
 	var from: Vector2 = p.pos
 	p.a = (tg.pos - from).angle()
 	p.pos = from.move_toward(tg.pos, p.sp * dt)
 	for u in heroes:
-		if u.team != p.team and not u.dead and Geometry2D.get_closest_point_to_segment(u.pos, from, p.pos).distance_to(u.pos) < u.r + p.r:
+		if u.team != p.team and not u.dead and not u.whirl and Geometry2D.get_closest_point_to_segment(u.pos, from, p.pos).distance_to(u.pos) < u.r + p.r:
 			p.done = true
 			damage(p.src, u, p.dmg, "phys", { cast = p.cast, crit = true })
 			emit("boom", { pos = u.pos, r = 90.0 })
@@ -1394,14 +1501,17 @@ func _tick_shot(p: Dictionary, dt: float) -> void:
 	var hits := near((from + p.pos) / 2, from.distance_to(p.pos) / 2 + p.r)
 	hits.sort_custom(func(a, b): return a.pos.distance_squared_to(from) < b.pos.distance_squared_to(from))
 	for u in hits:
-		if u.dead or u.team == p.team or u.kind == "struct" or u in p.hit:
+		if u.dead or u.team == p.team or u.kind == "struct" or u.whirl or u in p.hit:
 			continue
 		if Geometry2D.get_closest_point_to_segment(u.pos, from, p.pos).distance_to(u.pos) > u.r + p.r:
 			continue
 		var k: float = p.fall if p.hit else 1.0
 		p.hit.append(u)
-		if p.has("slow") or p.has("hold"):
+		if p.has("slow") or p.has("hold") or p.has("drag"):
 			fought(p.src, u)
+		if p.has("drag"):
+			interrupt(u)
+			u.drag = { by = p.src, left = Data.KRATT.drag_far }
 		if p.has("slow"):
 			slow(u, p.slow[0], p.slow[1])
 		if p.has("hold"):
@@ -1427,7 +1537,7 @@ func _tick_zones(dt: float) -> void:
 			continue
 		if z.look == "snare":
 			for h in heroes:
-				if h.team != z.team and not h.dead and h.pos.distance_to(z.pos) < z.r:
+				if h.team != z.team and not h.dead and not h.whirl and h.pos.distance_to(z.pos) < z.r:
 					z.t = 0
 					h.root = 1.5
 					h.root_look = "snare"
