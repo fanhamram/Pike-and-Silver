@@ -404,7 +404,7 @@ func mitigate(src: Unit, tg: Unit, amt: float, type: String) -> float:
 func one_hit(h: Unit, tg: Unit) -> bool:
 	return mitigate(h, tg, h.dmg * _boost(h), "phys") >= tg.hp
 
-## What Ability Boosts Attack does to the next attack.
+## What Spell-Primed Blade does to the next attack.
 func _boost(h: Unit) -> float:
 	return 1 + h.s.follow if h.kind == "hero" and h.follow_t > 0 else 1.0
 
