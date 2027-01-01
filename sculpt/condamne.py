@@ -48,8 +48,8 @@ def build():
     def bust(P):   # collarbones, and the hollow between them
         X = P.copy(); X[:, 0] = np.abs(X[:, 0]); d = body(P); d = blend(.014, d, cap(X, (.016, 1.513 + dy, .082), (.125, 1.540 + dy, .012), .0085, .0075)); d = smax(d, -ell(P, (0, 1.535 + dy, .088), (.014, .020, .020)), .014); return blend(.034, d, cap(P, J['neck'] + [0, -.03, 0], NECK, .0560, .0500))
     NECK = H(0, .006, .048) + A([0, -7.2, -5.2]) * .0116 * hk   # where it meets her skull
-    def chest(P): return smax(smax(bust(P) + .0035 * sst(1.547 + dy, 1.552 + dy, P[:, 1]), 1.36 + dy - P[:, 1], .005), P[:, 1] - 1.580 - dy, .003)   # tucked just inside the neck where they meet
-    add('bust', chest, (-.24, 1.34 + dy, -.16), (.24, 1.66 + dy, .18), 520, Wt(Chest=lambda P: 1 - neck_w(P), Neck=neck_w), lambda t: skinp(t, .03), h=.0045, res=1.3)
+    def chest(P): return smax(smax(bust(P) + .004 * sst(1.552 + dy, 1.578 + dy, P[:, 1]), 1.36 + dy - P[:, 1], .005), P[:, 1] - 1.588 - dy, .003)   # the two dip under each other where they meet
+    add('bust', chest, (-.24, 1.34 + dy, -.16), (.24, 1.66 + dy, .18), 520, Wt(Chest=lambda P: 1 - neck_w(P), Neck=neck_w), lambda t: skinp(t, -.035 * sst(1.49 + dy, 1.57 + dy, t['P'][:, 1])), h=.0045, res=1.3)
     # ------------------------------------------------------------ a linen shirt, drawn in with a cord at a wide neck
     def nl(th): return 1.492 + dy - .050 * np.cos(th) - .012 * np.cos(2 * th)
     def shirt(P):
@@ -163,7 +163,7 @@ def build():
         f = f + .13 * np.exp(-((M[:, 1] - part(M[:, 0])) / .12) ** 2) * sst(2.5, 1.9, M[:, 0]) * (M[:, 2] > 3); f = smax(f, -ell(e, (.60, -1.70, 5.55), (.34, .24, .62)), .12); d[near] = f
         tilt = turn(-.22, 0, 0); E0 = (X - A([7.05, .9, -3.3])) @ turn(-.42, 0, 0) @ turn(0, -.16, 0); rim = np.hypot(E0[:, 1] / (2.75 + .15 * E0[:, 1] * (E0[:, 1] > 0) * .5), E0[:, 2] / (1.55 + .16 * E0[:, 1])); ear = smax((rim - 1) * 1.5, np.abs(E0[:, 0] - .42 - .30 * rim ** 2) - .26, .22)   # a leaf with its edge rolled over, a hollow, and the small flap in front of it
         ear = blend(.18, ear, cap(E0, (.80, 2.1, -1.0), (.85, 2.3, .4), .20, .17), cap(E0, (.62, 1.1, .1), (.60, -.9, -.55), .22, .20)); ear = smax(ear, -ell(E0, (.95, -.35, .55), (.42, .85, .55)), .2); d = blend(.45, d, blend(.25, ear, ell(E0, (.35, -.4, 1.15), (.40, .55, .32)))) * sm
-        return smax(blend(.020, d, smax(bust(P), P[:, 1] - 1.640 - dy, .01)), 1.545 + dy - P[:, 1], .001)
+        return smax(blend(.020, d, smax(bust(P) + .004 * sst(1.566 + dy, 1.540 + dy, P[:, 1]), P[:, 1] - 1.715 - dy, .01)), 1.537 + dy - P[:, 1], .001)
     def facep(t):
         q = cm(t['P']); sx, x, y, z = q[:, 0], np.abs(q[:, 0]), q[:, 1], q[:, 2]; ear_ = sst(7.0, 7.5, x) * sst(4.2, 3.4, y) * sst(-1.2, -1.8, z); fr = sst(.5, 2.2, z); spot = lambda X, Y, a, b: np.exp(-(((x - X) / a) ** 2 + ((y - Y) / b) ** 2)); k = value(t); c = skinp(t, .03)
         m = lambda c, to, w: mix(c, c * A(to), np.clip(w, 0, 1)); drawn = lambda d, w: np.exp(-(d / w) ** 2)
@@ -180,7 +180,7 @@ def build():
         wing = np.exp(-(((x - 5.45) / .42) ** 2 + ((y - 3.16 - .42 * (x - 5.3)) / .13) ** 2)); c = mix(c, A([.13, .05, .07]), eye * np.clip(np.maximum(lash, wing * 1.1), 0, 1)); c = m(c, [.55, .30, .32], .75 * eye * (1 - top_) * sst(-.17, -.05, i))
         # brows: strong and nearly straight, short strokes, the left one a little raised
         yb = prof(x, [(1.0, 3.98), (2.4, 4.62), (4.3, 5.22), (6.2, 4.55)]) + .24 * (sx > 0) * sst(1.5, 4., x); th = prof(x, [(1.0, .30), (1.8, .40), (4.0, .33), (6.2, .06)]); stroke = .5 + .5 * np.sin((x * 1.5 - (y - yb) * 2.4) * 8 + 2 * noise(t['P'], 60)); w = sst(1.25, .55, np.abs(y - yb) / th + .30 * stroke) * sst(.95, 1.35, x) * sst(6.3, 5.9, x); c = mix(c, tone(k - .36 + .10 * stroke, 'hair'), .93 * fr * w); c = mix(skinp(t, .03), c, sst(-12.5, -9.5, y))
-        an = np.arctan2(sx - 2.4, 14 - y); root = bare(q) + .75 * noise(np.stack([an * 1.1, 0 * an, 0 * an], 1), 60) + .5 * noise(np.stack([an * 1.1, 0 * an, 0 * an], 1), 190); c = m(c, [.80, .62, .62], sst(1.9, .2, root)); return mix(c, tone(k - .44, 'hair') * [.95, .80, .88], .92 * sst(.95, .25, root) * sst(-2.2, -.8, y))   # fine hairs at the hairline
+        an = np.arctan2(sx - 2.4, 14 - y); root = bare(q) + 1.1 * noise(np.stack([an * 1.1, 0 * an, 0 * an], 1), 60) + .9 * noise(np.stack([an * 1.1, 0 * an, 0 * an], 1), 190); c = m(c, [.80, .62, .62], sst(1.9, .2, root)); return mix(c, tone(k - .44, 'hair') * [.95, .80, .88], .92 * sst(.95, .25, root) * sst(-2.2, -.8, y))   # fine hairs at the hairline
     wH = Wt(Head=lambda P: sst(HC[1] - .165, HC[1] - .09, P[:, 1]) + .02, Neck=lambda P: sst(HC[1] - .09, HC[1] - .165, P[:, 1]))
     add('head', skull, H(-.14, -.30, -.15), H(.14, .17, .18), 3300, wH, facep, h=.0026, res=3.6, flat=(1, 1, .42), soft=.0065)
     for s, x in (('L', 1), ('R', -1)):
@@ -212,7 +212,7 @@ def build():
         g = .13 * np.abs(np.sin(a * n + seed + 1.6 * np.sin(T * 6 + seed))); return (np.sqrt(s ** 2 + (h_ / thin) ** 2 + e ** 2) - R * (1 - g)) * .66, T, a
     LS = [dict(n=3 + i % 2, seed=i * 1.9, thin=.62) if i < nL - 1 else dict(n=1.6, seed=1., thin=.58) for i in range(nL)]
     def cap_(P):
-        q = cm(P); x = np.abs(q[:, 0]); d = ell(q, (0, 3.9, -3.9), (8.1, 10.5, 9.95)); b_ = bare(q); d = d + .30 * sst(-2.0, -.1, b_); d = smax(d, b_ * .8, .5)   # thin where it begins
+        q = cm(P); x = np.abs(q[:, 0]); d = ell(q, (0, 3.9, -3.9), (8.1, 10.5, 9.95)); b_ = bare(q); d = d + .34 * sst(-2.8, -.7, b_); d = smax(d, (b_ + .7) * .8, .3)   # thin where it begins
         d = smax(d, -(q[:, 1] + 6.5), 1.); g = np.arctan2(q[:, 0] - 2.4, q[:, 2] + 4.); return (d + .16 * np.exp(-((q[:, 0] - 2.4) / .30) ** 2) * (q[:, 1] > 8) * (q[:, 2] > -6) - .05 * np.abs(np.sin(g * 24 + q[:, 1] * .3))) * sm
     def hair(P):
         d = cap_(P)

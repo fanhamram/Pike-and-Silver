@@ -4,7 +4,7 @@ extends RefCounted
 
 const STEP := 1.0 / 30.0
 const MUZZLE := 30.0   ## how far in front of a hero their shots start
-const STATS := ["dmg", "aspd", "ls", "pen", "siege", "crit", "hp", "regen", "armor", "mres", "cheat", "ap", "cdr", "als", "aslow", "ref", "ms", "recall", "mana", "mana_regen"]
+const FX := Data.EFFECT
 const R := Data.RULES
 const HASH := 400.0
 const HASH_N := 27
@@ -149,14 +149,20 @@ func recalc(h: Unit) -> void:
 	var d: Dictionary = Data.HEROES[h.sub]
 	var l := h.level - 1
 	var s := {}
-	for k in STATS:
+	for k in Data.STATS:
 		s[k] = 0.0
 	h.spent = { steel = 0, health = 0, magic = 0 }
-	for id in h.items:
-		h.spent[Data.ITEMS[id].cat] += Data.ITEMS[id].cost
-	for id in h.items + ([h.boots] if h.boots else []):
+	for id in bag(h):
+		var on := Data.spent_on(id)
+		for cat in on:
+			h.spent[cat] += on[cat]
+	for id in bag(h):
 		for k in Data.ITEMS[id].s:
-			s[k] += Data.ITEMS[id].s[k]
+			var v: float = Data.ITEMS[id].s[k]
+			s[k] = maxf(s[k], v) if Data.STATS[k].has("once") else s[k] + v
+	s.cdr = minf(s.cdr, FX.cdr_most)
+	if s.grow > 0:
+		s.hp += h.grown
 	h.s = s
 	var fresh := h.max_hp <= 1.0
 	var old := h.max_hp
@@ -169,7 +175,7 @@ func recalc(h: Unit) -> void:
 	h.proj = d.proj
 	h.ms = d.ms + s.ms
 	h.armor = d.armor + d.armor_l * l + s.armor
-	h.mres = d.mres + s.mres
+	h.mres = d.mres
 	h.regen = d.regen + l * 0.3 + s.regen
 	var m: float = 1 + scale_of(h, "magic") * Data.SCALE.magic.mana  # mana and its regeneration grow with magic
 	old = h.max_mana
@@ -396,18 +402,32 @@ func mitigate(src: Unit, tg: Unit, amt: float, type: String) -> float:
 
 ## Drives the white health bars.
 func one_hit(h: Unit, tg: Unit) -> bool:
-	return mitigate(h, tg, h.dmg, "phys") >= tg.hp
+	return mitigate(h, tg, h.dmg * _boost(h), "phys") >= tg.hp
 
-## opt: atk (an auto attack), cast (which ability), crit
+## What Spell-Primed Blade and Cavalry Spurs add to the next attack.
+func _boost(h: Unit) -> float:
+	if h.kind != "hero":
+		return 1.0
+	return (1 + h.s.follow if h.follow_t > 0 else 1.0) * (1 + h.s.gallop if h.walk_t >= FX.gallop_after else 1.0)
+
+## opt: atk (an auto attack), cast (which ability), crit, dot (a beat of something lasting), burn, echo (an item's own damage, which sets off nothing more)
 func damage(src: Unit, tg: Unit, amt: float, type: String, opt := {}) -> float:
 	if tg.dead or winner >= 0 or tg.immune > 0 or tg.whirl or not vulnerable(tg):
 		return 0.0
 	if not opt.has("dot"):
 		_unveil(tg)
+	var raw := amt
 	amt = mitigate(src, tg, amt, type)
 	var by_hero := src != null and src.kind == "hero"
 	var on_hero := tg.kind == "hero"
+	var by_ability: bool = by_hero and (opt.has("cast") or opt.has("burn"))
+	if src and src.weak_t > 0:
+		amt *= 1 - src.weak
 	if on_hero:
+		if by_ability and tg.s.ward > 0:
+			amt *= 100.0 / (100.0 + tg.s.ward)
+		if by_hero and src.s.finish > 0 and tg.hp < tg.max_hp * FX.finish_below:
+			amt *= 1 + src.s.finish
 		var d: Dictionary = Data.HEROES[tg.sub]
 		if d.delay > 0:
 			tg.owed += amt * d.delay
@@ -433,27 +453,136 @@ func damage(src: Unit, tg: Unit, amt: float, type: String, opt := {}) -> float:
 		for u in near(tg.pos, 500):
 			if u.kind == "neutral" and u.camp == tg.camp:
 				u.target = src
-	if _cheats(tg, amt):
+	var through := _soak(tg, amt)
+	if _cheats(tg, through):
 		return amt
-	tg.hp -= amt
+	tg.hp -= through
+	_saves(tg)
 	tg.hurt = 0.04 if opt.has("dot") else 0.12
 	if by_hero:
 		var cast: Dictionary = opt.get("cast", {})
 		if opt.has("atk") and src.s.ls > 0 and tg.kind != "struct":
-			heal(src, amt * src.s.ls)
+			_lifesteal(src, amt * src.s.ls)
+		if opt.has("atk"):
+			_attack_landed(src, tg, raw)
 		if on_hero and cast:
 			if src.s.als > 0:
-				heal(src, amt * src.s.als)
+				_ability_lifesteal(src, amt * src.s.als)
+			if src.s.burn > 0 and not opt.has("dot"):
+				tg.burn = { src = src, n = tg.max_hp * src.s.burn * FX.burn_beat / FX.burn_time, t = FX.burn_time, beat = FX.burn_beat }
 			if src.s.aslow > 0 and not opt.has("dot"):
 				slow(tg, src.s.aslow, 1.2)
 			if not cast.paid:
 				_landed(src, cast)
 		if on_hero or src == heroes[0]:
 			emit("dmg", { pos = tg.pos, r = tg.r, n = roundi(amt), crit = opt.get("crit", false), dot = opt.has("dot"), fire = opt.has("fire"), src = src.id, id = tg.id })
-	emit("hit", { id = tg.id, pos = tg.pos, kind = tg.kind, sub = tg.sub, dot = opt.has("dot"), fire = opt.has("fire") })
+	emit("hit", { id = tg.id, pos = tg.pos, kind = tg.kind, sub = tg.sub, dot = opt.has("dot"), burn = opt.has("burn"), fire = opt.has("fire") })
 	if tg.hp <= 0:
 		kill(tg, src)
+	elif on_hero and opt.has("cast") and by_hero and not opt.has("dot") and tg.s.soak > 0 and tg.soak_cd <= 0:
+		tg.soak_cd = FX.soak_every
+		give_shield(tg, tg.max_hp * tg.s.soak, FX.soak_time)
+	if on_hero and opt.has("atk") and tg.s.thorns > 0 and src and src.kind != "struct":
+		damage(tg, src, amt * tg.s.thorns, "magic", { dot = true, echo = true })
 	return amt
+
+# ---------------------------------------------------------------- what items do
+
+## Shields do not add up: the bigger one stays.
+func give_shield(u: Unit, n: float, time: float) -> void:
+	if u.dead or n < u.shield:
+		return
+	u.shield = n
+	u.shield_t = time
+
+## Takes what it can from the shield, and returns what is left for health.
+func _soak(u: Unit, n: float) -> float:
+	var took := minf(u.shield, n)
+	u.shield -= took
+	return n - took
+
+func _saves(u: Unit) -> void:
+	if u.kind == "hero" and u.hp > 0 and u.s.save > 0 and u.save_cd <= 0 and u.hp < u.max_hp * FX.save_below:
+		u.save_cd = FX.save_every
+		give_shield(u, u.max_hp * u.s.save, FX.save_time)
+		emit("text", { id = u.id, pos = u.pos, s = "Shielded", c = "gold" })
+
+func _lifesteal(h: Unit, n: float) -> void:
+	var extra := n - (h.max_hp - h.hp)
+	heal(h, n)
+	if h.s.over > 0 and extra > 0:
+		give_shield(h, minf(h.shield + extra, h.max_hp * h.s.over), FX.over_time)
+
+func _ability_lifesteal(h: Unit, n: float) -> void:
+	heal(h, n)
+	if h.s.share > 0:
+		for o in heroes:
+			if o != h and o.team == h.team and o.pos.distance_to(h.pos) < FX.share_range:
+				mend(h, o, n * h.s.share)
+
+func _attack_landed(h: Unit, tg: Unit, raw: float) -> void:
+	if tg.kind == "hero":
+		if h.s.hitslow > 0:
+			slow(tg, h.s.hitslow, FX.hitslow_time)
+		_run(h, h.s.hitrun)
+		if h.s.ramp > 0:
+			h.ramp = mini(FX.ramp_most, h.ramp + 1)
+			h.ramp_t = FX.ramp_time
+	if h.s.splash > 0 and tg.kind != "struct":
+		for u in near(tg.pos, FX.splash_range):
+			if u != tg and u.team == tg.team and u.kind != "struct":
+				damage(h, u, raw * h.s.splash, "phys", { echo = true })
+
+func _run(h: Unit, n: float) -> void:
+	if n > 0 and (n >= h.run or h.run_t <= 0):
+		h.run = n
+		h.run_t = FX.run_time
+
+func _trample(h: Unit) -> void:
+	for u in near(h.pos, h.r + 14):
+		if u.team != h.team and u.kind != "struct" and t >= h.trampled.get(u.id, 0.0):
+			h.trampled[u.id] = t + FX.trample_every
+			damage(h, u, h.max_hp * h.s.trample, "phys", { echo = true })
+
+## The timers of a hero's items, and what they do all the time.
+func _tick_items(h: Unit, dt: float) -> void:
+	h.soak_cd -= dt
+	h.save_cd -= dt
+	h.follow_t -= dt
+	h.ramp_t -= dt
+	h.run_t -= dt
+	if h.vel.length() > 50:
+		h.walk_t += dt
+		if h.s.trample > 0 and h.veil <= 0:
+			_trample(h)
+	if h.ramp_t <= 0:
+		h.ramp = 0
+	if h.shield_t > 0:
+		h.shield_t -= dt
+	if h.shield_t <= 0:
+		h.shield = 0
+	if h.s.rest > 0 and h.combat <= 0:
+		heal(h, h.max_hp * h.s.rest * dt)
+	if h.s.weaken > 0:
+		for u in heroes:
+			if u.team != h.team and not u.dead and u.pos.distance_to(h.pos) < FX.weaken_range:
+				u.weak = h.s.weaken
+				u.weak_t = 0.3
+
+func _tick_burn(u: Unit, dt: float) -> void:
+	var b := u.burn
+	b.t -= dt
+	b.beat -= dt
+	if b.beat <= 0.001:
+		b.beat += FX.burn_beat
+		damage(b.src, u, b.n, "magic", { dot = true, burn = true })
+	if b.t <= 0.001 or u.dead:
+		u.burn = {}
+
+func _grow(h: Unit, times: float) -> void:
+	if h.s.grow > 0 and h.grown < FX.grow_most:
+		h.grown = minf(FX.grow_most, h.grown + h.s.grow * times)
+		recalc(h)
 
 func _cheats(tg: Unit, amt: float) -> bool:
 	if tg.kind != "hero" or tg.hp > amt or tg.s.cheat <= 0 or tg.cheat_cd > 0:
@@ -577,6 +706,8 @@ func melt(src: Unit, u: Unit, a: float, time: float) -> void:
 		u.melt_t = time
 
 func slow(u: Unit, a: float, time: float) -> void:
+	if u.kind == "hero":
+		a *= 1 - u.s.sure
 	if a >= u.slow or u.slow_t <= 0:
 		u.slow_t = maxf(time, u.slow_t if u.slow == a else 0.0)
 		u.slow = a
@@ -605,6 +736,7 @@ func kill(tg: Unit, src: Unit) -> void:
 					if not h.dead and h.team != tg.team and h.pos.distance_to(tg.pos) < R.share_range:
 						share.append(h)
 				for h in share:
+					_grow(h, 1)
 					var n := roundi(float(tg.payout) / share.size())
 					pay(h, n)
 					emit("coin", { pos = tg.pos, n = n, id = h.id })
@@ -656,6 +788,14 @@ func _hero_down(h: Unit, by: Unit) -> void:
 	h.poisons.clear()
 	h.fire = {}
 	h.melt_t = 0
+	h.burn = {}
+	h.shield = 0
+	h.follow_t = 0
+	h.ramp_t = 0
+	h.run_t = 0
+	h.walk_t = 0
+	h.trampled.clear()
+	h.weak_t = 0
 	h.target = null
 	for u in units:
 		if u.carried == h:
@@ -672,6 +812,10 @@ func _hero_down(h: Unit, by: Unit) -> void:
 		for o in who:
 			var n: float = bounty * (1 - R.final_blow) / who.size() + (bounty * R.final_blow if o == k else 0.0)
 			pay(o, n)
+			_grow(o, FX.grow_hero)
+			if o.s.reset > 0:
+				for key in o.cd:
+					o.cd[key] = maxf(0, o.cd[key] - o.cd_max[key] * o.s.reset) if key == "R" else 0.0
 			emit("coin", { pos = h.pos, n = roundi(n), id = o.id, assist = o != k })
 			if o != k:
 				o.assists += 1
@@ -686,6 +830,12 @@ func _strike(u: Unit, tg: Unit) -> void:
 	if u.kind == "hero" and u.s.crit > 0 and rng.randf() < u.s.crit:
 		dmg *= 2
 		crit = true
+	if u.kind == "hero":
+		if _boost(u) > 1:
+			dmg *= _boost(u)
+			crit = true  # shown as a big hit
+		u.follow_t = 0
+		u.walk_t = 0
 	if u.kind == "struct":
 		if tg.kind == "hero":  # each shot in a row at a hero hurts more
 			dmg *= 1 + u.heat * 0.25
@@ -785,6 +935,13 @@ func use(h: Unit, key: String, at: Vector2) -> bool:
 	h.cd_max[key] = maxf(0.1, a.cd * (1 - h.s.cdr))
 	h.cd[key] = h.cd_max[key]
 	h.mana -= a.mana
+	if h.s.follow > 0:
+		h.follow_t = FX.follow_time
+	_run(h, h.s.castrun)
+	if h.s.shake > 0:
+		h.slow_t = 0
+	if h.s.guard > 0:
+		give_shield(h, h.s.guard + FX.guard_level * (h.level - 1), FX.guard_time)
 	h.cast = { key = key, lock = lock, t = a.cast, dur = a.cast, dir = dir, to = h.pos + Vector2.from_angle(dir) * d }
 	_stir(h)
 	emit("cast", { id = h.id, key = key, pos = h.pos })
@@ -973,24 +1130,59 @@ func at_shop(h: Unit) -> bool:
 func slots_of(h: Unit) -> int:
 	return R.slots + h.bonus_slots
 
+## Everything a hero carries, boots included.
+func bag(h: Unit) -> Array[String]:
+	var out := h.items.duplicate()
+	if h.boots:
+		out.append(h.boots)
+	return out
+
+func owns(h: Unit, id: String) -> bool:
+	return h.boots == id or id in h.items
+
+## What an item costs this hero now, and which of their items would go into it.
+func quote(h: Unit, id: String) -> Dictionary:
+	var left := bag(h)
+	var used: Array[String] = []
+	return { price = _rest_of(id, left, used), used = used }
+
+func _rest_of(id: String, left: Array[String], used: Array[String]) -> int:
+	var n: int = Data.ITEMS[id].cost
+	for p in Data.parts(id):
+		n -= Data.ITEMS[p].cost
+		if p in left:
+			left.erase(p)
+			used.append(p)
+		else:
+			n += _rest_of(p, left, used)
+	return n
+
 ## Empty when the item can be bought, otherwise the reason it cannot.
 func why_not(h: Unit, id: String) -> String:
-	var i: Dictionary = Data.ITEMS[id]
-	if h.boots == id or id in h.items:
+	if owns(h, id):
 		return "Owned"
-	if h.offerings < i.cost:
-		return "Not enough offerings"
-	if i.cat == "boots" and h.boots:
-		return "Sell your boots first"
-	if i.cat != "boots" and h.items.size() >= slots_of(h):
+	var q := quote(h, id)
+	if Data.is_boots(id):
+		if h.boots and not h.boots in q.used:
+			return "Sell your boots first"
+	elif h.items.size() - q.used.size() >= slots_of(h):
 		return "No free slot"
+	if h.offerings < q.price:
+		return "Not enough offerings"
 	return "" if at_shop(h) else "Go to a shop"
 
+## Buys an item, and whatever parts of it are missing with it.
 func buy(h: Unit, id: String) -> bool:
 	if why_not(h, id):
 		return false
-	h.offerings -= Data.ITEMS[id].cost
-	if Data.ITEMS[id].cat == "boots":
+	var q := quote(h, id)
+	h.offerings -= q.price
+	for p in q.used:
+		if h.boots == p:
+			h.boots = ""
+		else:
+			h.items.erase(p)
+	if Data.is_boots(id):
 		h.boots = id
 	else:
 		h.items.append(id)
@@ -998,17 +1190,36 @@ func buy(h: Unit, id: String) -> bool:
 	return true
 
 func sell(h: Unit, id: String) -> bool:
-	if not at_shop(h):
+	if not at_shop(h) or not owns(h, id):
 		return false
 	if h.boots == id:
 		h.boots = ""
-	elif id in h.items:
-		h.items.erase(id)
 	else:
-		return false
+		h.items.erase(id)
 	h.offerings += roundi(Data.ITEMS[id].cost * R.sell_back)
 	recalc(h)
 	return true
+
+## The next thing to buy on the way to this hero's build: a missing part, or the upgrade itself once its parts are there.
+func next_buy(h: Unit) -> String:
+	var have := bag(h)
+	for id in bag(h):
+		have.append_array(Data.all_parts(id))
+	for want in Data.BUILD[h.sub]:
+		if not want in have:
+			var id := _next_part(h, want)
+			if id:
+				return id
+	return ""
+
+func _next_part(h: Unit, id: String) -> String:
+	var fits := why_not(h, id) != "No free slot"
+	for p in Data.parts(id):
+		if not owns(h, p):
+			var n := _next_part(h, p)
+			if n:
+				return n
+	return id if fits else ""
 
 # ---------------------------------------------------------------- the tick
 
@@ -1047,8 +1258,11 @@ func step() -> void:
 		if u.aggro > 0:
 			u.aggro -= dt
 		u.melt_t -= dt
+		u.weak_t -= dt
 		if u.poisons:
 			_tick_poison(u, dt)
+		if u.burn:
+			_tick_burn(u, dt)
 		if u.fire and not u.dead:
 			_tick_fire(u, dt)
 		if u.drag:
@@ -1139,7 +1353,10 @@ func _spawn_camp(i: int) -> void:
 		u.face = PI / 2
 
 func speed(u: Unit) -> float:
-	return u.ms * (Data.RALLY if u.rally > 0 else 1.0) * (1 - u.slow if u.slow_t > 0 else 1.0) * (1 + Data.KRATT.stalk_speed if u.veil > 0 else Data.KRATT.whirl_speed if u.whirl else 1.0)
+	var boots := 1.0
+	if u.kind == "hero":
+		boots += (u.run if u.run_t > 0 else 0.0) + (u.s.swift if u.combat <= 0 else 0.0)
+	return u.ms * boots * (Data.RALLY if u.rally > 0 else 1.0) * (1 - u.slow if u.slow_t > 0 else 1.0) * (1 + Data.KRATT.stalk_speed if u.veil > 0 else Data.KRATT.whirl_speed if u.whirl else 1.0)
 
 func _toward(u: Unit, p: Vector2, dt: float) -> bool:
 	if u.root > 0:
@@ -1162,6 +1379,8 @@ func _swing(u: Unit, tg: Unit, dt: float) -> void:
 	if u.atk_cd > 0 or u.spin or u.sweep or u.whirl:
 		return
 	var k := (Data.RALLY if u.rally > 0 else 1.0) * (1 + Data.KRATT.haste if u.haste > 0 else 1.0)
+	if u.ramp:
+		k *= 1 + u.ramp * u.s.ramp
 	u.wind += dt * k
 	if u.wind >= (Data.HEROES[u.sub].wind if u.kind == "hero" else 0.2):
 		u.wind = 0
@@ -1186,6 +1405,7 @@ func _tick_hero(h: Unit, dt: float) -> void:
 		if h.cd[k] > 0:
 			h.cd[k] -= dt
 	h.haste -= dt
+	_tick_items(h, dt)
 	if h.veil > 0:
 		if h.veil <= dt:
 			_unveil(h)
@@ -1198,8 +1418,10 @@ func _tick_hero(h: Unit, dt: float) -> void:
 	if h.owed > 0:  # the damage Augustine shrugged off catches up
 		var n := minf(h.owed, h.owed_rate * dt)
 		h.owed -= n
-		if h.immune <= 0 and not _cheats(h, n):
+		n = _soak(h, n) if h.immune <= 0 else 0.0
+		if n > 0 and not _cheats(h, n):
 			h.hp -= n
+			_saves(h)
 			if h.hp <= 0:
 				kill(h, h.owed_to)
 				return

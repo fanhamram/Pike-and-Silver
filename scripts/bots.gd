@@ -7,14 +7,8 @@ var g: Game
 func _init(game: Game) -> void:
 	g = game
 
-func wanted(h: Unit) -> String:
-	for i in Data.BUILD[h.sub]:
-		if not i in h.items and h.boots != i:
-			return i
-	return ""
-
 func shop(h: Unit) -> String:
-	var id := wanted(h)
+	var id := g.next_buy(h)
 	if id and not g.why_not(h, id):
 		g.buy(h, id)
 	return id
@@ -149,7 +143,7 @@ func think(h: Unit, dt: float) -> void:
 	var l := h.lane
 	var home: Vector2 = GameMap.HOME[h.team]
 	var hpf := h.hp / h.max_hp
-	var next := shop(h) if g.at_shop(h) else wanted(h)
+	var next := shop(h) if g.at_shop(h) else g.next_buy(h)
 
 	# sidestep what is coming
 	for p in g.projs:
@@ -223,7 +217,7 @@ func think(h: Unit, dt: float) -> void:
 			h.recall = 0
 		else:
 			return
-	var cost: float = Data.ITEMS[next].cost if next else 0.0
+	var cost := maxf(g.quote(h, next).price, 1000.0) if next else 0.0  # a single part is not worth the walk
 	if cost > 0 and h.offerings >= cost and (fd > 1000 or h.offerings > cost + 600) and friends == 0:
 		for s in GameMap.SHOPS:
 			if h.pos.distance_to(s) < 1900:

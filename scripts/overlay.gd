@@ -88,7 +88,8 @@ func _bar(u: Unit) -> void:
 	if st and not world.g.vulnerable(u):
 		draw_rect(Rect2(o, Vector2(w, h)), Color("8d958f"))
 		return
-	var f := clampf(u.hp / u.max_hp, 0, 1)
+	var full := maxf(u.max_hp, u.hp + u.shield)  # a shield lengthens the bar past full health
+	var f := clampf(u.hp / full, 0, 1)
 	var white := me != null and not me.dead and u.kind in ["troop", "neutral"] and world.g.one_hit(me, u)  # one auto attack would kill it
 	var mine := me == null and u.team == 0 or me != null and u.team == me.team
 	var c := Color.WHITE if white else Color("58c25a") if u == me else Color("4b9be0") if mine else Color("e0a63c") if u.team == 2 else Color("e0412f")
@@ -97,12 +98,14 @@ func _bar(u: Unit) -> void:
 		draw_rect(Rect2(o - Vector2(3, 3), Vector2(w + 6, h + 6)), Color.WHITE, false, 2)
 	if not hero:
 		return
+	if u.shield > 0:
+		draw_rect(Rect2(o + Vector2(w * f, 0), Vector2(w * u.shield / full, h)), Color(Look.SHIELD, a))
 	if u.owed > 1:  # the damage Augustine has put off
-		var part := minf(f, u.owed / u.max_hp)
+		var part := minf(f, u.owed / full)
 		draw_rect(Rect2(o + Vector2(w * (f - part), 0), Vector2(w * part, h)), Color("ffb347"))
 	draw_rect(Rect2(o + Vector2(0, h + 1), Vector2(w * u.mana / u.max_mana, 5 * k)), Color(Color("5b8cff"), a))
-	for i in range(200, int(u.max_hp), 200):
-		draw_rect(Rect2(o + Vector2(w * i / u.max_hp, 0), Vector2(1.5, h)), Color(0, 0, 0, 0.45 * a))
+	for i in range(200, int(full), 200):
+		draw_rect(Rect2(o + Vector2(w * i / full, 0), Vector2(1.5, h)), Color(0, 0, 0, 0.45 * a))
 	if u.melt_t > 0:  # a cracked shield for as long as their armor is melted
 		_cracked(o + Vector2(w + 15 * k, 7 * k), k, Color(Flames.FIRE if u.melt > Data.CONDAMNE.melt + 0.01 else Flames.GOLD, a * clampf(u.melt_t * 3, 0, 1)))
 	draw_circle(o + Vector2(-13, 8) * k, 14 * k, Color(Color("0a120d"), a))

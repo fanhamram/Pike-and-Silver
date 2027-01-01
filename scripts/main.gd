@@ -3,7 +3,7 @@ extends Node
 ## Runs the match, listens to the player, and turns what happens in the rules into sights and sounds.
 
 const TIPS := {
-	buy = "You have 500 offerings. Press P to buy your first item.",
+	buy = "You have 500 offerings. Press P to buy your first part. Parts build into stronger items.",
 	go = "Click to walk. Pick any of the four roads and go with your troops.",
 	white = "White health bar: one attack kills it. Attack your own troops at white to deny the enemy.",
 	skill = "Press Q to see where it will land, then left-click to cast.",
@@ -136,9 +136,12 @@ func toggle_shop() -> void:
 	else:
 		hud.shop()
 
-func trade(id: String) -> void:
-	var own := id in me.items or me.boots == id
-	sounds.play("coin" if (g.sell(me, id) if own else g.buy(me, id)) else "bad")
+func buy(id: String) -> void:
+	sounds.play("coin" if g.buy(me, id) else "bad")
+	hud.shop()
+
+func sell(id: String) -> void:
+	sounds.play("coin" if g.sell(me, id) else "bad")
 	hud.shop()
 
 func cheat(what: String) -> void:
@@ -450,7 +453,7 @@ func _events() -> void:
 					if e.get("fire") and e.get("dot"):
 						continue  # Flames shows them burning
 					if e.get("dot"):
-						world.puff(e.pos, 60, null, 2, Growths.ROT, 90, 5, 0.5)
+						world.puff(e.pos, 60, null, 2, FIRE if e.burn else Growths.ROT, 90, 5, 0.5)
 						continue
 					world.puff(e.pos, 50, null, 4, Color("e1cdaa") if e.kind == "struct" else Color("d83434") if e.kind == "hero" else Color("ffefbe"), 130, 4, 0.35)
 			"dmg":
@@ -622,7 +625,9 @@ func _tip_due(k: String) -> bool:
 				if u.kind == "struct" and u.team != me.team and u.attack_range > 0:
 					return true
 		"brush": return me.brush >= 0
-		"shop": return me.offerings > 1250 and not g.at_shop(me)
+		"shop":
+			var id := g.next_buy(me)
+			return id != "" and me.offerings >= g.quote(me, id).price and g.t > 60 and not g.at_shop(me)
 	return false
 
 ## First-match hints, each shown once.
