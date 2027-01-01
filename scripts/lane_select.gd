@@ -84,7 +84,9 @@ func _intro() -> String:
 	var you: String = Data.HEROES[main.pick].name
 	if team.size() == 1:
 		return "You play %s, alone. Your opponent starts in the same lane." % you
-	return "You play %s. %s starts in your lane, and the rest of your team covers the others." % [you, Data.HEROES[team[1]].name]
+	if team.size() == 2:
+		return "You play %s. %s starts in the same lane." % [you, Data.HEROES[team[1]].name]
+	return "You play %s. Each middle lane has two of you. In an outer lane you go alone." % you if team.size() > 4 else "You play %s. In an outer lane you go alone." % you
 
 func _row(l: int) -> Control:
 	var p := PanelContainer.new()
