@@ -332,7 +332,7 @@ func closest(u: Unit, rad: float, kind := "") -> Unit:
 	var b: Unit = null
 	var bd := rad
 	for o in near(u.pos, rad):
-		if o.team != 1 - u.team or (kind and o.kind != kind) or not vulnerable(o) or o.whirl or not sees(u.team, o):
+		if o.team != 1 - u.team or o.sub == "banner" or (kind and o.kind != kind) or not vulnerable(o) or o.whirl or not sees(u.team, o):
 			continue
 		var d := u.pos.distance_to(o.pos) - o.r
 		if d < bd:
@@ -371,7 +371,7 @@ func _push(u: Unit, c: Vector2, rad: float) -> void:
 		u.pos = c + n * rad + Vector2(-n.y, n.x) * side * 1.4
 
 func vulnerable(u: Unit) -> bool:
-	if u.kind != "struct":
+	if u.kind != "struct" or u.sub == "banner":
 		return true
 	if u.sub == "throne":
 		for l in structs[u.team]:
@@ -406,7 +406,7 @@ func mitigate(src: Unit, tg: Unit, amt: float, type: String) -> float:
 		if tg.lane >= 0 and not structs[tg.team][tg.lane].circle.dead:  # hitting a tower with no troops beside you
 			var backed := false
 			for u in near(tg.pos, 850):
-				if u.kind == "troop" and u.team != tg.team:
+				if u.kind == "troop" and u.team != tg.team and u.maker == null:
 					backed = true
 					break
 			if not backed:
@@ -415,7 +415,11 @@ func mitigate(src: Unit, tg: Unit, amt: float, type: String) -> float:
 
 ## Drives the white health bars.
 func one_hit(h: Unit, tg: Unit) -> bool:
-	return mitigate(h, tg, h.dmg * _boost(h), "phys") >= tg.hp
+	return (tg.maker == null or tg.team != h.team) and mitigate(h, tg, might(h) * _boost(h), "phys") >= tg.hp
+
+## A hero's attack damage at this moment, with what Osman has gained by fighting.
+static func might(h: Unit) -> float:
+	return h.dmg * (1 + h.fervor * Data.OSMAN.dmg)
 
 ## What Spell-Primed Blade and Cavalry Spurs add to the next attack.
 func _boost(h: Unit) -> float:
@@ -423,10 +427,12 @@ func _boost(h: Unit) -> float:
 		return 1.0
 	return (1 + h.s.follow if h.follow_t > 0 else 1.0) * (1 + h.s.gallop if h.walk_t >= FX.gallop_after else 1.0)
 
-## opt: atk (an auto attack), cast (which ability), crit, dot (a beat of something lasting), burn, echo (an item's own damage, which sets off nothing more)
+## opt: atk (an auto attack), dead (dealt by someone the hero raised), cast (which ability), crit, dot (a beat of something lasting), burn, echo (an item's own damage, which sets off nothing more)
 func damage(src: Unit, tg: Unit, amt: float, type: String, opt := {}) -> float:
 	if tg.dead or winner >= 0 or tg.immune > 0 or tg.whirl or not vulnerable(tg):
 		return 0.0
+	if tg.sub == "banner" and not (src and src.kind == "hero" and opt.has("atk")):
+		return 0.0  # only a hero's own attacks bring it down
 	if not opt.has("dot"):
 		_unveil(tg)
 	var raw := amt
@@ -450,6 +456,9 @@ func damage(src: Unit, tg: Unit, amt: float, type: String, opt := {}) -> float:
 		tg.combat = 5
 		if by_hero:
 			src.combat = 5
+			if not opt.has("dead") and not opt.has("dot"):
+				src.fray = Data.OSMAN.hold
+			tg.fray = Data.OSMAN.hold
 			fought(src, tg, not opt.has("dot"))
 			tg.last_hero = src
 			tg.last_hero_t = t
@@ -776,7 +785,8 @@ func kill(tg: Unit, src: Unit) -> void:
 					if not h.dead and h.team != tg.team and h.pos.distance_to(tg.pos) < R.share_range:
 						share.append(h)
 				for h in share:
-					_grow(h, 1)
+					if tg.maker == null:
+						_grow(h, 1)
 					var n := roundi(float(tg.payout) / share.size())
 					pay(h, n)
 					emit("coin", { pos = tg.pos, n = n, id = h.id })
@@ -790,6 +800,10 @@ func kill(tg: Unit, src: Unit) -> void:
 				c.at = t + R.camp_respawn
 		"hero":
 			_hero_down(tg, hero)
+		"struct" when tg.sub == "banner":
+			_lower(tg)
+			if hero:
+				emit("text", { pos = tg.pos, s = "Banner broken", c = "gold" })
 		"struct":
 			var foe := 1 - tg.team
 			for h in heroes:
@@ -830,6 +844,8 @@ func _hero_down(h: Unit, by: Unit) -> void:
 	h.melt_t = 0
 	h.burn = {}
 	h.shield = 0
+	h.fervor = 0
+	h.fray = 0
 	h.follow_t = 0
 	h.ramp_t = 0
 	h.run_t = 0
@@ -865,7 +881,7 @@ func _hero_down(h: Unit, by: Unit) -> void:
 
 ## An auto attack leaves the weapon.
 func _strike(u: Unit, tg: Unit) -> void:
-	var dmg := u.dmg
+	var dmg := might(u) if u.kind == "hero" else u.dmg
 	var crit := false
 	if u.kind == "hero" and u.s.crit > 0 and rng.randf() < u.s.crit:
 		dmg *= 2
@@ -890,6 +906,8 @@ func _strike(u: Unit, tg: Unit) -> void:
 		var look: String = "bolt" if u.kind == "struct" else "cannonball" if u.sub == "cannon" else ["arrow", "flame"][u.team] if u.sub == "shot" else Data.HEROES[u.sub].get("shot", "ball")
 		projs.append({ homing = tg, pos = u.pos + Vector2.from_angle(u.face) * u.r, sp = sp, dmg = dmg, crit = crit, src = u, team = u.team, r = 6.0, look = look, a = u.face, done = false,
 			splash = u.splash if u.kind == "struct" else 70.0 if u.sub == "cannon" else 0.0 })
+	elif u.maker:
+		damage(u.maker, tg, dmg, "phys", { dead = true, echo = true })
 	else:
 		damage(u, tg, dmg, "phys", { atk = true, crit = crit })
 
@@ -911,7 +929,7 @@ func move(h: Unit, to: Vector2) -> void:
 		h.wind = 0
 
 func attack(h: Unit, tg: Unit) -> void:
-	if h.dead or (tg.team == h.team and not (tg.kind == "troop" and one_hit(h, tg))):
+	if h.dead or (tg.team == h.team and not (tg.kind == "troop" and tg.maker == null and one_hit(h, tg))):
 		return
 	h.recall = 0
 	if h.target != tg:
@@ -1095,6 +1113,146 @@ func _release(h: Unit, c: Dictionary) -> void:
 		"condamneR":
 			cast.paid = true
 			_kindle(h, "omen", { pos = c.to, a = c.dir, r = a.w, t = Data.CONDAMNE.pyre_wait, cast = cast, dmg = (160 + 20 * l) * p, dps = (20 + 2.5 * l) * p })
+		"osmanQ":
+			var struck := []
+			for i in [0, -1, 1]:
+				var s: Dictionary = shot.duplicate()
+				s.merge({ look = "deadshot", vel = d * 1900, pos = shot.pos + d.orthogonal() * i * Data.OSMAN.gap, hit = [], struck = struck, dmg = (60 + 17 * l + 0.55 * might(h)) * p }, true)
+				projs.append(s)
+		"osmanE":
+			var q := free_near(c.to, h.team)
+			emit("grave", { pos = q, r = a.w, team = h.team })
+			for u in _caught(q, a.w, h.team):
+				slow(u, Data.OSMAN.grave_slow, Data.OSMAN.grave_time)
+				fought(h, u)
+				damage(h, u, (55 + 15 * l + 0.25 * might(h)) * p, "magic", { cast = cast })
+			raise(h, q, c.dir, Data.OSMAN.dead_time)
+		"osmanR":
+			cast.paid = true
+			_plant(h, free_near(c.to, h.team), a.w)
+
+## A dead swordsman climbs out of the ground and fights for h. under: the banner that called him, if one did.
+func raise(h: Unit, p: Vector2, a: float, time: float, under: Unit = null) -> Unit:
+	var d := Data.DEAD
+	var k: float = (d.weaker if under else 1.0) * h.power
+	var u := Unit.new()
+	u.kind = "troop"
+	u.sub = "risen"
+	u.team = h.team
+	u.maker = h
+	u.under = under
+	u.pos = p
+	u.max_hp = roundf((d.hp + d.hp_l * (h.level - 1)) * k)
+	u.hp = u.max_hp
+	u.dmg = (d.dmg + d.dmg_l * (h.level - 1) + d.share * h.dmg) * k
+	u.attack_range = d.range
+	u.rate = d.rate
+	u.r = d.r
+	u.ms = d.ms
+	u.armor = d.armor
+	u.payout = d.pay
+	u.life = time
+	u.rise = Data.OSMAN.rise
+	add(u)
+	u.face = a
+	emit("rise", { pos = p, team = h.team, id = u.id })
+	return u
+
+func _plant(h: Unit, p: Vector2, reach: float) -> void:
+	for o in units:  # one banner at a time
+		if o.sub == "banner" and o.maker == h and not o.dead:
+			kill(o, null)
+	var d := Data.BANNER
+	var b := Unit.new()
+	b.kind = "struct"
+	b.sub = "banner"
+	b.name = "Banner"
+	b.team = h.team
+	b.maker = h
+	b.pos = p
+	b.r = d.r
+	b.max_hp = roundf((d.hp + d.hp_l * (h.level - 1)) * h.power)
+	b.hp = b.max_hp
+	b.armor = d.armor
+	b.mres = d.armor
+	b.splash = reach
+	b.life = Data.OSMAN.banner_time
+	b.beat = Data.OSMAN.every
+	add(b)
+	emit("plant", { pos = p, r = reach, team = h.team, id = b.id })
+	for i in Data.OSMAN.first:
+		_call_up(b)
+
+## The banner raises one more, unless enough of its dead are up already. They come up in turn all the way round it.
+func _call_up(b: Unit) -> void:
+	if units.filter(func(u): return u.under == b and not u.dead).size() >= Data.OSMAN.most:
+		return
+	var a := b.face + b.step_at * 2.39996
+	b.step_at += 1
+	raise(b.maker, free_near(b.pos + Vector2.from_angle(a) * 120, b.team), a, b.life, b)
+
+func _tick_banner(b: Unit, dt: float) -> void:
+	b.life -= dt
+	if b.life <= 0:
+		kill(b, null)
+		return
+	for u in _caught(b.pos, b.splash, b.team):
+		if u.team == 1 - b.team or u.target:
+			slow(u, Data.OSMAN.banner_slow, 0.3)
+			if u.kind == "hero":
+				fought(b.maker, u, false)
+	b.beat -= dt
+	if b.beat <= 0.001:
+		b.beat += Data.OSMAN.every
+		_call_up(b)
+
+## The banner is gone, and its dead go with it.
+func _lower(b: Unit) -> void:
+	for u in units.duplicate():
+		if u.under == b and not u.dead:
+			crumble(u)
+
+## Falls apart because its time is up. Nobody earns anything.
+func crumble(u: Unit) -> void:
+	u.dead = true
+	u.hp = 0
+	emit("die", { pos = u.pos, kind = u.kind, sub = u.sub, team = u.team })
+
+## What the dead do: whoever their maker is attacking, else the nearest enemy, else back to his side or the banner's.
+func _tick_dead(u: Unit, dt: float) -> void:
+	u.life -= dt
+	if u.life <= 0:
+		crumble(u)
+		return
+	if u.carried and (u.carried.dead or u.carried.dash.is_empty()):
+		u.carried = null
+	u.rise -= dt
+	if u.rise > 0 or u.stun > 0 or u.carried:
+		return
+	var K := Data.OSMAN
+	var post: Unit = u.under if u.under else u.maker
+	if post.dead:
+		post = u
+	var fits := func(o: Unit) -> bool:
+		return o != null and not o.dead and not o.whirl and o.team != u.team and o.sub != "banner" and vulnerable(o) and sees(u.team, o) and o.pos.distance_to(post.pos) - o.r < K.leash
+	if u.under == null and fits.call(u.maker.target) and u.maker.order != "move":
+		u.target = u.maker.target
+	elif not fits.call(u.target) or (tick + u.id) % 10 == 0:
+		u.target = null
+		for kind in ["hero", "troop", "struct"]:
+			var o := closest(u, K.heed, kind)
+			if fits.call(o) and (u.target == null or o.pos.distance_to(u.pos) < u.target.pos.distance_to(u.pos) * 0.6):  # heroes first, unless someone else is much nearer
+				u.target = o
+	if u.target == null:
+		u.wind = 0
+		var side := Vector2.from_angle(u.id * 2.39996) * 110
+		if u.pos.distance_to(post.pos + side) > 60 and post != u:
+			_toward(u, post.pos + side, dt)
+	elif u.pos.distance_to(u.target.pos) - u.target.r <= u.attack_range:
+		_swing(u, u.target, dt)
+	else:
+		u.wind = 0
+		_toward(u, u.target.pos, dt)
 
 ## Starts one of Condamne's fires.
 func _kindle(h: Unit, look: String, more: Dictionary) -> void:
@@ -1104,7 +1262,7 @@ func _kindle(h: Unit, look: String, more: Dictionary) -> void:
 	zones.append(z)
 
 func sees(team: int, u: Unit) -> bool:
-	return u.team == team or u.kind == "struct" or u.revealed > 0 or not u.hidden[team]
+	return u.team == team or (u.kind == "struct" and u.sub != "banner") or u.revealed > 0 or not u.hidden[team]
 
 static func sight(u: Unit) -> float:
 	match u.kind:
@@ -1124,9 +1282,9 @@ func _spots(o: Unit, u: Unit) -> bool:
 
 func _look() -> void:
 	for u in units:
-		u.brush = -1 if u.kind == "struct" else GameMap.brush_at(u.pos)
+		u.brush = -1 if u.kind == "struct" else GameMap.brush_at(u.pos)  # a banner stands out above the brush
 	for u in units:
-		if not u.dead and u.kind != "struct":
+		if not u.dead and (u.kind != "struct" or u.sub == "banner"):
 			_watch(u)
 
 ## Works out which teams can see `u` now.
@@ -1311,6 +1469,10 @@ func step() -> void:
 			u.cheat_cd -= dt
 			u.combat -= dt
 			_tick_hero(u, dt)
+		elif u.sub == "banner":
+			_tick_banner(u, dt)
+		elif u.maker and not u.dead:
+			_tick_dead(u, dt)
 		elif not u.dead:
 			_tick_minor(u, dt)
 		if not u.dead and u.kind != "struct" and (u.pos != u.prev or u.kind == "hero"):
@@ -1324,7 +1486,7 @@ func step() -> void:
 	_tick_thrones(dt)
 	var keep: Array[Unit] = []
 	for u in units:
-		if not u.dead or u.kind == "hero" or u.kind == "struct":
+		if not u.dead or u.kind == "hero" or u.kind == "struct" and u.sub != "banner":
 			keep.append(u)
 			if u.target and u.target.dead:
 				u.target = null
@@ -1419,6 +1581,7 @@ func _swing(u: Unit, tg: Unit, dt: float) -> void:
 	if u.atk_cd > 0 or u.spin or u.sweep or u.whirl:
 		return
 	var k := (Data.RALLY if u.rally > 0 else 1.0) * (1 + Data.KRATT.haste if u.haste > 0 else 1.0)
+	k *= 1 + u.fervor * Data.OSMAN.aspd
 	if u.ramp:
 		k *= 1 + u.ramp * u.s.ramp
 	u.wind += dt * k
@@ -1445,6 +1608,9 @@ func _tick_hero(h: Unit, dt: float) -> void:
 		if h.cd[k] > 0:
 			h.cd[k] -= dt
 	h.haste -= dt
+	if h.sub == "osman":  # the drums: louder while he fights, fading once he stops
+		h.fray -= dt
+		h.fervor = clampf(h.fervor + (dt / Data.OSMAN.full if h.fray > 0 else -dt / Data.OSMAN.fade), 0, 1)
 	_tick_items(h, dt)
 	if h.veil > 0:
 		if h.veil <= dt:
@@ -1841,6 +2007,10 @@ func _tick_shot(p: Dictionary, dt: float) -> void:
 		if Geometry2D.get_closest_point_to_segment(u.pos, from, p.pos).distance_to(u.pos) > u.r + p.r:
 			continue
 		var k: float = p.fall if p.hit else 1.0
+		if p.has("struck"):  # arrows of one volley
+			if u in p.struck:
+				k = Data.OSMAN.more
+			p.struck.append(u)
 		p.hit.append(u)
 		if p.has("slow") or p.has("hold") or p.has("drag"):
 			fought(p.src, u)

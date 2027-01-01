@@ -86,6 +86,23 @@ const CONDAMNE := {
 	pyre_wait = 0.9, pyre_time = 4.0,          # The Pyre: how long the ground glows before it erupts, and how long it burns after
 }
 
+## Osman. He grows stronger while he trades blows with enemy heroes, and the dead he raises fight for him.
+const OSMAN := {
+	full = 12.0, hold = 2.5, fade = 4.0,       # War Drums: seconds of fighting to full strength, how long after the last blow it holds, and how long it then takes to fade
+	dmg = 0.35, aspd = 0.35,                   # what full strength adds to his attack damage, which his abilities use too, and to his attack speed
+	gap = 74.0, more = 0.4,                    # Dead Men's Volley: how far to each side the dead archers shoot, and the share a second arrow does to the same target
+	dead_time = 10.0, rise = 0.6,              # Raise Swordsman: how long he fights, and how long he takes to climb out
+	grave_slow = 0.3, grave_time = 1.0,        # the slow on those he comes up under
+	leash = 900.0, heed = 650.0,               # how far the dead go from Osman or the banner, and how near an enemy has to be for them to notice
+	banner_time = 12.0, every = 2.0, first = 2,  # Banner of the Dead: how long it stands, how often it raises someone, and how many at once when it is planted
+	banner_slow = 0.3, most = 6,               # its slow, and how many of its dead fight at a time
+}
+const DEAD := {                                # a raised swordsman, before what his maker adds
+	hp = 240.0, hp_l = 42.0, dmg = 12.0, dmg_l = 3.2, share = 0.22, range = 75.0, rate = 0.85, r = 20.0, ms = 350.0, armor = 12.0, pay = 10,
+	weaker = 0.65,                             # those the banner raises have this share of the health and damage
+}
+const BANNER := { hp = 320.0, hp_l = 70.0, armor = 20.0, r = 26.0 }
+
 ## Three basic abilities and an ultimate each. A passive takes the place of a basic.
 ## range 0 means centred on the hero, so it fires the moment the key is pressed.
 ## lock: follows an enemy hero. pick: cast on one hero or troop of either side, whoever is nearest the cursor.
@@ -144,6 +161,17 @@ const HEROES := {
 			W = { name = "Melt Armor", cd = 11.0, mana = 60, range = 520.0, w = 520.0, cast = 0.3, aim = "cone", text = "A wide sheet of flame that melts away 25% of its victims' armor for 5 seconds, or 45% if they were already on fire. They take more damage from everyone." },
 			E = { name = "Wall of Fire", cd = 15.0, mana = 65, range = 750.0, w = 560.0, cast = 0.3, aim = "wall", text = "Raise a wall of flame across your aim for 4 seconds. Enemies who touch it are set on fire and slowed by 40%." },
 			R = { name = "The Pyre", cd = 90.0, mana = 120, range = 1050.0, w = 360.0, cast = 0.4, aim = "spot", text = "The ground glows, and a second later a huge pyre erupts for heavy damage and keeps burning for 4 seconds." },
+		},
+	},
+	osman = {
+		name = "Osman", role = "Ranged summoner, strongest in long fights", shot = "reed",
+		hp = 600.0, hp_l = 90.0, dmg = 52.0, dmg_l = 4.0, rate = 0.66, rate_l = 0.022, mana = 320.0, mana_l = 30.0, mana_regen = 3.6,
+		range = 575.0, ms = 330.0, armor = 21.0, armor_l = 3.0, mres = 26.0, regen = 1.8, r = 28.0, proj = 1700.0, wind = 0.22, delay = 0.0, delay_time = 1.0,
+		abilities = {
+			Q = { name = "Dead Men's Volley", cd = 8.0, mana = 50, range = 950.0, w = 36.0, cast = 0.4, aim = "volley", text = "Two dead archers rise beside Osman and all three shoot at once. Each arrow stops at the first enemy it hits. A second arrow does 40% to the same target." },
+			W = { name = "War Drums", passive = true, cd = 0.0, mana = 0, range = 0.0, w = 0.0, cast = 0.0, text = "Osman grows stronger while he fights enemy heroes, up to 35% more attack damage and attack speed after 12 seconds. It fades over 4 seconds once he leaves the fight." },
+			E = { name = "Raise Swordsman", cd = 13.0, mana = 65, range = 700.0, w = 115.0, cast = 0.3, aim = "spot", text = "A dead swordsman claws out of the ground, hurting and slowing enemies there by 30%. He fights for 10 seconds and goes for whoever Osman attacks." },
+			R = { name = "Banner of the Dead", cd = 90.0, mana = 110, range = 600.0, w = 420.0, cast = 0.45, aim = "spot", text = "Plant a banner for 12 seconds. It slows enemies around it by 30% and raises a skeleton every 2 seconds to fight for it. Enemy heroes can attack the banner to break it." },
 		},
 	},
 }
@@ -329,4 +357,5 @@ const BUILD := {
 	leshy = ["mana", "boot1", "ap1", "guard", "als", "boot4", "share", "huge", "boot8", "save", "reset", "burn"],
 	kratt = ["dmg1", "boot1", "pen", "finish", "boot2", "over", "weaken", "boot6", "reset", "cheat"],
 	condamne = ["mana", "boot1", "ap1", "burn", "boot4", "huge", "boot8", "save", "reset"],
+	osman = ["dmg1", "boot1", "ls1", "ramp", "boot2", "over", "boot6", "crit", "save", "finish"],
 }
