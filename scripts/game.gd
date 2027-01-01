@@ -113,9 +113,11 @@ func _add_struct(k: String, team: int, l: int, p: Vector2) -> Unit:
 	u.mres = d.armor
 	u.name = d.name
 	u.splash = d.splash
+	u.beam = d.get("beam", false)
 	add(u)
 	if l >= 0:
 		u.face = (-GameMap.dir(l, GameMap.along(l, p)) if team else GameMap.dir(l, GameMap.along(l, p))).angle()
+	u.home = p + Vector2.from_angle(u.face) * 300  # what it looks at when there is no one to shoot
 	return u
 
 func add_hero(id: String, team: int, bot: String, post: int) -> Unit:
@@ -417,16 +419,16 @@ func damage(src: Unit, tg: Unit, amt: float, type: String, opt := {}) -> float:
 		tg.combat = 5
 		if by_hero:
 			src.combat = 5
-			fought(src, tg)
+			fought(src, tg, not opt.has("dot"))
 			tg.last_hero = src
 			tg.last_hero_t = t
 		if tg.recall > 0:
 			tg.recall = 0
 			tg.stun = maxf(tg.stun, R.recall_hit_stun)
 			emit("text", { id = tg.id, pos = tg.pos, s = "Recall broken", c = "bad" })
-		if by_hero and opt.has("atk"):  # attack a hero and their troops and towers turn on you
+		if by_hero and opt.has("atk"):  # attack a hero and their troops turn on you
 			for u in near(src.pos, 750):
-				if u.team == tg.team and u.dmg > 0 and u.kind in ["troop", "struct"] and u.pos.distance_to(src.pos) - src.r <= (450.0 if u.kind == "troop" else u.attack_range):
+				if u.team == tg.team and u.dmg > 0 and u.kind == "troop" and u.pos.distance_to(src.pos) - src.r <= 450.0:
 					u.target = src
 					u.aggro = 2.2
 	if tg.kind == "neutral" and src:
@@ -436,7 +438,7 @@ func damage(src: Unit, tg: Unit, amt: float, type: String, opt := {}) -> float:
 	if _cheats(tg, amt):
 		return amt
 	tg.hp -= amt
-	tg.hurt = 0.04 if opt.has("dot") else 0.12
+	tg.hurt = 0.04 if opt.has("dot") or opt.has("beam") else 0.12
 	if by_hero:
 		var cast: Dictionary = opt.get("cast", {})
 		if opt.has("atk") and src.s.ls > 0 and tg.kind != "struct":
@@ -450,7 +452,7 @@ func damage(src: Unit, tg: Unit, amt: float, type: String, opt := {}) -> float:
 				_landed(src, cast)
 		if on_hero or src == heroes[0]:
 			emit("dmg", { pos = tg.pos, r = tg.r, n = roundi(amt), crit = opt.get("crit", false), dot = opt.has("dot"), src = src.id, id = tg.id })
-	emit("hit", { id = tg.id, pos = tg.pos, kind = tg.kind, sub = tg.sub, dot = opt.has("dot") })
+	emit("hit", { id = tg.id, pos = tg.pos, kind = tg.kind, sub = tg.sub, dot = opt.has("dot"), beam = opt.has("beam") })
 	if tg.hp <= 0:
 		kill(tg, src)
 	return amt
@@ -479,9 +481,36 @@ func heal(u: Unit, n: float) -> void:
 		u.hp = minf(u.max_hp, u.hp + n)
 
 ## Notes for the bounty: who fought a hero, and who healed or boosted one.
-func fought(src: Unit, tg: Unit) -> void:
+## again: false for poison and the like that only goes on working, which towers do not hold against anyone a second time.
+func fought(src: Unit, tg: Unit, again := true) -> void:
 	if src and src.kind == "hero" and tg.kind == "hero" and src.team != tg.team:
 		tg.fought_by[src.id] = t
+		if again:
+			_defend(src, tg)
+
+## A hero who attacks another inside the reach of a tower on the victim's side becomes that tower's target, by any attack or ability.
+## It holds on until they die, leave its reach or slip out of sight, whoever else joins in.
+func _defend(src: Unit, tg: Unit) -> void:
+	if src.dead or src.whirl or not sees(tg.team, src):
+		return
+	for u in near(src.pos, 800):
+		if u.kind == "struct" and u.team == tg.team and u.dmg > 0 and _in_reach(u, src) and _in_reach(u, tg):
+			if u.grudge == null or u.grudge != u.target:
+				u.grudge = src
+				_aim(u, src)
+
+static func _in_reach(u: Unit, tg: Unit) -> bool:
+	return u.pos.distance_to(tg.pos) - tg.r <= u.attack_range
+
+## A tower turns to another target, and has to grow hot on it all over again.
+func _aim(u: Unit, tg: Unit) -> void:
+	if u.target != tg:
+		u.target = tg
+		u.heat = 0
+		u.wind = 0
+		u.burning = false
+	if u.grudge != tg:
+		u.grudge = null
 
 func helped(src: Unit, u: Unit) -> void:
 	if src != u and u.kind == "hero":
@@ -655,7 +684,7 @@ func _strike(u: Unit, tg: Unit) -> void:
 	if u.kind == "hero" and u.s.crit > 0 and rng.randf() < u.s.crit:
 		dmg *= 2
 		crit = true
-	if u.kind == "struct":
+	if u.kind == "struct" and not u.beam:
 		if tg.kind == "hero":  # each shot in a row at a hero hurts more
 			dmg *= 1 + u.heat * 0.25
 			u.heat = minf(4, u.heat + 1)
@@ -1378,6 +1407,7 @@ func _tick_minor(u: Unit, dt: float) -> void:
 		u.carried = null
 	if u.dmg <= 0 or u.stun > 0:
 		return
+	u.burning = false
 	if u.kind == "neutral":
 		if u.target and (u.target.dead or u.pos.distance_to(u.home) > 520 or u.target.pos.distance_to(u.home) > 800):
 			u.target = null
@@ -1399,20 +1429,34 @@ func _tick_minor(u: Unit, dt: float) -> void:
 			if not tower:
 				_march(u, dt)
 			return
-	if u.pos.distance_to(u.target.pos) - u.target.r <= u.attack_range:
+	if u.beam:
+		_burn(u, u.target, dt)
+	elif u.pos.distance_to(u.target.pos) - u.target.r <= u.attack_range:
 		_swing(u, u.target, dt)
 	else:
 		u.wind = 0
 		_toward(u, u.target.pos, dt)
 
+## The beam takes a moment to catch, then burns hotter the longer it stays on the same target.
+func _burn(u: Unit, tg: Unit, dt: float) -> void:
+	u.face = (tg.pos - u.pos).angle()
+	if u.wind < 0.2:
+		u.wind += dt
+		u.beat = 0
+		if u.wind >= 0.2:
+			emit("burn", { pos = u.pos, id = u.id, team = u.team, at = tg.pos })
+		return
+	u.burning = true
+	u.heat = minf(1, u.heat + dt / Data.BEAM.climb)
+	u.beat -= dt
+	if u.beat <= 0.001:
+		u.beat += Data.BEAM.beat
+		damage(u, tg, u.dmg * lerpf(1, Data.BEAM.most, u.heat) * Data.BEAM.beat, "phys", { beam = true })
+
 func _pick_target(u: Unit, tower: bool) -> void:
-	var was := u.target
 	if tower:
-		u.target = closest(u, u.attack_range, "troop")
-		if u.target == null:
-			u.target = closest(u, u.attack_range)
-		if u.target != was:
-			u.heat = 0
+		var tg := closest(u, u.attack_range, "troop")
+		_aim(u, tg if tg else closest(u, u.attack_range))
 		return
 	u.target = closest(u, 470, "troop")
 	if u.target == null:

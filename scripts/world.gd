@@ -14,6 +14,7 @@ var ink := Ink.new()
 var marks := Marks.new()
 var growths := Growths.new(self)  ## what Leshy's abilities look like
 var winds := Winds.new(self)      ## and what Kratt's do
+var beams := Beams.new(self)      ## and the towers'
 var sun := DirectionalLight3D.new()
 var look_at_point := Vector2.ONE * GameMap.SIZE / 2
 var zoom := 1.0
@@ -62,6 +63,7 @@ func _ready() -> void:
 	add_child(marks)
 	add_child(growths)
 	add_child(winds)
+	add_child(beams)
 
 func _light() -> void:
 	var e := Environment.new()
@@ -370,6 +372,7 @@ func set_game(game: Game, hero: Unit) -> void:
 		d.clear()
 	growths.clear()
 	winds.clear()
+	beams.clear()
 	for f in falling:
 		f.node.queue_free()
 	falling.clear()
@@ -487,6 +490,7 @@ func frame(dt: float) -> void:
 	_shots()
 	growths.frame(dt)
 	winds.frame(dt)
+	beams.frame(dt)
 
 func arrive(id: int) -> void:
 	arrived[id] = clock
@@ -522,7 +526,11 @@ func _struct_down(u: Unit, live: Dictionary) -> void:
 
 func _struct(u: Unit, f: Figure, dt: float) -> void:
 	f.position = Vector3(u.pos.x, 0, u.pos.y)
-	if f.visible:
+	if f.turret:
+		f.player.active = f.visible
+		if f.visible:
+			f.guard(u, at(u.target) if u.target else u.pos, dt, clock - last_hit.get(u.id, -9.0))
+	elif f.visible:
 		if f.orb and u.sub != "guardian":
 			f.orb.scale = Vector3.ONE * (1 + sin(clock * 5 + u.id) * 0.12 + u.wind * 2)
 		if f.disk:
@@ -643,6 +651,11 @@ func _shots() -> void:
 			p.node = Figures.shot(p)
 			p.shown_at = p.pos
 			p.h0 = (190.0 if p.look == "bolt" else 58.0) if p.has("homing") else 80.0
+			p.off = Vector2.ZERO
+			var by = figures.get(p.src.id) if p.look == "bolt" else null
+			if by is Figure and by.turret and by.visible:  # it leaves from the fire, the cobra's mouth or the hand
+				p.h0 = by.turret.muzzle.y
+				p.off = Vector2(by.turret.muzzle.x, by.turret.muzzle.z) - p.pos
 			p.d0 = maxf(1, p.pos.distance_to(p.homing.pos)) if p.has("homing") else 1.0
 			add_child(p.node)
 		keep[p.node] = true
@@ -656,6 +669,7 @@ func _shots() -> void:
 		if p.has("homing"):
 			var f := clampf(q.distance_to(p.homing.pos) / p.d0, 0, 1)
 			h = lerpf(90.0 if p.homing.kind == "struct" else 50.0, h, f)
+			q += p.off * f
 			if p.look == "cannonball":
 				h += sin(f * PI) * 90
 		p.node.position = Vector3(q.x, h, q.y)
@@ -676,7 +690,12 @@ func _shots() -> void:
 				_tail(q, back, 170, 40, Color("9a3fc0"), 0.5, h)
 				_tail(q, back, 95, 17, Color("7df0b0"), 0.75, h)
 			"ball": _tail(q, back, 40, 6, Color("fff0c8"), 0.7, h)
-			"bolt": _tail(q, back, 90, 26, Data.TEAMS[p.team].glow, 0.55, h)
+			"bolt":
+				var big := 1.6 if p.src.sub == "guardian" else 1.0
+				p.node.rotation = Vector3(clock * 9, -p.a, 0)
+				_tail(q, back, 150 * big, 34 * big, Beams.HEM[p.team], 0.55, h)
+				_tail(q, back, 105 * big, 21 * big, Beams.GLOW[p.team], 0.85, h)
+				_tail(q, back, 48 * big, 10 * big, Beams.CORE[p.team], 0.95, h)
 			"pierce":
 				_tail(q, back, 190, 38, Color("ffd66e"), 0.45, h)
 				_tail(q, back, 120, 15, Color("fff4cc"), 0.9, h)

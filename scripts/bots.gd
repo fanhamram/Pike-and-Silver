@@ -248,8 +248,9 @@ func think(h: Unit, dt: float) -> void:
 				elif g.sees(h.team, o):
 					theirs += (o.hp + o.dmg * 4) * 0.7
 		brave = ours * skill.aggr > theirs * 0.85
-		covered = tower != null and foe.pos.distance_to(tower.pos) < tower.attack_range + 40 and soak < 2 and not (foe.hp < h.dmg * 1.6 and hpf > 0.7 and fd < h.attack_range + 60)
-		if h.cast.is_empty() and g.rng.randf() < skill.abil and _cast(h, foe, fd, brave, covered, skill):
+		var bait := tower != null and h.pos.distance_to(tower.pos) < tower.attack_range + h.r + 20  # troops are no shield for whoever hits a hero there
+		covered = tower != null and foe.pos.distance_to(tower.pos) < tower.attack_range + 40 and (soak < 2 or bait) and not (foe.hp < h.dmg * 1.6 and hpf > 0.7 and fd < h.attack_range + 60)
+		if h.cast.is_empty() and not (covered and bait) and g.rng.randf() < skill.abil and _cast(h, foe, fd, brave, covered, skill):
 			return
 	if h.sub == "leshy" and h.cast.is_empty() and g.rng.randf() < skill.abil and _mend(h):
 		return

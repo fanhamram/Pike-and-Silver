@@ -35,15 +35,7 @@ def fly(k, t, T, lean=.12, kick=0.):
 PR, PA, PL = bow((-.35, .10, 0), 0., .25, headR=(.0, .05, 0)), bow((-.95, .02, 0), .20, 1., headR=(-.12, .02, .08)), bow((-1.0, -.06, 0), 0., 1., headR=(-.12, -.04, .06)); PL['freeR'] = tuple(A(PA['freeR']) + [-.06, .03, -.10])
 PUTTO = dict(idle=(1.0, 24, lambda t: fly(PR, t, 1.)), walk=(.8, 24, lambda t: fly(dict(PR, chestR=(-.2, .30, 0)), t, .8, .38, .10)), attack=(.42, 30, lambda t: dict(fly(keys(t, [(0, PA), (.04, PL), (.20, PL), (.42, PR)]), t, .84), draw=max(.2 - t * 9, 0) - .03 * np.sin(t * 90) * np.exp(-t * 18))), aim=(.18, 24, lambda t: fly(keys(t, [(0, PR), (.16, PA), (9, PA)]), t, 1.)), stun=(1.2, 12, lambda t: fly(dizzy(dict(PR, hip=(0, 0, 0)))(t), t, 1.2)))
 
-# ---- ba-bird: no arms, so a simple chain of bones
-class Bird:
-    def __init__(s, d): s.B = d['bones']; s.id = {b[0]: i for i, b in enumerate(s.B)}
-    def solve(s, k):
-        R, X = {}, {}; J = {b[0]: b[2] for b in s.B}
-        for n, p, j in s.B:
-            if p is None: R[n], X[n] = np.eye(3), A([0, 0, 0.]); continue
-            R[n] = R[p] @ turn(*k.get(n, (0, 0, 0))); X[n] = X[p] + R[p] @ (j - J[p]) + (A(k.get('hip', (0, 0, 0)), float) if n == 'Hips' else 0)
-        return R, X
+# ---- ba-bird
 def soar(t, T, pitch=1.10, a=.55, n=2, look=0., back=0.):
     ph = t / T * 2 * pi * n; u = .12 + a * np.sin(ph); v = .38 * np.sin(ph - .9); return dict(hip=(0, .52 - .055 * np.sin(ph + .8), back), Hips=(0, pitch + .04 * np.sin(ph), .04 * np.sin(ph / n)), Head=(.12 * np.sin(ph / n), -pitch + look, 0), WingL=(u, .20, .0), WingR=(-u, .20, 0), WingL2=(v, 0, 0), WingR2=(-v, 0, 0), Tail=(0, .15 - .12 * np.sin(ph), 0), LegL=(0, .7 + .1 * np.sin(ph), 0), LegR=(0, .8 + .1 * np.sin(ph + 1), 0))
 def spit(t):
