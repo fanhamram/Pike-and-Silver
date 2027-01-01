@@ -28,6 +28,8 @@ func _ready() -> void:
 	clips.horn = _notes([196, 294], 0.9, true)
 	clips.bad = _notes([220, 165], 0.22)
 	clips.kindle = _noise(0.4, 0.45, 0.3)
+	clips.bellow = _throat(1.0, [[0.0, 62], [0.12, 104], [0.45, 92], [1.0, 48]], 0.30)
+	clips.buzz = _throat(0.55, [[0.0, 90], [0.15, 190], [0.6, 165], [1.0, 80]], 0.14)
 	hummer.stream = _hum()
 	hummer.volume_db = -80
 	add_child(hummer)
@@ -72,6 +74,26 @@ func _hum() -> AudioStreamWAV:
 	w.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	w.loop_end = RATE
 	return w
+
+## A bellow, or a beat of wings: a rough voice whose pitch goes through `bends`, [share of its length, Hz], with breath in it.
+func _throat(time: float, bends: Array, breath: float) -> AudioStreamWAV:
+	var s := PackedFloat32Array()
+	s.resize(int(time * RATE))
+	var turn := 0.0
+	var low := 0.0
+	var air := 0.0
+	for i in s.size():
+		var k := float(i) / s.size()
+		var hz := 0.0
+		for n in bends.size() - 1:
+			if k >= bends[n][0]:
+				hz = lerpf(bends[n][1], bends[n + 1][1], smoothstep(bends[n][0], bends[n + 1][0], k))
+		turn += hz * (1 + 0.05 * sin(i * 0.011)) / RATE
+		var x := fposmod(turn, 1.0)
+		air += (randf_range(-1, 1) - air) * 0.25
+		low += ((x * 2 - 1) * (0.75 + 0.25 * sin(turn * PI)) + air * breath * 3 - low) * 0.14
+		s[i] = tanh(low * 2.2) * 0.5 * smoothstep(0.0, 0.06, k) * pow(1 - k, 1.2)
+	return _wav(s)
 
 func _wav(s: PackedFloat32Array) -> AudioStreamWAV:
 	var b := PackedByteArray()

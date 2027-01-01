@@ -28,4 +28,5 @@ func _init() -> void:
 		print("  ", " ".join(log))
 		for h in g.heroes:
 			print("  %s team %d lvl %d k%d d%d a%d denies %d landed %d/%d healed %d earned %d at %s" % [h.name, h.team, h.level, h.kills, h.deaths, h.assists, h.denies, h.landed, h.thrown, h.healed, h.earned, h.pos.round()])
+			print("    %d health, %d attack damage, %.2f attacks a second, +%d%% abilities. Bought %s" % [h.max_hp, h.dmg, h.rate, roundi(h.power * 100 - 100), ", ".join((h.items + [h.boots]).filter(func(i): return i != "").map(func(i): return Data.ITEMS[i].name))])
 	quit()

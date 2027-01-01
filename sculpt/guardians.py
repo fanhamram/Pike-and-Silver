@@ -39,7 +39,7 @@ def bull():
     def grate(P):
         r, y = np.hypot(P[:, 0], P[:, 2]), P[:, 1]; d = drum(P, .575, .860, BY - .02, .012); d = np.minimum(d, np.hypot(r - .560, (y - BY + .045) * .8) - .040); a, b, _ = wedge(P, 20); slot = np.maximum(np.abs(a) - .020 - .035 * (b - .15) * (b < .46), np.maximum(.15 - b, b - .44)); d = smax(d, -np.maximum(slot, BY - .055 - y), .006); return d
     def gratep(t):
-        P = t['P']; r, y = np.hypot(P[:, 0], P[:, 2]), P[:, 1]; a, b, _ = wedge(P, 20); c = bronze(t); rim = (r > .515) * 1.; bead = near(a, .020, .01) * rim * (y > BY - .05); c = np.where((rim > .5)[:, None], gold(t) * .92, c * .80); c = mix(c, tone(value(t) + .03, 'red'), (near(y - BY + .045, .020) * (r > .58) + bead * 0)); hot = (np.abs(a) < .034) * (r > .14) * (r < .46) * (y < BY - .028); c = mix(c, tone(.18 + .42 * noise(P, 18), 'ember'), hot * 1.); near_ = sst(.50, .15, r) * (y > BY - .03) * .16; return glow(mix(c, tone(.5 + 0 * r, 'ember'), near_ * (1 - hot)), np.clip(hot * 1. + near_ * .5, 0, 1))
+        P = t['P']; r, y = np.hypot(P[:, 0], P[:, 2]), P[:, 1]; a, b, _ = wedge(P, 20); c = bronze(t); rim = (r > .515) * 1.; c = np.where((rim > .5)[:, None], gold(t) * .92, c * .80); c = mix(c, tone(value(t) + .03, 'red'), near(y - BY + .045, .020) * (r > .58)); hot = (np.abs(a) < .034) * (r > .14) * (r < .46) * (y < BY - .028); c = mix(c, tone(.18 + .42 * noise(P, 18), 'ember'), hot * 1.); near_ = sst(.50, .15, r) * (y > BY - .03) * .16; return glow(mix(c, tone(.5 + 0 * r, 'ember'), near_ * (1 - hot)), np.clip(hot * 1. + near_ * .5, 0, 1))
     add('grate', grate, (-.62, .85, -.62), (.62, BY + .02, .62), 900, Wt(Turret=1), gratep, h=.0085, flat=True)
     # ---- the body: cast in plates, hollow, all its weight over the forelegs
     L = lambda P: mir(P) - A([0, BY, 0])
@@ -49,16 +49,15 @@ def bull():
     def mane(X): return sst(.16, .30, X[:, 2] - .55 * np.maximum(.98 - X[:, 1], 0)) * sst(.60, .78, X[:, 1]) * sst(.86, .74, X[:, 2] - .35 * (X[:, 1] - 1.0))   # where its coat is thick
     def trunk(X):
         d = blend(.10, ell(X, (0, .79, -.14), (.285, .300, .56)), ell(X, (.045, .85, -.45), (.205, .255, .245))); d = blend(.07, d, ell(X, (.155, .84, .25), (.205, .355, .255))); d = blend(.09, d, ell(X, (0, 1.135, .235), (.185, .215, .335))); d = blend(.07, d, ell(X, (0, .625, .40), (.175, .225, .215)))
-        d = blend(.08, d, cap(X, (0, 1.05, .36), (0, 1.01, .70), .262, .195)); dw = smax(ell(X, (0, .76, .60), (.060, .27, .215)), -.0 - X[:, 1] + .46, .02) + .008 * np.sin((X[:, 2] * .8 - X[:, 1]) * 46); d = blend(.05, d, dw)
+        d = blend(.08, d, cap(X, (0, 1.05, .36), (0, 1.01, .70), .262, .195)); dw = smax(ell(X, (0, .76, .60), (.060, .27, .215)), .46 - X[:, 1], .02) + .008 * np.sin((X[:, 2] * .8 - X[:, 1]) * 46); d = blend(.05, d, dw)
         d = blend(.06, d, ell(X, (.150, .73, -.38), (.125, .255, .190))); d = blend(.05, d, cap(X, (.175, .70, .345), (.195, .47, .380), .118, .085)); d = blend(.05, d, cap(X, (.165, .62, -.36), (.190, .44, -.48), .105, .074)); d = blend(.03, d, ell(X, (.100, 1.055, -.50), (.045, .035, .070))); return d
     def body(P):
         X = L(P); d = trunk(X); th = np.arctan2(X[:, 0], X[:, 1] - .80); dr = door(X); on = (X[:, 0] > .12)
-        d = d - .016 * sst(.004, -.008, dr) * on + .012 * np.exp(-(dr / .006) ** 2) * on; sl = np.maximum(box2(X[:, 1] - dy_ - .035, X[:, 2] - dz, .055, .095), .012 - np.abs(((X[:, 2] - dz + .2) % .052) - .026) * 1.); d = smax(d, -np.maximum(sl, .20 - X[:, 0]), .005)
+        d = d - .016 * sst(.004, -.008, dr) * on + .012 * np.exp(-(dr / .006) ** 2) * on; sl = np.maximum(box2(X[:, 1] - dy_ - .035, X[:, 2] - dz, .055, .095), .012 - np.abs(((X[:, 2] - dz + .2) % .052) - .026)); d = smax(d, -np.maximum(sl, .20 - X[:, 0]), .005)
         for hy in (-.085, .085): d = blend(.006, d, np.maximum(rbox(np.stack([X[:, 0] * 0, X[:, 1], X[:, 2]], 1), (0, dy_ + hy, dz + .175), (.1, .020, .058), .010), d - .024))   # hinges
         for z0, a0 in ((.055, .03), (-.335, -.05)):   # where the plates meet, with rivets along both sides
             s = X[:, 2] - z0 - a0 * np.sin(th * 2); d = d + .010 * np.exp(-(s / .006) ** 2) * (X[:, 1] > .46); q = np.hypot((th * 7 / pi * 2 % 1 - .5) * .30 * pi / 14, np.abs(s) - .030); d = d - .010 * sst(.016, .008, q) * (X[:, 1] > .48)
-        for i in range(4): z = -.02 - .0 * i; d = d + .0045 * np.exp(-((X[:, 2] + .285 + .0 * i) / .008) ** 2) * 0
-        e, c, dd = curls(P); m = mane(X); d = d - m * (.030 * (.55 - dd) + .007 * np.sin(dd * 21)); d = d + .010 * np.exp(-((X[:, 2] - .02 - .50 * (X[:, 1] - .80) ** 2 - .035) / .016) ** 2) * sst(.50, .62, X[:, 1]) * sst(1.05, .95, X[:, 1]) * 0
+        e, c, dd = curls(P); m = mane(X); d = d - m * (.030 * (.55 - dd) + .007 * np.sin(dd * 21))
         d = d + .012 * np.exp(-((np.hypot(X[:, 2] - .22, (X[:, 1] - .80) * .8) - .215) / .020) ** 2) * (X[:, 2] < .20) * (X[:, 0] > .1); return d + .010 * np.exp(-((np.hypot(X[:, 2] + .42, (X[:, 1] - .76) * .85) - .200) / .020) ** 2) * (X[:, 2] > -.42) * (X[:, 0] > .1)
     def bodyp(t):
         P = t['P']; X = L(P); k = value(t); c = bronze(t); y = X[:, 1]; th = np.arctan2(X[:, 0], X[:, 1] - .80); dr = door(X); on = (X[:, 0] > .15); e, cc, dd = curls(P); m = mane(X)
@@ -71,7 +70,7 @@ def bull():
     add('body', body, (-.40, BY + .36, -.76), (.40, BY + 1.40, .95), 3000, Wt(Body=lambda P: sst(.14, -.16, zs(P)), Chest=lambda P: sst(-.16, .14, zs(P)) * (1 - gl(P)) + 1e-3, Neck=lambda P: gl(P)), bodyp, h=(.0085, .0085, .0095), res=1.15)
     # ---- legs: short, thick, with cloven hooves of gold
     fl = curve([j(.180, .66, .350), j(.195, .48, .382), j(.200, .355, .392), j(.200, .22, .368), j(.200, .115, .362), j(.200, .07, .385)], 24); hl = curve([j(.165, .66, -.350), j(.186, .50, -.455), j(.195, .375, -.540), j(.195, .24, -.502), j(.195, .115, -.468), j(.195, .07, -.445)], 24)
-    def hoof(X, z): q = X - A([.200, 0, z]); r = np.hypot(q[:, 0], q[:, 2] * .86); d = smax(r - prof(q[:, 1], [(0, .092), (.05, .084), (.105, .062)]), np.maximum(-q[:, 1], q[:, 1] - .105), .012); return smax(d, -np.maximum(np.abs(q[:, 0]) - .007 - .05 * np.clip(.06 - q[:, 1], 0, 1) * 0, .020 - q[:, 2]), .008)
+    def hoof(X, z): q = X - A([.200, 0, z]); r = np.hypot(q[:, 0], q[:, 2] * .86); d = smax(r - prof(q[:, 1], [(0, .092), (.05, .084), (.105, .062)]), np.maximum(-q[:, 1], q[:, 1] - .105), .012); return smax(d, -np.maximum(np.abs(q[:, 0]) - .007, .020 - q[:, 2]), .008)
     def leg(C, R_, zh, bump):
         def f(P):
             X = mir(P); T, O, D = along(X, C); r = np.linalg.norm(O, axis=1); d = r - prof(T, R_); d = blend(.02, d, ell(X, bump[0], bump[1])); Q = X - A([0, BY, 0]); d = d + .007 * np.exp(-((np.abs(O[:, 0]) - .030) / .010) ** 2) * sst(.5, .62, T) * sst(.95, .8, T); d = np.minimum(d, np.maximum(np.abs(np.linalg.norm(O, axis=1) - prof(T, R_)) - .012, np.abs(T - .80) - .030)); dc = [cap(X, A([.200 + s * .028, BY + .115, zh - .055]), A([.200 + s * .032, BY + .095, zh - .075]), .018, .010) for s in (1, -1)]; return np.minimum(blend(.012, d, *dc), hoof(Q, zh))
@@ -80,11 +79,11 @@ def bull():
         def p(t):
             P = t['P']; X = mir(P); T, O, D = along(X, C); y = P[:, 1] - BY; c = bronze(t); k = value(t); pat = sst(.50, .25, t['ao']) * .6; c = mix(c, tone(k + .02, 'teal') * [.80, .92, .88], pat); h = y < .098; g = np.maximum(h * 1., near(T - .80, .036, .006) * (y > .10)); c = np.where((g > .5)[:, None], gold(t), dark(c, g)); c = mix(c, tone(k - .05, 'red'), near(T - .80, .014, .004) * (y > .10)); inn = sst(.25, -.6, t['N'][:, 0] * np.sign(P[:, 0])) * sst(.5, .2, y) * .5; return glow(mix(c, tone(.35 + .3 * k, 'ember'), inn * .6), inn * .5)
         return p
-    def legw(C, n, top, up):
-        a = lambda P: along(mir(P), C)[0]; kn = (top[1] - 0) * 0 + .46
+    def legw(C, n, up):
+        a = lambda P: along(mir(P), C)[0]; kn = .46
         return {**{up: lambda P: sst(.16, .0, a(P)) + 1e-4}, **side([n + '1'], lambda P: sst(.0, .16, a(P)) * sst(kn + .07, kn - .07, a(P))), **side([n + '2'], lambda P: sst(kn - .07, kn + .07, a(P)) * sst(.93, .84, a(P))), **side([n + '3'], lambda P: sst(.84, .93, a(P)))}
-    add('forelegs', leg(fl, [(0, .105), (.25, .092), (.44, .070), (.52, .070), (.66, .048), (.80, .050), (.88, .062), (1, .058)], .400, (j(.198, .360, .412), (.052, .062, .050))), (-.32, BY - .005, .22), (.32, BY + .72, .52), 1000, Wt(**legw(fl, 'Fore', (0, 0), 'Chest')), legp(fl), h=.0075)
-    add('hindlegs', leg(hl, [(0, .100), (.22, .088), (.42, .062), (.52, .060), (.66, .046), (.80, .050), (.88, .062), (1, .058)], -.430, (j(.195, .395, -.565), (.036, .060, .036))), (-.32, BY - .005, -.66), (.32, BY + .72, -.24), 1000, Wt(**legw(hl, 'Hind', (0, 0), 'Body')), legp(hl), h=.0075)
+    add('forelegs', leg(fl, [(0, .105), (.25, .092), (.44, .070), (.52, .070), (.66, .048), (.80, .050), (.88, .062), (1, .058)], .400, (j(.198, .360, .412), (.052, .062, .050))), (-.32, BY - .005, .22), (.32, BY + .72, .52), 1000, Wt(**legw(fl, 'Fore', 'Chest')), legp(fl), h=.0075)
+    add('hindlegs', leg(hl, [(0, .100), (.22, .088), (.42, .062), (.52, .060), (.66, .046), (.80, .050), (.88, .062), (1, .058)], -.430, (j(.195, .395, -.565), (.036, .060, .036))), (-.32, BY - .005, -.66), (.32, BY + .72, -.24), 1000, Wt(**legw(hl, 'Hind', 'Body')), legp(hl), h=.0075)
     def off(X):   # how far outside the trunk, true even where its parts run into each other
         d = trunk(X); m = np.abs(d) < .09; G = np.ones(len(d)); q = X[m]; G[m] = np.linalg.norm(np.stack([trunk(q + v * .004) - trunk(q - v * .004) for v in np.eye(3)], 1) / .008, axis=1); return d / np.maximum(G, .35)
     # ---- the red cloth over its back, fringed with gold, and a collar of gold laurel
@@ -144,7 +143,7 @@ def scarab():
     def disc(P):
         r, y = np.hypot(P[:, 0], P[:, 2]), P[:, 1]; d = smax(r - .535, np.maximum(yt - .02 - y, y - SY + .006), .010); d = np.minimum(d, np.hypot(r - .530, (y - SY + .035) * .9) - .034); return np.minimum(d, drum(P, .44, SY - .03, SY, .006))
     def discp(t):
-        P = t['P']; r, y = np.hypot(P[:, 0], P[:, 2]), P[:, 1]; k = value(t); c = tone(k - .05, 'blue'); a, b, i = wedge(P, 24); up = y > SY - .034; lo = np.hypot(a / (.018 + .05 * np.clip((b - .17) / .24, 0, 1)), 0) ; pet = up * (r > .15) * (r < .43) * (np.abs(a) < .052 * np.sin(np.clip((b - .13) / .30, 0, 1) * pi * .9 + .2)); c = mix(c, np.where((i % 2 == 0)[:, None], tone(k + .05, 'teal'), tone(k, 'red')), pet * 1.)
+        P = t['P']; r, y = np.hypot(P[:, 0], P[:, 2]), P[:, 1]; k = value(t); c = tone(k - .05, 'blue'); a, b, i = wedge(P, 24); up = y > SY - .034; pet = up * (r > .15) * (r < .43) * (np.abs(a) < .052 * np.sin(np.clip((b - .13) / .30, 0, 1) * pi * .9 + .2)); c = mix(c, np.where((i % 2 == 0)[:, None], tone(k + .05, 'teal'), tone(k, 'red')), pet * 1.)
         st = up * (r < .15); c = mix(c, tone(k + .05, 'gold'), st * 1.); g = np.maximum(up * np.maximum(near(r - .15, .010), near(r - .435, .012)), (r > .49) * 1.); g = np.maximum(g, pet * (np.abs(a) > .040 * np.sin(np.clip((b - .13) / .30, 0, 1) * pi * .9 + .2)) * .8); return dark(mix(c, gold(t), g), g)
     add('disc', disc, (-.58, yt - .03, -.58), (.58, SY + .02, .58), 620, Wt(Turret=1), discp, h=.0085, flat=True, stuff=dict(blue='marble', teal='marble', red='marble'))
     # ---- the body under the wing cases, ringed like a beetle's, and the chest
@@ -154,7 +153,7 @@ def scarab():
     add('belly', belly, (-.44, SY + .02, -.76), (.44, SY + .58, .40), 1000, Wt(Body=1), bellyp, h=.0100, stuff=dict(blue='cap', red='cap'))
     fs = lambda X: ell(X, (0, .330, .340), (.425, .262, .262))
     def front(P):
-        X = L(P); d = smax(fs(X), .120 - X[:, 2] - .10 * np.abs(X[:, 0]), .03); d = smax(d, X[:, 2] - .520 - .25 * np.maximum(X[:, 0] - .12, 0), .03); d = smax(d, .195 - X[:, 1], .04); e = fs(X); rim = np.minimum(X[:, 2] - .135 - .10 * X[:, 0], .30); d = d - .012 * sst(.035, .020, np.abs(rim)) ; d = d - .010 * sst(.006, -.006, near_disc(X) - .0); return blend(.05, d, ell(X, (0, .235, .32), (.300, .135, .190)))
+        X = L(P); d = smax(fs(X), .120 - X[:, 2] - .10 * np.abs(X[:, 0]), .03); d = smax(d, X[:, 2] - .520 - .25 * np.maximum(X[:, 0] - .12, 0), .03); d = smax(d, .195 - X[:, 1], .04); e = fs(X); rim = np.minimum(X[:, 2] - .135 - .10 * X[:, 0], .30); d = d - .012 * sst(.035, .020, np.abs(rim)) ; d = d - .010 * sst(.006, -.006, near_disc(X)); return blend(.05, d, ell(X, (0, .235, .32), (.300, .135, .190)))
     def near_disc(X): return np.hypot(X[:, 0], (X[:, 2] - .345) * .92) - .082
     def frontp(t):
         P = t['P']; X = L(P); k = value(t); up = X[:, 1] > .262; c = np.where(up[:, None], tone(k - .17, 'blue'), tone(k - .22, 'gold')); q = near_disc(X) + .082; sun = (q < .074) * up; x = X[:, 0]; z = X[:, 2] - .345; v = (z + .030 - .16 * x) / .070; wg = up * (x > .100) * (x < .345) * sst(1.06, .96, np.abs(v)); row = np.floor((v + 1) * 1.5); wc = np.where((row == 0)[:, None], tone(k - .12, 'red'), np.where((row == 1)[:, None], tone(k - .04, 'gold'), tone(k - .08, 'teal'))); c = mix(c, wc, wg); c = mix(c, tone(k - .20, 'blue'), wg * (row < 2) * (np.abs((x * 21 + v * .8) % 1 - .5) > .44) * .7)
@@ -179,14 +178,14 @@ def scarab():
             X = L(t['P']); k = value(t); o = shell(X) > -.016; k = k - .13; c = tone(k - .04, 'blue'); u = ribs(X) * 5.0; rb = np.abs(np.abs(u % 1 - .5) - .5) < .075; z = X[:, 2]; cell = np.floor((z + .9) / .078 + .5 * (np.floor(u) % 2)); cc = (np.floor(u) % 2 == 1) * ((cell % 3) == 0); c = mix(c, tone(k + .03, 'teal'), cc * 1.); ln = (np.floor(u) % 2 == 1) * (np.abs(((z + .9) / .078 + .5 * (np.floor(u) % 2)) % 1 - .5) > .44); red = np.hypot(X[:, 0] - .235, z - .085) < .046; c = mix(c, tone(k + .02, 'red'), red * 1.)
             g = np.max([rb * (X[:, 0] > .03), ln * .9, near(np.hypot(X[:, 0] - .235, z - .085) - .053, .009), (X[:, 0] < .028) * 1., (z > .150 - .25 * np.maximum(X[:, 0] - .25, 0)) * 1., (X[:, 1] < .250) * 1.], 0); c = np.where((g > .5)[:, None], gold(t), dark(c, np.clip(g, 0, 1) * 1.)); return np.where(o[:, None], c, tone(k - .12, 'red'))
         lo = np.minimum(A([-.004 * x, SY + .16, -.84]), A([.50 * x, SY + .16, -.84])); hi = np.maximum(A([-.004 * x, SY + .73, .24]), A([.50 * x, SY + .73, .24])); add('case' + s, case, lo, hi, 1050, Wt(**{'Case' + s: 1}), casep, h=.0082, res=1.35, stuff=dict(blue='cap', teal='cap', red='cap'))
-        # ---- the wings, feathered, modelled spread; folded once in the middle under the cases
+        # ---- the wings, feathered, modelled spread; folded once in the middle under the cases. A group of their own, or they would shade the cases
         for n, a0, a1 in (('1', .17, .72), ('2', .68, 1.30)):
             def sheet_(P, x=x): q = P - A([0, SY + .565, .12]); a = (q[:, 0] * x - .17) / 1.13; b = -q[:, 2]; ld = .060 * np.sin(np.clip(a, 0, 1) * pi) + .05 * a; tr = prof(a, [(-.02, .20), (.10, .33), (.35, .43), (.60, .44), (.85, .36), (1.0, .10)]); return a, b + ld, tr + ld, q[:, 1] - .035 * np.sin(np.clip(a, 0, 1) * pi)
             def wing(P, a0=a0, a1=a1, x=x):
                 a, b, tr, h_ = sheet_(P); sx = P[:, 0] * x; u = a * 11 + .5 * b; sc = np.abs(u % 1 - .5) * 2; v = b / tr; row = np.where(v < .33, v / .33, np.where(v < .64, (v - .33) / .31, (v - .64) / .36)); th = .0055 + .0075 * np.clip(row, 0, 1) + .004 * (1 - sc ** 2) + .014 * sst(.06, .0, b); return smax((np.abs(h_) - th) * .8, np.maximum(np.maximum(b - tr * (1 - .09 * sc ** 2), -b) * .7, np.maximum(a0 - sx, sx - a1)), .005)
             def wingp(t):
                 a, b, tr, h_ = sheet_(t['P']); v = b / tr; k = value(t) - .12; u = a * 11 + .5 * b; sc = np.abs(u % 1 - .5) * 2; row = np.where(v < .33, v / .33, np.where(v < .64, (v - .33) / .31, (v - .64) / .36)); k = k - .16 * sc ** 4 - .12 * sst(.25, .0, row) + .05; c = tone(k, 'blue'); c = mix(c, tone(k + .02, 'teal'), sst(.64, .62, v)); c = mix(c, tone(k, 'red'), sst(.33, .31, v)); tip = sst(.90, .93, v); c = mix(c, tone(k + .06, 'gold'), tip); ld = sst(.045, .035, b); ln = np.maximum(near(v - .33, .018, .006), near(v - .64, .016, .006)); c = mix(c, gold(t), np.maximum(ld, ln)); return glow(c, np.clip(tip * .8 + (v < .64) * (v > .33) * .35, 0, 1))
-            lo = np.minimum(A([a0 * x, SY + .50, -.38]), A([a1 * x, SY + .50, -.38])); hi = np.maximum(A([a0 * x, SY + .66, .26]), A([a1 * x, SY + .66, .26])); add('wing' + n + s, wing, lo, hi, 420, Wt(**{'Wing' + n + s: 1}), wingp, h=(.0085, .0060, .0085), stuff=dict(blue='feather', teal='feather', red='feather'))
+            lo = np.minimum(A([a0 * x, SY + .50, -.38]), A([a1 * x, SY + .50, -.38])); hi = np.maximum(A([a0 * x, SY + .66, .26]), A([a1 * x, SY + .66, .26])); add('wing' + n + s, wing, lo, hi, 420, Wt(**{'Wing' + n + s: 1}), wingp, h=(.0085, .0060, .0085), group=1, stuff=dict(blue='feather', teal='feather', red='feather'))
     # ---- six legs in gold: toothed forelegs that hold the sun, and four to stand on
     def seg(X, a, b, r0, r1, w=.62): M = Limb(a, b, (0, 1, 0)); t, r, th = M(X); fl = np.sqrt((np.sin(th) * w) ** 2 + np.cos(th) ** 2); q = prof(t, [(-.06, .6), (.08, 1.), (.5, .96), (.92, .9), (1.06, .6)]) * (r0 + (r1 - r0) * np.clip(t, 0, 1)); return smax(r * fl - q, np.maximum(-.05 - t, t - 1.05) * M.L, .012), t, th, M
     LG = {n: [j(*p) for p in v] for n, v in dict(Fore=((.25, .27, .42), (.46, .47, .62), (.235, .66, .96)), Mid=((.30, .23, .08), (.60, .40, .16), (.465, .055, .22)), Hind=((.26, .23, -.30), (.52, .40, -.50), (.385, .055, -.36))).items()}

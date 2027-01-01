@@ -694,7 +694,7 @@ func _shots() -> void:
 			"ball": _tail(q, back, 40, 6, Color("fff0c8"), 0.7, h)
 			"bolt":
 				var big := (1.6 if p.src.sub == "guardian" else 1.0) * clampf((clock - p.born) / 0.16, 0.1, 1)  # the tail grows as it flies
-				p.node.rotation = Vector3(clock * 9, -p.a, 0)
+				p.node.rotation = Vector3(clock * 9, -p.a, 0) if p.src.sub != "guardian" or p.team == 0 else Vector3(0, -p.a, -clock * 11)  # the sun rolls
 				_tail(q, back, 150 * big, 34 * big, Beams.HEM[p.team], 0.55, h)
 				_tail(q, back, 105 * big, 21 * big, Beams.GLOW[p.team], 0.85, h)
 				_tail(q, back, 48 * big, 10 * big, Beams.CORE[p.team], 0.95, h)

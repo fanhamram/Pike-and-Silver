@@ -6,7 +6,7 @@ const RULES := {
 	wave_every = 28.0, first_wave = 8.0, cannon_every = 3,
 	camp_respawn = 85.0, camp_first = 35.0, camp_timer_shown = 60.0,
 	recall_time = 10.0, recall_hit_stun = 1.0,
-	slots = 6, bonus_slots_max = 4, ult_level = 4,
+	slots = 4, bonus_slots_max = 4, ult_level = 4,   # item slots to start with, and how many more second towers can open; boots have a slot of their own
 	skillshot_refund = 0.3, skillshot_mana = 0.5, skillshot_offerings = 15,
 	sight_hero = 1100.0, sight_troop = 700.0, sight_struct = 950.0, brush_stir = 1.2,
 	bounty = 200, bounty_per_level = 20,      # what a fallen hero is worth
@@ -132,34 +132,167 @@ const SCALE := {
 	health = { label = "Health", stat = "maximum health", mana = 0.0, steps = [[500, 0.06], [1500, 0.13], [3000, 0.23], [5000, 0.36]] },
 	magic = { label = "Magic", stat = "ability damage and healing", mana = 2.0, steps = [[500, 0.08], [1500, 0.18], [3000, 0.32], [5000, 0.52]] },
 }
-const CATEGORIES := ["steel", "health", "magic", "boots"]
-const CAT_COLOR := { steel = Color("e8a24a"), health = Color("7cc46a"), magic = Color("a98bf0"), boots = Color("8fb7c9") }
+const CAT_COLOR := { steel = Color("e8a24a"), health = Color("7cc46a"), magic = Color("a98bf0") }
 
-## s holds the stats an item adds. See Game.STATS for what each one means.
-const ITEMS := {
-	dmg1 = { cat = "steel", cost = 500, name = "Attack Damage", text = "+12 attack damage", s = { dmg = 12 } },
-	as1 = { cat = "steel", cost = 500, name = "Attack Speed", text = "+20% attack speed", s = { aspd = 0.2 } },
-	ls1 = { cat = "steel", cost = 1250, name = "Attack Lifesteal", text = "Attacks heal for 14% of damage dealt", s = { ls = 0.14, dmg = 6 } },
-	pen = { cat = "steel", cost = 1250, name = "Armor Piercing", text = "+15 attack damage, ignore 30% of armor", s = { dmg = 15, pen = 0.3 } },
-	siege = { cat = "steel", cost = 1250, name = "Structure Damage", text = "+35% damage to towers and the base", s = { siege = 0.35, dmg = 8 } },
-	crit = { cat = "steel", cost = 3000, name = "Critical Hits", text = "+30 attack damage, 25% chance to deal double", s = { dmg = 30, crit = 0.25 } },
-	hp1 = { cat = "health", cost = 500, name = "Extra Health", text = "+160 health", s = { hp = 160 } },
-	reg = { cat = "health", cost = 500, name = "Health Regeneration", text = "+5 health per second", s = { regen = 5 } },
-	arm = { cat = "health", cost = 1250, name = "Attack Armor", text = "+150 health, +35 armor against attacks", s = { hp = 150, armor = 35 } },
-	mr = { cat = "health", cost = 1250, name = "Magic Armor", text = "+150 health, +35 armor against magic", s = { hp = 150, mres = 35 } },
-	hp2 = { cat = "health", cost = 3000, name = "Massive Health", text = "+700 health", s = { hp = 700 } },
-	cheat = { cat = "health", cost = 3000, name = "Survive Death", text = "+250 health. A killing blow leaves you at 1 health and unhurtable for 1.5 seconds, once every 2 minutes", s = { hp = 250, cheat = 1 } },
-	ap1 = { cat = "magic", cost = 500, name = "Ability Damage", text = "+12% ability damage and healing", s = { ap = 0.12 } },
-	mana = { cat = "magic", cost = 500, name = "Extra Mana", text = "+200 mana, +2 mana per second", s = { mana = 200, mana_regen = 2 } },
-	cd1 = { cat = "magic", cost = 500, name = "Shorter Cooldowns", text = "Abilities recharge 12% faster", s = { cdr = 0.12 } },
-	als = { cat = "magic", cost = 1250, name = "Ability Lifesteal", text = "Abilities heal for 15% of damage dealt to heroes", s = { als = 0.15, ap = 0.06 } },
-	aslow = { cat = "magic", cost = 1250, name = "Slowing Abilities", text = "Abilities slow heroes by 30% for 1.2 seconds", s = { aslow = 0.3, ap = 0.08 } },
-	ap2 = { cat = "magic", cost = 3000, name = "Huge Ability Damage", text = "+40% ability damage and healing", s = { ap = 0.4 } },
-	ref = { cat = "magic", cost = 3000, name = "Skillshot Recharge", text = "Landing a skillshot returns another 25% of its cooldown", s = { ref = 0.25, ap = 0.15 } },
-	boot1 = { cat = "boots", cost = 500, name = "Move Speed", text = "+40 move speed", s = { ms = 40 } },
-	boot2 = { cat = "boots", cost = 1000, name = "Move and Attack Speed", text = "+45 move speed, +15% attack speed", s = { ms = 45, aspd = 0.15 } },
-	boot3 = { cat = "boots", cost = 1000, name = "Move Speed, Fast Recall", text = "+55 move speed, recall takes 6 seconds", s = { ms = 55, recall = 4 } },
+## What each stat does, as the shop says it. %d is the number, and pct shows a share as a percentage.
+## once: an effect rather than a number, so having it from two items counts once, the stronger one.
+const STATS := {
+	dmg = { text = "+%d attack damage" },
+	aspd = { text = "+%d%% attack speed", pct = true },
+	ls = { text = "Attacks heal you for %d%% of their damage", pct = true },
+	hp = { text = "+%d health" },
+	regen = { text = "+%d health per second" },
+	armor = { text = "+%d armor against attacks and weapon abilities" },
+	ward = { text = "+%d armor against every ability, on top of other armor" },
+	ap = { text = "+%d%% ability damage and healing", pct = true },
+	mana = { text = "+%d mana" },
+	mana_regen = { text = "+%d mana per second" },
+	cdr = { text = "Abilities recharge %d%% faster", pct = true },
+	ms = { text = "+%d move speed" },
+	recall = { text = "Recall takes %d seconds less" },
+	hitrun = { text = "Attacking a hero gives +%d%% move speed for 2 seconds", pct = true, once = true },
+	castrun = { text = "Using an ability gives +%d%% move speed for 2 seconds", pct = true, once = true },
+	shake = { text = "Using an ability shakes off slows", once = true },
+	sure = { text = "Slows are %d%% weaker on you", pct = true, once = true },
+	gallop = { text = "After 3 seconds of walking, your next attack deals +%d%% damage", pct = true, once = true },
+	swift = { text = "+%d%% move speed out of a fight", pct = true, once = true },
+	trample = { text = "Enemies you walk into take %d%% of your health as damage. Once every 4 seconds each", pct = true, once = true },
+	pen = { text = "Your hits ignore %d%% of armor", pct = true, once = true },
+	follow = { text = "After you use an ability, your next attack within 5 seconds deals +%d%% damage", pct = true, once = true },
+	hitslow = { text = "Attacks slow heroes by %d%% for 1 second", pct = true, once = true },
+	siege = { text = "+%d%% damage to towers and the base", pct = true, once = true },
+	crit = { text = "%d%% chance for an attack to deal double", pct = true, once = true },
+	finish = { text = "+%d%% damage to heroes below 40%% health", pct = true, once = true },
+	ramp = { text = "Each attack on a hero adds %d%% attack speed for 3 seconds, up to 6 times", pct = true, once = true },
+	splash = { text = "Attacks also hit every enemy around the target for %d%% damage", pct = true, once = true },
+	over = { text = "Attack healing above full health becomes a shield, up to %d%% of your health", pct = true, once = true },
+	thorns = { text = "Return %d%% of attack damage to the attacker", pct = true, once = true },
+	rest = { text = "Out of a fight, heal %d%% of your health per second", pct = true, once = true },
+	soak = { text = "When an ability hits you, gain a shield of %d%% of your health. Once every 12 seconds", pct = true, once = true },
+	grow = { text = "+%d health for good when an enemy troop dies near you, 8 times that for a hero. Up to +600", once = true },
+	cheat = { text = "A killing blow leaves you at 1 health and unhurtable for 1.5 seconds. Once every 2 minutes", once = true },
+	save = { text = "Dropping below 35%% health gives a shield of %d%% of your health. Once every 45 seconds", pct = true, once = true },
+	weaken = { text = "Enemy heroes close to you deal %d%% less damage", pct = true, once = true },
+	als = { text = "Abilities heal you for %d%% of their damage to heroes", pct = true, once = true },
+	aslow = { text = "Abilities slow heroes by %d%% for 1.2 seconds", pct = true, once = true },
+	guard = { text = "Using an ability gives you a shield of %d, growing with your level, for 4 seconds", once = true },
+	ref = { text = "Landing a skillshot returns another %d%% of its cooldown", pct = true, once = true },
+	share = { text = "Allied heroes near you get %d%% of what your abilities heal you for", pct = true, once = true },
+	burn = { text = "Abilities burn heroes for %d%% of their health over 3 seconds", pct = true, once = true },
+	reset = { text = "When a hero you fought falls, your basic abilities are ready again and your ultimate gets %d%% of its cooldown back", pct = true, once = true },
 }
+## The finer numbers of those effects.
+const EFFECT := {
+	follow_time = 5.0, hitslow_time = 1.0, finish_below = 0.4,
+	ramp_time = 3.0, ramp_most = 6, splash_range = 170.0,
+	over_time = 8.0,
+	soak_every = 12.0, soak_time = 5.0, save_every = 45.0, save_below = 0.35, save_time = 5.0,
+	grow_most = 600.0, grow_hero = 8.0,
+	weaken_range = 450.0, guard_time = 4.0, guard_level = 11.0,
+	share_range = 900.0, burn_time = 3.0, burn_beat = 0.5,
+	run_time = 2.0, gallop_after = 3.0, trample_every = 4.0,
+	cdr_most = 0.45,
+}
+
+## Items build into each other: `from` lists the parts an item is made of, and `cost` is the whole price, parts included.
+## Parts you own come off the price and leave their slots. An upgrade always keeps at least everything its parts gave.
+## Names are things from the time that hint at what the item does, like Siege Ballista for damage to towers.
+## s holds what an item gives, see STATS. The shop writes its description from that, so there is no text to keep in step.
+const ITEMS := {
+	# steel
+	dmg1 = { cat = "steel", cost = 500, name = "Whetstone", s = { dmg = 12 } },
+	as1 = { cat = "steel", cost = 500, name = "Quick Gloves", s = { aspd = 0.18 } },
+	ls1 = { cat = "steel", cost = 500, name = "Leech Blade", s = { ls = 0.08 } },
+	pen = { cat = "steel", cost = 1250, name = "Bodkin Point", from = ["dmg1"], s = { dmg = 22, pen = 0.25 } },
+	follow = { cat = "steel", cost = 1250, name = "Spell-Primed Blade", from = ["dmg1", "cd1"], s = { dmg = 14, cdr = 0.08, follow = 0.5 } },
+	hitslow = { cat = "steel", cost = 1250, name = "Hamstring Hook", from = ["as1"], s = { aspd = 0.3, hitslow = 0.18 } },
+	siege = { cat = "steel", cost = 1250, name = "Siege Ballista", from = ["as1", "dmg1"], s = { dmg = 14, aspd = 0.18, siege = 0.35 } },
+	ls2 = { cat = "steel", cost = 1250, name = "Vampiric Sabre", from = ["ls1"], s = { ls = 0.16, dmg = 14 } },
+	crit = { cat = "steel", cost = 3000, name = "Lucky Bullet", from = ["pen", "as1"], s = { dmg = 38, aspd = 0.2, pen = 0.25, crit = 0.25 } },
+	finish = { cat = "steel", cost = 3000, name = "Executioner's Axe", from = ["pen", "follow"], s = { dmg = 36, cdr = 0.08, pen = 0.25, follow = 0.5, finish = 0.2 } },
+	ramp = { cat = "steel", cost = 3000, name = "Frenzy Drum", from = ["hitslow", "dmg1"], s = { dmg = 20, aspd = 0.4, hitslow = 0.18, ramp = 0.07 } },
+	splash = { cat = "steel", cost = 3000, name = "Grapeshot", from = ["siege", "ls1"], s = { dmg = 30, aspd = 0.25, ls = 0.08, siege = 0.35, splash = 0.45 } },
+	over = { cat = "steel", cost = 3000, name = "Blood Aegis", from = ["ls2", "hp1"], s = { dmg = 30, hp = 250, ls = 0.22, over = 0.2 } },
+	# health
+	hp1 = { cat = "health", cost = 500, name = "Hearty Rations", s = { hp = 160 } },
+	reg = { cat = "health", cost = 500, name = "Healing Salve", s = { regen = 5 } },
+	arm1 = { cat = "health", cost = 500, name = "Steel Breastplate", s = { armor = 15 } },
+	mr1 = { cat = "health", cost = 500, name = "Warding Charm", s = { ward = 15 } },
+	hp2 = { cat = "health", cost = 1250, name = "Ox Heart", from = ["hp1"], s = { hp = 420 } },
+	rest = { cat = "health", cost = 1250, name = "Camp Bedroll", from = ["reg"], s = { hp = 120, regen = 7, rest = 0.03 } },
+	arm = { cat = "health", cost = 1250, name = "Spiked Cuirass", from = ["arm1", "hp1"], s = { hp = 180, armor = 28, thorns = 0.25 } },
+	mr = { cat = "health", cost = 1250, name = "Spellbreaker Shield", from = ["mr1", "hp1"], s = { hp = 180, ward = 22, soak = 0.1 } },
+	grow = { cat = "health", cost = 3000, name = "Trophy Belt", from = ["rest", "hp1"], s = { hp = 450, regen = 8, rest = 0.03, grow = 5 } },
+	cheat = { cat = "health", cost = 3000, name = "Phoenix Reliquary", from = ["hp2", "arm1"], s = { hp = 520, armor = 25, cheat = 1 } },
+	save = { cat = "health", cost = 3000, name = "Last Stand Bulwark", from = ["mr", "reg"], s = { hp = 380, regen = 6, ward = 30, soak = 0.1, save = 0.3 } },
+	weaken = { cat = "health", cost = 3000, name = "Dread Banner", from = ["arm", "hp2"], s = { hp = 640, armor = 40, thorns = 0.25, weaken = 0.15 } },
+	# magic
+	ap1 = { cat = "magic", cost = 500, name = "Arcane Focus", s = { ap = 0.1 } },
+	mana = { cat = "magic", cost = 500, name = "Mana Flask", s = { mana = 200, mana_regen = 2 } },
+	cd1 = { cat = "magic", cost = 500, name = "Hourglass", s = { cdr = 0.08 } },
+	ap2 = { cat = "magic", cost = 1250, name = "Sorcerer's Staff", from = ["ap1"], s = { ap = 0.24 } },
+	als = { cat = "magic", cost = 1250, name = "Leeching Grimoire", from = ["ap1"], s = { ap = 0.12, als = 0.15 } },
+	aslow = { cat = "magic", cost = 1250, name = "Frost Talisman", from = ["ap1"], s = { ap = 0.14, aslow = 0.3 } },
+	guard = { cat = "magic", cost = 1250, name = "Runeshield Amulet", from = ["mana"], s = { mana = 250, mana_regen = 3, guard = 60 } },
+	ref = { cat = "magic", cost = 1250, name = "Marksman's Hourglass", from = ["cd1"], s = { cdr = 0.12, ref = 0.2 } },
+	huge = { cat = "magic", cost = 3000, name = "Archmage's Sceptre", from = ["ap2", "guard"], s = { ap = 0.5, mana = 300, mana_regen = 3, guard = 60 } },
+	share = { cat = "magic", cost = 3000, name = "Communion Chalice", from = ["als", "hp1"], s = { hp = 250, ap = 0.24, als = 0.22, share = 0.6 } },
+	burn = { cat = "magic", cost = 3000, name = "Hellfire Brazier", from = ["aslow", "mana"], s = { ap = 0.3, mana = 250, mana_regen = 3, aslow = 0.3, burn = 0.06 } },
+	reset = { cat = "magic", cost = 3000, name = "Reaper's Hourglass", from = ["ref", "ap1"], s = { ap = 0.22, cdr = 0.2, ref = 0.2, reset = 0.3 } },
+	# boots belong to a category like the rest, but go in a slot of their own
+	boot1 = { cat = "health", boots = true, cost = 500, name = "Marching Boots", s = { ms = 40 } },
+	boot2 = { cat = "steel", boots = true, cost = 1250, name = "Duelist's Boots", from = ["boot1", "as1"], s = { ms = 50, aspd = 0.2, hitrun = 0.12 } },
+	boot3 = { cat = "health", boots = true, cost = 1250, name = "Homeward Boots", from = ["boot1", "reg"], s = { ms = 55, regen = 5, recall = 5 } },
+	boot4 = { cat = "magic", boots = true, cost = 1250, name = "Sorcerer's Boots", from = ["boot1", "cd1"], s = { ms = 50, cdr = 0.1, castrun = 0.15 } },
+	boot5 = { cat = "health", boots = true, cost = 1250, name = "Ironshod Boots", from = ["boot1", "arm1"], s = { ms = 45, armor = 18, sure = 0.35 } },
+	boot6 = { cat = "steel", boots = true, cost = 3000, name = "Cavalry Spurs", from = ["boot2", "hitslow"], s = { ms = 60, aspd = 0.5, hitslow = 0.18, hitrun = 0.15, gallop = 0.5 } },
+	boot7 = { cat = "health", boots = true, cost = 3000, name = "Seven-League Boots", from = ["boot3", "rest"], s = { ms = 70, hp = 200, regen = 12, rest = 0.03, recall = 6, swift = 0.15 } },
+	boot8 = { cat = "magic", boots = true, cost = 3000, name = "Stormrider Boots", from = ["boot4", "ref"], s = { ms = 60, cdr = 0.22, ref = 0.2, castrun = 0.25, shake = 1 } },
+	boot9 = { cat = "health", boots = true, cost = 3000, name = "Juggernaut Greaves", from = ["boot5", "arm"], s = { ms = 55, hp = 250, armor = 48, thorns = 0.25, sure = 0.5, trample = 0.03 } },
+}
+
+static func is_boots(id: String) -> bool:
+	return ITEMS[id].has("boots")
+
+static func parts(id: String) -> Array:
+	return ITEMS[id].get("from", [])
+
+## 1 for a part, 2 for what is made of parts, 3 for what is made of those.
+static func tier(id: String) -> int:
+	var n := 0
+	for p in parts(id):
+		n = maxi(n, tier(p))
+	return n + 1
+
+static func made_into(id: String) -> Array:
+	return ITEMS.keys().filter(func(k): return id in parts(k))
+
+## Everything that goes into an item, down to the smallest parts.
+static func all_parts(id: String) -> Array:
+	var out := []
+	for p in parts(id):
+		out.append(p)
+		out.append_array(all_parts(p))
+	return out
+
+## What was spent on an item, by category. Parts count toward their own, so crossing over scales you in both.
+## Boots count toward the category they are for, along with the plainer pair inside them.
+static func spent_on(id: String, into := {}, boots_toward := "") -> Dictionary:
+	var own: int = ITEMS[id].cost
+	var cat: String = boots_toward if boots_toward else ITEMS[id].cat
+	for p in parts(id):
+		own -= ITEMS[p].cost
+		spent_on(p, into, cat if is_boots(p) else "")
+	into[cat] = into.get(cat, 0) + own
+	return into
+
+static func stat_text(k: String, v: float) -> String:
+	var t: String = STATS[k].text
+	return t % roundi(v * 100 if STATS[k].has("pct") else v) if "%d" in t else t
+
+## One line for each thing an item gives.
+static func item_text(id: String) -> String:
+	return "\n".join(ITEMS[id].s.keys().map(func(k): return stat_text(k, ITEMS[id].s[k])))
 
 ## The computer opponent. Difficulty changes reflexes and aim only; it gets no extra stats or offerings.
 const BOT := {
@@ -167,9 +300,10 @@ const BOT := {
 	normal = { react = 0.28, dodge = 0.35, aim = 0.8, noise = 65.0, last = 0.7, abil = 0.7, aggr = 1.0 },
 	hard = { react = 0.14, dodge = 0.7, aim = 1.0, noise = 22.0, last = 0.97, abil = 1.0, aggr = 1.15 },
 }
+## What the computer buys for each hero, in this order, part by part. The shop suggests the same to you.
 const BUILD := {
-	jacques = ["dmg1", "boot1", "as1", "ls1", "pen", "crit", "hp1", "siege"],
-	augustine = ["hp1", "boot1", "dmg1", "arm", "ls1", "hp2", "pen", "crit"],
-	leshy = ["mana", "boot1", "ap1", "cd1", "hp1", "als", "ap2", "ref"],
-	kratt = ["dmg1", "boot1", "hp1", "pen", "ls1", "cd1", "arm", "crit"],
+	jacques = ["dmg1", "boot1", "ls1", "crit", "boot2", "over", "boot6", "ramp", "finish", "cheat", "siege"],
+	augustine = ["hp1", "boot1", "arm", "ls2", "weaken", "boot5", "over", "boot9", "cheat", "finish", "splash"],
+	leshy = ["mana", "boot1", "ap1", "guard", "als", "boot4", "share", "huge", "boot8", "save", "reset", "burn"],
+	kratt = ["dmg1", "boot1", "pen", "finish", "boot2", "over", "weaken", "boot6", "reset", "cheat"],
 }

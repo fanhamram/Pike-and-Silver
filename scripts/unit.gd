@@ -67,6 +67,21 @@ var items: Array[String] = []
 var boots := ""
 var bonus_slots := 0
 var s := {}               ## stats added by items
+var grown := 0.0          ## health gained for good by Trophy Belt
+var shield := 0.0         ## soaks up damage before health does
+var shield_t := 0.0
+var follow_t := 0.0       ## how long the next attack is still boosted by an ability
+var run := 0.0            ## extra move speed from boots while run_t lasts
+var run_t := 0.0
+var walk_t := 0.0         ## how long it has walked since its last attack, for Cavalry Spurs
+var trampled := {}        ## unit id -> when Juggernaut Greaves may hurt it again
+var ramp := 0             ## attacks landed in a row on heroes, for Frenzy Drum
+var ramp_t := 0.0
+var weak := 0.0           ## how much less damage it deals while weak_t runs
+var weak_t := 0.0
+var burn := {}            ## what its burn does: src, n a beat, t, beat
+var soak_cd := 0.0
+var save_cd := 0.0
 var spent := { steel = 0, health = 0, magic = 0 }
 var cd := { Q = 0.0, W = 0.0, E = 0.0, R = 0.0 }
 var cd_max := { Q = 1.0, W = 1.0, E = 1.0, R = 1.0 }
@@ -123,5 +138,6 @@ func forget() -> void:  # drop links to other units so they can be freed
 	carried = null
 	owed_to = null
 	poisons.clear()
+	burn = {}
 	drag = {}
 	last_hero = null

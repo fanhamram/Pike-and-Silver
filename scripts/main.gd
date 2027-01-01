@@ -3,7 +3,7 @@ extends Node
 ## Runs the match, listens to the player, and turns what happens in the rules into sights and sounds.
 
 const TIPS := {
-	buy = "You have 500 offerings. Press P to buy your first item.",
+	buy = "You have 500 offerings. Press P to buy your first part. Parts build into stronger items.",
 	go = "Click to walk. Pick any of the four roads and go with your troops.",
 	white = "White health bar: one attack kills it. Attack your own troops at white to deny the enemy.",
 	skill = "Press Q to see where it will land, then left-click to cast.",
@@ -138,9 +138,12 @@ func toggle_shop() -> void:
 	else:
 		hud.shop()
 
-func trade(id: String) -> void:
-	var own := id in me.items or me.boots == id
-	sounds.play("coin" if (g.sell(me, id) if own else g.buy(me, id)) else "bad")
+func buy(id: String) -> void:
+	sounds.play("coin" if g.buy(me, id) else "bad")
+	hud.shop()
+
+func sell(id: String) -> void:
+	sounds.play("coin" if g.sell(me, id) else "bad")
 	hud.shop()
 
 func cheat(what: String) -> void:
@@ -447,7 +450,7 @@ func _events() -> void:
 			"hit":
 				if seen and not e.get("beam"):  # the beam throws its own sparks
 					if e.get("dot"):
-						world.puff(e.pos, 60, null, 2, Growths.ROT, 90, 5, 0.5)
+						world.puff(e.pos, 60, null, 2, FIRE if e.burn else Growths.ROT, 90, 5, 0.5)
 						continue
 					world.puff(e.pos, 50, null, 4, Color("e1cdaa") if e.kind == "struct" else Color("d83434") if e.kind == "hero" else Color("ffefbe"), 130, 4, 0.35)
 			"dmg":
@@ -537,7 +540,7 @@ func _events() -> void:
 
 func _attack_seen(e: Dictionary) -> void:
 	if e.kind == "struct":
-		sounds.play("thud", 0.5)
+		sounds.play("thud" if e.sub != "guardian" else "buzz" if e.team else "bellow", 0.5 if e.sub != "guardian" else 0.9)
 	elif e.sub == "augustine":
 		sounds.play("clash")
 	elif e.sub == "kratt":
@@ -610,7 +613,9 @@ func _tip_due(k: String) -> bool:
 		"dive": return g.structs[1 - me.team].any(func(l): return l.values().any(func(u): return not u.dead and u.target == me and u.grudge == me))
 		"beam": return g.structs[1 - me.team].any(func(l): return not l.tower2.dead and l.tower2.burning and l.tower2.target == me)
 		"brush": return me.brush >= 0
-		"shop": return me.offerings > 1250 and not g.at_shop(me)
+		"shop":
+			var id := g.next_buy(me)
+			return id != "" and me.offerings >= g.quote(me, id).price and g.t > 60 and not g.at_shop(me)
 	return false
 
 ## First-match hints, each shown once.

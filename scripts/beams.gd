@@ -10,7 +10,8 @@ const HEM := [Color("c01c08"), Color("1230c0")]
 var w: World
 var beams := {}        ## tower id -> what is drawn for it
 var flashes := {}      ## tower id -> the light where its shots leave
-var flames := {}       ## tower id -> the fire in its bowl
+var flames := {}       ## tower id -> the fire in its bowl. The bull has two, the second under its id below zero
+var breaths := {}      ## guardian id -> when it last breathed out, and the shot that was for
 var loud := 0.0        ## how near the hottest beam in view is, 0 to 1, for the sound
 var heat := 0.0        ## and how hot it is
 
@@ -22,6 +23,7 @@ func clear() -> void:
 		for k in d:
 			(d[k].root if d == beams else d[k]).queue_free()
 		d.clear()
+	breaths.clear()
 	loud = 0.0
 
 func _card(shader: Shader, team: int, mesh: Mesh) -> MeshInstance3D:
@@ -90,16 +92,23 @@ func frame(dt: float) -> void:
 			_beam(u, from, dt)
 		_flash(u, from)
 		if u.sub == "tower1" and u.team == 0:
-			_flame(u, f, from)
+			_flame(u.id, f, from + Vector3.DOWN * 32, Vector2(84, 118))
+		elif u.sub == "guardian":
+			if u.team == 0:  # the fire comes up through the grate on both sides of the bull
+				var out := Vector2.from_angle((u.home - u.pos).angle() - f.turret.yaw + PI / 2) * 54
+				for s in [-1, 1]:
+					_flame(u.id * s, f, f.turret.seat + Vector3(out.x * s, -12, out.y * s), Vector2(62, 84))
+			_breathe(u, f, from)
 		if u.target == w.me and w.me != null and not w.me.dead and (u.wind > 0 or u.burning or u.atk_cd > 0):
 			w.marks.sight(w.at(w.me), w.me.r + 20 - 8 * clampf(u.wind / 0.2, 0, 1), Marks.THEIRS, 1.0, w.clock * 0.12)
 
 ## Nothing is left burning on a tower that fell or went out of view.
 func _out(id: int) -> void:
 	for d in [beams, flashes, flames]:
-		if d.has(id):
-			(d[id].root if d == beams else d[id]).queue_free()
-			d.erase(id)
+		for k in [id, -id]:
+			if d.has(k):
+				(d[k].root if d == beams else d[k]).queue_free()
+				d.erase(k)
 
 func _beam(u: Unit, from: Vector3, dt: float) -> void:
 	if not beams.has(u.id):
@@ -157,15 +166,35 @@ func _flash(u: Unit, from: Vector3) -> void:
 	m.global_position = from
 	_tell(m, { size = (110.0 if u.sub == "guardian" else 76.0) * (0.35 + 0.65 * k), age = w.clock, strength = minf(1, k * 1.4) })
 
-func _flame(u: Unit, f: Figure, from: Vector3) -> void:
-	if not flames.has(u.id):
+## The bull breathes smoke, and fire when it bellows; gold dust flies when the scarab lets go of the sun.
+func _breathe(u: Unit, f: Figure, from: Vector3) -> void:
+	var b: Array = breaths.get_or_add(u.id, [w.clock + fmod(u.id * 0.77, 3.0), -9.0])
+	var shot: float = w.last_hit.get(u.id, -9.0)
+	var way := (u.home - u.pos).angle() - f.turret.yaw
+	var p := Vector2(from.x, from.z)
+	if shot > b[1] and w.clock - shot > 0.06:
+		b[1] = shot
+		b[0] = w.clock + 1.6
+		if u.team == 0:
+			w.puff(p, from.y, way, 9, Color("3a2c2a"), 210, 15, 0.9, true)
+			w.puff(p, from.y, way, 14, GLOW[0], 420, 8, 0.4)
+			w.puff(Vector2(f.turret.seat.x, f.turret.seat.z), f.turret.seat.y, null, 14, Color("ffb52e"), 260, 4.5, 0.7)  # its hooves come down on the grate
+		else:
+			w.puff(p, from.y, null, 12, Color("ffd257"), 230, 4.5, 0.6)
+			w.puff(p, from.y, way, 8, GLOW[1], 300, 7, 0.4)
+	elif u.team == 0 and w.clock > b[0]:
+		b[0] = w.clock + 3.0
+		w.puff(p, from.y, way, 5, Color("b9b2ac"), 70, 8, 1.2, true)
+
+func _flame(id: int, f: Figure, from: Vector3, size: Vector2) -> void:
+	if not flames.has(id):
 		var q := QuadMesh.new()
-		flames[u.id] = _card(preload("res://shaders/flame.gdshader"), u.team, q)
-		flames[u.id].material_override.render_priority = 3
-		_tell(flames[u.id], { noise = w.noise_tex, sight = w.sight.get_texture(), seed = u.id * 0.37, core = Color("fff2a8"), size = Vector2(84, 118) })
-		add_child(flames[u.id])
-	flames[u.id].global_position = from + Vector3.DOWN * 32
-	_tell(flames[u.id], { heat = f.shown.get("heat", 0.0) })
+		flames[id] = _card(preload("res://shaders/flame.gdshader"), 0, q)
+		flames[id].material_override.render_priority = 3
+		_tell(flames[id], { noise = w.noise_tex, sight = w.sight.get_texture(), seed = id * 0.37, core = Color("fff2a8"), size = size })
+		add_child(flames[id])
+	flames[id].global_position = from
+	_tell(flames[id], { heat = f.shown.get("heat", 0.0) })
 
 func _tell(m: MeshInstance3D, what: Dictionary) -> void:
 	for k in what:

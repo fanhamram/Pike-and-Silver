@@ -7,8 +7,8 @@ class_name Figures
 const HEIGHT := { jacques = 150.0, augustine = 160.0, leshy = 190.0, kratt = 252.0, pike = 100.0, shot = 104.0, cannon = 60.0, sprite = 60.0, stump = 120.0,
 	tower1 = 300.0, tower2 = 390.0, guardian = 430.0, circle = 80.0, throne = 390.0 }
 
-## How tall each sculpted troop is from foot to crown, where that differs from the height its health bar needs (putti and ba-birds hover).
-const SIZE := { pike_0 = 98.0, pike_1 = 104.0, shot_0 = 72.0, shot_1 = 64.0 }
+## How tall each sculpted troop is from foot to crown, where that differs from the height its health bar needs (putti and ba-birds hover, the scarab rears up).
+const SIZE := { pike_0 = 98.0, pike_1 = 104.0, shot_0 = 72.0, shot_1 = 64.0, guardian_1 = 335.0 }
 
 ## The colour of each hero's power.
 const MAGIC := { jacques = Color("a8bcf0"), augustine = Color("ffb938"), leshy = Color("7df0b0"), kratt = Color("ff8434") }
@@ -226,7 +226,7 @@ static func make(u: Unit) -> Figure:
 			f.who = u.sub
 			f.sculpt(_sculpted(file, f.height, f.mats, MAGIC.get(u.sub, Color("ffd76a"))))
 		elif u.kind == "struct" and u.dmg > 0:
-			f.sculpt(_sculpted(file, f.height, f.mats, Beams.GLOW[u.team], true))
+			f.sculpt(_sculpted(file, SIZE.get("%s_%d" % [u.sub, u.team], f.height), f.mats, Beams.GLOW[u.team], true))
 			f.stand()
 		else:
 			f.sculpt(_sculpted(file, SIZE.get("%s_%d" % [u.sub, u.team], f.height)))
@@ -377,18 +377,13 @@ static func trap() -> Node3D:
 static func shot(p: Dictionary) -> Node3D:
 	var n := Node3D.new()
 	var look: String = p.look
-	if look == "bolt":  # what a tower throws: a ball of fire, white or blue, or Jupiter's lightning
+	if look == "bolt":  # what a tower throws: a ball of fire, white or blue, the bull's breath or the scarab's sun
 		if p.src.sub == "guardian" and p.team == 0:
-			part(n, "shot_lightning", func():
-				var q := []
-				var at := [Vector3(-62, 0, 0), Vector3(-34, 7, 8), Vector3(-22, -6, -7), Vector3(6, 7, 6), Vector3(16, -6, -6), Vector3(46, 0, 0)]
-				for i in 5:
-					q.append(L(at[i], at[i + 1], 2.0 + i * 0.9, 2.9 + i * 0.9 if i < 4 else 0.3, "fff7cc"))
-					if i % 2:
-						q.append(L(at[i], at[i] + Vector3(-22, 13 * signf(at[i].y), -at[i].z), 2.6, 0.3, "ffe68a"))
-				return q, bright)
-			return n
-		part(n, "shot_bolt%d%s" % [p.team, p.src.sub], func(): return [P(ball(16.0 if p.src.sub == "guardian" else 9.5, 8, 5), Beams.CORE[p.team].to_html(false), Vector3.ZERO, Vector3.ZERO, Vector3(1.3, 1, 1))], bright)
+			part(n, "shot_breath", func(): return [P(ball(18, 10, 6), "fff3b0", Vector3(20, 0, 0)), P(ball(23, 10, 6), "ffb52e", Vector3(3, 0, 0)), P(ball(21, 9, 5), "ff7a1f", Vector3(-17, 5, 3), Vector3.ZERO, Vector3(1.2, 1, 1)), P(ball(13, 8, 4), "ff5a14", Vector3(-38, 12, 7)), P(ball(12, 8, 4), "ff5a14", Vector3(-34, -11, -10)), P(ball(8, 7, 4), "e23c10", Vector3(-54, 2, 4))], bright)
+		elif p.src.sub == "guardian":
+			part(n, "shot_sun", func(): return [P(ball(27, 12, 8), "49b4ff"), P(ball(20, 10, 6), "eafcff", Vector3(10, 7, 0)), P(ring(33, 4.5, 18), "ffd257", Vector3.ZERO, Vector3(PI / 2, 0, 0)), P(ring(33, 4.5, 18), "ffd257", Vector3.ZERO, Vector3(0, 0, PI / 2))], bright)
+		else:
+			part(n, "shot_bolt%d" % p.team, func(): return [P(ball(9.5, 8, 5), Beams.CORE[p.team].to_html(false), Vector3.ZERO, Vector3.ZERO, Vector3(1.3, 1, 1))], bright)
 		return n
 	if look == "arrow":
 		part(n, "shot_arrow", func(): return [L(Vector3(-24, 0, 0), Vector3(20, 0, 0), 1.3, 1.3, "8a5a30"), L(Vector3(18, 0, 0), Vector3(34, 0, 0), 4.6, 0.1, "ffd257"), P(box(15, 7.5, 0.8), "e23b3b", Vector3(-20, 0, 0)), P(box(15, 0.8, 7.5), "fff6e6", Vector3(-20, 0, 0))])
