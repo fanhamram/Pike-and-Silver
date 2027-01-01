@@ -1,6 +1,6 @@
 extends SceneTree
 ## Pictures of each hero in every state their shader can show: at rest, pointed at, winding up, letting go, blessed, hit, dazed, half gone.
-## xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/hero_effects.gd -- out_folder
+## xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/hero_effects.gd -- out_folder [heroes]
 
 func _init() -> void:
 	var out: String = OS.get_cmdline_user_args()[0]
@@ -37,7 +37,7 @@ func _init() -> void:
 	c.near = 10
 	w.add_child(c)
 	for mat in Figures.sight_mats: mat.set_shader_parameter("sight", null)
-	for s in ["jacques", "augustine", "leshy", "kratt"]:
+	for s in OS.get_cmdline_user_args().slice(1) if OS.get_cmdline_user_args().size() > 1 else Data.HEROES.keys():
 		var fs := []
 		var states := [{}, {rim=1}, {charge=0.6}, {power=1.0}, {blessed=1.0}, {hit=1.0}, {dazed=1.0}, {gone=0.45}]
 		for i in states.size():

@@ -34,7 +34,7 @@ func _init() -> void:
 			m.hud.visible = false
 			for k in "QWER":
 				var a: Dictionary = Data.HEROES[hero].abilities[k]
-				if a.has("passive") or not _wanted(words, ["jacques", "augustine", "leshy", "kratt"], hero + k):
+				if a.has("passive") or not _wanted(words, Data.HEROES.keys(), hero + k):
 					continue
 				var to := foe.pos if a.has("lock") or a.has("pick") else at + Vector2(0.97, -0.24) * minf(430, a.range)
 				m.world.zoom = 0.62 if k == "R" else 1.0

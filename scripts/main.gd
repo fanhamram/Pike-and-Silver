@@ -407,10 +407,17 @@ func _aim(h: Unit, key: String, to: Vector2, foe: bool) -> void:
 		on.area(p, a.w, c, 1, done, turn)
 	elif h.sub == "kratt" and key == "Q":
 		on.sweep(p, Data.KRATT.tip, a.range, d.angle() - Data.KRATT.sweep_arc / 2, Data.KRATT.sweep_arc, c, 1, done)
-	elif h.sub == "jacques" and key == "W":
+	elif a.get("aim") == "spot":
 		if not foe:
 			on.reach(p, a.range, c, 0.7)
 		on.area(p + d * minf(a.range, p.distance_to(to)), a.w, c, 1, done, turn)
+	elif a.get("aim") == "cone":
+		on.sweep(p, a.range * 0.3, a.range, d.angle() - Data.CONDAMNE.melt_arc / 2, Data.CONDAMNE.melt_arc, c, 1, done)
+	elif a.get("aim") == "wall":
+		if not foe:
+			on.reach(p, a.range, c, 0.7)
+		var q := p + d * minf(a.range, p.distance_to(to))
+		on.lane(q - d.orthogonal() * a.w / 2, q + d.orthogonal() * a.w / 2, Data.CONDAMNE.wall_half, c, 1, 0, done)
 	elif h.sub == "augustine" and key == "E":
 		on.lane(p, p + d * a.range, Data.CHARGE_WIDE, c, 1, 1, done)
 	else:  # Kratt's wind pulls, so its arrows run back to him
@@ -456,7 +463,7 @@ func _events() -> void:
 				if e.from >= 0:
 					world.growths.flow(e.at, to)
 				told_mend[e.id] = told_mend.get(e.id, 0.0) + e.n
-			"text": hud.overlay.word(e.pos, e.s, { bad = Look.BAD, deny = Color("d9a6ff"), gold = Color("ffd54a") }[e.c], 24)
+			"text": hud.overlay.word(e.pos, e.s, { bad = Look.BAD, deny = Color("d9a6ff"), gold = Color("ffd54a"), fire = Color("ff8a3a") }[e.c], 24)
 			"coin":
 				if mine:
 					hud.overlay.word(e.pos + Vector2(0, -40), "+%d%s" % [e.n, " assist" if e.get("assist") else ""], Color("ffd54a"), 22)

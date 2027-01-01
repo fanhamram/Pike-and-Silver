@@ -176,6 +176,7 @@ func _init() -> void:
 	ok("the map is the same from both sides", fair and GameMap.trees.size() % 2 == 0, "%d trees, lanes %s" % [GameMap.trees.size(), GameMap.lengths])
 	_brush()
 	_kratt()
+	_condamne()
 	print("%d failed" % failed)
 	quit(1 if failed else 0)
 
@@ -347,9 +348,9 @@ func _leshy() -> void:
 		for roll in 5:
 			for side in Game.line_up(pick, 4, roll):
 				for k in Data.HEROES:
-					sides = sides and side.count(k) == 1
+					sides = sides and side.count(k) <= 1
 			sides = sides and Game.line_up(pick, 1, roll)[1][0] != pick
-	ok("four a side means one of each hero, and you never meet yourself alone", sides)
+	ok("no side of four has the same hero twice, and you never meet yourself alone", sides)
 
 ## Half the bounty for the final blow, the other half shared evenly by all who took part.
 func _bounty() -> void:
@@ -525,3 +526,108 @@ func _kratt() -> void:
 	ok("and it blows out", k.whirl.is_empty() and g.can_act(k))
 	g.damage(a, k, 50, "phys")
 	ok("then he can be hurt again", k.hp < k.max_hp)
+
+## Condamne for the Pantheon against Augustine, both level 6. Nothing heals, so that what burns can be counted.
+func _with_condamne(far := 400.0) -> Unit:
+	fresh(6)
+	var c := g.add_hero("condamne", 0, "", 0)
+	c.level = 6
+	g.recalc(c)
+	c.hp = c.max_hp
+	c.mana = c.max_mana
+	put(c, GameMap.at(1, GameMap.lengths[1] / 2))
+	put(j, GameMap.HOME[0])
+	put(a, c.pos + Vector2(far, 0))
+	g.stop(a)
+	a.regen = 0
+	run(0.1)
+	return c
+
+func _condamne() -> void:
+	var K := Data.CONDAMNE
+	var A: Dictionary = Data.HEROES.condamne.abilities
+	var c := _with_condamne()
+	var full := a.hp
+	var at := a.pos
+	g.use(c, "Q", at)
+	run(A.Q.cast + K.flight - 0.1)
+	ok("the firebrand is in the air first", a.hp == full and a.fire.is_empty())
+	run(0.2)
+	ok("then it bursts and sets him alight", a.hp < full and not a.fire.is_empty() and c.landed == 1)
+	var burst := a.hp
+	run(1.6)
+	ok("the ground burns whoever stands on it", a.hp < burst - 20, burst - a.hp)
+	put(a, at + Vector2(600, 0))
+	run(K.linger + 0.1)
+	ok("he burns on for a moment after stepping out", a.fire.is_empty())
+	burst = a.hp - a.owed  # what he has put off still drains
+	run(1)
+	ok("and then it stops", a.hp - a.owed > burst - 1, [burst, a.hp - a.owed])
+	c = _with_condamne()
+	g.use(c, "Q", a.pos)
+	run(0.3)
+	put(a, a.pos + Vector2(0, A.Q.w + a.r + 5))
+	run(0.6)
+	ok("stepping out of the circle in time saves him", a.hp == full and c.landed == 0)
+	put(a, at)
+	run(K.cinders_time)
+	ok("and the ground goes out after 3 seconds", g.zones.is_empty())
+
+	c = _with_condamne()
+	var cast := { key = "Q", paid = true }
+	g.ignite(c, a, 40.0, 1.0, cast)
+	g.ignite(c, a, 10.0, 3.0, cast)
+	ok("two flames do not add up: the stronger one counts", a.fire.dps == 40.0 and a.fire.t == 3.0)
+	a.stun = 1.0
+	j.hp = j.max_hp
+	g.ignite(c, j, 40.0, 1.0, cast)
+	ok("only enemies are ever caught in her fires", g._caught(c.pos, 2000, 0).all(func(u): return u.team != 0))
+
+	c = _with_condamne(350)
+	var bare := g.mitigate(c, a, 100, "phys")
+	g.use(c, "W", a.pos)
+	run(0.7)
+	ok("the sheet of flame melts 25% of his armor", a.melt_t > 4 and a.melt == K.melt)
+	ok("so everyone's blows bite deeper", g.mitigate(j, a, 100, "phys") > bare and absf(g.mitigate(c, a, 100, "phys") - 10000 / (100 + a.armor * 0.75)) < 0.01)
+	ok("and so does magic", absf(g.mitigate(c, a, 100, "magic") - 10000 / (100 + a.mres * 0.75)) < 0.01)
+	run(5)
+	ok("for 5 seconds", absf(g.mitigate(c, a, 100, "phys") - bare) < 0.01)
+	c = _with_condamne(350)
+	g.ignite(c, a, 10.0, 2.0, cast)
+	g.use(c, "W", a.pos)
+	run(0.7)
+	ok("45% from someone already on fire", a.melt == K.melt_hot)
+	g.melt(c, a, K.melt, 5)
+	ok("which a weaker one cannot undo", a.melt == K.melt_hot)
+	c = _with_condamne(-300)
+	g.use(c, "W", c.pos + Vector2(300, 0))
+	run(0.7)
+	ok("it misses behind her", a.hp == full and a.melt_t <= 0)
+
+	c = _with_condamne(500)
+	g.use(c, "E", c.pos + Vector2(300, 0))
+	run(0.5)
+	ok("the wall stands across her aim, and hurts nobody beside it", g.zones.size() == 1 and absf(g.zones[0].ends[0].x - g.zones[0].ends[1].x) < 1 and absf(g.zones[0].ends[0].distance_to(g.zones[0].ends[1]) - A.E.w) < 1 and a.hp == full)
+	g.move(a, c.pos)
+	run(0.7)
+	ok("crossing it burns and slows him", a.fire and a.slow_t > 0 and a.slow == K.wall_slow and a.hp < full, a.slow)
+
+	c = _with_condamne(800)
+	g.use(c, "R", a.pos)
+	run(A.R.cast + K.pyre_wait - 0.1)
+	ok("the pyre warns first", a.hp == full and g.zones[0].look == "omen")
+	run(0.2)
+	var struck := full - a.hp
+	ok("then it erupts for heavy damage", struck > 120 and g.zones[0].look == "pyre", struck)
+	run(K.pyre_time)
+	ok("and burns out after 4 seconds", g.zones.is_empty())
+
+	c = _with_condamne()
+	var k := g.add_hero("kratt", 1, "", 0)
+	put(k, c.pos + Vector2(300, 0))
+	g.step()
+	k.whirl = { t = 1.0, beat = 9.0, cast = cast, dmg = 0.0 }
+	var kh := k.hp
+	g.use(c, "Q", k.pos)
+	run(0.8)
+	ok("fire cannot touch Kratt inside his storm", k.fire.is_empty() and k.hp == kh)

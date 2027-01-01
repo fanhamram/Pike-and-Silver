@@ -70,9 +70,20 @@ const KRATT := {
 	pull = 170.0, whirl_speed = 0.85,          # how fast it draws people in, and his own speed meanwhile
 }
 
+## Condamne. All her fire sets people alight. Being alight hurts once every `beat` seconds, and only the strongest flame on someone counts.
+const CONDAMNE := {
+	beat = 0.5, linger = 1.5,                  # how long someone stays alight after stepping out of a fire
+	flight = 0.4, cinders_time = 3.0,          # Firebrand: how long it is in the air, and how long the ground burns after
+	melt = 0.25, melt_hot = 0.45,              # Melt Armor: the share of armor and magic armor that melts, and from those already alight
+	melt_time = 5.0, melt_arc = 1.15, melt_speed = 1900.0,   # for how long, how wide the sheet of flame is in radians, and how fast it spreads
+	wall_time = 4.0, wall_half = 42.0, wall_slow = 0.4,      # Wall of Fire: how long it stands, half its thickness, and its slow
+	pyre_wait = 0.9, pyre_time = 4.0,          # The Pyre: how long the ground glows before it erupts, and how long it burns after
+}
+
 ## Three basic abilities and an ultimate each. A passive takes the place of a basic.
 ## range 0 means centred on the hero, so it fires the moment the key is pressed.
 ## lock: follows an enemy hero. pick: cast on one hero or troop of either side, whoever is nearest the cursor.
+## aim: what it covers when that is not a line. spot: a circle of w round the cursor. cone: out to its range. wall: a line of length w across the aim.
 const HEROES := {
 	jacques = {
 		name = "Jacques", role = "Ranged skirmisher",
@@ -80,7 +91,7 @@ const HEROES := {
 		range = 610.0, ms = 325.0, armor = 20.0, armor_l = 3.0, mres = 25.0, regen = 1.6, r = 28.0, proj = 1900.0, wind = 0.2, delay = 0.0, delay_time = 1.0,
 		abilities = {
 			Q = { name = "Long Shot", cd = 8.0, mana = 45, range = 1350.0, w = 46.0, cast = 0.55, text = "Wind up, then fire a ball that passes through everything in a long line. Full damage to the first target, 65% after." },
-			W = { name = "Bear Trap", cd = 13.0, mana = 40, range = 750.0, w = 62.0, cast = 0.25, text = "Set a hidden trap, up to 3 at once. The first enemy hero to step on it is held for 1.5 seconds." },
+			W = { name = "Bear Trap", cd = 13.0, mana = 40, range = 750.0, w = 62.0, cast = 0.25, aim = "spot", text = "Set a hidden trap, up to 3 at once. The first enemy hero to step on it is held for 1.5 seconds." },
 			E = { name = "Wounding Shot", cd = 14.0, mana = 50, range = 1000.0, w = 56.0, cast = 0.2, text = "Hits the first enemy, slowing it by 45% for 1.5 seconds and revealing it for 5 seconds, even out of sight." },
 			R = { name = "The Pact's Due", cd = 80.0, mana = 100, range = 3000.0, w = 60.0, cast = 1.0, lock = true, text = "Lock onto an enemy hero you can see and take aim for 1 second. The bullet follows them for huge damage, but another enemy hero in its path takes the hit instead." },
 		},
@@ -116,6 +127,17 @@ const HEROES := {
 			W = { name = "On the Wind", cd = 16.0, mana = 60, range = 0.0, w = 420.0, cast = 0.12, text = "For 8 seconds Kratt is 30% faster, and invisible to enemies outside the dashed ring. Attacking or being attacked ends it. Once it ends he attacks 40% faster for 3 seconds." },
 			E = { name = "Drawing Wind", cd = 13.0, mana = 60, range = 800.0, w = 120.0, cast = 0.38, text = "A gust blows back along a line and drags every enemy in it toward Kratt. They cannot act while they are dragged." },
 			R = { name = "Whirlwind", cd = 85.0, mana = 100, range = 0.0, w = 480.0, cast = 0.25, text = "Come apart into a storm of flying tools for 2.25 seconds. It draws in everyone around, cuts them and interrupts their abilities. Nothing can target or hurt Kratt meanwhile." },
+		},
+	},
+	condamne = {
+		name = "Condamne", role = "Ranged mage, burns wide areas", shot = "ember",
+		hp = 565.0, hp_l = 82.0, dmg = 50.0, dmg_l = 3.2, rate = 0.66, rate_l = 0.018, mana = 360.0, mana_l = 36.0, mana_regen = 4.6,
+		range = 550.0, ms = 328.0, armor = 18.0, armor_l = 2.8, mres = 28.0, regen = 1.6, r = 28.0, proj = 1250.0, wind = 0.22, delay = 0.0, delay_time = 1.0,
+		abilities = {
+			Q = { name = "Firebrand", cd = 7.0, mana = 50, range = 900.0, w = 165.0, cast = 0.28, aim = "spot", text = "Hurl a burning bundle at a spot. It bursts where it lands and leaves the ground on fire for 3 seconds." },
+			W = { name = "Melt Armor", cd = 11.0, mana = 60, range = 520.0, w = 520.0, cast = 0.3, aim = "cone", text = "A wide sheet of flame that melts away 25% of its victims' armor for 5 seconds, or 45% if they were already on fire. They take more damage from everyone." },
+			E = { name = "Wall of Fire", cd = 15.0, mana = 65, range = 750.0, w = 560.0, cast = 0.3, aim = "wall", text = "Raise a wall of flame across your aim for 4 seconds. Enemies who touch it are set on fire and slowed by 40%." },
+			R = { name = "The Pyre", cd = 90.0, mana = 120, range = 1050.0, w = 360.0, cast = 0.4, aim = "spot", text = "The ground glows, and a second later a huge pyre erupts for heavy damage and keeps burning for 4 seconds." },
 		},
 	},
 }
@@ -166,4 +188,5 @@ const BUILD := {
 	augustine = ["hp1", "boot1", "dmg1", "arm", "ls1", "hp2", "pen", "crit"],
 	leshy = ["mana", "boot1", "ap1", "cd1", "hp1", "als", "ap2", "ref"],
 	kratt = ["dmg1", "boot1", "hp1", "pen", "ls1", "cd1", "arm", "crit"],
+	condamne = ["ap1", "boot1", "mana", "cd1", "aslow", "ap2", "hp1", "ref"],
 }
