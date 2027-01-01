@@ -57,6 +57,7 @@ DRAWN = bowpose((-1.12, .0, .02), (.12, 1.48, .74), (-.12, 1., 0), (0, .0, 1.), 
 def shot_(t):
     y = np.interp(t, [0, .06, .20, .28], [LOW, LOW + .2, -.25, 0]) + np.interp(t, [.78, 1.10, 1.3], [0, -1.1, -1.9]) * (t > .78); k = keys(t, [(0, NOCKED), (.16, NOCKED), (.33, DRAWN, .8), (.40, DRAWN), (.80, DRAWN), (2, NOCKED)])
     if t > .405: k['draw'] = .035 * np.sin((t - .41) * 180) * np.exp(-(t - .41) * 24); q = turn(*k['chestR']); k['freeR'] = tuple(q.T @ (A([-.48, 1.55, -.46]) - A([0, 1.29, 0])) + A([0, 1.29, 0.])) if t > .43 else lerp(k['freeR'], tuple(q.T @ (A([-.48, 1.55, -.46]) - A([0, 1.29, 0])) + A([0, 1.29, 0.])), (t - .405) / .025)
+    if t > .415: k['loose'] = dict(Nock=(A([0, -6., 0]), np.eye(3), 1., A([-.115, 0, 0.])))   # it is gone: the game draws it from here
     k = shake(k, t, .41, .10); k = shake(k, t, .76, .16, 12., 2.); add(k, 'hip', 0, y, 0); add(k, 'hipR', 0, .5 * sst(.80, 1.1, t), 0); add(k, 'chestR', 0, .9 * sst(.80, 1.1, t), 0)
     for f in ('footL', 'footR'): p, a, b = k[f]; k[f] = ((p[0], p[1] + y, p[2]), a, b)
     return hang(k, .25 * np.sin(t * 11))

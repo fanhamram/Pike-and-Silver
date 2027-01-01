@@ -12,7 +12,7 @@ from condamne import lay
 S = dict(hand=1.34, head=1.36, leg=.98, wide=.95, arm=1., tris=.60)
 
 def man(bow):
-    own = lambda J, HC: [('Plume', 'Head', HC + A([0, .24, -.12])), ('PlumeTip', 'Plume', HC + A([0, -.02, -.20])), ('SkirtF', 'Hips', J['hips'] + A([0, .0, .10])), ('SkirtB', 'Hips', J['hips'] + A([0, .0, -.10]))] + ([('String', 'Weapon', A([-.115, 0, 0.]))] if bow else [('Shield', 'Root', A([1.4, 1., 0]))])
+    own = lambda J, HC: [('Plume', 'Head', HC + A([0, .24, -.12])), ('PlumeTip', 'Plume', HC + A([0, -.02, -.20])), ('SkirtF', 'Hips', J['hips'] + A([0, .0, .10])), ('SkirtB', 'Hips', J['hips'] + A([0, .0, -.10]))] + ([('String', 'Weapon', A([-.115, 0, 0.])), ('Nock', 'String', A([-.115, 0, 0.]))] if bow else [('Shield', 'Root', A([1.4, 1., 0]))])
     K = kit(S, own); J, HC, H, hk, add, Wt, metal, value, dy = K.J, K.HC, K.H, K.hk, K.add, K.Wt, K.metal, K.value, K.up; py = lambda x, y, z: A([x, y + dy, z]); gold = lambda t, k0=.0: metal('gilt', k0=k0)(t)
     def bonep(t, k0=.06): k = value(t) + k0; c = tone(k, 'bone'); return mix(c, c * [.62, .52, .50], .6 * sst(.65, .30, t['ao']))
     # ---- the skull
@@ -72,7 +72,7 @@ def man(bow):
         add('bow', lambda P: (lambda T, O, D: np.sqrt(O[:, 0] ** 2 + O[:, 1] ** 2 + (O[:, 2] * .7) ** 2) - prof(np.abs(T - .5) * 2, [(0, .021), (.15, .016), (.7, .0165), (1, .011)]))(*along(P, bw)), (-.16, -.64, -.05), (.06, .64, .05), 380, wW, lambda t: mix(tone(value(t) + .04, 'wine'), tone(value(t) + .05, 'hide2'), (np.abs(t['P'][:, 1]) < .07) * 1.), h=(.006, .009, .006), group=1, stuff=dict(wine='leather'))
         u = lambda P: np.clip(np.abs(P[:, 1]) / .53, 0, 1); add('string', lambda P: np.minimum(cap(P, (-.088, -.53, 0), (-.115, 0, 0), .0055), cap(P, (-.088, .53, 0), (-.115, 0, 0), .0055)), (-.14, -.55, -.02), (-.07, .55, .02), 110, Wt(Weapon=u, String=lambda P: 1 - u(P)), lambda t: tone(value(t) + .2, 'bone'), h=(.004, .010, .004), group=1, res=.6)
         def arr(P): X = P[:, 0] + .115; r = np.hypot(P[:, 1], P[:, 2]); return np.minimum(smax(r - .008, np.maximum(-X, X - .6), .003), np.minimum(smax(np.abs(P[:, 1]) - prof(X, [(.57, .010), (.62, .022), (.72, .001)]), np.maximum(np.abs(P[:, 2]) - .010, np.maximum(.57 - X, X - .72)), .003), smax(np.minimum(np.abs(P[:, 1]), np.abs(P[:, 2])) - .004, np.maximum(r - .030, np.maximum(.02 - X, X - .17)), .003)))
-        add('arrow', arr, (-.13, -.04, -.04), (.62, .04, .04), 320, Wt(String=1), lambda t: glow(np.where((t['P'][:, 0] > .445)[:, None], tone(value(t) + .2, 'soul'), np.where((t['P'][:, 0] < .06)[:, None], tone(value(t) + .1, 'bone'), tone(value(t), 'wood'))), .8 * (t['P'][:, 0] > .445)), h=.0055, group=1); return K
+        add('arrow', arr, (-.13, -.04, -.04), (.62, .04, .04), 320, Wt(Nock=1), lambda t: glow(np.where((t['P'][:, 0] > .445)[:, None], tone(value(t) + .2, 'soul'), np.where((t['P'][:, 0] < .06)[:, None], tone(value(t) + .1, 'bone'), tone(value(t), 'wood'))), .8 * (t['P'][:, 0] > .445)), h=.0055, group=1); return K
     # ---- a sabre with a broad end, and a round shield of wound cane with a brass boss
     kc = curve([(0, -.05, 0), (0, .12, 0), (.010, .35, 0), (-.020, .62, 0), (-.110, .90, 0), (-.215, 1.08, 0)], 30)
     def kil(P):

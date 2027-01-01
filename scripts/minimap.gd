@@ -78,7 +78,7 @@ func _marks() -> void:
 		elif u.sub == "circle":
 			dot.call(u.pos, 3.4, c)
 		elif u.kind == "struct":
-			square.call(u.pos, { tower1 = 2.6, tower2 = 3.2, guardian = 4.0, throne = 5.0 }[u.sub], c)
+			square.call(u.pos, { tower1 = 2.6, tower2 = 3.2, banner = 2.6, guardian = 4.0, throne = 5.0 }[u.sub], c)
 	for h in g.heroes:
 		if not h.dead and world.shown(h):
 			dot.call(h.pos, 5.0, Look.GOOD if h == me else own if h.team == me.team else foe)

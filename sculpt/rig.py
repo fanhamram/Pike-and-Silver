@@ -33,8 +33,9 @@ class Rig:
             H0 = np.stack([a, gx, np.cross(a, gx)], 1); H1 = np.stack([fa, ax, np.cross(fa, ax)], 1); R[n[2]] = H1 @ H0.T
         if 'Basket' in J: kid('Basket', 'Weapon', turn(k.get('root', 0)).T @ turn(0, *k.get('Basket', (0, 0))))   # hangs straight down whichever way the weapon points, but for its swing
         for n, p, _ in s.B:   # what hangs from or bends at a hand
-            if n not in R and p in R and n not in ('String', 'Shield', 'BowU', 'BowD', 'Arrow'): kid(n, p, R[p] @ turn(*k.get(n, (0, 0, 0))))
+            if n not in R and p in R and n not in ('String', 'Shield', 'BowU', 'BowD', 'Arrow', 'Nock'): kid(n, p, R[p] @ turn(*k.get(n, (0, 0, 0))))
         if 'String' in J: R['String'] = R['Weapon']; X['String'] = X['Weapon'] + R['Weapon'] @ (J['String'] - A([k.get('draw', 0.), 0, 0]))
+        if 'Nock' in J: kid('Nock', 'String', R['String'])   # an arrow that stays on the string
         if 'BowU' in J:   # the limbs of a bow bend as it is drawn
             b = .46 * k.get('draw', 0.); [s_(n, 'Weapon', R['Weapon'] @ turn(0, 0, a)) for s_ in (kid,) for n, a in (('BowU', b), ('BowD', -b))]
         if 'Arrow' in J:   # arrow: 0 in the quiver, 1 in the right hand, 2 on the string, and the way between. quiver: where its tail is there, and which way it points

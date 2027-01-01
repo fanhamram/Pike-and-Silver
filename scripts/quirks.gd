@@ -10,6 +10,8 @@ const TAKES := {
 	leshy = [["Spine", Vector3(-1, 0.25, 0.2), 0.13, 1.5, 4.5, 0.0], ["Head", Vector3(-1, 0.4, 0.3), 0.3, 1.9, 4.2, 0.08], ["Jaw", Vector3.RIGHT, 0.3, 3.0, 5.0, 0.05]],
 	augustine = [["Spine", Vector3(-0.5, 0.9, 0), 0.10, 3.0, 9.0, 0.0], ["Head", Vector3(-0.3, -1, 0), 0.16, 3.4, 8.0, 0.03], ["Plume", Vector3(1, 0, 0.4), 0.6, 4.5, 6.0, 0.04]],
 	condamne = [["Spine", Vector3(-1, -0.4, 0), 0.12, 2.4, 6.5, 0.0], ["Head", Vector3(0.3, 0.3, 1), 0.34, 2.8, 5.0, 0.04], ["Plume", Vector3(1, 0, 0.5), 0.4, 2.6, 4.5, 0.06], ["Rope", Vector3(1, 0, 0.7), 0.5, 2.9, 4.0, 0.05]],
+	# his bones knock together, quick and small, and the tall hat is the last to be still
+	osman = [["Spine", Vector3(-0.8, 0.6, 0), 0.09, 5.0, 8.0, 0.0], ["Chest", Vector3(0.2, 1, 0.3), 0.07, 13.0, 9.0, 0.01], ["Head", Vector3(-0.6, 0.7, 0.5), 0.2, 7.0, 6.0, 0.03], ["Plume", Vector3(1, 0, 0.3), 0.3, 3.2, 4.5, 0.05], ["Quiver", Vector3(0.4, 0, 1), 0.25, 9.0, 6.0, 0.04], ["UpperArm_L", Vector3(1, 0, 0.5), 0.08, 12.0, 8.0, 0.02]],
 	jacques = [["Spine", Vector3(-1, 0.5, 0), 0.2, 3.2, 8.0, 0.0], ["Head", Vector3(0.9, -0.5, 0.2), 0.3, 3.6, 7.5, 0.05], ["Cape", Vector3.RIGHT, 0.4, 3.0, 5.0, 0.05]],
 }
 const SPOKE := TAU / 10

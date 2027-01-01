@@ -6,10 +6,12 @@ extends Node3D
 const CLIPS := {
 	idle = ["idle"], walk = ["walk", "run"], attack = ["attack", "attack1"], Q = ["ability_q", "attack"], E = ["ability_e", "attack"],
 	R = ["ability_r", "attack"], W = ["ability_w", "attack"], stun = ["stun", "idle"], charge = ["charge", "ability_e", "run", "walk"],
-	beam = ["beam", "aim"], aim = ["aim", "idle"], ready = ["ready", "idle"], stalk = ["stalk", "walk"], whirl = ["whirl", "ability_r"], die = ["die", "stun"],
+	beam = ["beam", "aim"], aim = ["aim", "idle"], ready = ["ready", "idle"], stalk = ["stalk", "walk"], whirl = ["whirl", "ability_r"], die = ["die", "stun"], rise = ["rise", "idle"], plant = ["plant", "idle"],
 }
 ## The speed at which the feet in a hero's walk keep hold of the ground. It is the speed the clip was made for, see sculpt/.
-const STRIDE := { jacques = 325.0, augustine = 345.0, leshy = 330.0, kratt = 342.0, condamne = 328.0 }
+const STRIDE := { jacques = 325.0, augustine = 345.0, leshy = 330.0, kratt = 342.0, condamne = 328.0, osman = 330.0 }
+## The same for Osman's dead.
+const DEAD_STRIDE := 273.0
 ## How long a clip takes to take over from the last. Kratt jerks from one to the next.
 const EASE := { kratt = 0.05 }
 
@@ -32,6 +34,7 @@ var age := 9.0  # seconds since they arrived
 var storm := 0.0  # how long Kratt's pieces have been flying
 var kick := 9.0  # seconds since an ability went off
 var who := ""
+var sub := ""
 var quirks: Quirks
 var turret: Turret  # on towers and guardians: what turns toward the target
 var hurt := 0.0
@@ -103,7 +106,7 @@ func _play(state: String) -> void:
 const REST := {
 	leshy = { Q = 0.6, W = 0.5, E = 0.7, R = 0.94 }, kratt = { Q = 0.54, W = 0.36, E = 0.62, R = 0.0 },
 	augustine = { Q = 0.3, R = 0.85 }, jacques = { Q = 0.45, W = 0.35, E = 0.36, R = 0.7 },
-	condamne = { Q = 0.42, W = 0.48, E = 0.5, R = 1.4 },
+	condamne = { Q = 0.42, W = 0.48, E = 0.5, R = 1.4 }, osman = { Q = 0.55, E = 0.5, R = 0.9 },
 }
 ## And how long after a blow, standing still.
 const FOLLOW := { leshy = 0.6 }
@@ -124,7 +127,7 @@ func glow(u: Unit, side: String, pointed: bool, dt: float, near := 0.0) -> void:
 		flash = 1.0
 	casting = key
 	flash = move_toward(flash, 0.0, dt / 0.55)
-	_fx("power", maxf(flash * flash, 0.55 if u.spin or u.dash or u.whirl else 0.0), dt, 30.0)
+	_fx("power", maxf(flash * flash, 0.55 if u.spin or u.dash or u.whirl else u.fervor * (0.34 + 0.12 * sin(Time.get_ticks_msec() * 0.006))), dt, 30.0)
 	_fx("charge", clampf(1 - u.cast.t / u.cast.dur, 0.02, 1) if u.cast else 0.0, dt, 60.0 if u.cast else 9.0)
 	_fx("blessed", 1.0 if u.rally > 0 or u.immune > 0 else 0.0, dt, 6.0)
 	_veil(u.veil > 0, side, near, dt)
@@ -258,6 +261,12 @@ func fade(dt: float) -> bool:
 		_fx("gone", minf(shown.get("gone", 0.0) + dt / 1.1, 1.0), dt, 1000.0)
 	return shown.get("gone", 0.0) >= 1.0
 
+## One of Osman's dead, or his banner, comes down.
+func down() -> void:
+	player.active = true
+	_play("die")
+	player.speed_scale = 1.0
+
 func pose(u: Unit, at: Vector2, clock: float, dt: float, since: float) -> void:
 	var sp := u.vel.length()
 	var moving := sp > 25 and u.carried == null
@@ -273,8 +282,11 @@ func pose(u: Unit, at: Vector2, clock: float, dt: float, since: float) -> void:
 		if hero:
 			_hero(u, sp, moving, dt, since)
 			return
-		_play("stun" if u.stun > 0 else "attack" if since < 0.4 else "aim" if u.sub in ["pike", "shot"] and u.wind > 0 and not moving else "walk" if moving else "idle")
-		player.speed_scale = clampf(sp / 345.0, 0.6, 1.6) if clip == "walk" else 1.0
+		if u.sub == "banner":
+			_play("plant" if Data.OSMAN.banner_time - u.life < 0.85 else "idle")
+			return
+		_play("rise" if u.rise > 0 else "stun" if u.stun > 0 else "attack" if since < 0.4 else "aim" if u.sub in ["pike", "shot", "risen"] and u.wind > 0 and not moving else "walk" if moving else "idle")
+		player.speed_scale = clampf(sp / (DEAD_STRIDE if u.sub == "risen" else 345.0), 0.6, 1.6) if clip == "walk" else 1.0
 		return
 	walk += dt * minf(14, 6 + sp / 45) if moving else 0.0
 	var w := sin(walk) if moving else 0.0

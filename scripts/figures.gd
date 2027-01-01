@@ -4,14 +4,14 @@ class_name Figures
 ## Each figure looks for a sculpted model first: res://models/<name>.glb (see models/README.md for the names).
 ## When there is none it builds a plain stand-in from a few blocks, so the game always runs.
 
-const HEIGHT := { jacques = 150.0, augustine = 160.0, leshy = 190.0, kratt = 252.0, condamne = 160.0, pike = 100.0, shot = 104.0, cannon = 60.0, sprite = 60.0, stump = 120.0,
+const HEIGHT := { jacques = 150.0, augustine = 160.0, leshy = 190.0, kratt = 252.0, condamne = 160.0, osman = 157.0, risen = 100.0, banner = 250.0, pike = 100.0, shot = 104.0, cannon = 60.0, sprite = 60.0, stump = 120.0,
 	tower1 = 300.0, tower2 = 390.0, guardian = 430.0, circle = 80.0, throne = 390.0 }
 
 ## How tall each sculpted troop is from foot to crown, where that differs from the height its health bar needs (putti and ba-birds hover, the scarab rears up).
 const SIZE := { pike_0 = 98.0, pike_1 = 104.0, shot_0 = 72.0, shot_1 = 64.0, guardian_1 = 335.0 }
 
 ## The colour of each hero's power.
-const MAGIC := { jacques = Color("a8bcf0"), augustine = Color("ffb938"), leshy = Color("7df0b0"), kratt = Color("ff8434"), condamne = Color("ff5a24") }
+const MAGIC := { jacques = Color("a8bcf0"), augustine = Color("ffb938"), leshy = Color("7df0b0"), kratt = Color("ff8434"), condamne = Color("ff5a24"), osman = Color("3fe0e6") }
 
 static var sight_mats: Array[ShaderMaterial] = []
 static var cache := {}
@@ -26,7 +26,7 @@ static func setup(sight: Texture2D) -> void:
 	bright = _mat(0.0, 1.0)
 	for m in sight_mats:
 		m.set_shader_parameter("sight", sight)
-	for k in ["pike", "shot"]:
+	for k in ["pike", "shot", "risen", "archer", "banner"]:
 		for t in 2:
 			var f := file_for(k, t)
 			if f and not scenes.has(f):
@@ -220,6 +220,7 @@ static func part(parent: Node3D, key: String, make: Callable, mat: Material = nu
 static func make(u: Unit) -> Figure:
 	var f := Figure.new()
 	f.height = HEIGHT[u.sub]
+	f.sub = u.sub
 	var file := file_for(u.sub, u.team)
 	if file:
 		if u.kind == "hero":
@@ -244,6 +245,14 @@ static func make(u: Unit) -> Figure:
 		"guardian": _guardian(f, u)
 		"circle": _circle(f, u)
 		"throne": _throne(f, u)
+	return f
+
+## One of the two who shoot beside Osman.
+static func archer() -> Figure:
+	var f := Figure.new()
+	f.sub = "archer"
+	f.height = HEIGHT.risen
+	f.sculpt(_sculpted(file_for("archer", 0), HEIGHT.risen * 1.1))
 	return f
 
 static func _legs(f: Figure, key: String, col: String, top: float, w: float) -> void:
@@ -384,6 +393,9 @@ static func shot(p: Dictionary) -> Node3D:
 			part(n, "shot_sun", func(): return [P(ball(27, 12, 8), "49b4ff"), P(ball(20, 10, 6), "eafcff", Vector3(10, 7, 0)), P(ring(33, 4.5, 18), "ffd257", Vector3.ZERO, Vector3(PI / 2, 0, 0)), P(ring(33, 4.5, 18), "ffd257", Vector3.ZERO, Vector3(0, 0, PI / 2))], bright)
 		else:
 			part(n, "shot_bolt%d" % p.team, func(): return [P(ball(9.5, 8, 5), Beams.CORE[p.team].to_html(false), Vector3.ZERO, Vector3.ZERO, Vector3(1.3, 1, 1))], bright)
+		return n
+	if look in ["reed", "deadshot"]:  # a Turkish flight arrow: short, light, fletched red and white. The dead men's burn with the light in their skulls
+		part(n, "shot_" + look, func(): return [L(Vector3(-26, 0, 0), Vector3(20, 0, 0), 1.4, 1.2, "a87b45"), L(Vector3(18, 0, 0), Vector3(36, 0, 0), 4.4, 0.1, "dfe8ee" if look == "reed" else "9dfcff"), P(box(13, 7.5, 0.8), "d23a36", Vector3(-20, 0, 0)), P(box(13, 0.8, 7.5), "fff6e6", Vector3(-20, 0, 0))], plain if look == "reed" else bright)
 		return n
 	if look == "arrow":
 		part(n, "shot_arrow", func(): return [L(Vector3(-24, 0, 0), Vector3(20, 0, 0), 1.3, 1.3, "8a5a30"), L(Vector3(18, 0, 0), Vector3(34, 0, 0), 4.6, 0.1, "ffd257"), P(box(15, 7.5, 0.8), "e23b3b", Vector3(-20, 0, 0)), P(box(15, 0.8, 7.5), "fff6e6", Vector3(-20, 0, 0))])
