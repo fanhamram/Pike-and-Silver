@@ -489,7 +489,9 @@ func damage(src: Unit, tg: Unit, amt: float, type: String, opt := {}) -> float:
 				_landed(src, cast)
 		if on_hero or src == heroes[0]:
 			emit("dmg", { pos = tg.pos, r = tg.r, n = roundi(amt), crit = opt.get("crit", false), dot = opt.has("dot"), fire = opt.has("fire"), src = src.id, id = tg.id })
-	emit("hit", { id = tg.id, pos = tg.pos, kind = tg.kind, sub = tg.sub, dot = opt.has("dot"), burn = opt.has("burn"), fire = opt.has("fire"), beam = opt.has("beam") })
+	emit("hit", { id = tg.id, pos = tg.pos, kind = tg.kind, sub = tg.sub, dot = opt.has("dot"), burn = opt.has("burn"), fire = opt.has("fire"), beam = opt.has("beam"),
+		by = src.id if src else -1, with = src.sub if src else "", from = src.pos if src else tg.pos, n = amt, share = amt / tg.max_hp,
+		crit = opt.get("crit", false), cast = opt.has("cast"), echo = opt.has("echo") })
 	if tg.hp <= 0:
 		kill(tg, src)
 	elif on_hero and opt.has("cast") and by_hero and not opt.has("dot") and tg.s.soak > 0 and tg.soak_cd <= 0:
@@ -780,11 +782,11 @@ func kill(tg: Unit, src: Unit) -> void:
 					_grow(h, 1)
 					var n := roundi(float(tg.payout) / share.size())
 					pay(h, n)
-					emit("coin", { pos = tg.pos, n = n, id = h.id })
+					emit("coin", { pos = tg.pos, n = n, id = h.id, own = h == hero })
 		"neutral":
 			if hero:
 				pay(hero, tg.payout)
-				emit("coin", { pos = tg.pos, n = tg.payout, id = hero.id })
+				emit("coin", { pos = tg.pos, n = tg.payout, id = hero.id, own = true })
 			var c := camps[tg.camp]
 			c.alive -= 1
 			if c.alive == 0:
@@ -804,7 +806,7 @@ func kill(tg: Unit, src: Unit) -> void:
 			emit("fall", { pos = tg.pos, sub = tg.sub, team = tg.team, lane = tg.lane })
 			if tg.sub == "throne":
 				winner = foe
-	emit("die", { pos = tg.pos, kind = tg.kind, sub = tg.sub, team = tg.team })
+	emit("die", { pos = tg.pos, kind = tg.kind, sub = tg.sub, team = tg.team, id = tg.id, by = src.id if src else -1, from = src.pos if src else tg.pos })
 
 func _hero_down(h: Unit, by: Unit) -> void:
 	h.deaths += 1
@@ -857,7 +859,7 @@ func _hero_down(h: Unit, by: Unit) -> void:
 			if o.s.reset > 0:
 				for key in o.cd:
 					o.cd[key] = maxf(0, o.cd[key] - o.cd_max[key] * o.s.reset) if key == "R" else 0.0
-			emit("coin", { pos = h.pos, n = roundi(n), id = o.id, assist = o != k })
+			emit("coin", { pos = h.pos, n = roundi(n), id = o.id, assist = o != k, own = o == k, bounty = true })
 			if o != k:
 				o.assists += 1
 				helpers.append(o.name)

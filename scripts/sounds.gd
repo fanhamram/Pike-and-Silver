@@ -8,8 +8,14 @@ var players: Array[AudioStreamPlayer] = []
 var next := 0
 var hummer := AudioStreamPlayer.new()  ## the beam, which goes on for as long as it burns
 var mute := false
+var made := {}        ## the recorded ones in sounds/, several takes of each: name -> [AudioStream]
+var last := {}        ## name -> when it was last played, so that ten hits at once do not become a roar
+const GAP := 45       ## how many milliseconds have to pass before the same hit is heard again
+const TAKES := ["blade", "shot", "soft", "sear", "stone", "heavy", "taken", "slain", "triumph", "coins", "clink", "hoard"]   # made by sculpt/sounds.py
 
 func _ready() -> void:
+	if AudioServer.get_bus_effect_count(0) == 0:
+		AudioServer.add_bus_effect(0, AudioEffectHardLimiter.new())  # a big fight gets louder without crackling
 	clips.bang = _noise(0.35, 0.12, 0.35)
 	clips.boom = _noise(0.7, 0.03, 0.8)
 	clips.clash = _noise(0.12, 0.9, 0.18)
@@ -32,25 +38,43 @@ func _ready() -> void:
 	clips.level = _notes([440, 550, 660, 880], 0.22)
 	clips.horn = _notes([196, 294], 0.9, true)
 	clips.bad = _notes([220, 165], 0.22)
-	clips.kindle = _noise(0.4, 0.45, 0.3)
+	clips.catch = _noise(0.4, 0.45, 0.3)
 	clips.bellow = _throat(1.0, [[0.0, 62], [0.12, 104], [0.45, 92], [1.0, 48]], 0.30)
 	clips.buzz = _throat(0.55, [[0.0, 90], [0.15, 190], [0.6, 165], [1.0, 80]], 0.14)
 	hummer.stream = _hum()
 	hummer.volume_db = -80
 	add_child(hummer)
-	for i in 12:
+	for what in TAKES:
+		made[what] = []
+		while ResourceLoader.exists("res://sounds/%s_%d.wav" % [what, made[what].size()]):
+			made[what].append(load("res://sounds/%s_%d.wav" % [what, made[what].size()]))
+	for i in 24:
 		var p := AudioStreamPlayer.new()
 		add_child(p)
 		players.append(p)
 
-func play(what: String, vol := 1.0) -> void:
+## pitch: 1 as it was made, 2 an octave up.
+func play(what: String, vol := 1.0, pitch := 1.0) -> void:
 	if mute:
 		return
+	for i in players.size():  # a player that is free, else the one that started longest ago
+		if not players[next].playing:
+			break
+		next = (next + 1) % players.size()
 	var p := players[next]
 	next = (next + 1) % players.size()
-	p.stream = clips[what]
+	p.stream = made[what].pick_random() if made.get(what) else clips[what]
+	p.pitch_scale = pitch
 	p.volume_db = linear_to_db(clampf(vol, 0.02, 1.6)) - 6
 	p.play()
+
+## A blow, a little different every time.
+func strike(what: String, vol := 1.0) -> void:
+	var now := Time.get_ticks_msec()
+	if now - last.get(what, -999) < GAP:
+		return
+	last[what] = now
+	play(what, vol, randf_range(0.94, 1.06))
 
 ## level: 0 for no beam in earshot, 1 right beside one. The hotter it is the higher it sings.
 func hum(level: float, heat: float, dt: float) -> void:

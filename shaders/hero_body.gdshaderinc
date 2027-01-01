@@ -81,7 +81,7 @@ void fragment() {
 	e += magic * (climb * (0.35 + 0.9 * edge) + power * (pow(edge, 1.6) * 1.1 * flow + 0.10));
 	e += aura * blessed * (pow(edge, 1.7) * 0.95 * flow + 0.07);
 	// A blow flashes white, then red.
-	e = mix(e, vec3(1.0, 0.88, 0.78), 0.28 * hit * hit) + vec3(0.8, 0.12, 0.05) * hit * pow(edge, 1.4);
+	e = mix(e, vec3(1.0, 0.88, 0.78), 0.55 * hit * hit) + vec3(0.9, 0.14, 0.05) * hit * pow(edge, 1.4);
 	// The burning edge of a hero who is coming or going.
 	float burn = smoothstep(0.045, 0.012, left) * step(0.001, gone);
 	e = mix(e, mix(magic, vec3(1.0), 0.55 * smoothstep(0.016, 0.0, left)), burn);

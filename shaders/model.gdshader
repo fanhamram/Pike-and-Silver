@@ -9,6 +9,7 @@ uniform float map_size = 10400.0;
 uniform float glow = 0.0;
 uniform float painted = 0.0; // how much of the light is already in the texture
 uniform float shine : hint_range(0.0, 1.0) = 0.15;
+instance uniform float hit = 0.0; // a blow flashes white
 varying vec3 where;
 
 void vertex() {
@@ -27,4 +28,6 @@ void fragment() {
 	METALLIC = 0.35 * metal;
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 	EMISSION = c.rgb * (glow + painted) + c.rgb * rim * mix(0.35, 0.6, metal) * seen;
+	EMISSION = mix(EMISSION, vec3(1.0, 0.93, 0.84), 0.75 * hit);
+	ALBEDO *= 1.0 - 0.75 * hit;
 }

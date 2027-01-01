@@ -30,6 +30,7 @@ var paused := false
 var ended := false
 var armed := ""            ## the ability whose aim is showing
 var held := false
+var waiting := {}          ## an ability asked for a moment too early: key, at, t. It goes off as soon as it can
 var held_t := 0.0
 var acc := 0.0
 var locked := true
@@ -66,6 +67,7 @@ func _ready() -> void:
 func _reset() -> void:
 	armed = ""
 	held = false
+	waiting = {}
 	peek = Vector2.INF
 	pan = Vector2.ZERO
 	marks.clear()
@@ -227,7 +229,9 @@ func _key(e: InputEventKey) -> void:
 		KEY_B: press("B")
 		KEY_P: toggle_shop()
 		KEY_Y: _lock(not locked)
-		KEY_S: g.stop(me)
+		KEY_S:
+			waiting = {}
+			g.stop(me)
 		KEY_A:
 			g.attack_move(me, mouse)
 			marks.append({ p = mouse, l = 0.5, c = Color("ff6a55") })
@@ -252,7 +256,7 @@ func press(k: String) -> void:
 	if armed == k:
 		armed = ""
 		return
-	if not g.ready(me, k):
+	if not _soon(k):
 		sounds.play("bad")
 		if me.ranks[k] == 0:
 			hud.overlay.word(me.pos, "Learn it first: Shift + %s" % k if g.can_learn(me, k) else "Not learned yet", Color("ffd54a"))
@@ -274,8 +278,39 @@ func learn(k: String) -> void:
 	elif hud.telling == k:
 		hud._tell(k)
 
+## How long an ability pressed too early still counts.
+const EARLY := 0.3
+
+## Ready, or so nearly ready that pressing it counts.
+func _soon(k: String) -> bool:
+	var left: float = me.cd[k]
+	me.cd[k] = minf(left, 0.0)
+	var yes := left <= EARLY and g.ready(me, k)
+	me.cd[k] = left
+	return yes
+
+## Whether something that will soon be over keeps an ability from going off now.
+func _busy(k: String) -> bool:
+	return not me.cast.is_empty() or not me.dash.is_empty() or me.carried != null or me.stun > 0 or me.cd[k] > 0
+
+## An ability asked for too early goes off on the first tick that allows it, at the spot it was aimed at.
+func _try_waiting(dt: float) -> void:
+	if waiting.is_empty() or me == null:
+		return
+	if me.dead:
+		waiting = {}
+		return
+	if me.cast.is_empty() and me.dash.is_empty():
+		waiting.t -= dt
+	if g.use(me, waiting.key, waiting.at) or waiting.t <= 0:
+		waiting = {}
+
 func _fire(k: String) -> void:
-	if g.use(me, k, mouse) or me.dead or me.cast:
+	waiting = {}
+	if g.use(me, k, mouse) or me.dead:
+		return
+	if _busy(k) and _soon(k):
+		waiting = { key = k, at = mouse, t = EARLY }
 		return
 	sounds.play("bad")
 	if Data.HEROES[me.sub].abilities[k].has("lock"):
@@ -332,6 +367,8 @@ func _process(delta: float) -> void:
 					held_t = 0.12
 					if me.target == null:
 						_order(false)
+			if not ended:
+				_try_waiting(Game.STEP)
 			g.step()
 		if n == 4:
 			acc = 0
@@ -467,7 +504,7 @@ func _events() -> void:
 					_attack_seen(e)
 			"burn":
 				if seen:
-					sounds.play("kindle", 0.7)
+					sounds.play("catch", 0.7)
 			"hit":
 				if seen and not e.get("beam"):  # the beam throws its own sparks
 					if e.get("fire") and e.get("dot"):
@@ -475,10 +512,11 @@ func _events() -> void:
 					if e.get("dot"):
 						world.puff(e.pos, 60, null, 2, FIRE if e.burn else Growths.ROT, 90, 5, 0.5)
 						continue
-					world.puff(e.pos, 50, null, 4, Color("e1cdaa") if e.kind == "struct" else Color("d83434") if e.kind == "hero" else Color("ffefbe"), 130, 4, 0.35)
+					_hit_seen(e)
 			"dmg":
 				if me:
-					hud.overlay.word(e.pos, str(e.n), Look.BAD if mine else Color("ffd54a") if e.crit else Flames.FIRE if e.get("fire") else Color("dca0f2") if e.dot else Color.WHITE, 32 if e.crit else 19 if e.dot else 22)
+					var ours: bool = mine or e.src == me.id  # other people's fights are kept smaller
+					hud.overlay.blow(e.pos, str(e.n), Look.BAD if mine else Color("ffd54a") if e.crit else Flames.FIRE if e.get("fire") else Color("dca0f2") if e.dot else Color.WHITE, 19 if e.dot or not ours else clampi(21 + e.n / 14, 22, 36) + (6 if e.crit else 0), not e.dot and ours)
 			"mend":
 				if not seen or e.kind != "hero" or not me:
 					continue
@@ -491,8 +529,8 @@ func _events() -> void:
 			"text": hud.overlay.word(e.pos, e.s, { bad = Look.BAD, deny = Color("d9a6ff"), gold = Color("ffd54a"), fire = Flames.FIRE }[e.c], 24)
 			"coin":
 				if mine:
-					hud.overlay.word(e.pos + Vector2(0, -40), "+%d%s" % [e.n, " assist" if e.get("assist") else ""], Color("ffd54a"), 22)
-					sounds.play("coin", 0.5)
+					hud.overlay.word(e.pos + Vector2(0, -40), "+%d%s" % [e.n, " assist" if e.get("assist") else ""], Color("ffd54a"), 27 if e.own else 20)
+					_paid(e)
 			"landed":
 				if mine:
 					hud.overlay.word(e.pos + Vector2(0, -75), "Landed!", Color("9df0ff"), 24)
@@ -552,6 +590,8 @@ func _events() -> void:
 			"die":
 				if seen and e.kind != "struct":
 					world.puff(e.pos, 30, null, 7, SMOKE, 90, 16, 0.7, true)
+					if e.kind != "hero" or me == null or g.heroes.any(func(h): return h.id == e.id and world.shown(h)):
+						_death_seen(e)
 			"fall":
 				world.puff(e.pos, 90, null, 40, SMOKE, 330, 46, 2.0, true)
 				if seen:
@@ -571,13 +611,73 @@ func _events() -> void:
 				hud.overlay.word(h.pos + Vector2(0, -35), "+%d" % roundi(told_mend[h.id]), Growths.MINT, 22)
 		told_mend.clear()
 
+## What a blow sounds like where it lands, by who struck it. Anyone not named here sounds like a blade up close and like a shot from afar.
+const LANDS := { augustine = "blade", kratt = "blade", pike = "blade", leshy = "soft", condamne = "sear", jacques = "shot", sprite = "soft", stump = "blade" }
+
+func _lands(who: String) -> String:
+	return LANDS.get(who, "blade" if Data.HEROES.has(who) and Data.HEROES[who].proj <= 0 else "shot")
+
+## A blow lands. Yours and those on you are loud and large. Everyone else's stay in the background, and troops hitting troops barely show.
+func _hit_seen(e: Dictionary) -> void:
+	var ours: bool = me != null and e.by == me.id
+	var on_me: bool = me != null and e.id == me.id
+	var hero_did: bool = g.heroes.any(func(h): return h.id == e.by)
+	var what := _lands(e.with)
+	var weight := clampf(0.45 + e.share * 2.2 + (0.25 if e.cast else 0.0) + (0.3 if e.crit else 0.0), 0.45, 1.5)
+	if e.kind == "troop":  # they have little health, so a share of it says too much
+		weight = clampf(0.5 + e.n / 260.0 + (0.3 if e.crit else 0.0), 0.5, 1.2)
+	elif e.kind == "struct":
+		weight = 0.7
+	if e.echo:
+		weight *= 0.6
+	var level := 1.0 if ours or on_me and hero_did else 0.3 if on_me and e.share < 0.05 else 0.5 if hero_did or e.kind == "hero" else 0.22
+	world.impacts.hit(e, what, weight, level)
+	if e.echo:
+		return
+	sounds.strike("stone" if e.kind == "struct" else what, (1.0 if ours else 0.6 if on_me else 0.28 if hero_did else 0.1) * lerpf(0.7, 1.15, clampf(weight, 0, 1)))
+	if on_me:
+		sounds.strike("taken", clampf(0.35 + e.share * 6, 0.35, 1.3))
+		hud.overlay.sting = maxf(hud.overlay.sting, clampf(e.share * 7, 0.15, 1.0))
+	elif ours and (e.cast or e.crit) and e.kind != "struct":
+		sounds.strike("heavy", 0.9 if e.kind == "hero" else 0.5)
+
+func _death_seen(e: Dictionary) -> void:
+	var ours: bool = me != null and e.by == me.id
+	if e.kind == "hero":
+		if ours:
+			sounds.play("triumph", 1.3)
+			world.shake = maxf(world.shake, 8)
+		else:
+			sounds.play("heavy", 0.8)
+		return
+	sounds.strike("slain", 0.85 if ours else 0.14)
+	world.impacts.topple(e, 1.0 if ours else 0.6)
+
+## Offerings coming in. A kill of your own rings out, and each that follows quickly rings a step higher. A share of someone else's is one small clink.
+const STEPS := [1.0, 1.1225, 1.2599, 1.4983, 1.6818]
+var run_of := 0
+var run_till := 0.0
+
+func _paid(e: Dictionary) -> void:
+	if e.get("bounty"):
+		sounds.play("hoard", 1.2 if e.own else 0.8)
+	elif e.own:
+		run_of = mini(run_of + 1, STEPS.size() - 1) if world.clock < run_till else 0
+		run_till = world.clock + 2.5
+		sounds.play("coins", 1.15, STEPS[run_of])
+	else:
+		sounds.play("clink", 0.45, randf_range(0.95, 1.05))
+	if e.own:
+		world.impacts.pay(e.pos, me, 12 if e.get("bounty") else clampi(roundi(e.n / 11.0), 2, 7))
+		hud.earn()
+
 func _attack_seen(e: Dictionary) -> void:
 	if e.kind == "struct":
 		sounds.play("thud" if e.sub != "guardian" else "buzz" if e.team else "bellow", 0.5 if e.sub != "guardian" else 0.9)
 	elif e.sub == "augustine":
-		sounds.play("clash")
+		sounds.play("clash", 0.5 if me and e.id == me.id else 0.3)
 	elif e.sub == "kratt":
-		sounds.play("scythe", 0.8)
+		sounds.play("scythe", 0.6 if me and e.id == me.id else 0.35)
 	elif e.sub == "leshy":
 		sounds.play("spores", 0.35)
 	elif e.sub == "condamne":
