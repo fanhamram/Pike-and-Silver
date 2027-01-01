@@ -39,7 +39,7 @@ func key(k: Key) -> void:
 		e.pressed = down
 		root.push_input(e)
 
-func click(p: Vector2, b := MOUSE_BUTTON_LEFT) -> void:
+func click(p: Vector2, b := MOUSE_BUTTON_LEFT, twice := false) -> void:
 	aim(p)
 	for down in [true, false]:
 		var e := InputEventMouseButton.new()
@@ -47,6 +47,7 @@ func click(p: Vector2, b := MOUSE_BUTTON_LEFT) -> void:
 		e.position = p
 		e.global_position = p
 		e.pressed = down
+		e.double_click = twice and down
 		root.push_input(e)
 
 func aim(p: Vector2) -> void:
@@ -330,11 +331,30 @@ func shop() -> void:
 	m.me.offerings = 4000
 	key(KEY_P)
 	await frames(3)
-	m.trade("dmg1")
-	m.trade("boot1")
-	m.trade("hp2")
+	var tile := func(id): return m.hud.shop_tiles[id].p.get_global_rect().get_center()
+	click(tile.call("hp1"))
+	await frames(2)
+	print("  one click only looks: ", m.me.items.is_empty() and m.hud.shop_pick == "hp1")
+	click(tile.call("hp1"), MOUSE_BUTTON_LEFT, true)
+	await frames(3)
+	click(tile.call("boot1"))
+	await frames(2)
+	var buy: Control = m.hud.shop_pane.find_children("*", "Button", true, false).filter(func(b): return b.text.begins_with("Buy"))[0]
+	click(buy.get_global_rect().get_center())
+	await frames(3)
+	print("  a double click and the button buy: ", m.me.items == ["hp1"] and m.me.boots == "boot1")
+	m.buy("arm1")
+	m.hud.shop_pick = "weaken"
+	m.hud.shop()
 	await frames(3)
 	await snap("shop")
+	m.me.offerings = 9000
+	m.buy("weaken")
+	m.buy("arm")
+	m.hud.shop_pick = "boot9"
+	m.hud.shop()
+	await frames(3)
+	await snap("shop_later")
 	print("  bought ", m.me.items, " ", m.me.boots)
 	key(KEY_ESCAPE)
 	key(KEY_ESCAPE)

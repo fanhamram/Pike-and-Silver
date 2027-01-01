@@ -16,6 +16,10 @@ the killer included: those who hurt, slowed or held the victim, and those who he
 Break the first tower, the second tower (which opens an item slot) and the base guardian in a lane. That opens the lane's
 gate, so you can enter the base and destroy its summoning circle. Once all four circles are gone, destroy the throne.
 
+Items build into each other in three steps: parts for 500, upgrades for 1250 and the strongest for 3000, parts included. An upgrade keeps all its parts gave,
+takes their price off its own, and frees their slots. Boots are built the same way, from ordinary parts and upgrades, and count toward steel, health or magic. You start with four item slots and one for boots, and each second tower your side destroys opens another, up to eight.
+In the shop, click an item to see what it is made from and builds into, and double-click to buy it with any parts you lack.
+
 | Key | What it does |
 | --- | --- |
 | Click | move, or attack what you clicked |
@@ -35,6 +39,9 @@ gate, so you can enter the base and destroy its summoning circle. Once all four 
 | Want to change | Look in |
 | --- | --- |
 | Any number: heroes, abilities, items, towers, troops, offerings | `scripts/data.gd` |
+| How many item slots there are | `slots` and `bonus_slots_max` in `scripts/data.gd` |
+| What builds into what | `from` in `ITEMS` in `scripts/data.gd`. The shop's tiles, paths and descriptions follow from it |
+| What the computer buys, and the shop suggests | `BUILD` in `scripts/data.gd` |
 | The lanes, gates, camps, shops and trees | `scripts/map.gd` |
 | Where the brush grows | `BRUSH_LANE` and `BRUSH_WILD` in `scripts/map.gd`; each strip also grows at the mirrored spot |
 | How long attacking from brush gives you away | `brush_stir` in `scripts/data.gd` |
