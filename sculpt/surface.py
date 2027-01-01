@@ -10,13 +10,13 @@ _g = np.random.default_rng(3); _C = 20; _pts = (np.stack(np.meshgrid(*[np.arange
 def cells(P, size):
     "irregular cells: how near a border (0 on it), and a number of the cell's own"
     d, i = _tree.query((P / size) % _C, k=2, workers=-1); return d[:, 1] - d[:, 0], _val[i[:, 0]], d[:, 0]
-MATERIAL = dict(bone='bone', red='wool', yellow='wool', blue='wool', green='wool', moss='wool', black='wool', white='linen', steel='steel', gold='gold', leather='leather', glove='leather', skin='skin', beard='hair', hair='hair', wood='wood', spirit='leaf', marble='marble', night='hide', bronze='gold', teal='wool', ember='none', bark='bark', lichen='moss', cap='cap')
+MATERIAL = dict(bone='bone', red='wool', yellow='wool', blue='wool', green='wool', moss='wool', black='wool', white='linen', steel='steel', gold='gold', leather='leather', glove='leather', skin='skin', beard='hair', hair='hair', wood='wood', spirit='leaf', marble='marble', night='hide', bronze='gold', teal='wool', ember='none', bark='bark', lichen='moss', cap='cap', straw='straw', oldwood='wood', rust='rust', sack='burlap')
 #             rough, metal
-FEEL = dict(wool=(.97, 0), linen=(.92, 0), damask=(.72, 0), felt=(1., 0), leather=(.56, 0), wood=(.50, 0), steel=(.30, .9), gold=(.32, .9), skin=(.70, 0), hair=(.62, 0), leaf=(.60, 0), feather=(.88, 0), bone=(.66, 0), lace=(.95, 0), marble=(.42, 0), hide=(.58, 0), none=(.9, 0), bark=(.80, 0), moss=(.98, 0), cap=(.34, 0))
+FEEL = dict(wool=(.97, 0), linen=(.92, 0), damask=(.72, 0), felt=(1., 0), leather=(.56, 0), wood=(.50, 0), steel=(.30, .9), gold=(.32, .9), skin=(.70, 0), hair=(.62, 0), leaf=(.60, 0), feather=(.88, 0), bone=(.66, 0), lace=(.95, 0), marble=(.42, 0), hide=(.58, 0), none=(.9, 0), bark=(.80, 0), moss=(.98, 0), cap=(.34, 0), straw=(.74, 0), rust=(.52, .55), burlap=(.97, 0))
 
 class Surface:
     def __init__(s, t, swap):
-        s.t, s.P, s.swap, s.memo, s.n = t, t['P'], swap, {}, len(t['P']); s.feel = False; s.lit = np.zeros(s.n)
+        s.t, s.P, s.swap, s.memo, s.n = t, swap['grain'](t['P']) if 'grain' in swap else t['P'], swap, {}, len(t['P']); s.feel = False; s.lit = np.zeros(s.n)
         n = np.abs(t['N']); ax = n.argmax(1); r = np.arange(s.n); s.u = np.where(ax == 0, s.P[:, 2], s.P[:, 0]); s.v = np.where(ax == 1, s.P[:, 2], s.P[:, 1])
     def of(s, col): return s.swap.get(col, s.swap.get('*', MATERIAL[col]))
     def marks(s, m):
@@ -53,6 +53,11 @@ class Surface:
             fis = sst(.060, .010, np.abs(noise(P * [1, .20, 1], 44) - .5)); fine = noise(P * [1, .10, 1], 190) - .5; k = -.20 * fis + .13 * fine + .16 * blot + .20 * worn; tint = 1 - (.22 * sst(.55, .78, noise(P + 4, 15)))[:, None] * A([.55, .05, .30])
         elif m == 'moss':   # small cushions, some gone yellow
             e, c, d = cells(P + .003 * (noise(P, 90) - .5)[:, None], .0125); k = .15 * (.45 - d) + .10 * (c - .5) + .12 * (noise(P, 240) - .5) + .16 * blot + .08 * worn; tint = 1 - (.30 * sst(.52, .78, noise(P + 6, 17)))[:, None] * A([-.25, .05, .75])
+        elif m == 'straw': k = .16 * (noise(P * [1, .07, 1], 330) - .5) + .13 * blot + .10 * worn; tint = 1 - (.22 * sst(.58, .80, noise(P + 6, 21)))[:, None] * A([.25, .05, .30])
+        elif m == 'burlap':   # a coarse open weave, with a thick thread here and there
+            a, b = np.sin(2 * pi * u / .0155 + noise(P, 26)), np.sin(2 * pi * v / .0155 + noise(P + 3, 26)); k = .095 * np.where(a * b > 0, a, b) + .10 * (noise(P * [1, .10, 1], 120) - .5) + .18 * blot + .10 * worn; tint = 1 - (.24 * sst(.55, .75, noise(P + 4, 10)))[:, None] * A([.2, .35, .6])
+        elif m == 'rust':   # pitted iron, bare and bright where it is rubbed, orange where it is not
+            e, c, d = cells(P, .020); pit = sst(.30, .12, d) * (c > .55); r = sst(.40, .66, noise(P, 17) + .35 * (noise(P, 70) - .5)) * (1 - .8 * worn); k = -.12 * pit + .15 * (noise(P, 200) - .5) + .12 * blot + .24 * worn - .05 * r; tint = 1 - (.55 * (1 - r))[:, None] * A([.42, .12, -.25])
         elif m == 'cap': k = .05 * (noise(P, 120) - .5) + .12 * blot
         elif m == 'feather': k = .06 * (noise(P, 240) - .5)
         elif m == 'hair': k = .05 * (noise(P * [1, .1, 1], 300) - .5)
