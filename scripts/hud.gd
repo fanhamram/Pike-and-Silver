@@ -15,6 +15,7 @@ var bars := {}
 var face := TextureRect.new()
 var level := Look.label("", 20, Look.GOLD, Look.bold)
 var slots := GridContainer.new()
+var boot_slot := CenterContainer.new()
 var gold := Look.label("", 22, Look.INK, Look.bold)
 var shop_button := Button.new()
 var clock := Look.shadowed(Look.label("", 26, Look.INK, Look.bold))
@@ -146,12 +147,15 @@ func _deck() -> void:
 	mid.add_child(line)
 	for k in ["Q", "W", "E", "R", "B"]:
 		line.add_child(_skill(k))
-	var bag := VBoxContainer.new()
+	var bag := HBoxContainer.new()
+	bag.add_theme_constant_override("separation", 10)
 	bag.alignment = BoxContainer.ALIGNMENT_CENTER
-	slots.columns = Data.RULES.slots + 1
+	slots.columns = Data.RULES.slots
 	slots.add_theme_constant_override("h_separation", 4)
 	slots.add_theme_constant_override("v_separation", 4)
+	slots.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	bag.add_child(slots)
+	bag.add_child(boot_slot)  # halfway between the two rows
 	row.add_child(bag)
 	var side := VBoxContainer.new()
 	side.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -309,11 +313,11 @@ func refresh() -> void:
 		_shop_refresh()
 
 func _slots(me: Unit) -> void:
-	for c in slots.get_children():
+	for c in slots.get_children() + boot_slot.get_children():
 		c.queue_free()
-	for i in Data.RULES.slots + Data.RULES.bonus_slots_max + 1:  # the boot slot closes the first row, and the slots to unlock follow
-		var boot: bool = i == Data.RULES.slots
-		var n: int = i - 1 if i > Data.RULES.slots else i
+	var most: int = Data.RULES.slots + Data.RULES.bonus_slots_max
+	for n in most + 1:  # the boot slot comes last
+		var boot := n == most
 		var id := me.boots if boot else me.items[n] if n < me.items.size() else ""
 		var shut := not boot and n >= main.g.slots_of(me)
 		var p := Panel.new()
@@ -337,7 +341,7 @@ func _slots(me: Unit) -> void:
 			dot.position = Vector2(6 + k * 8, 33)
 			dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			p.add_child(dot)
-		slots.add_child(p)
+		(boot_slot if boot else slots).add_child(p)
 
 # ---------------------------------------------------------------- sheets
 
