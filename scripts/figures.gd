@@ -4,14 +4,14 @@ class_name Figures
 ## Each figure looks for a sculpted model first: res://models/<name>.glb (see models/README.md for the names).
 ## When there is none it builds a plain stand-in from a few blocks, so the game always runs.
 
-const HEIGHT := { jacques = 150.0, augustine = 160.0, leshy = 190.0, pike = 100.0, shot = 104.0, cannon = 60.0, sprite = 60.0, stump = 120.0,
+const HEIGHT := { jacques = 150.0, augustine = 160.0, leshy = 190.0, kratt = 252.0, pike = 100.0, shot = 104.0, cannon = 60.0, sprite = 60.0, stump = 120.0,
 	tower1 = 300.0, tower2 = 380.0, guardian = 340.0, circle = 80.0, throne = 390.0 }
 
 ## How tall each sculpted troop is from foot to crown, where that differs from the height its health bar needs (putti and ba-birds hover).
 const SIZE := { pike_0 = 98.0, pike_1 = 104.0, shot_0 = 72.0, shot_1 = 64.0 }
 
 ## The colour of each hero's power.
-const MAGIC := { jacques = Color("a8bcf0"), augustine = Color("ffb938"), leshy = Color("7df0b0") }
+const MAGIC := { jacques = Color("a8bcf0"), augustine = Color("ffb938"), leshy = Color("7df0b0"), kratt = Color("ff8434") }
 
 static var sight_mats: Array[ShaderMaterial] = []
 static var cache := {}
@@ -358,7 +358,7 @@ static func shot(p: Dictionary) -> Node3D:
 	if look == "arrow":
 		part(n, "shot_arrow", func(): return [L(Vector3(-24, 0, 0), Vector3(20, 0, 0), 1.3, 1.3, "8a5a30"), L(Vector3(18, 0, 0), Vector3(34, 0, 0), 4.6, 0.1, "ffd257"), P(box(15, 7.5, 0.8), "e23b3b", Vector3(-20, 0, 0)), P(box(15, 0.8, 7.5), "fff6e6", Vector3(-20, 0, 0))])
 		return n
-	if look == "roots":  # only the roots it pulls out of the ground show
+	if look in ["roots", "gust"]:  # drawn by Growths and Winds
 		return n
 	if look == "rot":
 		part(n, "shot_rot", func(): return [P(ball(12, 7, 4), "7a3a8c"), P(ball(7, 6, 3), "c45ae0", Vector3(7, 6, 5)), P(ball(6, 6, 3), "7df0b0", Vector3(3, 3, -9)), P(ball(6, 6, 3), "d98bf0", Vector3(-6, 8, -2)), P(ball(5, 6, 3), "a4f5c8", Vector3(-4, -3, 10))], bright)

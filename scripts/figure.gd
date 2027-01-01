@@ -6,7 +6,7 @@ extends Node3D
 const CLIPS := {
 	idle = ["idle"], walk = ["walk", "run"], attack = ["attack", "attack1"], Q = ["ability_q", "attack"], E = ["ability_e", "attack"],
 	R = ["ability_r", "attack"], W = ["ability_w", "attack"], stun = ["stun", "idle"], spin = ["ability_q", "attack"], charge = ["ability_e", "run", "walk"],
-	aim = ["aim", "idle"], fired = ["attack"],
+	aim = ["aim", "idle"], fired = ["attack"], stalk = ["stalk", "walk"], whirl = ["whirl", "ability_r"],
 }
 
 var body: Node3D
@@ -25,6 +25,7 @@ var shown := {}  # what each effect in them stands at
 var flash := 0.0  # power let go when an ability goes off, fading
 var casting := ""
 var age := 9.0  # seconds since they arrived
+var storm := 0.0  # how long Kratt's pieces have been flying
 var kick := 9.0  # seconds since an aimed shot went off
 
 func sculpt(model: Node3D) -> void:
@@ -33,7 +34,7 @@ func sculpt(model: Node3D) -> void:
 	var found := model.find_children("*", "AnimationPlayer", true, false)
 	if found:
 		player = found[0]
-		for a in ["idle", "walk", "run", "stun"]:
+		for a in ["idle", "walk", "run", "stun", "stalk"]:
 			var n := _find(a)
 			if n:
 				player.get_animation(n).loop_mode = Animation.LOOP_LINEAR
@@ -51,29 +52,33 @@ func _play(state: String) -> void:
 	for want in CLIPS[state] + ["idle"]:
 		var n := _find(want)
 		if n:
-			player.play(n, 0.12)
+			player.play(n, 0.0 if state == "whirl" else 0.12)
 			if player.get_animation(n).loop_mode != Animation.LOOP_NONE:  # so a line of troops does not march as one
 				player.seek(randf() * player.get_animation(n).length)
 			return
 
 ## since: seconds since this unit last attacked
-## How long Leshy's clips run on after an ability has gone off.
-const REST := { Q = 0.3, W = 0.36, E = 0.5, R = 0.84 }
+## How long a hero's clips run on after an ability has gone off.
+const REST := { leshy = { Q = 0.3, W = 0.36, E = 0.5, R = 0.84 }, kratt = { Q = 0.54, W = 0.36, E = 0.62, R = 0.0 } }
+const SEEN := preload("res://shaders/hero.gdshader")
+const UNSEEN := preload("res://shaders/hero_veil.gdshader")
 const SIDES := { me = Color("ffe9b8"), ally = Color("9fd4ff"), foe = Color("ff5a3c") }
 
 ## Shows on a hero's body what is happening to them. side: me, ally or foe. pointed: the cursor is on them.
-func glow(u: Unit, side: String, pointed: bool, dt: float) -> void:
+## near: for someone unseen, how close an enemy is, from 0 where they can just be made out to 1 beside them.
+func glow(u: Unit, side: String, pointed: bool, dt: float, near := 0.0) -> void:
 	if mats.is_empty():
 		return
 	age += dt
-	var key: String = "spin" if u.spin else "dash" if u.dash else u.cast.key if u.cast else ""
+	var key: String = "spin" if u.spin or u.whirl else "dash" if u.dash else u.cast.key if u.cast else ""
 	if casting and key != casting and u.stun <= 0:  # it went off
 		flash = 1.0
 	casting = key
 	flash = move_toward(flash, 0.0, dt / 0.55)
-	_fx("power", maxf(flash * flash, 0.55 if u.spin or u.dash else 0.0), dt, 30.0)
+	_fx("power", maxf(flash * flash, 0.55 if u.spin or u.dash or u.whirl else 0.0), dt, 30.0)
 	_fx("charge", clampf(1 - u.cast.t / u.cast.dur, 0.02, 1) if u.cast else 0.0, dt, 60.0 if u.cast else 9.0)
 	_fx("blessed", 1.0 if u.rally > 0 or u.immune > 0 else 0.0, dt, 6.0)
+	_veil(u.veil > 0, side, near, dt)
 	_fx("hit", clampf(u.hurt / 0.12, 0, 1), dt, 60.0 if u.hurt > 0 else 14.0)
 	_fx("dazed", 1.0 if u.stun > 0 or u.carried else 0.0, dt, 12.0)
 	_fx("gone", maxf(1 - age / 0.8, 0.0), dt, 1000.0)
@@ -85,6 +90,47 @@ func glow(u: Unit, side: String, pointed: bool, dt: float) -> void:
 			m.next_pass.set_shader_parameter("line_colour", Color(Color("ff3b28") if side == "foe" else Color("bfe6ff"), 1.0 if pointed else 0.0))
 			m.next_pass.set_shader_parameter("width", 2.6 if pointed else 1.1)
 
+## Going unseen. Their own side sees a dark smoky ghost, clearest to whoever plays it and firmer while an enemy is close enough to see it.
+## An enemy sees only a flat dark shade, which grows more solid the closer they are.
+func _veil(on: bool, side: String, near: float, dt: float) -> void:
+	var was: float = shown.get("veil", 0.0)
+	if on and was == 0:
+		_wear(UNSEEN)
+		if age < 0.1 or side == "foe" and shown.is_empty():  # walked into view already unseen
+			was = 1.0
+	_fx("veil", 1.0 if on else 0.0, dt, 4.5 if on else 14.0)
+	var now: float = shown.get("veil", 0.0)
+	if now == 0:
+		if was > 0:
+			_wear(SEEN)
+			shown.erase("pointed")  # have the line drawn in its own colour again
+		return
+	var close := smoothstep(0.0, 1.0, near)
+	_fx("paint", 0.10 * close * close if side == "foe" else (0.34 if side == "me" else 0.22) + 0.22 * close, dt, 8.0)
+	_fx("bend", 0.35 if side == "foe" else 0.7, dt, 8.0)
+	_fx("smoke", lerpf(0.26, 0.85, close) if side == "foe" else 1.0, dt, 8.0)
+	_fx("rim_light", 0.0 if side == "foe" else 1.0 if side == "me" else 0.7, dt, 8.0)
+	var c := Color("bfeee6").lerp(Color("ff8a3a"), 0.75 * minf(1, near * 6)) if side == "me" else Color("8fc4ff")
+	for m in mats:
+		m.set_shader_parameter("glint", Color(c, shown.get("rim_light", 0.0)))
+		m.next_pass.set_shader_parameter("drawn", 0.0 if side == "foe" else 1.0)
+		if side != "foe":
+			m.next_pass.set_shader_parameter("line_colour", Color(c.darkened(0.15), 0.9 * now))
+			m.next_pass.set_shader_parameter("width", 1.5)
+
+func _wear(s: Shader) -> void:
+	for m in mats:
+		m.shader = s
+	for m: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if s == SEEN else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+## The last of someone who slipped out of sight. True once there is nothing left to see.
+func slip(dt: float) -> bool:
+	_veil(true, "foe", 0.0, dt)
+	for what in ["paint", "bend", "smoke", "rim_light"]:
+		_fx(what, 0.0, dt, 6.0)
+	return shown.get("veil", 0.0) > 0.97
+
 func _fx(what: String, to: float, dt: float, quick: float) -> void:
 	var was: float = shown.get(what, 0.0)
 	var now := lerpf(was, to, 1 - exp(-dt * quick))
@@ -94,7 +140,7 @@ func _fx(what: String, to: float, dt: float, quick: float) -> void:
 		shown[what] = now
 		for m in mats:
 			m.set_shader_parameter(what, now)
-			if what == "gone":
+			if what in ["gone", "veil"]:
 				m.next_pass.set_shader_parameter(what, now)
 
 ## A fallen hero comes apart into flakes of their own light. True once nothing is left.
@@ -117,13 +163,24 @@ func pose(u: Unit, at: Vector2, clock: float, dt: float, since: float) -> void:
 			if was_cast in ["Q", "E", "R"] and not u.cast and u.stun <= 0 and not u.dead:
 				kick = 0.0
 			was_cast = u.cast.key if u.cast else ""
-		if u.sub == "leshy":
+		if REST.has(u.sub):
 			if u.cast:
 				was_cast = u.cast.key
 				kick = 0.0
 			var swings := u.wind > 0 or (since < 0.22 and kick > since + 0.05)
-			_play("stun" if u.stun > 0 else was_cast if u.cast or (was_cast and kick < REST[was_cast] and not moving) else "attack" if swings else "walk" if moving else "idle")
-			player.speed_scale = clampf(sp / 300.0, 0.6, 1.6) if clip == "walk" else 1.0
+			if u.whirl:  # kept in step with the rules: he has to be whole again when it ends
+				var t: float = Data.KRATT.whirl_time - u.whirl.t
+				storm = t if clip != "whirl" or absf(storm + dt - t) > 0.08 else storm + dt
+				_play("whirl")
+				player.speed_scale = 0.0
+				player.seek(storm, true)
+				return
+			if clip == "whirl":
+				for s: Skeleton3D in find_children("*", "Skeleton3D", true, false):
+					s.reset_bone_poses()
+				player.stop()
+			_play("stun" if u.stun > 0 else was_cast if u.cast or u.sweep or (was_cast and kick < REST[u.sub][was_cast] and not moving) else "attack" if swings else ("stalk" if u.veil > 0 else "walk") if moving else "idle")
+			player.speed_scale = clampf(sp / (440.0 if clip == "stalk" else 300.0), 0.6, 1.6) if clip in ["walk", "stalk"] else 1.0
 			return
 		_play("stun" if u.stun > 0 else "spin" if u.spin else "charge" if u.dash else u.cast.key if u.cast else "fired" if kick < 0.4 else "attack" if since < 0.4 else "aim" if u.sub in ["jacques", "pike", "shot"] and u.wind > 0 and not moving else "walk" if moving else "idle")
 		if u.sub == "augustine" and (u.spin or (u.cast and u.cast.key == "Q")):  # keep the halberd on the sweep the rules are drawing

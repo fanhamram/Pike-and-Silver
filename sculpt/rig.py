@@ -38,7 +38,15 @@ class Rig:
             q, f = [A(v, float) for v in k['shield']]; z = nrm(c @ f); y = nrm(A([0, 1., 0]) - z * z[1]); R['Shield'] = np.stack([np.cross(y, z), y, z], 1); X['Shield'] = X['Chest'] + c @ (q + up - J['Chest'])
         for n in R:
             if n != 'Root': R[n] = root @ R[n]; X[n] = root @ X[n]
+        if 'loose' in k: s.scatter(R, X, k['loose'])
         return R, X
+    def scatter(s, R, X, loose):
+        "pieces that have come off: bone -> (where its middle is, its turn, how far it has got there from 0 to 1, its middle on the bone). What hangs from a piece goes with it"
+        R0, X0 = dict(R), dict(X)
+        for n, p, _ in s.B:
+            if n in loose:
+                at, r, u, mid = loose[n]; c = X0[n] + R0[n] @ mid; d = Ro.from_matrix(r @ R0[n].T).as_rotvec(); R[n] = Ro.from_rotvec(d * u).as_matrix() @ R0[n]; X[n] = c + (at - c) * u - R[n] @ mid
+            elif p is not None and p not in ('Root',) and n not in ('Weapon', 'Root', 'Hips'): q = R[p] @ R0[p].T; R[n] = q @ R0[n]; X[n] = X[p] + q @ (X0[n] - X0[p])
     def limb(s, R, X, n, goal, pole, pole0):
         J = s.J; a0, b0, c0 = J[n[0]], J[n[1]], J[n[2]]; l1, l2 = np.linalg.norm(b0 - a0), np.linalg.norm(c0 - b0); o = X[n[0]]; v = goal - o; L = np.clip(np.linalg.norm(v), abs(l1 - l2) + .02, (l1 + l2) * .998); v = nrm(v); p = nrm(pole - v * (v @ pole)); q = (l1 * l1 + L * L - l2 * l2) / (2 * L); e = o + v * q + p * np.sqrt(max(l1 * l1 - q * q, 0))
         X[n[1]] = e; X[n[2]] = o + v * L; R[n[0]] = frame(e - o, p) @ frame(b0 - a0, pole0).T; R[n[1]] = frame(X[n[2]] - e, p) @ frame(c0 - b0, pole0).T
@@ -89,9 +97,10 @@ def write(d, path):
                 p = B[par[i]][0] if par[i] >= 0 else None; Q[i, j] = Ro.from_matrix(r[p].T @ r[b[0]] if p else r[b[0]]).as_quat(); X[i, j] = r[p].T @ (x[b[0]] - x[p]) if p else x[b[0]]
         for j in range(1, m): f = (Q[:, j] * Q[:, j - 1]).sum(1) < 0; Q[f, j] *= -1
         ti = put(ts.astype(f4), 5126, 'SCALAR', True); sm, chn = [], []
+        rest = [b[2] - (B[par[i]][2] if par[i] >= 0 else 0) for i, b in enumerate(B)]
         for i, b in enumerate(B):
             sm.append(dict(input=ti, output=put(Q[i].astype(f4), 5126, 'VEC4'))); chn.append(dict(sampler=len(sm) - 1, target=dict(node=i, path='rotation')))
-            if b[0] in ('Hips', 'Weapon', 'String', 'Shield'): sm.append(dict(input=ti, output=put(X[i].astype(f4), 5126, 'VEC3'))); chn.append(dict(sampler=len(sm) - 1, target=dict(node=i, path='translation')))
+            if b[0] in ('Hips', 'Weapon', 'String', 'Shield') or np.abs(X[i] - rest[i]).max() > 1e-3: sm.append(dict(input=ti, output=put(X[i].astype(f4), 5126, 'VEC3'))); chn.append(dict(sampler=len(sm) - 1, target=dict(node=i, path='translation')))
         anims.append(dict(name=n, samplers=sm, channels=chn))
     vi = []
     for im_, qual in ((d['img'], 93), (d['orm'], 90)):

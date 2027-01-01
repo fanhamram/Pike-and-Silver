@@ -7,7 +7,7 @@ func _init() -> void:
 	for m in int(a[1]) if a.size() > 1 else 1:
 		m += int(a[3]) - 1 if a.size() > 3 else 0
 		var list := []
-		var sides := Game.line_up(["jacques", "augustine", "leshy"][m % 3], size)  # the same sides the game itself puts together
+		var sides := Game.line_up(["jacques", "augustine", "leshy", "kratt"][m % 4], size, m / 4)  # the same sides the game itself puts together
 		for team in 2:
 			for i in size:
 				list.append({ id = sides[(team + m) % 2][i], team = team, bot = "normal", post = Game.posts(team, size)[i] })

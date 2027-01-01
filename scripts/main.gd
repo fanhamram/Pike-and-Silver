@@ -90,7 +90,7 @@ func to_start() -> void:
 
 func begin() -> void:
 	_reset()
-	var sides := Game.line_up(pick, size)
+	var sides := Game.line_up(pick, size, randi() % 100)
 	var list := []
 	for team in 2:
 		for i in size:
@@ -274,7 +274,7 @@ func _under() -> Unit:
 	var bd := 1e9
 	var k := get_viewport().get_visible_rect().size.y / World.VIEW_HEIGHT * world.zoom
 	for u in g.near(mouse, 420):
-		if u == me or not world.shown(u) or (u.team == me.team and not (u.kind == "troop" and g.one_hit(me, u))):
+		if u == me or u.whirl or not world.shown(u) or (u.team == me.team and not (u.kind == "troop" and g.one_hit(me, u))):
 			continue
 		var foot := world.on_screen(world.at(u))
 		var head := world.on_screen(world.at(u), 5.0 if u.sub == "circle" else world.height_of(u) * 0.8)
@@ -366,7 +366,7 @@ func _draw_ground(dt: float) -> void:
 		ink.ring(r.p, r.r * (1.1 - k * 0.8), 18 * k + 2, r.c, k, 7)
 	rings = rings.filter(func(r): return r.l > 0)
 	for h in g.heroes:
-		if h.cast and h != me and world.shown(h) and not h.dead and not h.cast.lock and (Data.HEROES[h.sub].abilities[h.cast.key].range > 0 or h.cast.key == "Q" or h.sub == "leshy"):
+		if h.cast and h != me and world.shown(h) and not h.dead and not h.cast.lock and (Data.HEROES[h.sub].abilities[h.cast.key].range > 0 or h.cast.key == "Q" or h.sub == "leshy" or h.sub + h.cast.key == "krattR"):
 			_aim(h, h.cast.key, h.cast.to, me != null and h.team != me.team)
 	if me == null or me.dead:
 		return
@@ -400,6 +400,14 @@ func _aim(h: Unit, key: String, to: Vector2, foe: bool) -> void:
 	elif a.range <= 0:
 		ink.disc(p, a.w, c, 0.14)
 		ink.ring(p, a.w, 7, c, 0.85)
+	elif h.sub == "kratt" and key == "Q":
+		var K := Data.KRATT
+		var a0: float = d.angle() - K.sweep_arc / 2
+		ink.wedge(p, 40, K.tip, a0, K.sweep_arc, c, 0.13)
+		ink.wedge(p, K.tip, a.range, a0, K.sweep_arc, c, 0.36)
+		ink.wedge(p, a.range - 7, a.range, a0, K.sweep_arc, c, 0.95, 4)
+		for s in [0.0, K.sweep_arc]:
+			ink.line(p + Vector2.from_angle(a0 + s) * 40, p + Vector2.from_angle(a0 + s) * a.range, 5, c, 0.85, 4)
 	elif h.sub == "jacques" and key == "W":
 		var q := p + d * minf(a.range, p.distance_to(to))
 		ink.ring(p, a.range, 6, c, 0.5)
@@ -412,7 +420,12 @@ func _aim(h: Unit, key: String, to: Vector2, foe: bool) -> void:
 		ink.line(p + d * 40, end, w, c, 0.32 if foe else 0.26, 4)
 		for s in [-1, 1]:
 			ink.line(p + d * 40 + side * s, end + side * s, 5, c, 0.85, 5)
-		ink.line(end - d * 4, end + d * 38, w * 1.7, c, 0.7, 5, 0)
+		if h.sub + key == "krattE":  # it pulls, so the arrows point back at him
+			for i in 4:
+				var q: Vector2 = p + d * (fmod(1 - world.clock * 0.9 + i / 4.0, 1.0) * (a.range - 130) + 130)
+				ink.line(q, q - d * 44, w * 0.62, c, 0.6, 5, 0)
+		else:
+			ink.line(end - d * 4, end + d * 38, w * 1.7, c, 0.7, 5, 0)
 
 func _ring(p: Vector2, r: float, l: float, c: Color) -> void:
 	rings.append({ p = p, r = r, l = l, m = l, c = c })
@@ -489,6 +502,11 @@ func _events() -> void:
 					world.puff(e.pos, 20, null, 14, Color("d2b482"), 260, 14, 0.7, true)
 					sounds.play("boom", 0.7)
 					world.shake = 7
+			"unveil":
+				if seen and (me == null or e.id == me.id or g.heroes.any(func(h): return h.id == e.id and world.shown(h))):
+					world.puff(e.pos, 70, null, 12, Winds.STRAW, 190, 5, 0.6)
+					world.puff(e.pos, 30, null, 5, Color("cdb98f"), 110, 16, 0.7, true)
+					sounds.play("wind", 0.4)
 			"snap":
 				if seen:
 					_ring(e.pos, 80, 0.4, Color("dce4e8"))
@@ -527,6 +545,8 @@ func _attack_seen(e: Dictionary) -> void:
 		sounds.play("thud", 0.5)
 	elif e.sub == "augustine":
 		sounds.play("clash")
+	elif e.sub == "kratt":
+		sounds.play("scythe", 0.8)
 	elif e.sub == "leshy":
 		sounds.play("spores", 0.35)
 	elif e.sub == "shot" and e.team == 0:
@@ -548,6 +568,14 @@ func _ability_seen(e: Dictionary) -> void:
 		sounds.play({ Q = "spit", W = "spores", E = "roots", R = "bloom" }[e.key], 1.2 if e.key in ["E", "R"] else 0.9)
 		if e.key == "R":
 			world.shake = 7
+		return
+	if e.sub == "kratt":
+		sounds.play({ Q = "scythe", W = "wind", E = "wind", R = "storm" }[e.key], { Q = 1.4, W = 0.6, E = 1.2, R = 1.5 }[e.key])
+		if e.key in ["W", "R"]:
+			world.puff(e.pos, 60, null, 16 if e.key == "R" else 10, Winds.STRAW, 300, 5, 0.7)
+			world.puff(e.pos, 16, null, 8, Color("cdb98f"), 200, 20, 0.8, true)
+		if e.key == "R":
+			world.shake = 6
 		return
 	if e.sub == "jacques" and e.key != "W":
 		var p: Vector2 = e.pos + Vector2.from_angle(e.a) * 150

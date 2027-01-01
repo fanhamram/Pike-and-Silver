@@ -174,6 +174,7 @@ func _init() -> void:
 			fair = false
 	ok("the map is the same from both sides", fair and GameMap.trees.size() % 2 == 0, "%d trees, lanes %s" % [GameMap.trees.size(), GameMap.lengths])
 	_brush()
+	_kratt()
 	print("%d failed" % failed)
 	quit(1 if failed else 0)
 
@@ -322,6 +323,14 @@ func _leshy() -> void:
 			if both[0].size() != n or both[1].size() != n or both[0][0] != pick or n > 1 and helpers != [1, 1]:
 				sides = false
 	ok("each side of two or four brings one Leshy", sides)
+	sides = true
+	for pick in Data.HEROES:
+		for roll in 5:
+			for side in Game.line_up(pick, 4, roll):
+				for k in Data.HEROES:
+					sides = sides and side.count(k) == 1
+			sides = sides and Game.line_up(pick, 1, roll)[1][0] != pick
+	ok("four a side means one of each hero, and you never meet yourself alone", sides)
 
 ## Half the bounty for the final blow, the other half shared evenly by all who took part.
 func _bounty() -> void:
@@ -374,3 +383,126 @@ func _bounty() -> void:
 	run(0.6)
 	g.kill(a, j)
 	ok("rallying a fighter counts", b.assists == 1, b.assists)
+
+## Kratt for the Pantheon against Augustine, both level 6.
+func _with_kratt() -> Unit:
+	fresh(6)
+	var k := g.add_hero("kratt", 0, "", 0)
+	k.level = 6
+	g.recalc(k)
+	k.hp = k.max_hp
+	k.mana = k.max_mana
+	put(k, GameMap.at(1, GameMap.lengths[1] / 2))
+	put(j, GameMap.HOME[0])
+	put(a, k.pos + Vector2(310, 0))
+	g.stop(a)
+	a.regen = 0
+	run(0.1)
+	return k
+
+func _kratt() -> void:
+	var K := Data.KRATT
+	var k := _with_kratt()
+	var full := a.hp
+	g.use(k, "Q", a.pos)
+	run(0.7)
+	var tip := full - a.hp
+	k = _with_kratt()
+	put(a, k.pos + Vector2(120, 0))
+	g.use(k, "Q", a.pos)
+	run(0.7)
+	ok("the scythe's tip hurts most", tip > 0 and absf((full - a.hp) / tip - K.near) < 0.02, [tip, full - a.hp])
+	k = _with_kratt()
+	put(a, k.pos + Vector2(-200, 0))
+	g.use(k, "Q", k.pos + Vector2(300, 0))
+	run(0.7)
+	ok("and misses behind him", a.hp == full)
+
+	# on the wind
+	var had := 0.0
+	k = _with_kratt()
+	put(a, k.pos + Vector2(700, 0))
+	run(0.2)
+	ok("in the open he is seen", g.sees(1, k))
+	var ms := g.speed(k)
+	g.use(k, "W", k.pos)
+	run(0.3)
+	ok("on the wind he is not", k.veil > 0 and not g.sees(1, k))
+	ok("and he is faster", absf(g.speed(k) / ms - 1 - K.stalk_speed) < 0.01)
+	put(a, k.pos + Vector2(K.seen_from - 30, 0))
+	run(0.2)
+	ok("an enemy close by sees him", g.sees(1, k) and k.veil > 0)
+	put(a, k.pos + Vector2(700, 0))
+	run(0.2)
+	ok("until they part again", not g.sees(1, k))
+	k.revealed = 1
+	ok("a reveal beats it", g.sees(1, k))
+	run(K.stalk_time)
+	ok("it ends after 8 seconds", k.veil <= 0 and g.sees(1, k) and g.speed(k) == ms)
+	for what in ["hitting someone", "casting", "being hit"]:
+		k = _with_kratt()
+		g.use(k, "W", k.pos)
+		run(0.3)
+		var was := k.veil > 0
+		match what:
+			"hitting someone":
+				put(a, k.pos + Vector2(200, 0))
+				g.attack(k, a)
+				run(0.4)
+			"casting": g.use(k, "E", a.pos)
+			"being hit": g.damage(a, k, 10, "phys")
+		ok(what + " ends it early, speed and all", was and k.veil <= 0 and g.speed(k) == ms and g.sees(1, k))
+		ok("and he attacks faster from then on", k.haste > K.haste_time - 0.5)
+	for quick in [false, true]:
+		k = _with_kratt()
+		put(a, k.pos + Vector2(200, 0))
+		k.haste = 9.0 if quick else 0.0
+		g.attack(k, a)
+		var blows := 0
+		for i in 240:
+			g.events.clear()
+			g.step()
+			blows += g.events.filter(func(e): return e.k == "atk" and e.id == k.id).size()
+		had = blows / had if quick else float(blows)
+	ok("by about 40%", had > 1.25 and had < 1.55, had)
+
+	# the wind that draws
+	k = _with_kratt()
+	put(a, k.pos + Vector2(620, 0))
+	put(j, k.pos + Vector2(430, 30))
+	var b := g.add_hero("jacques", 1, "", 0)
+	put(b, k.pos + Vector2(480, 0))
+	g.step()
+	a.cast = { key = "Q", lock = null, t = 5.0, dur = 5.0, dir = 0.0, to = a.pos }
+	g.use(k, "E", a.pos)
+	var held := false
+	for i in 40:
+		g.step()
+		held = held or (a.drag and not g.can_act(a))
+	ok("the gust drags everyone in the line to him", a.pos.distance_to(k.pos) < 300 and b.pos.distance_to(k.pos) < 300 and a.pos.distance_to(k.pos) > 200, [a.pos.distance_to(k.pos), b.pos.distance_to(k.pos)])
+	ok("but not his friends", j.pos.distance_to(k.pos) > 420)
+	ok("breaks off what they were doing, and they cannot act on the way", a.cast.is_empty() and held)
+	ok("then lets go", a.drag.is_empty() and g.can_act(a))
+
+	# the storm
+	k = _with_kratt()
+	put(a, k.pos + Vector2(420, 0))
+	full = a.hp
+	had = k.hp
+	g.use(k, "R", k.pos)
+	run(0.3)
+	ok("the storm starts a moment after the key", not k.whirl.is_empty())
+	a.cast = { key = "Q", lock = null, t = 5.0, dur = 5.0, dir = 0.0, to = a.pos }
+	g.damage(a, k, 500, "phys")
+	g.poison(a, k, 50, 3, { key = "Q", paid = true })
+	ok("nothing hurts him in it", k.hp >= had and k.poisons.is_empty())
+	ok("and nobody can pick him", g.lock_target(a, k.pos) != k and g.closest(a, 900) != k)
+	g.projs.append({ homing = k, pos = a.pos, sp = 900.0, dmg = 200.0, crit = false, src = a, team = 1, r = 6.0, look = "ball", a = 0.0, done = false, splash = 0.0 })
+	run(1)
+	ok("a shot on its way loses him", k.hp >= had and g.projs.is_empty())
+	ok("it interrupts", a.cast.is_empty())
+	ok("draws people in and cuts them", a.pos.distance_to(k.pos) < 330 and a.hp < full, [a.pos.distance_to(k.pos), full - a.hp])
+	run(1.4)
+	ok("and it blows out", k.whirl.is_empty() and g.can_act(k))
+	g.damage(a, k, 50, "phys")
+	ok("then he can be hurt again", k.hp < k.max_hp)
