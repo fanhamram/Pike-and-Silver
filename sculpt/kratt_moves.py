@@ -77,11 +77,15 @@ def gait(t, P, T, down, longest, v, lift, seed, far=1., low=0.):
     j, q = jolts(), jolts(.11, .075); k['Yoke'] = (.08 * q, .05 * j, .18 * j); k['Sickle'] = (0, .34 * q, .20 * j); k['Fork'] = (0, -.28 * j, .24 * q); k['Jaw'] = (0, .30 + .22 * abs(jolts(.10, .13)) + .10 * j, 0)
     add('SashL', (.25 * q, .10 * j, 0)); add('SkirtF', (.05 * q, .10 * q, 0)); add('SkirtB', (-.05 * q, -.08 * j, 0)); return k
 def settle(t, a=.085, w=15.5): return 0. if t <= 0 else 1 - np.exp(-t / a) * (np.cos(w * t) + np.sin(w * t) / a / w)   # from 0 to 1 in about a fifth of a second, a little past it and back
-LEFT, RIGHT = [.0, .84, 1.62, 2.40], [.36, 1.23, 1.97, 2.80]   # when each foot comes down. He limps: the steps onto the fork foot are the long ones
-WALK = 3.20
+LEFT, RIGHT = [.0, .84, 1.62, 2.40, 3.20, 4.08, 4.84, 5.66], [.36, 1.23, 1.97, 2.80, 3.66, 4.42, 5.28, 6.02]   # when each foot comes down. He limps: no two steps are the same
+WALK = 6.40
+ODD = [1., .7, 1.2, .8, 1.1, .55, 1.3, .9, .6, 1.25, .75, 1.15, .5, 1., 1.35, .8]   # how far he throws himself over each foot
+DIP = [.9, .2, 1.5, .0, .8, .35, .1, 1.3, .0, 1.1, .6, .0, 1.6, .25, .9, .1]           # how deep he sinks on it
+NOD = [.0, 1., .0, .0, -.7, .0, 1.5, .2, .0, .0, 1.2, -.5, .0, .7, .0, .0]             # how much his head drops after it, or is thrown back
+HEAD = [(.27, (.20, .05, -.20)), (1.04, (.12, -.08, -.28)), (1.33, (-.26, .14, .08)), (2.05, (-.10, -.04, .30)), (2.22, (-.20, .04, .14)), (3.02, (.04, .18, .04)), (3.41, (.32, -.06, -.10)), (4.57, (.06, .02, .32)), (5.10, (-.30, .10, -.16)), (5.38, (-.16, -.08, -.24)), (6.18, (.02, .04, .0))]   # where his head lolls, on no beat of his feet
 def walk(t):
-    "stiff, uneven steps. He throws his weight over each leg in turn, his body arrives after the foot, and then holds still until the next. Only once a loop does something in him twitch"
-    k = dict(PROWL); hold = .37; land = sorted([(s, 1) for s in LEFT] + [(s, -1) for s in RIGHT]); T = WALK; odd = [1., .8, 1.15, .9, 1.05, .75, 1.2, .9]
+    "stiff, uneven steps. He throws his weight over each leg in turn, his body arrives after the foot, and then holds still until the next. His head lolls about on a beat of its own"
+    k = dict(PROWL); hold = .37; land = sorted([(s, 1) for s in LEFT] + [(s, -1) for s in RIGHT]); T = WALK; odd = ODD
     def go(late, f, **o):   # each part goes to its next place a moment after the foot lands. f: where, from the foot and how big this step is
         ks = [(s + late, A(f(d, m), float)) for (s, d), m in zip(land, odd)]; v = ks[-1][1]; w = v * 0
         for lap in (-1, 0):
@@ -89,15 +93,15 @@ def walk(t):
         return v + w
     def add(n, d): k[n] = tuple(A(k.get(n, (0, 0, 0)), float) + A(d, float))
     for down, n, x in ((LEFT, 'footL', 1), (RIGHT, 'footR', -1)):
-        i = max(j for j in range(-1, 4) if (down[j] if j >= 0 else down[-1] - T) <= t); s0 = down[i] if i >= 0 else down[-1] - T; nx = down[i + 1] if i < 3 else down[0] + T; q = t - s0; far = PACE * hold / 2
+        i = max(j for j in range(-1, 8) if (down[j] if j >= 0 else down[-1] - T) <= t); s0 = down[i] if i >= 0 else down[-1] - T; nx = down[i + 1] if i < 7 else down[0] + T; q = t - s0; far = PACE * hold / 2
         if q < hold: k[n] = ((.05 * x, .05 * sst_(q, hold - .08, hold), far - PACE * q), .10 * x, .35 * sst_(q, hold - .10, hold)); continue
         u = (q - hold) / (nx - s0 - hold); g = sst_(u, .06, .94); up = .05 * (1 - u) ** 2 + .22 * np.sin(pi * u); k[n] = (((.05 + .07 * np.sin(pi * u)) * x, up, far * (2 * g - 1)), .10 * x, .35 + .30 * np.sin(pi * min(u * 1.4, 1)) - .50 * sst_(u, .45, .95) + .15 * sst_(u, .9, 1.))
-    add('hip', go(.02, lambda d, m: (.075 * d * m, 0, 0))); add('hipR', go(.0, lambda d, m: (.20 * d, 0, -.10 * d * m))); add('chestR', go(.05, lambda d, m: (-.20 * d * m, .05 * (m - 1), .15 * d * m))); add('headR', go(.11, lambda d, m: (.16 * d * m, .10 * (m - 1), -.20 * d * m)))
+    add('hip', go(.02, lambda d, m: (.075 * d * m, 0, 0))); add('hipR', go(.0, lambda d, m: (.20 * d, 0, -.10 * d * m))); add('chestR', go(.05, lambda d, m: (-.20 * d * m, .05 * (m - 1), .15 * d * m))); add('headR', sum(((A(b) - A(c)) * settle(t - h - lap * T, .07 + .05 * (i % 3), 15.5 - 3 * (i % 2)) for lap in (-1, 0) for i, ((h, b), (_, c)) in enumerate(zip(HEAD, HEAD[-1:] + HEAD[:-1]))), A(HEAD[-1][1], float)))
     add('freeR', go(.09, lambda d, m: (0, .03 * m, .20 * d * m), a=.11, w=12.)); add('freeL', go(.11, lambda d, m: (0, .03 * m, -.22 * d * m), a=.11, w=12.))
-    q = min((t - s) % T for s, _ in land); dip = np.exp(-((q - .09) / .07) ** 2); step = min((s - t) % T for s, _ in land); add('hip', (0, -.02 - .07 * dip, -.09 * max(1 - sst_(q, .0, .20), 1 - sst_(step, .0, .12)))); add('chestR', (0, .06 * dip, 0)); add('headR', (0, .07 * np.exp(-((q - .14) / .07) ** 2), 0))
+    q = min((t - s) % T for s, _ in land); each = lambda by, late, w: sum(m * np.exp(-((r - late) / w) ** 2) for (s, _), m in zip(land, by) for r in [(t - s + .2) % T - .2]); dip = each(DIP, .09, .075); step = min((s - t) % T for s, _ in land); add('hip', (0, -.02 - .07 * dip, -.09 * max(1 - sst_(q, .0, .20), 1 - sst_(step, .0, .12)))); add('chestR', (0, .06 * dip, 0)); add('headR', (0, .17 * each(NOD, .17, .09), 0))
     sway = lambda late: sum(d * m * np.exp(-r / .16) * np.sin(2 * pi * r / .34) for (s, d), m in zip(land, odd) for r in [(t - s - late) % T] if r < 1.); a, b = sway(.03), sway(.09)   # what is tied on swings and comes to rest
     k['Yoke'] = (.03 * a, 0, .08 * a); k['Sickle'] = (0, .14 * b, .08 * b); k['Fork'] = (0, -.10 * b, .10 * b); k['Jaw'] = (0, .28 + .10 * abs(a), 0); add('SashL', (.10 * b, .05 * a, 0)); add('SkirtF', (.03 * a, .05 * b, 0)); add('SkirtB', (-.03 * a, -.05 * b, 0))
-    add('headR', ticks(t, T, [(2.05, (.22, -.04, .26)), (2.28, (0, 0, 0))], .04, .13)); return k
+    return k
 STALK = 1.18
 def stalk(t): return gait(t, LOW, STALK, ([.0, .45, .74], [.17, .60, .99]), .28, PACE * 1.3, .24, 8, .6)
 def attack(t):   # the blade lands at .24
