@@ -21,6 +21,7 @@ func fresh(level := 1) -> void:
 	put(a, c + Vector2(300, -10))
 	for h in [j, a]:
 		h.level = level
+		h.know(3)
 		g.recalc(h)
 		h.hp = h.max_hp
 		h.mana = h.max_mana
@@ -174,6 +175,7 @@ func _init() -> void:
 		if GameMap.at(2, GameMap.along(2, GameMap.mir(p))).distance_to(GameMap.mir(p)) > 80:
 			fair = false
 	ok("the map is the same from both sides", fair and GameMap.trees.size() % 2 == 0, "%d trees, lanes %s" % [GameMap.trees.size(), GameMap.lengths])
+	_learning()
 	_brush()
 	_kratt()
 	_condamne()
@@ -202,6 +204,88 @@ func _reaches() -> void:
 
 func _gate(team: int, l: int) -> Vector2:
 	return GameMap.CORNER[team] + Vector2.from_angle(GameMap.gates[team][l]) * GameMap.BASE_R
+
+## Points, ranks and what they change.
+func _learning() -> void:
+	g = Game.new([{ id = "jacques", team = 0 }, { id = "augustine", team = 1 }], 1)
+	j = g.heroes[0]
+	a = g.heroes[1]
+	ok("a match starts with one point and nothing learned", j.points() == 1 and j.ranks.values().all(func(n): return n == 0))
+	put(j, GameMap.at(1, GameMap.lengths[1] / 2))
+	put(a, j.pos + Vector2(400, 0))
+	g.step()
+	ok("an ability cannot be used before it is learned", not g.ready(j, "Q") and not g.use(j, "Q", a.pos))
+	var was := a.hp
+	g.damage(j, a, 100, "pure")
+	ok("nor does a passive work", a.owed == 0 and a.hp < was)
+	ok("the ultimate waits for level 6", not g.learn(j, "R"))
+	ok("a point teaches one ability", g.learn(j, "Q") and j.ranks.Q == 1 and j.points() == 0 and not g.learn(j, "W") and g.use(j, "Q", a.pos))
+	ok("a passive is learned like the rest", g.learn(a, "W"))
+	g.damage(j, a, 100, "pure")
+	ok("and then it works", a.owed > 0)
+	g.pay(j, Data.RULES.levels[1])
+	ok("a level gives a point", j.level == 2 and j.points() == 1)
+	ok("no ability passes half your level", not g.can_learn(j, "Q") and g.can_learn(j, "W"))
+	g.pay(j, Data.RULES.levels[2] - Data.RULES.levels[1])
+	ok("points can be saved up", j.level == 3 and j.points() == 2 and g.learn(j, "Q") and j.ranks.Q == 2)
+	j.dead = true
+	ok("and spent while dead", g.learn(j, "E"))
+	j.dead = false
+	var at := []
+	for n in range(4, Data.RULES.levels.size() + 1):
+		g.pay(j, Data.RULES.levels[n - 1] - j.earned)
+		if g.learn(j, "R"):
+			at.append(n)
+	ok("the ultimate can be raised at 6, 11 and 16", at == [6, 11, 16], at)
+	for k in ["Q", "W", "E"]:
+		while g.learn(j, k):
+			pass
+	ok("at level 18 everything is as good as it gets", j.level == 18 and j.points() == 0 and j.ranks == { Q = 5, W = 5, E = 5, R = 3 }, j.ranks)
+	g.pay(j, 9000)
+	ok("and that is the last level", j.level == 18)
+
+	for what in [["Q", "dmg"], ["E", "slow"], ["R", "dmg"]]:
+		var got := []
+		for n in range(1, Data.most_rank(what[0]) + 1):
+			j.ranks[what[0]] = n
+			got.append(g.num(j, what[0], what[1]))
+		ok("each rank of %s is better than the last" % what[0], range(1, got.size()).all(func(i): return got[i] > got[i - 1]), got)
+	j.ranks.Q = 1
+	j.cd.Q = 0
+	j.cast = {}
+	j.mana = j.max_mana
+	g.use(j, "Q", a.pos)
+	var slow_cd: float = j.cd_max.Q
+	j.ranks.Q = 5
+	j.cd.Q = 0
+	j.cast = {}
+	g.use(j, "Q", a.pos)
+	ok("and it comes back sooner", slow_cd == 9.0 and j.cd_max.Q == 7.0, [slow_cd, j.cd_max.Q])
+
+	var odd := []
+	for id in Data.HEROES:
+		if Data.LEARN.get(id, []).size() != 3:
+			odd.append(id + " has no order to learn in")
+		for k in Data.HEROES[id].abilities:
+			var A: Dictionary = Data.HEROES[id].abilities[k]
+			for what in A:
+				if A[what] is Array and (A[what].size() != Data.most_rank(k) or what in ["range", "w", "cast"] or not what in Data.RANKED):
+					odd.append("%s %s %s" % [id, k, what])
+			if Data.growing(A).is_empty() or "{" in Data.ability_text(A) or "{" in Data.ability_text(A, 1):
+				odd.append("%s %s text" % [id, k])
+	ok("every ability of every hero grows, and can say how", odd.is_empty(), odd)
+
+	odd = []
+	for id in Data.HEROES:  # the computer never leaves a point lying about
+		g = Game.new([{ id = id, team = 0, bot = "normal" }, { id = "jacques", team = 1 }], 1)
+		var h := g.heroes[0]
+		for n in range(1, Data.RULES.levels.size() + 1):
+			g.pay(h, Data.RULES.levels[n - 1] - h.earned)
+			for i in 3:
+				g.step()
+			if n == 3 and h.ranks.values().max() > 1 or h.points() > 0:
+				odd.append([id, n, h.ranks])
+	ok("the computer spends every point as it comes", odd.is_empty(), odd)
 
 func _brush() -> void:
 	fresh(6)
@@ -332,6 +416,7 @@ func _with_leshy() -> Unit:
 	fresh(6)
 	var l := g.add_hero("leshy", 0, "", 0)
 	l.level = 6
+	l.know(3)
 	g.recalc(l)
 	l.mana = l.max_mana
 	put(l, a.pos + Vector2(-500, 0))
@@ -493,6 +578,7 @@ func _bounty() -> void:
 	l = _with_leshy()
 	b = g.add_hero("augustine", 0, "", 0)
 	b.level = 6
+	b.know(3)
 	g.recalc(b)
 	b.mana = b.max_mana
 	put(b, j.pos + Vector2(0, 100))
@@ -508,6 +594,7 @@ func _with_kratt() -> Unit:
 	fresh(6)
 	var k := g.add_hero("kratt", 0, "", 0)
 	k.level = 6
+	k.know(3)
 	g.recalc(k)
 	k.hp = k.max_hp
 	k.mana = k.max_mana
@@ -576,6 +663,7 @@ func _kratt() -> void:
 		k = _with_kratt()
 		put(a, k.pos + Vector2(200, 0))
 		k.haste = 9.0 if quick else 0.0
+		k.haste_by = g.num(k, "W", "haste")
 		g.attack(k, a)
 		var blows := 0
 		for i in 240:
@@ -631,6 +719,7 @@ func _with_condamne(far := 400.0) -> Unit:
 	fresh(6)
 	var c := g.add_hero("condamne", 0, "", 0)
 	c.level = 6
+	c.know(3)
 	g.recalc(c)
 	c.hp = c.max_hp
 	c.mana = c.max_mana
@@ -686,7 +775,7 @@ func _condamne() -> void:
 	var bare := g.mitigate(c, a, 100, "phys")
 	g.use(c, "W", a.pos)
 	run(0.7)
-	ok("the sheet of flame melts 25% of his armor", a.melt_t > 4 and a.melt == K.melt)
+	ok("the sheet of flame melts 25% of his armor", a.melt_t > 4 and a.melt == A.W.melt[2])
 	ok("so everyone's blows bite deeper", g.mitigate(j, a, 100, "phys") > bare and absf(g.mitigate(c, a, 100, "phys") - 10000 / (100 + a.armor * 0.75)) < 0.01)
 	ok("and so does magic", absf(g.mitigate(c, a, 100, "magic") - 10000 / (100 + a.mres * 0.75)) < 0.01)
 	run(5)
@@ -695,9 +784,9 @@ func _condamne() -> void:
 	g.ignite(c, a, 10.0, 2.0, cast)
 	g.use(c, "W", a.pos)
 	run(0.7)
-	ok("45% from someone already on fire", a.melt == K.melt_hot)
-	g.melt(c, a, K.melt, 5)
-	ok("which a weaker one cannot undo", a.melt == K.melt_hot)
+	ok("45% from someone already on fire", a.melt == A.W.melt_hot[2])
+	g.melt(c, a, A.W.melt[2], 5)
+	ok("which a weaker one cannot undo", a.melt == A.W.melt_hot[2])
 	c = _with_condamne(-300)
 	g.use(c, "W", c.pos + Vector2(300, 0))
 	run(0.7)
@@ -709,7 +798,7 @@ func _condamne() -> void:
 	ok("the wall stands across her aim, and hurts nobody beside it", g.zones.size() == 1 and absf(g.zones[0].ends[0].x - g.zones[0].ends[1].x) < 1 and absf(g.zones[0].ends[0].distance_to(g.zones[0].ends[1]) - A.E.w) < 1 and a.hp == full)
 	g.move(a, c.pos)
 	run(0.7)
-	ok("crossing it burns and slows him", a.fire and a.slow_t > 0 and a.slow == K.wall_slow and a.hp < full, a.slow)
+	ok("crossing it burns and slows him", a.fire and a.slow_t > 0 and a.slow == A.E.slow[2] and a.hp < full, a.slow)
 
 	c = _with_condamne(800)
 	g.use(c, "R", a.pos)
@@ -723,6 +812,7 @@ func _condamne() -> void:
 
 	c = _with_condamne()
 	var k := g.add_hero("kratt", 1, "", 0)
+	k.know(3)
 	put(k, c.pos + Vector2(300, 0))
 	g.step()
 	k.whirl = { t = 1.0, beat = 9.0, cast = cast, dmg = 0.0 }
@@ -735,7 +825,8 @@ func _condamne() -> void:
 func _with_osman(far := 400.0) -> Unit:
 	fresh(6)
 	var o := g.add_hero("osman", 0, "", 0)
-	o.level = 6
+	o.level = 9
+	o.know(5)
 	g.recalc(o)
 	o.hp = o.max_hp
 	o.mana = o.max_mana
@@ -762,7 +853,7 @@ func _osman() -> void:
 	var hits := [0, 0]
 	run(2, func(): a.hp = a.max_hp)
 	run(7, func(): a.hp = a.max_hp)
-	ok("to full strength after 12 seconds", o.fervor == 1.0 and absf(Game.might(o) / calm - 1 - K.dmg) < 0.001, o.fervor)
+	ok("to full strength after 12 seconds", o.fervor == 1.0 and absf(Game.might(o) / calm - 1 - A.W.war[4]) < 0.001, o.fervor)
 	g.stop(o)
 	run(K.hold + K.fade / 2)
 	ok("it fades once he leaves the fight", o.fervor > 0.3 and o.fervor < 0.7, o.fervor)
@@ -837,7 +928,7 @@ func _osman() -> void:
 	var b: Unit = g.units.filter(func(u): return u.sub == "banner")[0]
 	ok("the banner raises two at once", _dead(o).size() == K.first and b.life > 11)
 	run(0.3)
-	ok("and slows enemies near it", a.slow == K.banner_slow and a.slow_t > 0)
+	ok("and slows enemies near it", a.slow == A.R.slow[o.ranks.R - 1] and a.slow_t > 0)
 	var held := o.pos
 	put(o, GameMap.HOME[0])
 	a.immune = 99
@@ -929,6 +1020,7 @@ func _items() -> void:
 	ok("boots take in ordinary items and free their slots", g.buy(j, "boot6") and j.boots == "boot6" and j.items.size() == 3 and j.offerings == 0, [j.items, j.boots])
 	for hero in Data.HEROES:  # anyone following the suggestions ends up with full slots of finished items
 		var h := g.add_hero(hero, 0, "", 0)
+		h.know(3)
 		h.offerings = 99999
 		var n := 0
 		while g.next_buy(h) and n < 60 and g.buy(h, g.next_buy(h)):
@@ -962,6 +1054,7 @@ func _items() -> void:
 
 	_with(["splash"])
 	var b := g.add_hero("augustine", 1, "", 0)
+	b.know(3)
 	put(b, a.pos + Vector2(120, 0))
 	g.rehash()
 	x = b.hp
@@ -1043,6 +1136,7 @@ func _items() -> void:
 
 	_with(["share"])
 	b = g.add_hero("leshy", 0, "", 0)
+	b.know(3)
 	put(b, j.pos + Vector2(50, 0))
 	j.hp = 100
 	b.hp = 100

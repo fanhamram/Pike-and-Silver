@@ -419,7 +419,11 @@ func one_hit(h: Unit, tg: Unit) -> bool:
 
 ## A hero's attack damage at this moment, with what Osman has gained by fighting.
 static func might(h: Unit) -> float:
-	return h.dmg * (1 + h.fervor * Data.OSMAN.dmg)
+	return h.dmg * (1 + h.fervor * _drums(h))
+
+## What War Drums adds at its height, by its rank.
+static func _drums(h: Unit) -> float:
+	return Data.at_rank(Data.HEROES.osman.abilities.W, "war", h.ranks.W) if h.sub == "osman" and h.ranks.W > 0 else 0.0
 
 ## What Spell-Primed Blade and Cavalry Spurs add to the next attack.
 func _boost(h: Unit) -> float:
@@ -447,12 +451,12 @@ func damage(src: Unit, tg: Unit, amt: float, type: String, opt := {}) -> float:
 			amt *= 100.0 / (100.0 + tg.s.ward)
 		if by_hero and src.s.finish > 0 and tg.hp < tg.max_hp * FX.finish_below:
 			amt *= 1 + src.s.finish
-		var d: Dictionary = Data.HEROES[tg.sub]
-		if d.delay > 0:
-			tg.owed += amt * d.delay
-			tg.owed_rate = tg.owed / d.delay_time
+		var later := num(tg, "W", "delay")
+		if later > 0:
+			tg.owed += amt * later
+			tg.owed_rate = tg.owed / num(tg, "W", "delay_time")
 			tg.owed_to = src
-			amt *= 1 - d.delay
+			amt *= 1 - later
 		tg.combat = 5
 		if by_hero:
 			src.combat = 5
@@ -621,7 +625,7 @@ func _landed(h: Unit, c: Dictionary) -> void:
 	c.paid = true
 	h.landed += 1
 	h.cd[c.key] = maxf(0, h.cd[c.key] - h.cd_max[c.key] * (R.skillshot_refund + h.s.ref))
-	h.mana = minf(h.max_mana, h.mana + Data.HEROES[h.sub].abilities[c.key].mana * R.skillshot_mana)
+	h.mana = minf(h.max_mana, h.mana + num(h, c.key, "mana") * R.skillshot_mana)
 	pay(h, R.skillshot_offerings)
 	emit("landed", { pos = h.pos, id = h.id })
 
@@ -748,10 +752,11 @@ func _tick_fire(u: Unit, dt: float) -> void:
 		u.fire = {}
 
 ## Melts a share of someone's armor away. A smaller share never undoes a larger one.
-func melt(src: Unit, u: Unit, a: float, time: float) -> void:
+func melt(src: Unit, u: Unit, a: float, time: float, hot := false) -> void:
 	fought(src, u)
 	if u.melt_t <= 0 or a >= u.melt:
 		u.melt = a
+		u.melt_hot = hot
 		u.melt_t = time
 
 func slow(u: Unit, a: float, time: float) -> void:
@@ -962,9 +967,46 @@ func start_recall(h: Unit) -> void:
 	h.recall = R.recall_time - h.s.recall
 	h.recall_max = h.recall
 
+# ---------------------------------------------------------------- learning abilities
+
+## The level `h` must reach to raise an ability once more, or 0 when it is as good as it gets.
+func next_rank_at(h: Unit, k: String) -> int:
+	return Data.rank_level(k, h.ranks[k] + 1) if h.ranks[k] < Data.most_rank(k) else 0
+
+func can_learn(h: Unit, k: String) -> bool:
+	var at := next_rank_at(h, k)
+	return h.points() > 0 and at > 0 and h.level >= at and winner < 0
+
+## Spends a point on an ability, dead or alive.
+func learn(h: Unit, k: String) -> bool:
+	if not can_learn(h, k):
+		return false
+	h.ranks[k] += 1
+	emit("learn", { id = h.id, pos = h.pos, key = k, rank = h.ranks[k] })
+	return true
+
+## What to spend the next point on: the ultimate, then whatever is not learned at all, then the basics in the hero's own order. "" when nothing can be raised.
+func next_learn(h: Unit) -> String:
+	var order: Array = Data.LEARN.get(h.sub, ["Q", "W", "E"])
+	if can_learn(h, "R"):
+		return "R"
+	for fresh in [true, false]:
+		for k in order:
+			if can_learn(h, k) and (h.ranks[k] == 0 or not fresh):
+				return k
+	return ""
+
+## A number of an ability at the rank `h` has it, and 0 before it is learned.
+func num(h: Unit, k: String, what: String) -> float:
+	return Data.at_rank(Data.HEROES[h.sub].abilities[k], what, h.ranks[k]) if h.ranks[k] > 0 else 0.0
+
+## The same for damage and healing, which grow with the hero's attack damage and ability power too.
+func worth(h: Unit, k: String, what := "dmg") -> float:
+	return (num(h, k, what) + (num(h, k, "share") * might(h) if what == "dmg" else 0.0)) * h.power
+
 func ready(h: Unit, k: String) -> bool:
 	var a: Dictionary = Data.HEROES[h.sub].abilities[k]
-	return not h.dead and not a.has("passive") and h.cd[k] <= 0 and h.mana >= a.mana and (k != "R" or h.level >= R.ult_level)
+	return not h.dead and not a.has("passive") and h.cd[k] <= 0 and h.ranks[k] > 0 and h.mana >= num(h, k, "mana")
 
 func use(h: Unit, key: String, at: Vector2) -> bool:
 	var a: Dictionary = Data.HEROES[h.sub].abilities[key]
@@ -990,9 +1032,9 @@ func use(h: Unit, key: String, at: Vector2) -> bool:
 		h.face = dir
 		if lock == null and key != "R":  # no reward for landing an ultimate, so it does not count as a try either
 			h.thrown += 1
-	h.cd_max[key] = maxf(0.1, a.cd * (1 - h.s.cdr))
+	h.cd_max[key] = maxf(0.1, num(h, key, "cd") * (1 - h.s.cdr))
 	h.cd[key] = h.cd_max[key]
-	h.mana -= a.mana
+	h.mana -= num(h, key, "mana")
 	if h.s.follow > 0:
 		h.follow_t = FX.follow_time
 	_run(h, h.s.castrun)
@@ -1043,89 +1085,89 @@ func _release(h: Unit, c: Dictionary) -> void:
 		if lock != h:
 			h.face = (lock.pos - h.pos).angle()
 		c.dir = h.face
-	var l := h.level - 1
-	var p := h.power
 	var a: Dictionary = Data.HEROES[h.sub].abilities[c.key]
+	var dmg := worth(h, c.key)
 	var d := Vector2.from_angle(c.dir)
 	var cast := { key = c.key, paid = false }
 	var shot := { pos = h.pos + d * MUZZLE, left = a.range, r = a.w / 2, src = h, team = h.team, hit = [], cast = cast, a = c.dir, done = false, pierce = false, fall = 1.0 }
 	emit("use", { id = h.id, sub = h.sub, key = c.key, pos = h.pos, a = c.dir, to = c.to })
 	match h.sub + c.key:
 		"jacquesQ":
-			shot.merge({ look = "pierce", vel = d * 2100, pierce = true, fall = 0.65, dmg = (60 + 20 * l + 0.7 * h.dmg) * p }, true)
+			shot.merge({ look = "pierce", vel = d * 2100, pierce = true, fall = 0.65, dmg = dmg }, true)
 			projs.append(shot)
 		"jacquesW":
 			var mine := zones.filter(func(z): return z.look == "snare" and z.src == h)
 			if mine.size() >= 3:
 				mine[0].t = 0
 			uid += 1
-			zones.append({ id = uid, look = "snare", pos = free_near(c.to, h.team), r = a.w, t = 70.0, arm = 0.7, src = h, team = h.team, cast = cast, dmg = (40 + 12 * l) * p })
+			zones.append({ id = uid, look = "snare", pos = free_near(c.to, h.team), r = a.w, t = 70.0, arm = 0.7, hold = num(h, c.key, "hold"), src = h, team = h.team, cast = cast, dmg = dmg })
 		"jacquesE":
-			shot.merge({ look = "wound", vel = d * 1900, slow = [0.45, 1.5], reveal = 5.0, dmg = (55 + 16 * l + 0.3 * h.dmg) * p }, true)
+			shot.merge({ look = "wound", vel = d * 1900, slow = [num(h, c.key, "slow"), 1.5], reveal = 5.0, dmg = dmg }, true)
 			projs.append(shot)
 		"jacquesR":
 			cast.paid = true
-			shot.merge({ look = "pact", lock = lock, sp = 2300.0, dmg = (215 + 38 * l + 0.75 * h.dmg) * p }, true)
+			shot.merge({ look = "pact", lock = lock, sp = 2300.0, dmg = dmg }, true)
 			projs.append(shot)
 		"augustineQ":
 			cast.paid = true
-			h.spin = { t = Data.SPIN_TIME, hit = [], dir = h.face, cast = cast, dmg = (80 + 24 * l + 0.8 * h.dmg) * p }
+			h.spin = { t = Data.SPIN_TIME, hit = [], dir = h.face, cast = cast, dmg = dmg }
 		"augustineE":
-			h.dash = { dir = c.dir, t = a.range / Data.CHARGE_SPEED, hit = [], cast = cast, dmg = (60 + 18 * l + 0.4 * h.dmg) * p }
+			h.dash = { dir = c.dir, t = a.range / Data.CHARGE_SPEED, hit = [], cast = cast, dmg = dmg }
 		"augustineR":
 			emit("cry", { pos = h.pos, r = a.w })
 			for u in heroes:
 				if u.team == h.team and not u.dead and u.pos.distance_to(h.pos) < a.w:
+					u.rally_by = maxf(num(h, c.key, "boost"), u.rally_by if u.rally > 0 else 0.0)
 					u.rally = Data.RALLY_TIME
 					helped(h, u)
 		"leshyQ":
-			shot.merge({ look = "rot", vel = d * 1350, poison = [(15 + 3.5 * l) * p, Data.LESHY.rot_time], dmg = (20 + 6 * l) * p }, true)
+			shot.merge({ look = "rot", vel = d * 1350, poison = [worth(h, c.key, "dps"), Data.LESHY.rot_time], dmg = dmg }, true)
 			projs.append(shot)
 		"leshyW":
 			cast.paid = true
 			uid += 1
-			zones.append({ id = uid, look = "spores", host = lock, pos = lock.pos, r = a.w, t = Data.LESHY.cloud_time, beat = Data.LESHY.beat, src = h, team = h.team, cast = cast, heal = (11 + 3 * l) * p, dps = (9 + 2.5 * l) * p })
+			zones.append({ id = uid, look = "spores", host = lock, pos = lock.pos, r = a.w, t = Data.LESHY.cloud_time, beat = Data.LESHY.beat, src = h, team = h.team, cast = cast, heal = worth(h, c.key, "heal"), dps = worth(h, c.key, "dps") })
 		"leshyE":
-			shot.merge({ look = "roots", vel = d * 1450, pierce = true, hold = Data.LESHY.hold, dmg = (35 + 10 * l) * p }, true)
+			shot.merge({ look = "roots", vel = d * 1450, pierce = true, hold = num(h, c.key, "hold"), dmg = dmg }, true)
 			projs.append(shot)
 		"leshyR":
 			cast.paid = true
 			uid += 1
-			zones.append({ id = uid, look = "bloom", pos = h.pos, r = a.w, t = Data.LESHY.bloom_time, beat = Data.LESHY.beat, src = h, team = h.team, cast = cast, heal = (22 + 6 * l) * p, dps = (18 + 5 * l) * p })
+			zones.append({ id = uid, look = "bloom", pos = h.pos, r = a.w, t = Data.LESHY.bloom_time, beat = Data.LESHY.beat, src = h, team = h.team, cast = cast, heal = worth(h, c.key, "heal"), dps = worth(h, c.key, "dps") })
 		"krattQ":
-			h.sweep = { t = Data.KRATT.sweep_time, hit = [], dir = c.dir, cast = cast, dmg = (85 + 25 * l + 0.8 * h.dmg) * p }
+			h.sweep = { t = Data.KRATT.sweep_time, hit = [], dir = c.dir, cast = cast, dmg = dmg }
 		"krattW":
 			h.veil = Data.KRATT.stalk_time
 			_watch(h)
 		"krattE":
-			shot.merge({ look = "gust", vel = d * 1500, pierce = true, drag = true, dmg = (45 + 13 * l + 0.3 * h.dmg) * p }, true)
+			shot.merge({ look = "gust", vel = d * 1500, pierce = true, drag = true, dmg = dmg }, true)
 			projs.append(shot)
 		"krattR":
 			cast.paid = true
-			h.whirl = { t = Data.KRATT.whirl_time, beat = Data.KRATT.first, cast = cast, dmg = (28 + 7 * l + 0.14 * h.dmg) * p }
+			h.whirl = { t = Data.KRATT.whirl_time, beat = Data.KRATT.first, cast = cast, dmg = dmg }
 		"condamneQ":
-			_kindle(h, "brand", { pos = c.to, from = h.pos, a = c.dir, r = a.w, t = Data.CONDAMNE.flight, cast = cast, dmg = (65 + 9 * l) * p, dps = (12 + 1.5 * l) * p })
+			_kindle(h, "brand", { pos = c.to, from = h.pos, a = c.dir, r = a.w, t = Data.CONDAMNE.flight, cast = cast, dmg = dmg, dps = worth(h, c.key, "dps") })
 		"condamneW":
-			_kindle(h, "sheet", { pos = h.pos, a = c.dir, r = a.range, t = a.range / Data.CONDAMNE.melt_speed, hit = [], cast = cast, dmg = (50 + 8 * l) * p })
+			_kindle(h, "sheet", { melt = [num(h, c.key, "melt"), num(h, c.key, "melt_hot")], pos = h.pos, a = c.dir, r = a.range, t = a.range / Data.CONDAMNE.melt_speed, hit = [], cast = cast, dmg = dmg })
 		"condamneE":
 			var across: Vector2 = d.orthogonal() * a.w / 2
-			_kindle(h, "wall", { pos = c.to, a = c.dir, ends = [c.to - across, c.to + across], r = a.w / 2, t = Data.CONDAMNE.wall_time, hit = [], cast = cast, dmg = (40 + 6 * l) * p, dps = (14 + 2 * l) * p })
+			_kindle(h, "wall", { slow = num(h, c.key, "slow"), pos = c.to, a = c.dir, ends = [c.to - across, c.to + across], r = a.w / 2, t = Data.CONDAMNE.wall_time, hit = [], cast = cast, dmg = dmg, dps = worth(h, c.key, "dps") })
 		"condamneR":
 			cast.paid = true
-			_kindle(h, "omen", { pos = c.to, a = c.dir, r = a.w, t = Data.CONDAMNE.pyre_wait, cast = cast, dmg = (160 + 20 * l) * p, dps = (20 + 2.5 * l) * p })
+			_kindle(h, "omen", { pos = c.to, a = c.dir, r = a.w, t = Data.CONDAMNE.pyre_wait, cast = cast, dmg = dmg, dps = worth(h, c.key, "dps") })
 		"osmanQ":
 			var struck := []
 			for i in [0, -1, 1]:
 				var s: Dictionary = shot.duplicate()
-				s.merge({ look = "deadshot", vel = d * 1900, pos = shot.pos + d.orthogonal() * i * Data.OSMAN.gap, hit = [], struck = struck, dmg = (60 + 17 * l + 0.55 * might(h)) * p }, true)
+				s.merge({ look = "deadshot", vel = d * 1900, pos = shot.pos + d.orthogonal() * i * Data.OSMAN.gap, hit = [], struck = struck, dmg = dmg }, true)
 				projs.append(s)
 		"osmanE":
 			var q := free_near(c.to, h.team)
 			emit("grave", { pos = q, r = a.w, team = h.team })
 			for u in _caught(q, a.w, h.team):
-				slow(u, Data.OSMAN.grave_slow, Data.OSMAN.grave_time)
+				slow(u, num(h, c.key, "slow"), Data.OSMAN.grave_time)
 				fought(h, u)
-				damage(h, u, (55 + 15 * l + 0.25 * might(h)) * p, "magic", { cast = cast })
+				damage(h, u, dmg, "magic", { cast = cast })
 			raise(h, q, c.dir, Data.OSMAN.dead_time)
 		"osmanR":
 			cast.paid = true
@@ -1134,7 +1176,7 @@ func _release(h: Unit, c: Dictionary) -> void:
 ## A dead swordsman climbs out of the ground and fights for h. under: the banner that called him, if one did.
 func raise(h: Unit, p: Vector2, a: float, time: float, under: Unit = null) -> Unit:
 	var d := Data.DEAD
-	var k: float = (d.weaker if under else 1.0) * h.power
+	var k := "R" if under else "E"
 	var u := Unit.new()
 	u.kind = "troop"
 	u.sub = "risen"
@@ -1142,9 +1184,9 @@ func raise(h: Unit, p: Vector2, a: float, time: float, under: Unit = null) -> Un
 	u.maker = h
 	u.under = under
 	u.pos = p
-	u.max_hp = roundf((d.hp + d.hp_l * (h.level - 1)) * k)
+	u.max_hp = roundf(worth(h, k, "dead_hp"))
 	u.hp = u.max_hp
-	u.dmg = (d.dmg + d.dmg_l * (h.level - 1) + d.share * h.dmg) * k
+	u.dmg = worth(h, k, "dead_dmg") + num(h, k, "dead_share") * h.dmg * h.power
 	u.attack_range = d.range
 	u.rate = d.rate
 	u.r = d.r
@@ -1171,7 +1213,7 @@ func _plant(h: Unit, p: Vector2, reach: float) -> void:
 	b.maker = h
 	b.pos = p
 	b.r = d.r
-	b.max_hp = roundf((d.hp + d.hp_l * (h.level - 1)) * h.power)
+	b.max_hp = roundf(worth(h, "R", "banner_hp"))
 	b.hp = b.max_hp
 	b.armor = d.armor
 	b.mres = d.armor
@@ -1198,7 +1240,7 @@ func _tick_banner(b: Unit, dt: float) -> void:
 		return
 	for u in _caught(b.pos, b.splash, b.team):
 		if u.team == 1 - b.team or u.target:
-			slow(u, Data.OSMAN.banner_slow, 0.3)
+			slow(u, num(b.maker, "R", "slow"), 0.3)
 			if u.kind == "hero":
 				fought(b.maker, u, false)
 	b.beat -= dt
@@ -1311,7 +1353,8 @@ func _unveil(u: Unit) -> void:
 	if u.veil > 0:
 		u.veil = 0
 		u.haste = Data.KRATT.haste_time
-		u.atk_cd /= 1 + Data.KRATT.haste  # the blow that ended it is followed up just as quickly
+		u.haste_by = num(u, "W", "haste")
+		u.atk_cd /= 1 + u.haste_by  # the blow that ended it is followed up just as quickly
 		_watch(u)
 		emit("unveil", { pos = u.pos, id = u.id })
 
@@ -1558,7 +1601,7 @@ func speed(u: Unit) -> float:
 	var boots := 1.0
 	if u.kind == "hero":
 		boots += (u.run if u.run_t > 0 else 0.0) + (u.s.swift if u.combat <= 0 else 0.0)
-	return u.ms * boots * (Data.RALLY if u.rally > 0 else 1.0) * (1 - u.slow if u.slow_t > 0 else 1.0) * (1 + Data.KRATT.stalk_speed if u.veil > 0 else Data.KRATT.whirl_speed if u.whirl else 1.0)
+	return u.ms * boots * (1 + u.rally_by if u.rally > 0 else 1.0) * (1 - u.slow if u.slow_t > 0 else 1.0) * (1 + Data.KRATT.stalk_speed if u.veil > 0 else Data.KRATT.whirl_speed if u.whirl else 1.0)
 
 func _toward(u: Unit, p: Vector2, dt: float) -> bool:
 	if u.root > 0:
@@ -1580,8 +1623,8 @@ func _swing(u: Unit, tg: Unit, dt: float) -> void:
 		return
 	if u.atk_cd > 0 or u.spin or u.sweep or u.whirl:
 		return
-	var k := (Data.RALLY if u.rally > 0 else 1.0) * (1 + Data.KRATT.haste if u.haste > 0 else 1.0)
-	k *= 1 + u.fervor * Data.OSMAN.aspd
+	var k := (1 + u.rally_by if u.rally > 0 else 1.0) * (1 + u.haste_by if u.haste > 0 else 1.0)
+	k *= 1 + u.fervor * _drums(u)
 	if u.ramp:
 		k *= 1 + u.ramp * u.s.ramp
 	u.wind += dt * k
@@ -2021,6 +2064,7 @@ func _tick_shot(p: Dictionary, dt: float) -> void:
 			slow(u, p.slow[0], p.slow[1])
 		if p.has("hold"):
 			u.root = maxf(u.root, p.hold)
+			u.root_most = u.root
 			u.root_look = "roots"
 			u.dash = {}
 		if p.has("poison"):
@@ -2044,7 +2088,7 @@ func _tick_zones(dt: float) -> void:
 			for h in heroes:
 				if h.team != z.team and not h.dead and not h.whirl and h.pos.distance_to(z.pos) < z.r:
 					z.t = 0
-					h.root = 1.5
+					h.root = z.hold
 					h.root_look = "snare"
 					h.dash = {}
 					emit("snap", { pos = z.pos })
@@ -2107,7 +2151,7 @@ func _tick_blaze(z: Dictionary) -> void:
 					continue
 				z.hit.append(u)
 				var hot := not u.fire.is_empty()
-				melt(z.src, u, K.melt_hot if hot else K.melt, K.melt_time)
+				melt(z.src, u, z.melt[1] if hot else z.melt[0], K.melt_time, hot)
 				if u.kind == "hero":
 					emit("text", { id = u.id, pos = u.pos + Vector2(0, 110), s = "Armor melted", c = "fire" if hot else "gold" })
 				damage(z.src, u, z.dmg, "magic", { cast = z.cast })
@@ -2116,7 +2160,7 @@ func _tick_blaze(z: Dictionary) -> void:
 				if Geometry2D.get_closest_point_to_segment(u.pos, z.ends[0], z.ends[1]).distance_to(u.pos) > K.wall_half + u.r:
 					continue
 				ignite(z.src, u, z.dps, K.linger, z.cast)
-				slow(u, K.wall_slow, 0.6)
+				slow(u, z.slow, 0.6)
 				if not u in z.hit:
 					z.hit.append(u)
 					damage(z.src, u, z.dmg, "magic", { cast = z.cast })

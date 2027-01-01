@@ -35,6 +35,7 @@ func _init() -> void:
 	foe = m.g.heroes[1]
 	foe.bot = ""
 	m.me.level = 8
+	m.me.know(3)
 	m.g.recalc(m.me)
 	var l := CanvasLayer.new()
 	l.add_child(caption)

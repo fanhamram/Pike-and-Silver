@@ -23,6 +23,7 @@ func _init() -> void:
 			for h in g.heroes:
 				h.bot = ""
 				h.level = 8
+				h.know(3)
 				g.recalc(h)
 				h.mana = h.max_mana
 				_put(h, GameMap.HOME[h.team])

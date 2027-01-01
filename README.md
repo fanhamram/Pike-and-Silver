@@ -20,11 +20,15 @@ Items build into each other in three steps: parts for 500, upgrades for 1250 and
 takes their price off its own, and frees their slots. Boots are built the same way, from ordinary parts and upgrades, and count toward steel, health or magic. You start with four item slots and one for boots, and each second tower your side destroys opens another, up to eight.
 In the shop, click an item to see what it is made from and builds into, and double-click to buy it with any parts you lack.
 
+**Abilities.** You start with one point, and every level up to 18 gives another. A point teaches an ability or raises it a rank, passives too, and nothing works before it is learned.
+Q, W and E have five ranks, and none can go past half your level, rounded up. R has three, at levels 6, 11 and 16. Points can be saved, and spent while dead. These are League of Legends' rules.
+
 | Key | What it does |
 | --- | --- |
 | Click | move, or attack what you clicked |
 | Q, W, E, R | show where the ability lands, then left-click casts it. Right-click or Escape cancels |
 | | Augustine's spin (Q) and rallying cry (R), Leshy's bloom (R), and Kratt's wind walk (W) and storm (R) fire straight away |
+| Ctrl or Shift + Q, W, E, R | spend a point on that ability, or click the + above it. Use Shift in a browser, where Ctrl+W closes the tab |
 | A, then click | walk there and attack anything on the way |
 | S | stop |
 | B | recall to base |
@@ -47,6 +51,8 @@ In the shop, click an item to see what it is made from and builds into, and doub
 | How long attacking from brush gives you away | `brush_stir` in `scripts/data.gd` |
 | How see-through brush is with someone you can see inside | `shaders/scenery.gdshaderinc`, the parts marked `BRUSH` |
 | The rules of a match | `scripts/game.gd` |
+| When points come, how many ranks there are, and the levels of the ultimate | `levels`, `ranks` and `ult_levels` in `scripts/data.gd` |
+| The order the computer learns abilities in, which is also the + that stands out for you | `LEARN` in `scripts/data.gd` |
 | Who is on each side for the hero you pick | `line_up` in `scripts/game.gd` |
 | How the computer plays | `scripts/bots.gd` |
 | What Leshy's spores, roots and mushrooms look like | `scripts/growths.gd` |
