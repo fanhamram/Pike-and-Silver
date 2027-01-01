@@ -10,6 +10,9 @@ A 1622 pike-and-shot MOBA prototype in Godot 4.8. Five heroes, four lanes, six a
 
 ## Play
 
+Pick a hero, then a lane: click it on the map or in the list, or press 1 to 4, and Enter starts the match. With six a side there are always two heroes in each middle lane to begin with, so in an outer lane you go alone.
+Somebody on the other side always meets you. Your lane is gold on the minimap until you leave the base. You are free to go anywhere after that.
+
 Killing a hero pays half the bounty to whoever lands the final blow. The other half is shared evenly by everyone who took part in the last 10 seconds,
 the killer included: those who hurt, slowed or held the victim, and those who healed or boosted someone who did.
 
@@ -54,10 +57,15 @@ Every ability has five ranks. Q, W and E can never go past half your level, roun
 | When points come, how many ranks there are, and the levels of the ultimate | `levels`, `ranks` and `ult_levels` in `scripts/data.gd` |
 | The order the computer learns abilities in, which is also the + that stands out for you | `LEARN` in `scripts/data.gd` |
 | Who is on each side for the hero you pick | `line_up` in `scripts/game.gd` |
+| Who starts in which lane, and who moves when you choose another | `posts` in `scripts/game.gd` |
+| The lane screen | `scripts/lane_select.gd` |
+| How long everyone keeps to the lane they start in | `lane_time` in `scripts/data.gd` |
 | How the computer plays | `scripts/bots.gd` |
 | What Leshy's spores, roots and mushrooms look like | `scripts/growths.gd` |
 | What Kratt's wind, scythe sweep and storm look like | `scripts/winds.gd`, `shaders/storm.gdshader` |
 | What Condamne's fire looks like | `scripts/flames.gd`, `shaders/flame.gdshader` for the flames, `shaders/scorch.gdshader` for burning ground |
+| What Osman's dead and his growing strength look like | `scripts/risen.gd` |
+| How long Osman's dead and his banner last, and how fast his strength grows and fades | `OSMAN`, `DEAD` and `BANNER` in `scripts/data.gd` |
 | How long things burn, and how much armor melts | `CONDAMNE` in `scripts/data.gd` |
 | How near Kratt is seen, and how far he drags and pulls | `KRATT` in `scripts/data.gd` |
 | Hero and troop models | drop `.glb` files in `models/`, see `models/README.md` |
@@ -76,11 +84,13 @@ Every ability has five ranks. Q, W and E can never go past half your level, roun
 | Lighting | `scripts/world.gd` |
 | Menus, bars, shop | `scripts/hud.gd` |
 
-Jacques, Augustine, Leshy, Kratt and Condamne are sculpted and painted by the scripts in `sculpt/`, in the style of League of Legends. So are the troops: hoplites and putti for the Pantheon, jackal-headed troopers and ba-birds for the Balance (`troops.py`, `troop_moves.py`), the towers and the rubble they leave (`towers.py`, `tower_moves.py`), and the base guardians, a brazen bull and a giant scarab (`guardians.py`, `guardian_moves.py`). Cannons, summoning circles and thrones are still plain stand-ins.
-`common.py` holds what every hero shares, `jacques.py`, `augustine.py`, `leshy.py`, `kratt.py` and `condamne.py` are the heroes, `leshy_growths.py` is the roots and mushrooms Leshy makes grow, and the `_moves.py` files are their animations.
+Jacques, Augustine, Leshy, Kratt, Condamne and Osman are sculpted and painted by the scripts in `sculpt/`, in the style of League of Legends. So are the troops: hoplites and putti for the Pantheon, jackal-headed troopers and ba-birds for the Balance (`troops.py`, `troop_moves.py`), the towers and the rubble they leave (`towers.py`, `tower_moves.py`), and the base guardians, a brazen bull and a giant scarab (`guardians.py`, `guardian_moves.py`). Cannons, summoning circles and thrones are still plain stand-ins.
+`common.py` holds what every hero shares, `jacques.py`, `augustine.py`, `leshy.py`, `kratt.py`, `condamne.py` and `osman.py` are the heroes, `dead.py` is the dead Osman raises and his banner, `ornament.py` draws the Ottoman vines and medallions on their clothes, `leshy_growths.py` is the roots and mushrooms Leshy makes grow, and the `_moves.py` files are their animations.
 To rebuild one, inside `sculpt/`: `python jacques.py out.pkl final`, then `python rig.py out.pkl ../models/jacques.glb`. For a troop: `python troops.py hoplite out.pkl`, then `python rig.py out.pkl ../models/pike_0.glb`. For a tower: `python towers.py mirror out.pkl`, then `python rig.py out.pkl ../models/tower2_0.glb`. For a guardian: `python guardians.py bull out.pkl`, then `python rig.py out.pkl ../models/guardian_0.glb`
 (needs numpy, scipy, scikit-image, fast_simplification, trimesh, embreex, xatlas and Pillow, and pymeshlab for the towers and guardians).
 To change only how a hero moves, edit their `_moves.py` and run `python move.py ../models/jacques.glb`, which leaves the shape and the paint alone and takes seconds.
+
+Osman is a dead Janissary: a blue steel Kipchak war mask over his face, and a bare ribcage with his soul burning in it. He stands straight, wastes no movement, and shoots the Turkish way, with the string drawn by the thumb. His bow bends as it is drawn (the `BowU` and `BowD` bones in `rig.py`), and the arrow in his hand is the `Arrow` bone.
 
 Every hero moves in a way of their own, and a new hero needs one too. Kratt twitches, freezes and lurches, with a calmer, limping walk. Leshy is slow and heavy. Augustine swaggers. Jacques is upright and alert, his musket ready across him.
 Condamne survived her own hanging: she carries her head a little crooked and now and then cracks it straight. She goes barefoot, holding her skirt clear with one hand, and throws fire with her whole body, without hurry.
@@ -127,7 +137,7 @@ Fonts: Alegreya Sans and IM Fell English, both under the SIL Open Font License (
 
 Faces: `sculpt/face.json` is the canonical face model of Google's MediaPipe, copyright The MediaPipe Authors, under the Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0). It was changed from its original form: only the places and triangles are kept. Keep this notice with the file.
 
-Movement: parts of how Augustine, Jacques, Leshy and Condamne move are measured from the Carnegie Mellon University Graphics Lab Motion Capture Database, and the numbers taken from it are in `sculpt/human.json`.
+Movement: parts of how Augustine, Jacques, Leshy, Condamne and Osman move are measured from the Carnegie Mellon University Graphics Lab Motion Capture Database, and the numbers taken from it are in `sculpt/human.json`.
 Its terms at mocap.cs.cmu.edu (read on 2027-01-01) say: "This dataset of motions is free for all uses", and "You may include this data in commercially-sold products, but you may not resell this data directly, even in converted form."
 So it can go into a game that is sold, but never sell `human.json` or the recordings by themselves. The files were read from Bruce Hahne's BVH conversion, which adds no restrictions of its own.
 If the game is released, put this in its credits, as they ask: "The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217."

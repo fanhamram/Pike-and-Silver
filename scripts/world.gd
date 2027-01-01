@@ -553,7 +553,7 @@ func _struct(u: Unit, f: Figure, dt: float) -> void:
 		f.player.active = f.visible
 		f.pose(u, u.pos, clock, dt, 9.0)
 		f.scale = Vector3.ONE * (1.03 if u.hurt > 0 else 1.0)
-		f.rotation.y = -0.15  # the flag flies across the view, whoever planted it
+		f.rotation.y = -PI / 2 - 0.2  # the flag flies across the view, whoever planted it
 		return
 	if f.turret:
 		f.player.active = f.visible

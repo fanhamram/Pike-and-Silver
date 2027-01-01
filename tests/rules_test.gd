@@ -535,6 +535,38 @@ func _leshy() -> void:
 	for team in 2:
 		var lanes := Game.posts(team, 6)
 		ok("six watch every lane, two in each middle one", [0, 1, 2, 3].map(func(x): return lanes.count(x)) == [1, 2, 2, 1], lanes)
+	var right := true
+	apart = true
+	for n in [1, 2, 4, 6]:
+		for lane in GameMap.LANES:
+			var us := Game.posts(0, n, lane)
+			var them := Game.posts(1, n, lane)
+			right = right and us.size() == n and them.size() == n and us[0] == lane and lane in them
+			right = right and (n < 4 or 1 in us and 2 in us and 1 in them and 2 in them) and (n < 6 or [us, them].all(func(p): return [0, 1, 2, 3].map(func(x): return p.count(x)) == [1, 2, 2, 1]))
+			for pick in Data.HEROES:
+				for roll in 5:
+					var both := Game.line_up(pick, n, roll)
+					for i in n:
+						for o in i:
+							apart = apart and (both[0][i] != both[0][o] or us[i] != us[o]) and (both[1][i] != both[1][o] or them[i] != them[o])
+	ok("you start in the lane you chose with someone against you, and with six there are two in each middle lane", right)
+	ok("and the two of a kind still start apart", apart)
+	for lane in GameMap.LANES:
+		var list := []
+		for team in 2:
+			for i in 6:
+				list.append({ id = Game.line_up("augustine", 6)[team][i], team = team, bot = "normal" if team or i else "", post = Game.posts(team, 6, lane)[i] })
+		var match_ := Game.new(list, 3)
+		for i in 35 * 30:
+			match_.step()
+		var off := match_.heroes.slice(1).filter(func(h): return h.lane != h.post)
+		ok("everybody goes to the lane they were shown in", off.is_empty(), off.map(func(h): return h.name))
+		ok("the healer is in a middle lane, yours if you chose one", GameMap.nearest_lane(match_.heroes[1].pos) == (lane if lane in [1, 2] else 1), GameMap.nearest_lane(match_.heroes[1].pos))
+		match_.heroes[0].pos = GameMap.at(lane, GameMap.lengths[lane] * 0.3)
+		for i in 15 * 30:
+			match_.step()
+		var near: bool = match_.heroes[1].pos.distance_to(match_.heroes[0].pos) < 900
+		ok("and stays near you there, but does not follow you to an outer one", near == (lane in [1, 2]), match_.heroes[1].pos.distance_to(match_.heroes[0].pos))
 
 ## Half the bounty for the final blow, the other half shared evenly by all who took part.
 func _bounty() -> void:

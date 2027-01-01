@@ -3,6 +3,7 @@ extends SceneTree
 ## xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/drive.gd -- out_folder [scene names...]
 
 var m: Main
+var n := 0
 var out := ""
 
 func _init() -> void:
@@ -11,9 +12,9 @@ func _init() -> void:
 	var want := a.slice(1)
 	m = load("res://scenes/main.tscn").instantiate()
 	root.add_child.call_deferred(m)
-	await frames(12)
+	await frames(20)
 	RenderingServer.render_loop_enabled = false  # only draw the frames that are saved; needs --fixed-fps 60
-	for s in ["start", "lane", "fight", "jacques", "leshy", "kratt", "condamne", "learn", "base", "enemy", "shop", "end"]:
+	for s in ["start", "lanes", "lane", "fight", "jacques", "leshy", "kratt", "condamne", "osman", "learn", "base", "enemy", "shop", "end"]:
 		if want.is_empty() or s in want:
 			var t := Time.get_ticks_msec()
 			await call(s)
@@ -77,6 +78,56 @@ func start() -> void:
 	m.to_start()
 	await frames(4)
 	await snap("start")
+
+## Chooses lanes on the map, in the list and with the keys, then starts from there.
+func lanes() -> void:
+	m.pick = "augustine"
+	m.size = 6
+	m.to_start()
+	m.to_lanes()
+	await frames(4)
+	await snap("lanes")
+	var s := m.hud.lanes
+	click(s.map.global_position + s._on_map(GameMap.at(0, GameMap.lengths[0] * 0.5)))
+	await frames(8)
+	print("  clicked lane 1 on the map: ", m.lane == 0)
+	click(s.rows[2].p.get_global_rect().get_center())
+	await frames(2)
+	print("  clicked lane 3 in the list: ", m.lane == 2)
+	key(KEY_4)
+	await frames(60)
+	print("  pressed 4: ", m.lane == 3)
+	await snap("lanes_4")
+	var team := s.team
+	key(KEY_ESCAPE)
+	await frames(2)
+	print("  Escape goes back: ", m.hud.lanes == null and not m.playing)
+	m.to_lanes()
+	await frames(2)
+	print("  the team is still the same: ", m.hud.lanes.team == team)
+	for b in [["Back", func(): return m.hud.lanes == null], ["Choose lane", func(): return m.hud.lanes != null]]:
+		click(m.hud.start.find_children("*", "Button", true, false).filter(func(x): return x.text == b[0])[0].get_global_rect().get_center())
+		await frames(3)
+		print("  the button ", b[0], " works: ", b[1].call())
+	click(m.hud.lanes.find_children("*", "Button", true, false).filter(func(x): return x.text == "Start match")[0].get_global_rect().get_center())
+	await frames(30)
+	print("  the match has that team, and you go to lane 4: ", m.playing and range(6).all(func(i): return m.g.heroes[i].sub == team[i]) and m.me.post == 3, " ", m.hud.goal.text)
+	await snap("lanes_match")
+	ff(40)
+	await frames(2)
+	print("  after 40 s, lanes of your team: ", m.g.heroes.slice(1, 6).map(func(h): return "%s %d" % [h.name, GameMap.nearest_lane(h.pos) + 1]))
+	put(m.me, GameMap.at(3, 5000))
+	await frames(3)
+	print("  the gold road goes once you are out: ", m.hud.minimap.way == -1)
+	m.g.winner = 0
+	await frames(3)
+	m.to_lanes()
+	await frames(3)
+	print("  Change lane after a match: ", m.hud.lanes != null and not m.playing and m.lane == 3)
+	key(KEY_ENTER)
+	await frames(3)
+	print("  Enter starts the match: ", m.playing and m.hud.lanes == null)
+	m.lane = 1
 
 func lane() -> void:
 	await new_match("augustine", 4)
@@ -349,6 +400,60 @@ func condamne() -> void:
 			await snap("condamne_%s_%d" % [k, i])
 		print("  ", k, ": alight=", foes.slice(0, 3).map(func(f): return not f.fire.is_empty()), " melted=", foes.slice(0, 3).map(func(f): return f.melt if f.melt_t > 0 else 0.0))
 		await frames(20)
+
+func osman() -> void:
+	await new_match("osman", 4)
+	ff(24)
+	var at := GameMap.at(1, 5300)
+	var foes := m.g.heroes.slice(4)
+	for h in m.g.heroes:
+		h.bot = ""
+		h.level = 9
+		h.know(3)
+		m.g.recalc(h)
+		h.mana = h.max_mana
+		h.hp = h.max_hp
+		h.regen = 0
+		put(h, GameMap.HOME[h.team])
+	var along := (GameMap.at(1, 5700) - at).normalized()
+	var side := along.orthogonal()
+	var where := [at + along * 400, at + along * 340 + side * 190, at + along * 330 - side * 210]
+	for u in m.g.units:
+		if u.kind == "troop":
+			put(u, u.pos + along * 2600)
+	put(m.me, at)
+	m.me.face = along.angle()
+	for i in 3:
+		put(foes[i], where[i])
+		m.g.stop(foes[i])
+		foes[i].max_hp = 20000
+		foes[i].hp = 20000
+		foes[i].face = along.angle() + PI
+	await frames(40)
+	await snap("osman_stand")
+	for k in ["Q", "E", "R"]:
+		key(OS.find_keycode_from_string(k))
+		var to := m.world.on_screen(where[0] if k == "Q" else at + along * 190 - side * 60)
+		aim(to)
+		await frames(3)
+		await snap("osman_%s_aim" % k)
+		click(to)
+		for i in [12, 10, 6, 10, 20, 40]:
+			await frames(i)
+			await snap("osman_%s_%d" % [k, n])
+			n += 1
+		await frames(30)
+	m.me.fervor = 1.0
+	m.me.fray = 3.0
+	m.g.attack(m.me, foes[0])
+	await frames(70)
+	await snap("osman_full")
+	for u in m.g.units:
+		if u.sub == "banner":
+			print("  banner of ", u.max_hp, " health, dead standing: ", m.g.units.filter(func(o): return o.sub == "risen").size())
+			m.g.kill(u, foes[0])
+	await frames(16)
+	await snap("osman_fallen")
 
 ## Learning abilities: the + above each, the tooltip, the keys, and the ultimate at level 6.
 func learn() -> void:

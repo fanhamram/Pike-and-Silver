@@ -12,7 +12,7 @@ from face import Face, inside, ringed
 from condamne import lay
 from ornament import VINE, CORNER, PLATE, MEDAL, BALLS
 S = dict(hand=1.02, head=1.10, leg=1.13, wide=.97, arm=1.03, sunk=0., tris=.66)
-RAMPS['gilt'] = ['1c0c14', '4a2818', '8a5a22', 'c08a34', 'e6bc5c', 'fae6a0', 'fffbe0']; RAMPS['blued'] = ['06091a', '10203c', '1c4260', '2c6a84', '5498a8', '98ccd0', 'e0f6f2']; RAMPS['coal'] = ['05040a', '0d0b16', '171424', '262236', '403a50', '6c6678', 'b0acb6']
+RAMPS['gilt'] = ['1c0c14', '4a2818', '8a5a22', 'c08a34', 'e6bc5c', 'fae6a0', 'fffbe0']; RAMPS['blued'] = ['06091a', '10203c', '1c4260', '2c6a84', '5498a8', '98ccd0', 'e0f6f2']; RAMPS['coal'] = ['0d0b18', '1a1829', '2a2942', '3f3e5e', '5b5b80', '8888a8', 'c6c6dc']
 RAMPS['hide2'] = ['0e060d', '1f1013', '37201b', '563525', '7e533a', 'ad825c', 'dfc298']; RAMPS['lapis'] = ['070620', '0d1142', '142568', '1e4198', '3468c2', '74a2de', 'c8def6']; RAMPS['soul'] = ['043048', '067088', '10b0bc', '3ee4dc', '92fcec', 'd4fff6', 'ffffff']
 from surface import MATERIAL; MATERIAL.update(gilt='gold', blued='steel', coal='wool', hide2='leather', lapis='damask', soul='none')
 GOLD = 'gilt'

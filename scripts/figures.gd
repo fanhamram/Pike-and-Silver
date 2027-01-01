@@ -230,7 +230,7 @@ static func make(u: Unit) -> Figure:
 			f.sculpt(_sculpted(file, SIZE.get("%s_%d" % [u.sub, u.team], f.height), f.mats, Beams.GLOW[u.team], true))
 			f.stand()
 		else:
-			f.sculpt(_sculpted(file, SIZE.get("%s_%d" % [u.sub, u.team], f.height)))
+			f.sculpt(_sculpted(file, SIZE.get("%s_%d" % [u.sub, u.team], f.height), null, Color.WHITE, u.sub == "banner"))  # a banner stands on its pole, not on the middle of its flag
 		return f
 	f.body = Node3D.new()
 	f.add_child(f.body)
