@@ -184,10 +184,11 @@ func _sheet(b: Dictionary) -> void:
 			continue
 		var n := 2 + ring
 		for i in n:
-			var a: float = b.a + lerpf(-half, half, (i + 0.5) / n) * 0.94
+			var own := _own(ring * 7 + i * 3 + b.pos.x)
+			var a: float = b.a + lerpf(-half, half, (i + 0.25 + 0.5 * own) / n) * 0.94
 			var d := Vector2.from_angle(a)
-			var s := (70 + 96 * at) * (0.7 + minf(since * 5, 0.5))
-			tongue(b.pos + d * (at * b.r - 90), 20 + 46 * (1 - at), d, s * 0.95, s * 1.5, _own(ring * 7 + i), heat, 0.18)
+			var s := (70 + 96 * at) * (0.7 + minf(since * 5, 0.5)) * (0.72 + 0.6 * own)
+			tongue(b.pos + d * (at * b.r - 72 - 60 * own), 20 + 46 * (1 - at), d, s * 0.9, s * 1.7, own, heat - 0.3 * absf(own - 0.5), 0.10 + 0.25 * own)
 	var k := clampf(b.t / 0.28, 0, 1)
 	for i in 14:
 		var a: float = b.a + half * (2 * _own(i * 3) - 1)

@@ -57,6 +57,16 @@ func _draw() -> void:
 		_say(Vector2(size.x / 2, size.y * 0.4), "You have fallen", 44, Look.INK)
 		_say(Vector2(size.x / 2, size.y * 0.4 + 38), "Back in %d. You can shop while you wait" % ceili(me.respawn), 24, Look.GOLD)
 
+func _cracked(p: Vector2, k: float, c: Color) -> void:
+	var half := [Vector2(-9, -9), Vector2(-1, -10), Vector2(2, -4), Vector2(-3, 0), Vector2(1, 5), Vector2(-1, 11), Vector2(-7, 5), Vector2(-9, 0)]
+	for side in [Transform2D(-0.12, Vector2(-1.5, 0)), Transform2D(Vector2(1, 0), Vector2(0, 1), Vector2(1.5, 1))]:
+		var pts := PackedVector2Array()
+		for q in half if side.get_rotation() != 0 else [Vector2(1, -10), Vector2(9, -9), Vector2(9, 0), Vector2(7, 5), Vector2(1, 11), Vector2(3, 5), Vector2(-1, 0), Vector2(4, -4)]:
+			pts.append(p + side * q * k)
+		draw_colored_polygon(pts, c)
+		pts.append(pts[0])
+		draw_polyline(pts, Color(0.06, 0.05, 0.05, 0.9 * c.a), 1.6 * k, true)
+
 func _bar(u: Unit) -> void:
 	var me := world.me
 	var a := 1.0
@@ -93,6 +103,8 @@ func _bar(u: Unit) -> void:
 	draw_rect(Rect2(o + Vector2(0, h + 1), Vector2(w * u.mana / u.max_mana, 5 * k)), Color(Color("5b8cff"), a))
 	for i in range(200, int(u.max_hp), 200):
 		draw_rect(Rect2(o + Vector2(w * i / u.max_hp, 0), Vector2(1.5, h)), Color(0, 0, 0, 0.45 * a))
+	if u.melt_t > 0:  # a cracked shield for as long as their armor is melted
+		_cracked(o + Vector2(w + 15 * k, 7 * k), k, Color(Flames.FIRE if u.melt > Data.CONDAMNE.melt + 0.01 else Flames.GOLD, a * clampf(u.melt_t * 3, 0, 1)))
 	draw_circle(o + Vector2(-13, 8) * k, 14 * k, Color(Color("0a120d"), a))
 	_say(o + Vector2(-13, 14) * k, str(u.level), int(17 * k), Look.GOLD, a)
 	_say(q + Vector2(0, -h - 7 * k), u.name, int(18 * k), Look.INK, a)
