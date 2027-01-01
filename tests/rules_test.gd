@@ -90,10 +90,10 @@ func _init() -> void:
 	g.damage(j, s[1].tower2, 500, "phys")
 	g.damage(j, g.thrones[1], 500, "phys")
 	ok("structures fall in order", s[1].tower2.hp == s[1].tower2.max_hp and g.thrones[1].hp == g.thrones[1].max_hp)
-	ok("six slots to start", g.slots_of(j) == 6)
+	ok("four slots to start", g.slots_of(j) == 4)
 	g.kill(s[1].tower1, j)
 	g.kill(s[1].tower2, j)
-	ok("second tower unlocks a slot", g.slots_of(j) == 7)
+	ok("second tower unlocks a slot", g.slots_of(j) == 5)
 	var inside := GameMap.at(1, GameMap.lengths[1])
 	ok("gate shut to enemies while the guardian stands", g.find_path(j, inside)[-1].distance_to(inside) > 300 and g.blocked(_gate(1, 1), 0) and not g.blocked(_gate(1, 1), 1))
 	g.kill(s[1].guardian, j)
@@ -109,7 +109,7 @@ func _init() -> void:
 	for l in [0, 2, 3]:
 		for k in Data.STRUCT_ORDER:
 			g.kill(s[l][k], j)
-	ok("then it can be hit", g.vulnerable(g.thrones[1]) and g.slots_of(j) == 10)
+	ok("then it can be hit", g.vulnerable(g.thrones[1]) and g.slots_of(j) == 8)
 	g.kill(g.thrones[1], j)
 	ok("and its fall wins the match", g.winner == 0)
 
@@ -176,6 +176,7 @@ func _init() -> void:
 	ok("the map is the same from both sides", fair and GameMap.trees.size() % 2 == 0, "%d trees, lanes %s" % [GameMap.trees.size(), GameMap.lengths])
 	_brush()
 	_kratt()
+	_items()
 	print("%d failed" % failed)
 	quit(1 if failed else 0)
 
@@ -525,3 +526,200 @@ func _kratt() -> void:
 	ok("and it blows out", k.whirl.is_empty() and g.can_act(k))
 	g.damage(a, k, 50, "phys")
 	ok("then he can be hurt again", k.hp < k.max_hp)
+
+## Jacques, carrying these, beside Augustine, out in the open with nobody else about.
+func _with(items: Array[String], level := 6, his: Array[String] = []) -> void:
+	fresh(level)
+	j.items = items
+	a.items = his
+	for h in [j, a]:
+		g.recalc(h)
+		h.hp = h.max_hp
+		h.mana = h.max_mana
+		h.regen = 0
+
+func _items() -> void:
+	# the lists themselves
+	var bad := []
+	for id in Data.ITEMS:
+		var i: Dictionary = Data.ITEMS[id]
+		var n := 0
+		var sum := {}
+		for p in Data.parts(id):
+			n += Data.ITEMS[p].cost
+			for k in Data.ITEMS[p].s:
+				sum[k] = maxf(sum.get(k, 0.0), Data.ITEMS[p].s[k]) if Data.STATS[k].has("once") else sum.get(k, 0.0) + Data.ITEMS[p].s[k]
+		if n >= i.cost:
+			bad.append([id, "parts cost more"])
+		for k in sum:
+			if i.s.get(k, 0.0) < sum[k] - 0.001:
+				bad.append([id, "loses", k])
+		for k in i.s:
+			if not Data.STATS.has(k):
+				bad.append([id, "unknown", k])
+		if Data.tier(id) < 3 and i.cat != "boots" and Data.made_into(id).is_empty():
+			bad.append([id, "leads nowhere"])
+	for hero in Data.HEROES:
+		for id in Data.BUILD[hero]:
+			if not Data.ITEMS.has(id):
+				bad.append([hero, id])
+	ok("every item costs more than its parts, keeps what they gave and leads somewhere", bad.is_empty(), bad)
+
+	# building
+	fresh()
+	put(j, GameMap.HOME[0])
+	j.offerings = 500
+	ok("a part can be bought", g.buy(j, "dmg1") and j.offerings == 0)
+	j.offerings = 749
+	ok("its upgrade costs the rest", g.quote(j, "pen").price == 750 and g.why_not(j, "pen") == "Not enough offerings")
+	j.offerings = 750
+	ok("and takes the part's place", g.buy(j, "pen") and j.items == ["pen"] and j.offerings == 0)
+	ok("parts of parts come off the price too", g.quote(j, "crit").price == 1750)
+	j.offerings = 1750
+	ok("missing parts are bought along with an upgrade", g.buy(j, "crit") and j.items == ["crit"] and j.offerings == 0)
+	ok("spending counts as before", j.spent.steel == 3000)
+	j.offerings = 9000
+	g.buy(j, "follow")
+	ok("a part from another category scales you in that one", j.spent == { steel = 3750, health = 0, magic = 500 }, j.spent)
+	g.buy(j, "hp1")
+	g.buy(j, "mana")
+	ok("a full bag takes no new item", g.why_not(j, "reg") == "No free slot")
+	ok("but takes an upgrade", g.why_not(j, "hp2") == "" and g.buy(j, "hp2") and j.items.size() == 4)
+	g.buy(j, "boot1")
+	ok("boots upgrade in their own slot", j.boots == "boot1" and g.buy(j, "boot2") and j.boots == "boot2" and j.items.size() == 4)
+	ok("one pair at a time", g.why_not(j, "boot3") == "Sell your boots first")
+	for hero in Data.HEROES:  # anyone following the suggestions ends up with full slots of finished items
+		var h := g.add_hero(hero, 0, "", 0)
+		h.offerings = 99999
+		var n := 0
+		while g.next_buy(h) and n < 60 and g.buy(h, g.next_buy(h)):
+			n += 1
+		ok("%s can buy the whole build in four slots" % hero, h.items.size() == 4 and h.items.all(func(i): return Data.tier(i) == 3) and Data.tier(h.boots) == 2, [h.items, h.boots])
+
+	# what they do
+	_with(["follow"])
+	var hit := j.dmg
+	g.use(j, "W", j.pos)
+	ok("an ability boosts the next attack", j.follow_t > 0)
+	g._strike(j, a)
+	ok("by half, once", absf(g.projs[-1].dmg / hit - 1.5) < 0.01 and j.follow_t <= 0)
+
+	_with(["ramp"])
+	for i in 9:
+		g.damage(j, a, 1, "phys", { atk = true })
+	ok("attacks slow, and speed up with each hit to a limit", j.ramp == 6 and a.slow_t > 0 and a.slow == 0.18)
+	put(a, GameMap.HOME[1])
+	run(3.1)
+	ok("until you stop hitting", j.ramp == 0)
+
+	_with(["finish"])
+	var x := a.hp
+	g.damage(j, a, 100, "phys")
+	var d1 := x - a.hp
+	a.hp = a.max_hp * 0.39
+	x = a.hp
+	g.damage(j, a, 100, "phys")
+	ok("more damage to the wounded", absf((x - a.hp) / d1 - 1.2) < 0.01)
+
+	_with(["splash"])
+	var b := g.add_hero("augustine", 1, "", 0)
+	put(b, a.pos + Vector2(120, 0))
+	g.rehash()
+	x = b.hp
+	var y := a.hp
+	g.damage(j, a, 100, "phys", { atk = true })
+	ok("attacks splash onto whoever stands close", absf((x - b.hp) / (y - a.hp) - 0.45) < 0.08, [x - b.hp, y - a.hp])
+	x = b.hp
+	g.damage(j, a, 100, "phys", { cast = { key = "Q", paid = true } })
+	ok("abilities do not", b.hp == x)
+
+	_with(["over"])
+	g.damage(j, a, 400, "phys", { atk = true })
+	ok("lifesteal above full health becomes a shield", j.shield > 10 and j.shield <= j.max_hp * 0.2, j.shield)
+	x = j.shield
+	g.damage(null, j, 10, "magic")
+	ok("which is used up before health", j.hp == j.max_hp and j.shield < x)
+	run(8.1)
+	ok("and fades", j.shield == 0)
+
+	_with([], 6, ["weaken"])
+	x = j.hp
+	g.damage(j, a, 100, "phys", { atk = true })
+	ok("attack damage is returned", j.hp < x)
+	run(0.1)
+	ok("enemies close by are weakened", j.weak_t > 0 and j.weak == 0.15)
+	put(a, GameMap.HOME[1])
+	run(0.5)
+	ok("and recover once away", j.weak_t <= 0)
+
+	_with([], 6, ["save"])
+	g.damage(j, a, 50, "phys", { cast = { key = "Q", paid = true } })
+	ok("an ability that hits sets off a shield", a.shield > 0)
+	a.shield = 0
+	g.damage(j, a, 50, "phys", { cast = { key = "Q", paid = true } })
+	ok("but not again so soon", a.shield == 0)
+	a.hp = a.max_hp * 0.36
+	g.damage(j, a, 60, "phys")
+	ok("low health sets off a bigger one", absf(a.shield - a.max_hp * 0.3) < 1, [a.shield, a.hp / a.max_hp])
+	var q1 := { key = "Q", paid = true }
+	_with([])
+	x = a.hp
+	g.damage(j, a, 100, "phys", { cast = q1 })
+	d1 = x - a.hp
+	_with([], 6, ["mr1"])
+	x = a.hp
+	g.damage(j, a, 100, "phys", { cast = q1 })
+	ok("ability armor works against every ability", absf((x - a.hp) / d1 - 100.0 / 115.0) < 0.01)
+
+	_with(["grow"])
+	x = j.max_hp
+	for i in 3:
+		var u := Unit.new()
+		u.kind = "troop"
+		u.sub = "pike"
+		u.team = 1
+		u.pos = j.pos
+		g.kill(g.add(u), null)
+	ok("health grows with each enemy troop", j.grown == 15 and j.max_hp > x)
+	g.kill(a, j)
+	ok("and more with a hero", j.grown == 55)
+	j.hp = j.max_hp * 0.5
+	j.combat = 0
+	x = j.hp
+	run(1)
+	ok("out of a fight health comes back fast", j.hp - x > j.max_hp * 0.029)
+
+	_with(["huge"])
+	g.use(j, "W", j.pos)
+	ok("using an ability shields you", j.shield == 60 + 11 * 5)
+
+	_with(["burn"])
+	g.damage(j, a, 1, "phys", { cast = q1 })
+	x = a.hp + a.owed
+	put(a, GameMap.at(1, 9000))
+	a.hp = a.max_hp * 0.7
+	x = a.hp
+	run(8)
+	ok("abilities burn over time", a.burn.is_empty() and absf((x - a.hp) / a.max_hp - 0.06 / (1 + a.mres / 100)) < 0.006, (x - a.hp) / a.max_hp)
+
+	_with(["share"])
+	b = g.add_hero("leshy", 0, "", 0)
+	put(b, j.pos + Vector2(50, 0))
+	j.hp = 100
+	b.hp = 100
+	g.damage(j, a, 300, "phys", { cast = q1 })
+	ok("ability lifesteal is shared with allies", j.hp > 110 and absf((b.hp - 100) / (j.hp - 100) - 0.6) < 0.01)
+
+	_with(["reset"])
+	for k in j.cd:
+		j.cd[k] = 50.0
+		j.cd_max[k] = 50.0
+	g.kill(a, j)
+	ok("a takedown readies your abilities", j.cd.Q == 0 and j.cd.E == 0 and j.cd.R == 35, j.cd)
+
+	_with([], 6, ["cheat"])
+	g.damage(j, a, 9999, "phys")
+	ok("a killing blow is survived once", not a.dead and a.hp == 1)
+	a.immune = 0
+	g.damage(j, a, 9999, "phys")
+	ok("not twice", a.dead)

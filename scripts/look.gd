@@ -9,6 +9,7 @@ const DIM := Color("b3c2b2")
 const GOLD := Color("f0c14b")
 const GOOD := Color("9df07f")
 const BAD := Color("ff7a66")
+const SHIELD := Color("e6edf2")
 
 static var body: FontFile = preload("res://fonts/AlegreyaSans-Medium.ttf")
 static var bold: FontFile = preload("res://fonts/AlegreyaSans-ExtraBold.ttf")

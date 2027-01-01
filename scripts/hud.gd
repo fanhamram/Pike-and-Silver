@@ -33,6 +33,12 @@ var sheet_is := ""
 var start := Control.new()
 var portraits := {}
 var slot_key := ""
+var shop_pick := ""               ## the item the shop's right side is about
+var shop_hover := ""              ## the one under the cursor, shown instead while it is there
+var shop_tiles := {}
+var shop_pane := VBoxContainer.new()
+var shop_gold: Label
+var shop_key := ""
 
 func setup(m: Main) -> void:
 	main = m
@@ -102,12 +108,14 @@ func _bar(c: Color, h: float) -> Dictionary:
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	Look.shadowed(l)
-	for n in [fill, late]:
+	var shield := ColorRect.new()
+	shield.color = Look.SHIELD
+	for n in [fill, late, shield]:
 		n.anchor_bottom = 1
 		n.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		box.add_child(n)
 	box.add_child(l)
-	return { box = box, fill = fill, late = late, text = l }
+	return { box = box, fill = fill, late = late, shield = shield, text = l }
 
 func _deck() -> void:
 	var p := PanelContainer.new()
@@ -140,7 +148,7 @@ func _deck() -> void:
 		line.add_child(_skill(k))
 	var bag := VBoxContainer.new()
 	bag.alignment = BoxContainer.ALIGNMENT_CENTER
-	slots.columns = 6
+	slots.columns = Data.RULES.slots + 1
 	slots.add_theme_constant_override("h_separation", 4)
 	slots.add_theme_constant_override("v_separation", 4)
 	bag.add_child(slots)
@@ -244,10 +252,16 @@ func _fill(b: Dictionary, v: float, most: float) -> void:
 func refresh() -> void:
 	var g := main.g
 	var me := main.me
+	var full := maxf(me.max_hp, me.hp + me.shield)
 	_fill(bars.hp, me.hp, me.max_hp)
+	bars.hp.fill.anchor_right = me.hp / full
+	bars.hp.shield.anchor_left = me.hp / full
+	bars.hp.shield.anchor_right = (me.hp + me.shield) / full
+	if me.shield >= 1:
+		bars.hp.text.text += "  +%d" % me.shield
 	_fill(bars.mana, me.mana, me.max_mana)
-	bars.hp.late.anchor_right = me.hp / me.max_hp
-	bars.hp.late.anchor_left = maxf(0, me.hp - me.owed) / me.max_hp
+	bars.hp.late.anchor_right = me.hp / full
+	bars.hp.late.anchor_left = maxf(0, me.hp - me.owed) / full
 	level.text = "Lv %d" % me.level
 	for k in skills:
 		var s: Dictionary = skills[k]
@@ -291,19 +305,22 @@ func refresh() -> void:
 	if key != slot_key:
 		slot_key = key
 		_slots(me)
+	if sheet_is == "shop":
+		_shop_refresh()
 
 func _slots(me: Unit) -> void:
 	for c in slots.get_children():
 		c.queue_free()
-	for i in Data.RULES.slots + Data.RULES.bonus_slots_max + 1:
-		var id := me.boots if i == Data.RULES.slots + Data.RULES.bonus_slots_max else me.items[i] if i < me.items.size() else ""
-		var boot: bool = i == Data.RULES.slots + Data.RULES.bonus_slots_max
-		var shut := not boot and i >= main.g.slots_of(me)
+	for i in Data.RULES.slots + Data.RULES.bonus_slots_max + 1:  # the boot slot closes the first row, and the slots to unlock follow
+		var boot: bool = i == Data.RULES.slots
+		var n: int = i - 1 if i > Data.RULES.slots else i
+		var id := me.boots if boot else me.items[n] if n < me.items.size() else ""
+		var shut := not boot and n >= main.g.slots_of(me)
 		var p := Panel.new()
-		p.custom_minimum_size = Vector2(32, 32)
+		p.custom_minimum_size = Vector2(42, 42)
 		var c: Color = Data.CAT_COLOR[Data.ITEMS[id].cat] if id else Color("26352c") if shut else Look.DEEP
 		p.add_theme_stylebox_override("panel", Look.flat(c, 5 if not boot else 12, Color("35503f"), 1))
-		p.tooltip_text = Data.ITEMS[id].name + ": " + Data.ITEMS[id].text if id else "Boot slot" if boot else "Unlocks each time you destroy a second tower" if shut else "Empty item slot"
+		p.tooltip_text = Data.ITEMS[id].name + "\n" + Data.item_text(id) if id else "Boot slot" if boot else "Unlocks each time you destroy a second tower" if shut else "Empty item slot"
 		var short := ""
 		if id:
 			for w in Data.ITEMS[id].name.split(" ").slice(0, 2):
@@ -313,6 +330,13 @@ func _slots(me: Unit) -> void:
 		t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		t.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		p.add_child(t)
+		for k in Data.tier(id) if id else 0:  # a dot for each step it has been built up
+			var dot := ColorRect.new()
+			dot.color = Color("10170f")
+			dot.size = Vector2(5, 5)
+			dot.position = Vector2(6 + k * 8, 33)
+			dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			p.add_child(dot)
 		slots.add_child(p)
 
 # ---------------------------------------------------------------- sheets
@@ -324,6 +348,7 @@ func _open(kind: String, title: String, extra: Control = null) -> VBoxContainer:
 	sheet_is = kind
 	sheet.visible = true
 	info.visible = false
+	tip.visible = false
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 10)
 	var h := HBoxContainer.new()
@@ -338,86 +363,242 @@ func _open(kind: String, title: String, extra: Control = null) -> VBoxContainer:
 	return v
 
 func close() -> void:
+	shop_pick = ""  # the next visit opens on what to buy next
 	sheet.visible = false
 	sheet_is = ""
 
+const TILE := Vector2(112, 50)
+const PANE := 380.0
+const TIERS := ["Parts", "Upgrades", "Strongest"]
+
+## The shop: every item by category and step on the left, and on the right the one you point at,
+## with what it is made from and what it builds into.
 func shop() -> void:
 	var me := main.me
 	var g := main.g
-	var here := g.at_shop(me)
+	shop_hover = ""
+	if not shop_pick in Data.ITEMS:
+		shop_pick = g.next_buy(me) if g.next_buy(me) else Data.ITEMS.keys()[0]
+	shop_gold = Look.label("", 26, Look.GOLD, Look.bold)
 	var right := HBoxContainer.new()
 	right.add_theme_constant_override("separation", 16)
-	right.add_child(Look.label("%d offerings" % me.offerings, 26, Look.GOLD, Look.bold))
+	right.add_child(shop_gold)
 	right.add_child(Look.button("Close", func(): main.toggle_shop()))
 	var v := _open("shop", "Shop", right)
-	v.add_child(Look.label("You can buy here. Click an item you own to sell it for 60%." if here else "You can look now, but you buy at base, at a jungle shop (yellow squares on the minimap), or while waiting to respawn.", 17, Look.DIM))
+	v.add_child(Look.label("Click an item to look at it, double-click to buy it. Parts you own come off the price and free their slots." if g.at_shop(me) else "You can look now, but you buy at base, at a jungle shop (yellow squares on the minimap), or while waiting to respawn.", 17, Look.DIM))
+	var both := HBoxContainer.new()
+	both.add_theme_constant_override("separation", 18)
+	v.add_child(both)
+	var left := VBoxContainer.new()
+	left.add_theme_constant_override("separation", 8)
+	both.add_child(left)
 	var cols := HBoxContainer.new()
-	cols.add_theme_constant_override("separation", 14)
-	v.add_child(cols)
-	for cat in Data.CATEGORIES:
-		var col := VBoxContainer.new()
-		col.custom_minimum_size.x = 262
-		col.add_theme_constant_override("separation", 5)
-		cols.add_child(col)
-		var tint: Color = Data.CAT_COLOR[cat]
-		col.add_child(Look.label(cat.capitalize(), 28, tint, Look.title))
-		if Data.SCALE.has(cat):
-			var sc: Dictionary = Data.SCALE[cat]
-			var meter := HBoxContainer.new()
-			meter.add_theme_constant_override("separation", 3)
-			var last := 0
-			var next := ""
-			for st in sc.steps:
-				var b := ProgressBar.new()
-				b.show_percentage = false
-				b.custom_minimum_size = Vector2(0, 9)
-				b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-				b.min_value = last
-				b.max_value = st[0]
-				b.value = me.spent[cat]
-				b.add_theme_stylebox_override("background", Look.flat(Look.DEEP, 2, Color.TRANSPARENT, 0, 0))
-				b.add_theme_stylebox_override("fill", Look.flat(tint, 2, Color.TRANSPARENT, 0, 0))
-				meter.add_child(b)
-				last = st[0]
-				if not next and st[0] > me.spent[cat]:
-					next = " Next, +%d%% at %d." % [roundi(st[1] * 100), st[0]]
-			col.add_child(meter)
-			var now := roundi(g.scale_of(me, cat) * 100)
-			col.add_child(Look.wrap(Look.label("%d spent: +%d%% %s%s.%s" % [me.spent[cat], now, sc.stat, ", +%d%% mana and its regeneration" % (now * sc.mana) if sc.mana > 0 else "", next], 15, Look.DIM), 262))
-		else:
-			col.add_child(Look.wrap(Look.label("Goes in your boot slot. One pair at a time.", 15, Look.DIM), 262))
-		for id in Data.ITEMS:
-			if Data.ITEMS[id].cat == cat:
-				col.add_child(_item(id, tint))
+	cols.add_theme_constant_override("separation", 18)
+	left.add_child(cols)
+	shop_tiles = {}
+	for cat in Data.SCALE:
+		cols.add_child(_shelf(cat))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 4)
+	var boots := Look.label("Boots", 26, Data.CAT_COLOR.boots, Look.title)
+	boots.custom_minimum_size.x = TILE.x
+	row.add_child(boots)
+	for id in Data.ITEMS:
+		if Data.ITEMS[id].cat == "boots":
+			row.add_child(_tile(id, Vector2(168, TILE.y)))
+	left.add_child(row)
+	var frame := PanelContainer.new()
+	frame.add_theme_stylebox_override("panel", Look.flat(Look.DEEP, 10, Look.LINE, 1, 16))
+	shop_pane = VBoxContainer.new()
+	shop_pane.custom_minimum_size = Vector2(PANE, 0)
+	shop_pane.add_theme_constant_override("separation", 5)
+	frame.add_child(shop_pane)
+	both.add_child(frame)
+	shop_key = ""
+	_shop_refresh()
 	sheet.reset_size()
 
-func _item(id: String, tint: Color) -> Control:
+## One category: how far spending has scaled you in it, then its items by step.
+func _shelf(cat: String) -> Control:
 	var me := main.me
-	var i: Dictionary = Data.ITEMS[id]
-	var why := main.g.why_not(me, id)
-	var own := why == "Owned"
-	var ink := Color("10170f") if own else Look.INK
-	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", Look.flat(tint if own else Color("2a463a"), 7, Look.LINE, 1, 10))
-	p.modulate.a = 1.0 if own or not why else 0.55
+	var col := VBoxContainer.new()
+	var wide := TILE.x * 3 + 8
+	col.add_theme_constant_override("separation", 4)
+	var tint: Color = Data.CAT_COLOR[cat]
+	var sc: Dictionary = Data.SCALE[cat]
+	col.add_child(Look.label(sc.label, 28, tint, Look.title))
+	var meter := HBoxContainer.new()
+	meter.add_theme_constant_override("separation", 3)
+	var last := 0
+	var next := ""
+	for st in sc.steps:
+		var b := ProgressBar.new()
+		b.show_percentage = false
+		b.custom_minimum_size = Vector2(0, 9)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.min_value = last
+		b.max_value = st[0]
+		b.value = me.spent[cat]
+		b.add_theme_stylebox_override("background", Look.flat(Look.DEEP, 2, Color.TRANSPARENT, 0, 0))
+		b.add_theme_stylebox_override("fill", Look.flat(tint, 2, Color.TRANSPARENT, 0, 0))
+		meter.add_child(b)
+		last = st[0]
+		if not next and st[0] > me.spent[cat]:
+			next = " Next, +%d%% at %d." % [roundi(st[1] * 100), st[0]]
+	col.add_child(meter)
+	var now := roundi(main.g.scale_of(me, cat) * 100)
+	var scale := Look.wrap(Look.label("%d spent: +%d%% %s%s.%s" % [me.spent[cat], now, sc.stat, ", +%d%% mana and its regeneration" % (now * sc.mana) if sc.mana > 0 else "", next], 14, Look.DIM), wide)
+	scale.custom_minimum_size.y = 54
+	col.add_child(scale)
+	for n in TIERS.size():
+		var ids := Data.ITEMS.keys().filter(func(id): return Data.ITEMS[id].cat == cat and Data.tier(id) == n + 1)
+		col.add_child(Look.label(TIERS[n], 15, Look.DIM, Look.bold))
+		var grid := GridContainer.new()
+		grid.columns = 3
+		grid.custom_minimum_size = Vector2(wide, TILE.y * 2 + 4)
+		for k in ["h_separation", "v_separation"]:
+			grid.add_theme_constant_override(k, 4)
+		for id in ids:
+			grid.add_child(_tile(id, TILE))
+		col.add_child(grid)
+	return col
+
+func _tile(id: String, area: Vector2) -> Control:
+	var p := Panel.new()
+	p.custom_minimum_size = area
 	p.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 0)
-	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var h := HBoxContainer.new()
-	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var n := Look.label(i.name, 17, ink, Look.bold)
-	n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	h.add_child(n)
-	h.add_child(Look.label("Sell %d" % roundi(i.cost * Data.RULES.sell_back) if own else str(i.cost), 17, ink if own else Look.GOLD, Look.bold))
-	v.add_child(h)
-	var note := ". " + why if why in ["No free slot", "Sell your boots first"] else ""
-	v.add_child(Look.wrap(Look.label(i.text + note, 14, Color("24382c") if own else Look.DIM), 236))
-	p.add_child(v)
+	var n := Look.label(Data.ITEMS[id].name, 14, Look.INK, Look.bold)
+	n.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	n.add_theme_constant_override("line_spacing", -4)
+	n.position = Vector2(6, 2)
+	n.size = Vector2(area.x - 10, 32)
+	p.add_child(n)
+	var c := Look.label("", 14, Look.GOLD, Look.bold)
+	c.position = Vector2(6, area.y - 19)
+	p.add_child(c)
 	p.gui_input.connect(func(e):
 		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
-			main.trade(id))
+			if e.double_click and not main.g.owns(main.me, id):
+				main.buy.call_deferred(id)
+			else:
+				_look_at(id))
+	p.mouse_entered.connect(func():
+		shop_hover = id
+		_shop_paint())
+	p.mouse_exited.connect(func():
+		if shop_hover == id:
+			shop_hover = ""
+			_shop_paint())
+	shop_tiles[id] = { p = p, name = n, cost = c }
 	return p
+
+func _look_at(id: String) -> void:
+	shop_pick = id
+	shop_hover = ""
+	_shop_paint()
+
+## Offerings keep coming in while the shop is open, so what you can afford is kept up to date.
+func _shop_refresh() -> void:
+	var me := main.me
+	shop_gold.text = "%d offerings" % me.offerings
+	var key := "%s|%s|%d|%s" % [me.items, me.boots, main.g.slots_of(me), main.g.at_shop(me)]
+	for id in shop_tiles:
+		key += "1" if main.g.why_not(me, id) == "" else "0"
+	if key != shop_key:
+		shop_key = key
+		_shop_paint()
+
+func _shop_paint() -> void:
+	var g := main.g
+	var me := main.me
+	var id := shop_hover if shop_hover else shop_pick
+	var below := Data.all_parts(id)
+	var above := Data.made_into(id)
+	var inside := []
+	for o in g.bag(me):
+		inside.append_array(Data.all_parts(o))
+	for k in shop_tiles:
+		var t: Dictionary = shop_tiles[k]
+		var tint: Color = Data.CAT_COLOR[Data.ITEMS[k].cat]
+		var own := g.owns(me, k)
+		var q := g.quote(me, k)
+		var near: bool = k == id or k in below or k in above
+		var back := tint if own else Color("2a463a").lerp(tint, 0.22) if k in inside else Color("2a463a")
+		t.p.add_theme_stylebox_override("panel", Look.flat(back, 7, Look.INK if k == id else Look.GOLD if k in below else tint if k in above else Look.LINE, 3 if near else 1, 6))
+		t.p.modulate.a = 1.0 if own or near or not g.why_not(me, k) else 0.6
+		t.name.add_theme_color_override("font_color", Color("10170f") if own else Look.INK)
+		t.cost.text = "Yours" if own else str(q.price) + (" left to pay" if t.p.custom_minimum_size.x > 150 else " left") if q.used else str(q.price)
+		t.cost.add_theme_color_override("font_color", Color("10170f") if own else Look.GOOD if q.used else Look.GOLD)
+	_shop_about(id)
+
+## Everything about one item.
+func _shop_about(id: String) -> void:
+	var g := main.g
+	var me := main.me
+	for c in shop_pane.get_children():
+		shop_pane.remove_child(c)
+		c.queue_free()
+	var i: Dictionary = Data.ITEMS[id]
+	var tint: Color = Data.CAT_COLOR[i.cat]
+	shop_pane.add_child(Look.label(i.name, 30, tint, Look.title))
+	shop_pane.add_child(Look.label("%s, %d in all" % [i.cat.capitalize(), i.cost], 15, Look.DIM))
+	var had := {}
+	for p in Data.parts(id):
+		had.merge(Data.ITEMS[p].s)
+	for k in i.s:  # what its parts did not do yet stands out
+		shop_pane.add_child(Look.wrap(Look.label(Data.stat_text(k, i.s[k]), 17, Look.INK if k in had or not had else Look.GOLD, null if k in had or not had else Look.bold), PANE))
+	if Data.parts(id):
+		_chips("Made from", Data.parts(id))
+	if Data.made_into(id):
+		_chips("Builds into", Data.made_into(id))
+	var gap := Control.new()
+	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	shop_pane.add_child(gap)
+	var next := g.next_buy(me)
+	if next and next != id:
+		var hint := Look.button("Suggested for %s: %s" % [me.name, Data.ITEMS[next].name], func(): _look_at.call_deferred(next))
+		hint.add_theme_font_size_override("font_size", 16)
+		shop_pane.add_child(hint)
+	elif next:
+		shop_pane.add_child(Look.label("Suggested for %s" % me.name, 16, Look.GOOD, Look.bold))
+	var why := g.why_not(me, id)
+	var q := g.quote(me, id)
+	var row := HBoxContainer.new()
+	var b := Look.button("You own this" if why == "Owned" else "Buy for %d" % q.price, func(): main.buy.call_deferred(id), why == "")
+	b.disabled = why != ""
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.custom_minimum_size.y = 46
+	row.add_child(b)
+	if why == "Owned":
+		var s := Look.button("Sell for %d" % roundi(i.cost * Data.RULES.sell_back), func(): main.sell.call_deferred(id))
+		s.disabled = not g.at_shop(me)
+		row.add_child(s)
+	shop_pane.add_child(row)
+	var note := "" if why == "Owned" else why if why else ""
+	if q.used and why != "Owned":
+		note = "Uses up your %s" % " and ".join(q.used.map(func(p): return Data.ITEMS[p].name)) + (". " + why if why else "")
+	var l := Look.wrap(Look.label(note, 15, Look.DIM), PANE)
+	l.custom_minimum_size.y = 38
+	shop_pane.add_child(l)
+
+func _chips(title: String, ids: Array) -> void:
+	shop_pane.add_child(Look.label(title, 16, Look.DIM, Look.bold))
+	var grid := GridContainer.new()
+	grid.columns = 2
+	for k in ["h_separation", "v_separation"]:
+		grid.add_theme_constant_override(k, 4)
+	for id in ids:
+		var own := main.g.owns(main.me, id)
+		var tint: Color = Data.CAT_COLOR[Data.ITEMS[id].cat]
+		var b := Look.button(Data.ITEMS[id].name, func(): _look_at.call_deferred(id))
+		b.custom_minimum_size.x = (PANE - 4) / 2
+		b.add_theme_font_size_override("font_size", 14)
+		b.add_theme_stylebox_override("normal", Look.flat(tint if own else Color("2a463a"), 7, tint, 1, 6))
+		if own:
+			b.add_theme_color_override("font_color", Color("10170f"))
+		grid.add_child(b)
+	shop_pane.add_child(grid)
 
 func pause() -> void:
 	var v := _open("menu", "Paused", Look.button("Resume", func(): main.pause(false)))
