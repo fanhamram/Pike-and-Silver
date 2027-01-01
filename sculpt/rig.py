@@ -72,6 +72,24 @@ def run(ph, k, step=.46, lift=.30, bob=.045, tw=.20, low=.06):
 def clips_of(d):
     "a hero's moves are in <name>_moves.py; a troop names its own"
     f, _, n = d.get('moves', d['hero'].lower() + '_moves:CLIPS').partition(':'); return getattr(importlib.import_module(f), n)
+def moves(rig, clips, put):
+    "every clip, frame by frame, as the file wants it. put: adds numbers to the file and gives back where they are"
+    B = rig.B; par = [rig.id[b[1]] if b[1] else -1 for b in B]; f4 = np.float32
+    anims = []
+    for n, (T, fps, fn) in clips.items():
+        m = int(round(T * fps)) + 1; ts = np.linspace(0, T, m); Q = np.zeros((len(B), m, 4)); X = np.zeros((len(B), m, 3))
+        for j, t in enumerate(ts):
+            r, x = rig.solve(fn(t))
+            for i, b in enumerate(B):
+                p = B[par[i]][0] if par[i] >= 0 else None; Q[i, j] = Ro.from_matrix(r[p].T @ r[b[0]] if p else r[b[0]]).as_quat(); X[i, j] = r[p].T @ (x[b[0]] - x[p]) if p else x[b[0]]
+        for j in range(1, m): f = (Q[:, j] * Q[:, j - 1]).sum(1) < 0; Q[f, j] *= -1
+        ti = put(ts.astype(f4), 5126, 'SCALAR', True); sm, chn = [], []
+        rest = [b[2] - (B[par[i]][2] if par[i] >= 0 else 0) for i, b in enumerate(B)]
+        for i, b in enumerate(B):
+            sm.append(dict(input=ti, output=put(Q[i].astype(f4), 5126, 'VEC4'))); chn.append(dict(sampler=len(sm) - 1, target=dict(node=i, path='rotation')))
+            if b[0] in ('Hips', 'Weapon', 'String', 'Shield') or np.abs(X[i] - rest[i]).max() > 1e-3: sm.append(dict(input=ti, output=put(X[i].astype(f4), 5126, 'VEC3'))); chn.append(dict(sampler=len(sm) - 1, target=dict(node=i, path='translation')))
+        anims.append(dict(name=n, samplers=sm, channels=chn))
+    return anims
 def write(d, path):
     R = d['R']; m_ = d.get('moves', ''); rig = (importlib.import_module(m_.split(':')[0]).Bird if m_.endswith('BA') else Rig)(d); B = d['bones']; par = [rig.id[b[1]] if b[1] else -1 for b in B]; buf = bytearray(); views, acc = [], []
     def put(a, ct, ty, mm=False, tgt=None):
@@ -88,20 +106,7 @@ def write(d, path):
         u, inv = np.unique(I, return_inverse=True); W = R['W'][u]; ix = np.argsort(-W, 1)[:, :4]; w = np.take_along_axis(W, ix, 1); w[w < .01] = 0; w /= w.sum(1, keepdims=True); ix[w == 0] = 0
         at = dict(POSITION=put(R['P'][u].astype(f4), 5126, 'VEC3', True, 34962), NORMAL=put(R['N'][u].astype(f4), 5126, 'VEC3', tgt=34962), TEXCOORD_0=put(np.stack([R['uv'][u, 0], 1 - R['uv'][u, 1]], 1).astype(f4), 5126, 'VEC2', tgt=34962), JOINTS_0=put(ix.astype(np.uint8), 5121, 'VEC4', tgt=34962), WEIGHTS_0=put(w.astype(f4), 5126, 'VEC4', tgt=34962))
         meshes.append(dict(name=name, primitives=[dict(attributes=at, indices=put(inv.reshape(-1).astype(np.uint32), 5125, 'SCALAR', tgt=34963), material=0)])); nodes.append(dict(name=name, mesh=g, skin=0))
-    anims = []
-    for n, (T, fps, fn) in clips_of(d).items():
-        m = int(round(T * fps)) + 1; ts = np.linspace(0, T, m); Q = np.zeros((len(B), m, 4)); X = np.zeros((len(B), m, 3))
-        for j, t in enumerate(ts):
-            r, x = rig.solve(fn(t))
-            for i, b in enumerate(B):
-                p = B[par[i]][0] if par[i] >= 0 else None; Q[i, j] = Ro.from_matrix(r[p].T @ r[b[0]] if p else r[b[0]]).as_quat(); X[i, j] = r[p].T @ (x[b[0]] - x[p]) if p else x[b[0]]
-        for j in range(1, m): f = (Q[:, j] * Q[:, j - 1]).sum(1) < 0; Q[f, j] *= -1
-        ti = put(ts.astype(f4), 5126, 'SCALAR', True); sm, chn = [], []
-        rest = [b[2] - (B[par[i]][2] if par[i] >= 0 else 0) for i, b in enumerate(B)]
-        for i, b in enumerate(B):
-            sm.append(dict(input=ti, output=put(Q[i].astype(f4), 5126, 'VEC4'))); chn.append(dict(sampler=len(sm) - 1, target=dict(node=i, path='rotation')))
-            if b[0] in ('Hips', 'Weapon', 'String', 'Shield') or np.abs(X[i] - rest[i]).max() > 1e-3: sm.append(dict(input=ti, output=put(X[i].astype(f4), 5126, 'VEC3'))); chn.append(dict(sampler=len(sm) - 1, target=dict(node=i, path='translation')))
-        anims.append(dict(name=n, samplers=sm, channels=chn))
+    anims = moves(rig, clips_of(d), put)
     vi = []
     for im_, qual in ((d['img'], 93), (d['orm'], 90)):
         o = io.BytesIO(); im_.save(o, 'JPEG', quality=qual, subsampling=0); im = np.frombuffer(o.getvalue(), np.uint8)
