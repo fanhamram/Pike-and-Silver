@@ -1,6 +1,6 @@
 # Pike and Silver
 
-A 1622 pike-and-shot MOBA prototype in Godot 4.8. Five heroes, four lanes, one player against the computer.
+A 1622 pike-and-shot MOBA prototype in Godot 4.8. Five heroes, four lanes, six a side, one player and the computer.
 
 ## Open it
 
@@ -103,7 +103,7 @@ xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --
 xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/marks_pictures.gd -- out_folder   # every ability's marker on grass, sand and river
 xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/hero_effects.gd -- out_folder   # the heroes in every state
 xvfb-run -s "-screen 0 1280x720x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/hero_film.gd -- out_folder kratt side walk idle attack Q   # films how a hero moves, see the top of the file
-godot --headless -s tests/sim_test.gd -- 4 1 45 1    # heroes per side, matches, minutes, first seed
+godot --headless -s tests/sim_test.gd -- 6 1 45 1    # heroes per side, matches, minutes, first seed
 ```
 
 ## Export

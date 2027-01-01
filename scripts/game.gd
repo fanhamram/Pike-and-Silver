@@ -58,7 +58,8 @@ func _init(hero_list: Array, seed_value := 0) -> void:
 	rehash()
 
 ## Who plays when you pick a hero: [your side, the other side]. Each side has one Leshy as soon as there is an ally to heal,
-## and nobody twice. `roll` decides who of the rest you meet.
+## and nobody twice while there are heroes enough. After that the same fighters come again on both sides, so that neither gains by it,
+## starting with those who are neither your pick nor the one you meet. `roll` decides who of the rest you meet.
 static func line_up(pick: String, size: int, roll := 0) -> Array:
 	var fighters := Data.HEROES.keys().filter(func(k): return not Data.HEROES[k].has("support"))
 	var support: String = Data.HEROES.keys().filter(func(k): return Data.HEROES[k].has("support"))[0]
@@ -69,11 +70,20 @@ static func line_up(pick: String, size: int, roll := 0) -> Array:
 	var us := [pick, support] + others + [foe] if pick != support else [support] + others + [foe]
 	if size == 1:
 		return [[pick], [foe]]
-	var them := [foe, support] + fighters.filter(func(k): return k != foe)
+	var them := [foe, support] + ([pick] if pick != support else []) + others
+	var again := others.duplicate()
+	again.reverse()  # the last of them starts in an outer lane, and who comes again in a middle one, so the two are not side by side
+	again += [foe] if pick == support else [foe, pick]
+	for i in maxi(0, size - us.size()):
+		us.append(again[i % again.size()])
+		them.append(again[i % again.size()])
 	return [us.slice(0, size), them.slice(0, size)]
 
-## The lanes those heroes look after at first. Both sides meet in the two middle lanes, and each has a fourth hero in an outer one.
+## The lanes those heroes look after at first. Both sides meet in the two middle lanes. With four, each has one more in an outer lane,
+## and with six there are two in each middle lane and one in each outer one.
 static func posts(team: int, size: int) -> Array:
+	if size > 4:
+		return [1, 1, 2, 0, 3, 2].slice(0, size)
 	return [1] if size == 1 else [1, 1] if size == 2 else [1, 1, 2, 0 if team == 0 else 3]
 
 static func struct_pos(k: String, l: int) -> Vector2:
@@ -130,7 +140,8 @@ func add_hero(id: String, team: int, bot: String, post: int) -> Unit:
 	h.r = d.r
 	h.bot = bot
 	h.post = post
-	h.home = GameMap.HOME[team] + Vector2.from_angle(heroes.size() * 1.9) * (40 + 12 * heroes.size())
+	var n := heroes.filter(func(o): return o.team == team).size()
+	h.home = GameMap.HOME[team] + Vector2.from_angle(n * 1.9) * (40 + 24 * n)  # a spiral, the same for both sides
 	h.pos = h.home
 	h.offerings = R.start_offerings
 	add(h)

@@ -418,12 +418,12 @@ func _leshy() -> void:
 
 	var sides := true
 	for pick in Data.HEROES:
-		for n in [1, 2, 4]:
+		for n in [1, 2, 4, 6]:
 			var both := Game.line_up(pick, n)
 			var helpers: Array = both.map(func(s): return s.count("leshy"))
 			if both[0].size() != n or both[1].size() != n or both[0][0] != pick or n > 1 and helpers != [1, 1]:
 				sides = false
-	ok("each side of two or four brings one Leshy", sides)
+	ok("each side of two, four or six brings one Leshy", sides)
 	sides = true
 	for pick in Data.HEROES:
 		for roll in 5:
@@ -432,6 +432,23 @@ func _leshy() -> void:
 					sides = sides and side.count(k) <= 1
 			sides = sides and Game.line_up(pick, 1, roll)[1][0] != pick
 	ok("no side of four has the same hero twice, and you never meet yourself alone", sides)
+	sides = true
+	var apart := true
+	for pick in Data.HEROES:
+		for roll in 5:
+			var both := Game.line_up(pick, 6, roll)
+			for k in Data.HEROES:
+				sides = sides and both[0].has(k) and both[0].count(k) == both[1].count(k) and both[0].count(k) <= (1 if k == "leshy" else ceili(5.0 / (Data.HEROES.size() - 1)))
+			for team in 2:
+				var post := Game.posts(team, 6)
+				for i in 6:
+					for n in i:
+						apart = apart and (both[team][i] != both[team][n] or post[i] != post[n])
+	ok("and the two of a kind start in different lanes", apart)
+	ok("six a side means everyone plays, and both sides repeat the same heroes", sides)
+	for team in 2:
+		var lanes := Game.posts(team, 6)
+		ok("six watch every lane, two in each middle one", [0, 1, 2, 3].map(func(x): return lanes.count(x)) == [1, 2, 2, 1], lanes)
 
 ## Half the bounty for the final blow, the other half shared evenly by all who took part.
 func _bounty() -> void:
