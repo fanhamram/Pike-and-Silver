@@ -95,4 +95,7 @@ godot --headless -s tests/sim_test.gd -- 4 1 45 1    # heroes per side, matches,
 
 Fonts: Alegreya Sans and IM Fell English, both under the SIL Open Font License (see `fonts/`).
 
-Movement: some of it is measured from the Carnegie Mellon University motion capture database (mocap.cs.cmu.edu), which is free for any use. It was made with funding from NSF EIA-0196217.
+Movement: parts of how Augustine, Jacques and Leshy move are measured from the Carnegie Mellon University Graphics Lab Motion Capture Database, and the numbers taken from it are in `sculpt/human.json`.
+Its terms at mocap.cs.cmu.edu (read on 2027-01-01) say: "This dataset of motions is free for all uses", and "You may include this data in commercially-sold products, but you may not resell this data directly, even in converted form."
+So it can go into a game that is sold, but never sell `human.json` or the recordings by themselves. The files were read from Bruce Hahne's BVH conversion, which adds no restrictions of its own.
+If the game is released, put this in its credits, as they ask: "The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217."
