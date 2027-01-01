@@ -16,6 +16,9 @@ var look_at_point := Vector2.ONE * GameMap.SIZE / 2
 var zoom := 1.0
 var shake := 0.0
 var clock := 0.0
+var arrived := {}  # when each hero last stepped out of the light at their throne
+var pointed: Unit  # the unit under the cursor
+var fading: Array[Figure] = []  # heroes who just died
 var blend := 0.0                ## how far between the last two ticks we are
 var sight: SubViewport
 var sight_pen: Node2D
@@ -349,6 +352,10 @@ func set_game(game: Game, hero: Unit) -> void:
 	for f in falling:
 		f.node.queue_free()
 	falling.clear()
+	for f in fading:
+		f.queue_free()
+	fading.clear()
+	arrived.clear()
 	last_hit.clear()
 
 func at(u: Unit) -> Vector2:
@@ -407,6 +414,7 @@ func frame(dt: float) -> void:
 			f.rotation.y = -u.face
 			add_child(f)
 			figures[u.id] = f
+			f.age = clock - arrived.get(u.id, -9.0)
 		f.visible = in_view(p, 450 if u.kind == "struct" else 200)
 		if u.kind == "struct":
 			_struct(u, f, dt)
@@ -419,11 +427,20 @@ func frame(dt: float) -> void:
 		f.pose(u, p, clock, dt, clock - last_hit.get(u.id, -9.0))
 		_ripples(u, p)
 		if u.kind == "hero":
+			f.glow(u, "me" if u == me else "foe" if me and u.team != me.team else "ally", u == pointed, dt)
 			_hero_marks(u, p)
 	for id in figures.keys():
 		if not live.has(id):
-			figures[id].queue_free()
+			if figures[id].mats and figures[id].visible and _fell(id):
+				fading.append(figures[id])
+			else:
+				figures[id].queue_free()
 			figures.erase(id)
+	fading = fading.filter(func(f):
+		if not f.fade(dt):
+			return true
+		f.queue_free()
+		return false)
 	for f in falling:
 		f.t += dt / 1.5
 		f.node.position.y = -f.t * f.t * f.h
@@ -435,6 +452,15 @@ func frame(dt: float) -> void:
 		w.node.visible = g.ward_up(w.team, w.lane)
 	_zones()
 	_shots()
+
+func arrive(id: int) -> void:
+	arrived[id] = clock
+	if figures.has(id):
+		figures[id].age = 0.0
+
+## Whether a figure is gone because its hero died, rather than slipped out of sight.
+func _fell(id: int) -> bool:
+	return g.units.any(func(u): return u.id == id and u.dead)
 
 func _struct_down(u: Unit, live: Dictionary) -> void:
 	live[u.id] = true
@@ -498,7 +524,7 @@ func _hero_marks(u: Unit, p: Vector2) -> void:
 	if u.cast and u.cast.lock and shown(u.cast.lock):
 		var tg := at(u.cast.lock)
 		var q: float = 1 - u.cast.t / u.cast.dur
-		var c := Color("ff5a45") if foe else Color("9dffc0")
+		var c := Color("ff5a45") if foe else Color("ffe9b0")
 		ink.line(p, tg, 6 + q * 10, c, 0.35 + q * 0.4, 60)
 		ink.ring(tg, 120 - q * 60, 7, c, 1, 5)
 		for i in 4:
@@ -575,8 +601,8 @@ func _shots() -> void:
 				_tail(q, back, 150, 32, Color("e0282c"), 0.5, h)
 				_tail(q, back, 90, 13, Color("ff9a86"), 0.9, h)
 			"pact":
-				_tail(q, back, 340, 64, Color("4dff9a"), 0.35, h)
-				_tail(q, back, 210, 26, Color("c8ffda"), 0.8, h)
+				_tail(q, back, 340, 64, Color("9fb8e8"), 0.35, h)
+				_tail(q, back, 210, 26, Color("f2f6ff"), 0.8, h)
 	for n in shots.keys():
 		if not keep.has(n):
 			shots.erase(n)

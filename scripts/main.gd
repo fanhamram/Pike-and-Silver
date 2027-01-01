@@ -318,6 +318,7 @@ func _process(delta: float) -> void:
 				to_start()
 	world.blend = clampf(acc / Game.STEP, 0, 1)
 	_camera(dt)
+	world.pointed = _under() if me and not paused and not ended else null
 	world.frame(0.0 if paused else dt)
 	_draw_ground(dt)
 	world.ink.end()
@@ -385,8 +386,8 @@ func _aim(h: Unit, key: String, to: Vector2, foe: bool) -> void:
 		ink.ring(p, a.range, 10, c, 0.6)
 		var t := g.lock_target(h, to)
 		if t:
-			ink.ring(world.at(t), 80, 9, Color("9dffc0"), 1, 5)
-			ink.line(p, world.at(t), 6, Color("9dffc0"), 0.5, 5)
+			ink.ring(world.at(t), 80, 9, Color("ffe9b0"), 1, 5)
+			ink.line(p, world.at(t), 6, Color("ffe9b0"), 0.5, 5)
 	elif a.range <= 0:
 		ink.disc(p, a.w, c, 0.14)
 		ink.ring(p, a.w, 7, c, 0.85)
@@ -462,6 +463,8 @@ func _events() -> void:
 					_ring(e.pos, 80, 0.4, Color("dce4e8"))
 					sounds.play("thud", 1.5)
 			"spawn", "summon":
+				if e.k == "spawn":
+					world.arrive(e.id)
 				if e.k == "spawn" and mine:
 					world.look_at_point = me.pos
 				if seen:

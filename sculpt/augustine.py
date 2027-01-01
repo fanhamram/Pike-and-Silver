@@ -39,7 +39,7 @@ def build():
     def emb(P):
         q = P - ec; X, Y, Z = np.abs(q[:, 0]), q @ eu, q @ en; r = np.hypot(X, Y); d = smax(np.abs(Z + .008) - .018, r - .062, .004); d = np.minimum(d, np.hypot(r - .058, Z - .010) - .0065); hl = ell(np.stack([X, Y, Z], 1), (0, .006, .010), (.032, .036, .022)); hl = smin(hl, rbox(np.stack([X, Y, Z], 1), (0, -.018, .012), (.027, .018, .012), .006), .006)
         hl = smax(hl, -rbox(np.stack([X, Y, Z], 1), (0, .002, .034), (.024, .0036, .012), .001), .002); return np.minimum(d, np.minimum(hl, cap(np.stack([X, Y, Z], 1), (0, -.034, .020), (0, .044, .018), .0045)))
-    def embp(t): q = t['P'] - ec; r = np.hypot(q[:, 0], q @ eu); Z = q @ en; c = metal('gold')(t); i = (r < .052) & (Z < .0135); c[i] = tone(value(t) + .02, 'blue')[i]; return c
+    def embp(t): q = t['P'] - ec; r = np.hypot(q[:, 0], q @ eu); Z = q @ en; c = metal('gold')(t); i = (r < .052) & (Z < .0135); c[i] = tone(value(t) + .02, 'blue')[i]; return glow(c, .8 * i + .4 * (r < .040) * ~i)
     add('emblem', emb, ec - .085, ec + .085, 420, Wt(Chest=1), embp, h=.0036, res=1.5)
     # skirt of the doublet: broad tabs with a gold edge and two cuts each
     hy = .985 + dy; NT = 10
@@ -190,8 +190,8 @@ def build():
         return d
     def blp(t, c, k):
         X, Y, Z = bl(t['P']); e = edge(Y) - X; ax = (X > .02) * (np.abs(Y) < half(X) + .02) * (e > -.02); flat = np.abs(t['N'][:, 2]) > .75; k = k * .5 + .30 + .14 * np.sin(X * 9 + Y * 5 + .6) + .12 * ~flat; c = tone(k, 'steel'); c = c * (1 - .22 * ax * sst(.052, .062, e))[:, None]
-        g = ax * sst(.066, .072, e) * sst(.006, .014, half(X) - np.abs(Y)) * (np.hypot(X - .135, Y) > .066) * sst(.0042, .0022, scroll(X, Y)); c = mix(c, tone(k + .16, 'gold'), g); c = mix(c, tone(k + .24, 'steel'), ax * sst(.050, .040, e)); c = c * (1 - .4 * np.exp(-((e - .054) / .005) ** 2) * ax)[:, None]
-        r = np.hypot(X - .135, Y); disc = (r < .063) * (X > .02) * (np.abs(Z) > .017); c = mix(c, tone(k + .06, 'gold'), disc); ho = cross(X, Y); c = mix(c, tone(.95 - 12 * np.clip(ho, 0, .1), 'yellow'), (X > .02) * sst(.016, .004, ho)); v = Y - .12; sp = (v > .06) * (np.abs(X) < .06); return mix(c, tone(k + .10, 'gold'), sp * (v < .12) * sst(.006, .003, np.abs(np.abs(X) - .024 + .1 * (v - .06))))
+        g = ax * sst(.066, .072, e) * sst(.006, .014, half(X) - np.abs(Y)) * (np.hypot(X - .135, Y) > .066) * sst(.0042, .0022, scroll(X, Y)); c = glow(mix(c, tone(k + .16, 'gold'), g), g); c = mix(c, tone(k + .24, 'steel'), ax * sst(.050, .040, e)); c = c * (1 - .4 * np.exp(-((e - .054) / .005) ** 2) * ax)[:, None]
+        r = np.hypot(X - .135, Y); disc = (r < .063) * (X > .02) * (np.abs(Z) > .017); c = mix(c, tone(k + .06, 'gold'), disc); ho = cross(X, Y); c = glow(mix(c, tone(.95 - 12 * np.clip(ho, 0, .1), 'yellow'), (X > .02) * sst(.016, .004, ho)), (X > .02) * np.maximum(sst(.016, .004, ho), .35 * disc)); v = Y - .12; sp = (v > .06) * (np.abs(X) < .06); return mix(c, tone(k + .10, 'gold'), sp * (v < .12) * sst(.006, .003, np.abs(np.abs(X) - .024 + .1 * (v - .06))))
     add('blade', blade, (-.36, y0 - .22, -.04), (.45, y0 + .97, .04), 2300, hb, metal(extra=blp), h=(.0045, .0045, .003), group=1, res=1.35)
     def sock(P): r, th = pol(P); y = P[:, 1] - y0; d = smax(r - prof(y, [(-.10, .030), (-.03, .034), (-.015, .050), (.01, .050), (.03, .036), (.24, .040), (.275, .058), (.30, .058), (.36, .030)]) * oct_(th), np.maximum(y - .35, -.1 - y), .005); lang = np.maximum(np.maximum(np.abs(P[:, 0]) - .012, np.abs(np.abs(P[:, 2]) - .025) - .006), np.maximum(y, -.46 - y)); return np.minimum(d, lang)
     def sockp(t): y = t['P'][:, 1] - y0; c = metal('gold')(t); s = metal('steel')(t); b = (y < -.10); nail = np.hypot(t['P'][:, 0], ((y / .11) % 1 - .5) * .11); return mix(mix(c, s, b), c, b * sst(.0075, .006, nail))

@@ -23,6 +23,11 @@ def around(pts, r): p = A(pts, float); return p.min(0) - r, p.max(0) + r
 def dark(c, e, k=.38, w=.28):
     if NOW['skin'] is not None and NOW['skin'].feel: return c
     return c * (1 - k * np.exp(-((e - .5) / w) ** 2))[:, None]   # a drawn line where two colours meet
+def glow(c, m):
+    "marks spots that light up when their hero uses magic"
+    s = NOW['skin']
+    if s is not None: s.lit = np.maximum(s.lit, np.clip(m, 0, 1))
+    return c
 NOW = dict(skin=None)   # the surface being painted, so each colour picks up the marks of its material
 def tone(k, col):
     s = NOW['skin']; k = np.asarray(k, float)
@@ -130,6 +135,6 @@ def finish(hero, build, out, T=2048, size=1024, only=None, **more):
     for j, p in enumerate(parts):
         i = np.nonzero(t['pid'] == j)[0]
         if not len(i): continue
-        q = {k: v[i] for k, v in t.items() if isinstance(v, np.ndarray) and len(v) == len(t['Y'])}; s = NOW['skin'] = Surface(q, p['stuff']); col[i] = p['paint'](q); s.feel = True; feel[i] = p['paint'](q) if p['name'] != 'head' else s.code('skin')
+        q = {k: v[i] for k, v in t.items() if isinstance(v, np.ndarray) and len(v) == len(t['Y'])}; s = NOW['skin'] = Surface(q, p['stuff']); col[i] = p['paint'](q); s.feel = True; feel[i] = p['paint'](q) if p['name'] != 'head' else s.code('skin'); feel[i, 2] = 1 - s.lit   # the third number is 1 where nothing glows
     NOW['skin'] = None; img = sheet(t, col, size); orm = sheet(t, np.clip(feel, 0, 1)[:, [2, 0, 1]], size // 2); R['group'] = A([p['group'] for p in parts])[R['pid']]; R['names'] = [p['name'] for p in parts]
     pickle.dump(dict(hero=hero, R=R, bones=K.bones, grips=K.grips, img=img, orm=orm, **more), open(out, 'wb')); print('done %.0fs' % (time.time() - t0))

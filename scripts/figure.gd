@@ -20,6 +20,11 @@ var walk := 0.0
 var player: AnimationPlayer
 var clip := ""
 var was_cast := ""  # the shot being aimed, so the gun can kick when it goes off
+var mats: Array[ShaderMaterial] = []  # a hero's own materials, see shaders/hero.gdshader
+var shown := {}  # what each effect in them stands at
+var flash := 0.0  # power let go when an ability goes off, fading
+var casting := ""
+var age := 9.0  # seconds since they arrived
 var kick := 9.0  # seconds since an aimed shot went off
 
 func sculpt(model: Node3D) -> void:
@@ -52,6 +57,51 @@ func _play(state: String) -> void:
 			return
 
 ## since: seconds since this unit last attacked
+const SIDES := { me = Color("ffe9b8"), ally = Color("9fd4ff"), foe = Color("ff5a3c") }
+
+## Shows on a hero's body what is happening to them. side: me, ally or foe. pointed: the cursor is on them.
+func glow(u: Unit, side: String, pointed: bool, dt: float) -> void:
+	if mats.is_empty():
+		return
+	age += dt
+	var key: String = "spin" if u.spin else "dash" if u.dash else u.cast.key if u.cast else ""
+	if casting and key != casting and u.stun <= 0:  # it went off
+		flash = 1.0
+	casting = key
+	flash = move_toward(flash, 0.0, dt / 0.55)
+	_fx("power", maxf(flash * flash, 0.55 if u.spin or u.dash else 0.0), dt, 30.0)
+	_fx("charge", clampf(1 - u.cast.t / u.cast.dur, 0.02, 1) if u.cast else 0.0, dt, 60.0 if u.cast else 9.0)
+	_fx("blessed", 1.0 if u.rally > 0 or u.immune > 0 else 0.0, dt, 6.0)
+	_fx("hit", clampf(u.hurt / 0.12, 0, 1), dt, 60.0 if u.hurt > 0 else 14.0)
+	_fx("dazed", 1.0 if u.stun > 0 or u.carried else 0.0, dt, 12.0)
+	_fx("gone", maxf(1 - age / 0.8, 0.0), dt, 1000.0)
+	if shown.get("side") != side or shown.get("pointed") != pointed:
+		shown.side = side
+		shown.pointed = pointed
+		for m in mats:
+			m.set_shader_parameter("rim", SIDES[side])
+			m.next_pass.set_shader_parameter("line_colour", Color(Color("ff3b28") if side == "foe" else Color("bfe6ff"), 1.0 if pointed else 0.0))
+			m.next_pass.set_shader_parameter("width", 2.6 if pointed else 1.1)
+
+func _fx(what: String, to: float, dt: float, quick: float) -> void:
+	var was: float = shown.get(what, 0.0)
+	var now := lerpf(was, to, 1 - exp(-dt * quick))
+	if absf(now - to) < 0.004:
+		now = to
+	if now != was:
+		shown[what] = now
+		for m in mats:
+			m.set_shader_parameter(what, now)
+			if what == "gone":
+				m.next_pass.set_shader_parameter(what, now)
+
+## A fallen hero comes apart into flakes of their own light. True once nothing is left.
+func fade(dt: float) -> bool:
+	if player:
+		player.speed_scale = 0.25
+	_fx("gone", minf(shown.get("gone", 0.0) + dt / 1.1, 1.0), dt, 1000.0)
+	return shown.get("gone", 0.0) >= 1.0
+
 func pose(u: Unit, at: Vector2, clock: float, dt: float, since: float) -> void:
 	var sp := u.vel.length()
 	var moving := sp > 25 and u.carried == null

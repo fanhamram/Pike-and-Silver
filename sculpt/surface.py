@@ -16,7 +16,7 @@ FEEL = dict(wool=(.97, 0), linen=(.92, 0), damask=(.72, 0), felt=(1., 0), leathe
 
 class Surface:
     def __init__(s, t, swap):
-        s.t, s.P, s.swap, s.memo, s.n = t, t['P'], swap, {}, len(t['P']); s.feel = False
+        s.t, s.P, s.swap, s.memo, s.n = t, t['P'], swap, {}, len(t['P']); s.feel = False; s.lit = np.zeros(s.n)
         n = np.abs(t['N']); ax = n.argmax(1); r = np.arange(s.n); s.u = np.where(ax == 0, s.P[:, 2], s.P[:, 0]); s.v = np.where(ax == 1, s.P[:, 2], s.P[:, 1])
     def of(s, col): return s.swap.get(col, s.swap.get('*', MATERIAL[col]))
     def marks(s, m):
