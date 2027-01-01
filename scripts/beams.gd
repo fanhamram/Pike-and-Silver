@@ -189,7 +189,7 @@ func _breathe(u: Unit, f: Figure, from: Vector3) -> void:
 func _flame(id: int, f: Figure, from: Vector3, size: Vector2) -> void:
 	if not flames.has(id):
 		var q := QuadMesh.new()
-		flames[id] = _card(preload("res://shaders/flame.gdshader"), 0, q)
+		flames[id] = _card(preload("res://shaders/brazier.gdshader"), 0, q)
 		flames[id].material_override.render_priority = 3
 		_tell(flames[id], { noise = w.noise_tex, sight = w.sight.get_texture(), seed = id * 0.37, core = Color("fff2a8"), size = size })
 		add_child(flames[id])

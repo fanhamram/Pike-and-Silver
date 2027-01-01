@@ -13,7 +13,7 @@ func _init() -> void:
 	root.add_child.call_deferred(m)
 	await frames(12)
 	RenderingServer.render_loop_enabled = false  # only draw the frames that are saved; needs --fixed-fps 60
-	for s in ["start", "lane", "fight", "jacques", "leshy", "kratt", "base", "enemy", "shop", "end"]:
+	for s in ["start", "lane", "fight", "jacques", "leshy", "kratt", "condamne", "base", "enemy", "shop", "end"]:
 		if want.is_empty() or s in want:
 			var t := Time.get_ticks_msec()
 			await call(s)
@@ -298,6 +298,51 @@ func kratt() -> void:
 	await snap("kratt_storm_end")
 	await frames(20)
 	await snap("kratt_storm_after")
+
+func condamne() -> void:
+	await new_match("condamne", 4)
+	ff(24)
+	var at := GameMap.at(1, 5300)
+	var foes := m.g.heroes.slice(4)
+	for h in m.g.heroes:
+		h.bot = ""
+		h.level = 8
+		m.g.recalc(h)
+		h.mana = h.max_mana
+		h.hp = h.max_hp
+		h.regen = 0
+		put(h, GameMap.HOME[h.team])
+	var along := (GameMap.at(1, 5700) - at).normalized()
+	var side := along.orthogonal()
+	var where := [at + along * 620, at + along * 480 + side * 170, at + along * 430 - side * 190]
+	for u in m.g.units:
+		if u.kind == "troop":
+			put(u, u.pos + along * 2600)
+	put(m.me, at)
+	m.me.face = along.angle()
+	var back := func():
+		for i in 3:
+			put(foes[i], where[i])
+			m.g.stop(foes[i])
+			foes[i].hp = foes[i].max_hp
+			foes[i].face = along.angle() + PI
+	back.call()
+	await frames(40)
+	for k in ["Q", "W", "E", "R"]:
+		back.call()
+		key(OS.find_keycode_from_string(k))
+		aim(m.world.on_screen(where[0] if k != "E" else at + along * 400))
+		await frames(3)
+		await snap("condamne_%s_aim" % k)
+		click(m.world.on_screen(where[0] if k != "E" else at + along * 400))
+		await frames(2)
+		while m.me.cast:
+			await process_frame
+		for i in [8, 10, 14, 30]:
+			await frames(i)
+			await snap("condamne_%s_%d" % [k, i])
+		print("  ", k, ": alight=", foes.slice(0, 3).map(func(f): return not f.fire.is_empty()), " melted=", foes.slice(0, 3).map(func(f): return f.melt if f.melt_t > 0 else 0.0))
+		await frames(20)
 
 func base() -> void:
 	await new_match("augustine", 4)

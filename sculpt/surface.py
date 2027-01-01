@@ -10,9 +10,9 @@ _g = np.random.default_rng(3); _C = 20; _pts = (np.stack(np.meshgrid(*[np.arange
 def cells(P, size):
     "irregular cells: how near a border (0 on it), and a number of the cell's own"
     d, i = _tree.query((P / size) % _C, k=2, workers=-1); return d[:, 1] - d[:, 0], _val[i[:, 0]], d[:, 0]
-MATERIAL = dict(bone='bone', red='wool', yellow='wool', blue='wool', green='wool', moss='wool', black='wool', white='linen', steel='steel', gold='gold', leather='leather', glove='leather', skin='skin', beard='hair', hair='hair', wood='wood', spirit='leaf', marble='marble', night='hide', bronze='gold', teal='wool', ember='none', bark='bark', lichen='moss', cap='cap', straw='straw', oldwood='wood', rust='rust', sack='burlap', sand='sandstone', orb='none')
+MATERIAL = dict(bone='bone', red='wool', yellow='wool', blue='wool', green='wool', moss='wool', black='wool', white='linen', steel='steel', gold='gold', leather='leather', glove='leather', skin='skin', beard='hair', hair='hair', wood='wood', spirit='leaf', marble='marble', night='hide', bronze='gold', teal='wool', ember='none', bark='bark', lichen='moss', cap='cap', straw='straw', oldwood='wood', rust='rust', sack='burlap', sand='sandstone', orb='none', wine='wool')
 #             rough, metal
-FEEL = dict(wool=(.97, 0), linen=(.92, 0), damask=(.72, 0), felt=(1., 0), leather=(.56, 0), wood=(.50, 0), steel=(.30, .9), gold=(.32, .9), skin=(.70, 0), hair=(.62, 0), leaf=(.60, 0), feather=(.88, 0), bone=(.66, 0), lace=(.95, 0), marble=(.42, 0), hide=(.58, 0), none=(.9, 0), bark=(.80, 0), moss=(.98, 0), cap=(.34, 0), straw=(.74, 0), rust=(.52, .55), burlap=(.97, 0), sandstone=(.86, 0), granite=(.30, 0))
+FEEL = dict(wool=(.97, 0), linen=(.92, 0), damask=(.72, 0), felt=(1., 0), leather=(.56, 0), wood=(.50, 0), steel=(.30, .9), gold=(.32, .9), skin=(.70, 0), hair=(.62, 0), leaf=(.60, 0), feather=(.88, 0), bone=(.66, 0), lace=(.95, 0), marble=(.42, 0), hide=(.58, 0), none=(.9, 0), bark=(.80, 0), moss=(.98, 0), cap=(.34, 0), straw=(.74, 0), rust=(.52, .55), burlap=(.97, 0), sandstone=(.86, 0), granite=(.30, 0), locks=(.94, 0))
 
 class Surface:
     def __init__(s, t, swap):
@@ -64,7 +64,7 @@ class Surface:
             e, c, d = cells(P, .020); pit = sst(.30, .12, d) * (c > .55); r = sst(.40, .66, noise(P, 17) + .35 * (noise(P, 70) - .5)) * (1 - .8 * worn); k = -.12 * pit + .15 * (noise(P, 200) - .5) + .12 * blot + .24 * worn - .05 * r; tint = 1 - (.55 * (1 - r))[:, None] * A([.42, .12, -.25])
         elif m == 'cap': k = .05 * (noise(P, 120) - .5) + .12 * blot
         elif m == 'feather': k = .06 * (noise(P, 240) - .5)
-        elif m == 'hair': k = .05 * (noise(P * [1, .1, 1], 300) - .5)
+        elif m in ('hair', 'locks'): k = .05 * (noise(P * [1, .1, 1], 300) - .5)
         else: k = np.zeros(s.n)
         s.memo[m] = (k, tint); return s.memo[m]
     def code(s, m):

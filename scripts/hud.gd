@@ -671,6 +671,7 @@ func first_screen() -> void:
 	v.add_child(row)
 	for id in Data.HEROES:
 		row.add_child(_card(id))
+	v.add_child(_abilities(main.pick))
 	var opts := HBoxContainer.new()
 	opts.alignment = BoxContainer.ALIGNMENT_CENTER
 	opts.add_theme_constant_override("separation", 8)
@@ -696,36 +697,62 @@ func _choice(row: Control, title: String, picks: Dictionary, field: String) -> v
 				b.add_theme_color_override(c, Color("14231b"))
 		row.add_child(b)
 
-## How wide the heroes' cards are. Four of them have to fit side by side.
-const CARD := 344.0
+## How wide the row of heroes is. Their cards share it out, so there is room for more of them.
+const ROW := 1400.0
 
 func _card(id: String) -> Control:
 	var d: Dictionary = Data.HEROES[id]
 	var p := PanelContainer.new()
 	var on := main.pick == id
-	p.add_theme_stylebox_override("panel", Look.flat(Look.PANEL, 14, Look.GOLD if on else Look.LINE, 4 if on else 2, 16))
+	var wide := minf(ROW / Data.HEROES.size() - 16 - 24, 250)
+	p.add_theme_stylebox_override("panel", Look.flat(Look.PANEL, 14, Look.GOLD if on else Look.LINE, 4 if on else 2, 12))
 	p.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	var v := VBoxContainer.new()
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	v.add_theme_constant_override("separation", 4)
+	v.add_theme_constant_override("separation", 2)
 	p.add_child(v)
 	var pic := TextureRect.new()
 	pic.texture = portraits.get(id)
-	pic.custom_minimum_size = Vector2(CARD, CARD * 0.477)
+	pic.custom_minimum_size = Vector2(wide, wide * 0.8)
 	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(pic)
-	v.add_child(Look.label(d.name, 36, Look.INK, Look.title))
-	v.add_child(Look.label(d.role, 18, Look.GOLD))
-	for k in d.abilities:
-		var a: Dictionary = d.abilities[k]
-		v.add_child(Look.label("%s  %s%s" % [k, a.name, " (passive)" if a.has("passive") else ""], 17, Look.INK, Look.bold))
-		v.add_child(Look.wrap(Look.label(a.text, 14, Look.DIM), CARD))
+	v.add_child(Look.label(d.name, 30, Look.GOLD if on else Look.INK, Look.title))
+	v.add_child(Look.wrap(Look.label(d.role, 15, Look.DIM), wide))
 	p.gui_input.connect(func(e):
 		if e is InputEventMouseButton and e.pressed:
 			main.pick = id
 			first_screen())
+	return p
+
+## What the hero you picked can do.
+func _abilities(id: String) -> Control:
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", Look.flat(Look.PANEL, 14, Look.LINE, 2, 18))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 26)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	p.add_child(row)
+	var wide := (ROW - 16 - 36 - 26 * 3) / 4
+	for k in Data.HEROES[id].abilities:
+		var a: Dictionary = Data.HEROES[id].abilities[k]
+		var v := VBoxContainer.new()
+		v.add_theme_constant_override("separation", 6)
+		var head := HBoxContainer.new()
+		head.add_theme_constant_override("separation", 10)
+		var pic := TextureRect.new()
+		pic.texture = load("res://ui/%s_%s.svg" % [id, k.to_lower()])
+		pic.custom_minimum_size = Vector2(44, 44)
+		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		head.add_child(pic)
+		head.add_child(Look.label(k, 24, Look.GOLD, Look.title))
+		head.add_child(Look.label(a.name + (" (passive)" if a.has("passive") else ""), 18, Look.INK, Look.bold))
+		v.add_child(head)
+		var text := Look.wrap(Look.label(a.text, 15, Look.DIM), wide)
+		text.custom_minimum_size.y = 126  # the longest text, so that nothing below it jumps from one hero to the next
+		v.add_child(text)
+		row.add_child(v)
 	return p
 
 ## Takes a picture of each hero, whichever model they are using.
@@ -738,7 +765,7 @@ func take_portraits() -> void:
 		vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 		var env := Environment.new()
 		env.background_mode = Environment.BG_COLOR
-		env.background_color = { jacques = Color("35604a"), leshy = Color("4a4060"), kratt = Color("5e4a34") }.get(id, Color("44566a"))
+		env.background_color = { jacques = Color("35604a"), leshy = Color("4a4060"), kratt = Color("5e4a34"), condamne = Color("3a3148") }.get(id, Color("44566a"))
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 		env.ambient_light_color = Color("c8d6f0")
 		env.ambient_light_energy = 0.95

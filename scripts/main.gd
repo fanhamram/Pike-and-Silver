@@ -413,10 +413,17 @@ func _aim(h: Unit, key: String, to: Vector2, foe: bool) -> void:
 		on.area(p, a.w, c, 1, done, turn)
 	elif h.sub == "kratt" and key == "Q":
 		on.sweep(p, Data.KRATT.tip, a.range, d.angle() - Data.KRATT.sweep_arc / 2, Data.KRATT.sweep_arc, c, 1, done)
-	elif h.sub == "jacques" and key == "W":
+	elif a.get("aim") == "spot":
 		if not foe:
 			on.reach(p, a.range, c, 0.7)
 		on.area(p + d * minf(a.range, p.distance_to(to)), a.w, c, 1, done, turn)
+	elif a.get("aim") == "cone":
+		on.sweep(p, a.range * 0.3, a.range, d.angle() - Data.CONDAMNE.melt_arc / 2, Data.CONDAMNE.melt_arc, c, 1, done)
+	elif a.get("aim") == "wall":
+		if not foe:
+			on.reach(p, a.range, c, 0.7)
+		var q := p + d * minf(a.range, p.distance_to(to))
+		on.lane(q - d.orthogonal() * a.w / 2, q + d.orthogonal() * a.w / 2, Data.CONDAMNE.wall_half, c, 1, 0, done)
 	elif h.sub == "augustine" and key == "E":
 		on.lane(p, p + d * a.range, Data.CHARGE_WIDE, c, 1, 1, done)
 	else:  # Kratt's wind pulls, so its arrows run back to him
@@ -449,13 +456,15 @@ func _events() -> void:
 					sounds.play("kindle", 0.7)
 			"hit":
 				if seen and not e.get("beam"):  # the beam throws its own sparks
+					if e.get("fire") and e.get("dot"):
+						continue  # Flames shows them burning
 					if e.get("dot"):
 						world.puff(e.pos, 60, null, 2, FIRE if e.burn else Growths.ROT, 90, 5, 0.5)
 						continue
 					world.puff(e.pos, 50, null, 4, Color("e1cdaa") if e.kind == "struct" else Color("d83434") if e.kind == "hero" else Color("ffefbe"), 130, 4, 0.35)
 			"dmg":
 				if me:
-					hud.overlay.word(e.pos, str(e.n), Look.BAD if mine else Color("ffd54a") if e.crit else Color("dca0f2") if e.dot else Color.WHITE, 32 if e.crit else 19 if e.dot else 22)
+					hud.overlay.word(e.pos, str(e.n), Look.BAD if mine else Color("ffd54a") if e.crit else Flames.FIRE if e.get("fire") else Color("dca0f2") if e.dot else Color.WHITE, 32 if e.crit else 19 if e.dot else 22)
 			"mend":
 				if not seen or e.kind != "hero" or not me:
 					continue
@@ -465,7 +474,7 @@ func _events() -> void:
 				if e.from >= 0:
 					world.growths.flow(e.at, to)
 				told_mend[e.id] = told_mend.get(e.id, 0.0) + e.n
-			"text": hud.overlay.word(e.pos, e.s, { bad = Look.BAD, deny = Color("d9a6ff"), gold = Color("ffd54a") }[e.c], 24)
+			"text": hud.overlay.word(e.pos, e.s, { bad = Look.BAD, deny = Color("d9a6ff"), gold = Color("ffd54a"), fire = Flames.FIRE }[e.c], 24)
 			"coin":
 				if mine:
 					hud.overlay.word(e.pos + Vector2(0, -40), "+%d%s" % [e.n, " assist" if e.get("assist") else ""], Color("ffd54a"), 22)
@@ -494,6 +503,12 @@ func _events() -> void:
 					world.puff(e.pos, 40, null, 10, SMOKE, 150, 22, 0.9, true)
 					world.puff(e.pos, 40, null, 8, FIRE, 220, 7, 0.35)
 					sounds.play("boom", 0.4)
+			"blast":
+				if seen:
+					world.flames.blast(e.pos, e.r, e.big)
+					world.puff(e.pos, 30, null, 16 if e.big else 8, Color("4a3a38"), 210 if e.big else 130, 24 if e.big else 15, 1.1, true)
+					sounds.play("pyre" if e.big else "burst", 1.5 if e.big else 0.9)
+					world.shake = maxf(world.shake, 10 if e.big else 3)
 			"slam":
 				if seen:
 					_ring(e.pos, e.r, 0.45, Color("ff785a") if e.god else Color("ffe082"))
@@ -547,6 +562,8 @@ func _attack_seen(e: Dictionary) -> void:
 		sounds.play("scythe", 0.8)
 	elif e.sub == "leshy":
 		sounds.play("spores", 0.35)
+	elif e.sub == "condamne":
+		sounds.play("flare", 0.45)
 	elif e.sub == "shot" and e.team == 0:
 		sounds.play("bow", 0.3)
 	elif e.sub == "shot":  # a ba-bird spits fire
@@ -574,6 +591,9 @@ func _ability_seen(e: Dictionary) -> void:
 			world.puff(e.pos, 16, null, 8, Color("cdb98f"), 200, 20, 0.8, true)
 		if e.key == "R":
 			world.shake = 6
+		return
+	if e.sub == "condamne":
+		sounds.play({ Q = "flare", W = "sheet", E = "sheet", R = "kindle" }[e.key], { Q = 0.8, W = 1.2, E = 1.0, R = 1.3 }[e.key])
 		return
 	if e.sub == "jacques" and e.key != "W":
 		var p: Vector2 = e.pos + Vector2.from_angle(e.a) * 150

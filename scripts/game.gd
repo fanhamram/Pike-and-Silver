@@ -384,7 +384,7 @@ func next_target(team: int, l: int) -> Unit:
 # ---------------------------------------------------------------- combat
 
 func mitigate(src: Unit, tg: Unit, amt: float, type: String) -> float:
-	var a := tg.mres if type == "magic" else tg.armor
+	var a := (tg.mres if type == "magic" else tg.armor) * (1 - tg.melt if tg.melt_t > 0 else 1.0)
 	var hero := src != null and src.kind == "hero"
 	if hero and type == "phys":
 		a *= 1 - src.s.pen
@@ -477,8 +477,8 @@ func damage(src: Unit, tg: Unit, amt: float, type: String, opt := {}) -> float:
 			if not cast.paid:
 				_landed(src, cast)
 		if on_hero or src == heroes[0]:
-			emit("dmg", { pos = tg.pos, r = tg.r, n = roundi(amt), crit = opt.get("crit", false), dot = opt.has("dot"), src = src.id, id = tg.id })
-	emit("hit", { id = tg.id, pos = tg.pos, kind = tg.kind, sub = tg.sub, dot = opt.has("dot"), burn = opt.has("burn"), beam = opt.has("beam") })
+			emit("dmg", { pos = tg.pos, r = tg.r, n = roundi(amt), crit = opt.get("crit", false), dot = opt.has("dot"), fire = opt.has("fire"), src = src.id, id = tg.id })
+	emit("hit", { id = tg.id, pos = tg.pos, kind = tg.kind, sub = tg.sub, dot = opt.has("dot"), burn = opt.has("burn"), fire = opt.has("fire"), beam = opt.has("beam") })
 	if tg.hp <= 0:
 		kill(tg, src)
 	elif on_hero and opt.has("cast") and by_hero and not opt.has("dot") and tg.s.soak > 0 and tg.soak_cd <= 0:
@@ -705,6 +705,35 @@ func most_wounded(h: Unit, rad: float) -> Unit:
 			b = o
 	return b
 
+## Sets someone alight. They carry one flame at a time: a stronger one takes over, a weaker one only keeps it going.
+func ignite(src: Unit, u: Unit, dps: float, time: float, cast: Dictionary) -> void:
+	if u.dead or u.kind == "struct" or u.whirl or u.immune > 0:
+		return
+	fought(src, u)
+	if u.fire.is_empty():
+		u.fire = { src = src, dps = dps, t = time, beat = Data.CONDAMNE.beat, cast = cast }
+		return
+	u.fire.t = maxf(u.fire.t, time)
+	if dps >= u.fire.dps:
+		u.fire.merge({ src = src, dps = dps, cast = cast }, true)
+
+func _tick_fire(u: Unit, dt: float) -> void:
+	var f := u.fire
+	f.t -= dt
+	f.beat -= dt
+	if f.beat <= 0.001:
+		f.beat += Data.CONDAMNE.beat
+		damage(f.src, u, f.dps * Data.CONDAMNE.beat, "magic", { cast = f.cast, dot = true, fire = true })
+	if f.t <= 0:
+		u.fire = {}
+
+## Melts a share of someone's armor away. A smaller share never undoes a larger one.
+func melt(src: Unit, u: Unit, a: float, time: float) -> void:
+	fought(src, u)
+	if u.melt_t <= 0 or a >= u.melt:
+		u.melt = a
+		u.melt_t = time
+
 func slow(u: Unit, a: float, time: float) -> void:
 	if u.kind == "hero":
 		a *= 1 - u.s.sure
@@ -786,6 +815,8 @@ func _hero_down(h: Unit, by: Unit) -> void:
 	h.wind = 0
 	h.rally = 0
 	h.poisons.clear()
+	h.fire = {}
+	h.melt_t = 0
 	h.burn = {}
 	h.shield = 0
 	h.follow_t = 0
@@ -928,7 +959,7 @@ func use(h: Unit, key: String, at: Vector2) -> bool:
 	d = minf(d, a.range)
 	if a.range > 0:
 		h.face = dir
-		if lock == null:
+		if lock == null and key != "R":  # no reward for landing an ultimate, so it does not count as a try either
 			h.thrown += 1
 	h.cd_max[key] = maxf(0.1, a.cd * (1 - h.s.cdr))
 	h.cd[key] = h.cd_max[key]
@@ -1043,6 +1074,23 @@ func _release(h: Unit, c: Dictionary) -> void:
 		"krattR":
 			cast.paid = true
 			h.whirl = { t = Data.KRATT.whirl_time, beat = Data.KRATT.first, cast = cast, dmg = (28 + 7 * l + 0.14 * h.dmg) * p }
+		"condamneQ":
+			_kindle(h, "brand", { pos = c.to, from = h.pos, a = c.dir, r = a.w, t = Data.CONDAMNE.flight, cast = cast, dmg = (65 + 9 * l) * p, dps = (12 + 1.5 * l) * p })
+		"condamneW":
+			_kindle(h, "sheet", { pos = h.pos, a = c.dir, r = a.range, t = a.range / Data.CONDAMNE.melt_speed, hit = [], cast = cast, dmg = (50 + 8 * l) * p })
+		"condamneE":
+			var across: Vector2 = d.orthogonal() * a.w / 2
+			_kindle(h, "wall", { pos = c.to, a = c.dir, ends = [c.to - across, c.to + across], r = a.w / 2, t = Data.CONDAMNE.wall_time, hit = [], cast = cast, dmg = (40 + 6 * l) * p, dps = (14 + 2 * l) * p })
+		"condamneR":
+			cast.paid = true
+			_kindle(h, "omen", { pos = c.to, a = c.dir, r = a.w, t = Data.CONDAMNE.pyre_wait, cast = cast, dmg = (160 + 20 * l) * p, dps = (20 + 2.5 * l) * p })
+
+## Starts one of Condamne's fires.
+func _kindle(h: Unit, look: String, more: Dictionary) -> void:
+	uid += 1
+	var z := { id = uid, look = look, src = h, team = h.team, dur = more.t }
+	z.merge(more)
+	zones.append(z)
 
 func sees(team: int, u: Unit) -> bool:
 	return u.team == team or u.kind == "struct" or u.revealed > 0 or not u.hidden[team]
@@ -1238,11 +1286,14 @@ func step() -> void:
 		u.rally -= dt
 		if u.aggro > 0:
 			u.aggro -= dt
+		u.melt_t -= dt
 		u.weak_t -= dt
 		if u.poisons:
 			_tick_poison(u, dt)
 		if u.burn:
 			_tick_burn(u, dt)
+		if u.fire and not u.dead:
+			_tick_fire(u, dt)
 		if u.drag:
 			_tick_drag(u, dt)
 		if u.kind == "hero":
@@ -1820,6 +1871,8 @@ func _tick_zones(dt: float) -> void:
 					break
 		elif z.look in ["spores", "bloom"]:
 			_tick_growth(z, dt)
+		elif z.look in FIRES:
+			_tick_blaze(z)
 		elif z.t <= 0:
 			emit("slam", { pos = z.pos, r = z.r, god = true })
 			for u in near(z.pos, z.r - 15):
@@ -1845,6 +1898,51 @@ func _tick_growth(z: Dictionary, dt: float) -> void:
 			poison(z.src, u, z.dps, Data.LESHY.cloud_linger, z.cast)
 		elif u.team != z.team and u.poisons:
 			damage(z.src, u, z.dps * Data.LESHY.beat, "magic", { cast = z.cast, dot = true })
+
+## Condamne's fires. brand: a bundle in the air. cinders and pyre: burning ground. sheet: flame spreading from her hands. omen: the glow before the pyre.
+const FIRES := ["brand", "cinders", "sheet", "wall", "omen", "pyre"]
+
+func _tick_blaze(z: Dictionary) -> void:
+	var K := Data.CONDAMNE
+	match z.look:
+		"brand", "omen":
+			if z.t > 0:
+				return
+			emit("blast", { pos = z.pos, r = z.r, big = z.look == "omen" })
+			for u in _caught(z.pos, z.r, z.team):
+				ignite(z.src, u, z.dps, K.linger, z.cast)
+				damage(z.src, u, z.dmg, "magic", { cast = z.cast, crit = z.look == "omen" })
+			z.look = "cinders" if z.look == "brand" else "pyre"  # the ground goes on burning
+			z.t = K.cinders_time if z.look == "cinders" else K.pyre_time
+			z.dur = z.t
+		"cinders", "pyre":
+			for u in _caught(z.pos, z.r, z.team):
+				ignite(z.src, u, z.dps, K.linger, z.cast)
+		"sheet":
+			var far: float = z.r * (1 - maxf(0, z.t) / z.dur)
+			for u in _caught(z.pos, far, z.team):
+				var wide := atan2(u.r, z.pos.distance_to(u.pos))  # the edge of a body counts
+				if u in z.hit or absf(angle_difference(z.a, (u.pos - z.pos).angle())) > K.melt_arc / 2 + wide:
+					continue
+				z.hit.append(u)
+				var hot := not u.fire.is_empty()
+				melt(z.src, u, K.melt_hot if hot else K.melt, K.melt_time)
+				if u.kind == "hero":
+					emit("text", { id = u.id, pos = u.pos + Vector2(0, 110), s = "Armor melted", c = "fire" if hot else "gold" })
+				damage(z.src, u, z.dmg, "magic", { cast = z.cast })
+		"wall":
+			for u in _caught(z.pos, z.r + K.wall_half, z.team):
+				if Geometry2D.get_closest_point_to_segment(u.pos, z.ends[0], z.ends[1]).distance_to(u.pos) > K.wall_half + u.r:
+					continue
+				ignite(z.src, u, z.dps, K.linger, z.cast)
+				slow(u, K.wall_slow, 0.6)
+				if not u in z.hit:
+					z.hit.append(u)
+					damage(z.src, u, z.dmg, "magic", { cast = z.cast })
+
+## Everyone on the other side whom a fire there would touch.
+func _caught(p: Vector2, rad: float, team: int) -> Array[Unit]:
+	return near(p, rad).filter(func(u): return u.team != team and u.kind != "struct" and not u.dead and not u.whirl)
 
 ## A god defends itself with blows you can see coming.
 func _tick_thrones(dt: float) -> void:

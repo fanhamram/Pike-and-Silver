@@ -20,12 +20,12 @@ def assemble(parts):
                 m = ((at > A(q['lo']) - .01) & (at < A(q['hi']) + .01)).all(1)
                 if m.any(): d = np.zeros(len(at)); d[m] = q['f'](at[m]); out |= d < -.022
         f = f[~(deep[f].all(1) & under.reshape(4, -1).all(0))]; u, inv = np.unique(f, return_inverse=True); v = v[u]; f = inv.reshape(-1, 3)
-        P.append(v); I.append(f + o); N.append(grad(p['f'], v)); pid.append(np.full(len(v), j)); W.append(p['w'](v)); o += len(v)
+        P.append(v); I.append(f + o); N.append(grad(p['f'], v, p.get('soft', .0025))); pid.append(np.full(len(v), j)); W.append(p['w'](v)); o += len(v)
     return [np.concatenate(x) for x in (P, I, N, pid, W)]
 
 def bake(parts, T, hard=0.):
     P, I, N, pid, W = assemble(parts); S = A([p.get('res', 1.) for p in parts])
-    at = xatlas.Atlas(); at.add_mesh((P * S[pid][:, None] + pid[:, None] * A([9., 0, 0])).astype(np.float32), I.astype(np.uint32), N.astype(np.float32))
+    at = xatlas.Atlas(); L = A([p.get('squash', (1, 1, 1)) for p in parts], float)[pid]; at.add_mesh((P * L * S[pid][:, None] + pid[:, None] * A([9., 0, 0])).astype(np.float32), I.astype(np.uint32), nrm(N / L).astype(np.float32))
     co = xatlas.ChartOptions(); co.max_iterations = 2; co.max_cost = 4.; po = xatlas.PackOptions(); po.resolution = T; po.padding = 5; po.bilinear = True
     at.generate(co, po); vm, F, uv = at[0]; F = F.astype(int); k = max(at.width, at.height); uv = uv * [at.width / k, at.height / k]
     R = dict(P=P[vm], N=N[vm], W=W[vm], pid=pid[vm], I=F, uv=uv); fn = nrm(np.cross(R['P'][F[:, 1]] - R['P'][F[:, 0]], R['P'][F[:, 2]] - R['P'][F[:, 0]]))

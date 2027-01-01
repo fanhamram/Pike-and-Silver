@@ -52,6 +52,9 @@ var immune := 0.0
 var rally := 0.0
 var poisons: Array[Dictionary] = []  ## what is poisoning it: src, key, dps, t, drains, cast
 var poison_beat := 0.0
+var fire := {}            ## the flame on it: src, dps, t, beat, cast
+var melt := 0.0           ## the share of its armor that has melted away, while melt_t runs
+var melt_t := 0.0
 var root_look := "snare"  ## what holds it while root runs: a snare or roots
 var carried: Unit = null
 var carry_slot := 0
@@ -138,6 +141,7 @@ func forget() -> void:  # drop links to other units so they can be freed
 	carried = null
 	owed_to = null
 	poisons.clear()
+	fire = {}
 	burn = {}
 	drag = {}
 	last_hero = null

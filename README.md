@@ -1,6 +1,6 @@
 # Pike and Silver
 
-A 1622 pike-and-shot MOBA prototype in Godot 4.8. Four heroes, four lanes, one player against the computer.
+A 1622 pike-and-shot MOBA prototype in Godot 4.8. Five heroes, four lanes, one player against the computer.
 
 ## Open it
 
@@ -51,6 +51,8 @@ In the shop, click an item to see what it is made from and builds into, and doub
 | How the computer plays | `scripts/bots.gd` |
 | What Leshy's spores, roots and mushrooms look like | `scripts/growths.gd` |
 | What Kratt's wind, scythe sweep and storm look like | `scripts/winds.gd`, `shaders/storm.gdshader` |
+| What Condamne's fire looks like | `scripts/flames.gd`, `shaders/flame.gdshader` for the flames, `shaders/scorch.gdshader` for burning ground |
+| How long things burn, and how much armor melts | `CONDAMNE` in `scripts/data.gd` |
 | How near Kratt is seen, and how far he drags and pulls | `KRATT` in `scripts/data.gd` |
 | Hero and troop models | drop `.glb` files in `models/`, see `models/README.md` |
 | Where trees, rocks and ruins stand, and their sizes | `scripts/scenery.gd` |
@@ -64,13 +66,16 @@ In the shop, click an item to see what it is made from and builds into, and doub
 | Lighting | `scripts/world.gd` |
 | Menus, bars, shop | `scripts/hud.gd` |
 
-Jacques, Augustine, Leshy and Kratt are sculpted and painted by the scripts in `sculpt/`, in the style of League of Legends. So are the troops: hoplites and putti for the Pantheon, jackal-headed troopers and ba-birds for the Balance (`troops.py`, `troop_moves.py`), the towers and the rubble they leave (`towers.py`, `tower_moves.py`), and the base guardians, a brazen bull and a giant scarab (`guardians.py`, `guardian_moves.py`). Cannons, summoning circles and thrones are still plain stand-ins.
-`common.py` holds what every hero shares, `jacques.py`, `augustine.py`, `leshy.py` and `kratt.py` are the heroes, `leshy_growths.py` is the roots and mushrooms Leshy makes grow, and the `_moves.py` files are their animations.
+Jacques, Augustine, Leshy, Kratt and Condamne are sculpted and painted by the scripts in `sculpt/`, in the style of League of Legends. So are the troops: hoplites and putti for the Pantheon, jackal-headed troopers and ba-birds for the Balance (`troops.py`, `troop_moves.py`), the towers and the rubble they leave (`towers.py`, `tower_moves.py`), and the base guardians, a brazen bull and a giant scarab (`guardians.py`, `guardian_moves.py`). Cannons, summoning circles and thrones are still plain stand-ins.
+`common.py` holds what every hero shares, `jacques.py`, `augustine.py`, `leshy.py`, `kratt.py` and `condamne.py` are the heroes, `leshy_growths.py` is the roots and mushrooms Leshy makes grow, and the `_moves.py` files are their animations.
 To rebuild one, inside `sculpt/`: `python jacques.py out.pkl final`, then `python rig.py out.pkl ../models/jacques.glb`. For a troop: `python troops.py hoplite out.pkl`, then `python rig.py out.pkl ../models/pike_0.glb`. For a tower: `python towers.py mirror out.pkl`, then `python rig.py out.pkl ../models/tower2_0.glb`. For a guardian: `python guardians.py bull out.pkl`, then `python rig.py out.pkl ../models/guardian_0.glb`
 (needs numpy, scipy, scikit-image, fast_simplification, trimesh, embreex, xatlas and Pillow, and pymeshlab for the towers and guardians).
 To change only how a hero moves, edit their `_moves.py` and run `python move.py ../models/jacques.glb`, which leaves the shape and the paint alone and takes seconds.
 
 Every hero moves in a way of their own, and a new hero needs one too. Kratt twitches, freezes and lurches, with a calmer, limping walk. Leshy is slow and heavy. Augustine swaggers. Jacques is upright and alert, his musket ready across him.
+Condamne survived her own hanging: she carries her head a little crooked and now and then cracks it straight. She goes barefoot, holding her skirt clear with one hand, and throws fire with her whole body, without hurry.
+Her skirt follows her legs (`dress` in `condamne_moves.py`), and the fire basket on her staff always hangs straight down (the `Basket` bone in `rig.py`).
+Her face starts from a measured average face (`sculpt/face.json`). `face.py` bends it to the places listed under `MOVE` in `condamne.py` and adds the skull behind it, so a later human hero can start from the same face.
 What people do is taken from real people: `sculpt/human.py` measures runs, walks and stances in motion capture, keeps them in `human.json`, and fits them to a hero's build. The `_moves.py` files then make them bigger.
 What has to carry on from one animation to the next, such as Kratt's wheel, and how each hero takes a hit, is in `scripts/quirks.gd`. Which animation plays when is in `scripts/figure.gd`.
 A walk is made for the hero's speed in `scripts/data.gd` (`PACE` in the `_moves.py` file, `STRIDE` in `figure.gd`), and a blow lands at the hero's `wind`, so change them together.
@@ -83,7 +88,7 @@ that blocks the way has a twin of the same size at the mirrored spot. The river 
 **Towers.** A tower shoots the nearest troop in its reach, and a hero only when there is no troop, unless an enemy hero hurts one of its own heroes while both stand in its reach. Then it turns on that hero and stays on them until they
 die, leave its reach or go unseen. Attacks and abilities count, poison that is still working does not, and neither does hitting troops. The rule is `_defend` in `scripts/game.gd`.
 The second tower does not shoot. It burns its target with a beam that does 90 damage a second at first and climbs to 360 over 4 seconds, and starts over whenever it changes target (`BEAM` in `scripts/data.gd`).
-What stands on a tower turns to its target by itself (`scripts/turret.gd`), and the beam, the fire and the flashes are drawn by `scripts/beams.gd` with `shaders/beam.gdshader`, `flare.gdshader` and `flame.gdshader`. `shaders/tower.gdshader` heats up what glows on them.
+What stands on a tower turns to its target by itself (`scripts/turret.gd`), and the beam, the fire and the flashes are drawn by `scripts/beams.gd` with `shaders/beam.gdshader`, `flare.gdshader` and `brazier.gdshader`. `shaders/tower.gdshader` heats up what glows on them.
 
 Brush hides heroes and troops from every enemy outside that strip, towers included. Attacking or using an ability from it shows you for a moment, and so does anything that reveals you.
 All sight goes through `_spots` and `sees` in `scripts/game.gd`, so the computer players are fooled by brush too.
@@ -108,7 +113,9 @@ godot --headless -s tests/sim_test.gd -- 4 1 45 1    # heroes per side, matches,
 
 Fonts: Alegreya Sans and IM Fell English, both under the SIL Open Font License (see `fonts/`).
 
-Movement: parts of how Augustine, Jacques and Leshy move are measured from the Carnegie Mellon University Graphics Lab Motion Capture Database, and the numbers taken from it are in `sculpt/human.json`.
+Faces: `sculpt/face.json` is the canonical face model of Google's MediaPipe, copyright The MediaPipe Authors, under the Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0). It was changed from its original form: only the places and triangles are kept. Keep this notice with the file.
+
+Movement: parts of how Augustine, Jacques, Leshy and Condamne move are measured from the Carnegie Mellon University Graphics Lab Motion Capture Database, and the numbers taken from it are in `sculpt/human.json`.
 Its terms at mocap.cs.cmu.edu (read on 2027-01-01) say: "This dataset of motions is free for all uses", and "You may include this data in commercially-sold products, but you may not resell this data directly, even in converted form."
 So it can go into a game that is sold, but never sell `human.json` or the recordings by themselves. The files were read from Bruce Hahne's BVH conversion, which adds no restrictions of its own.
 If the game is released, put this in its credits, as they ask: "The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217."

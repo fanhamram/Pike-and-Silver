@@ -176,6 +176,17 @@ func think(h: Unit, dt: float) -> void:
 			g.move(h, z.pos + (h.pos - z.pos + (home - h.pos).normalized() * 60).normalized() * (z.r + 130))
 			return
 
+	for z in g.zones:  # out of the fire, and away from where one is about to start
+		if z.look in ["cinders", "pyre", "omen", "brand", "wall"] and z.team != h.team and h.cast.is_empty() and h.veil <= 0:
+			var from: Vector2 = z.pos
+			var clear: float = z.r + h.r
+			if z.look == "wall":
+				from = Geometry2D.get_closest_point_to_segment(h.pos, z.ends[0], z.ends[1])
+				clear = Data.CONDAMNE.wall_half + h.r
+			if h.pos.distance_to(from) < clear + 10 and g.rng.randf() < skill.dodge * (1.2 if z.look == "omen" else 0.6):
+				g.move(h, from + (h.pos - from + (home - h.pos).normalized() * 30).normalized() * (clear + 90))
+				return
+
 	# home, hurt or shopping
 	if h.pos.distance_to(home) < 340 and hpf < 0.92:
 		g.stop(h)
@@ -197,6 +208,8 @@ func think(h: Unit, dt: float) -> void:
 			g.use(h, "E", foe.pos)
 		if h.sub == "leshy" and foe and fd < 900 and h.cast.is_empty():
 			g.use(h, "W", h.pos)
+		if h.sub == "condamne" and foe and fd < 600 and h.cast.is_empty() and g.rng.randf() < skill.abil:
+			g.use(h, "E", h.pos.lerp(foe.pos, 0.6))
 		if h.sub == "kratt" and foe and fd > 250 and fd < 1000 and h.veil <= 0 and g.rng.randf() < skill.abil:
 			g.use(h, "W", h.pos)
 		if fd > 1150 and threat == 0:
@@ -272,6 +285,8 @@ func think(h: Unit, dt: float) -> void:
 				mid += u.pos
 		if n >= 3 and g.use(h, "Q", mid / n):
 			return
+	if h.sub == "condamne" and g.ready(h, "Q") and h.mana > h.max_mana * 0.55 and g.rng.randf() < skill.abil and _burn_wave(h):
+		return
 	if h.veil > 0 and foe and brave and not covered:  # unseen, so walk right up
 		_go(h, foe.pos)
 		return
@@ -376,6 +391,20 @@ func _hold(h: Unit, l: int, goal: Unit, tower: Unit, soak: int, skill: Dictionar
 		return
 	_go(h, spot + GameMap.dir(l, GameMap.along(l, spot)).orthogonal() * sin(g.t * 0.7 + h.id) * 90 * skill.aggr)
 
+## A firebrand for the thickest knot of enemy troops, when there are three or more in reach of it.
+func _burn_wave(h: Unit) -> bool:
+	var a: Dictionary = Data.HEROES.condamne.abilities.Q
+	var most := 2
+	var at := Vector2.ZERO
+	for u in g.near(h.pos, a.range):
+		if u.kind != "troop" or u.team == h.team or u.pos.distance_to(h.pos) > a.range or not g.sees(h.team, u):
+			continue
+		var n := g.near(u.pos, a.w).filter(func(o): return o.kind == "troop" and o.team != h.team).size()
+		if n > most:
+			most = n
+			at = u.pos + u.vel * (a.cast + Data.CONDAMNE.flight)
+	return most > 2 and g.use(h, "Q", at)
+
 func _cast(h: Unit, foe: Unit, fd: float, brave: bool, covered: bool, skill: Dictionary) -> bool:
 	var lead := func(sp: float, delay: float) -> Vector2:
 		return foe.pos + foe.vel * (delay + fd / sp) * skill.aim + Vector2(g.rng.randf_range(-1, 1), g.rng.randf_range(-1, 1)) * skill.noise
@@ -392,6 +421,20 @@ func _cast(h: Unit, foe: Unit, fd: float, brave: bool, covered: bool, skill: Dic
 		if fd < 800 and (friend or fd < 420 or foe.hp < foe.max_hp * 0.35) and g.ready(h, "E") and g.use(h, "E", lead.call(1450.0, 0.34)):
 			return true
 		return fd < 880 and h.mana > h.max_mana * 0.3 and g.ready(h, "Q") and g.use(h, "Q", lead.call(1350.0, 0.3))
+	if h.sub == "condamne":
+		var Q: Dictionary = Data.HEROES.condamne.abilities.Q
+		var R: Dictionary = Data.HEROES.condamne.abilities.R
+		var held := foe.root > 0.5 or foe.stun > 0.5 or foe.slow_t > 0.5
+		var packed := g.near(foe.pos, R.w * 0.8).filter(func(u): return u.kind == "hero" and u.team != h.team and g.sees(h.team, u)).size()
+		if fd < R.range + 150 and (packed > 1 or held or foe.hp < foe.max_hp * 0.45) and g.ready(h, "R") and g.use(h, "R", lead.call(1e6, (R.cast + Data.CONDAMNE.pyre_wait) * 0.7)):
+			return true
+		if fd < Q.range + 120 and h.mana > h.max_mana * 0.2 and g.ready(h, "Q") and g.use(h, "Q", lead.call(1e6, Q.cast + Data.CONDAMNE.flight)):
+			return true
+		if fd < 470 and (brave or fd < 330) and (foe.fire or not g.ready(h, "Q")) and g.ready(h, "W") and g.use(h, "W", lead.call(Data.CONDAMNE.melt_speed, 0.3)):
+			return true
+		if fd < 420 and foe.attack_range < 300 and g.ready(h, "E") and g.use(h, "E", h.pos.lerp(foe.pos, 0.65)):  # keep the halberd off her
+			return true
+		return brave and fd > 350 and fd < 650 and foe.hp < foe.max_hp * 0.4 and g.ready(h, "E") and g.use(h, "E", foe.pos + (foe.pos - h.pos).normalized() * 90)
 	if covered:
 		return false
 	if h.sub == "kratt":
