@@ -446,7 +446,7 @@ func _events() -> void:
 			"text": hud.overlay.word(e.pos, e.s, { bad = Look.BAD, deny = Color("d9a6ff"), gold = Color("ffd54a") }[e.c], 24)
 			"coin":
 				if mine:
-					hud.overlay.word(e.pos + Vector2(0, -40), "+%d" % e.n, Color("ffd54a"), 22)
+					hud.overlay.word(e.pos + Vector2(0, -40), "+%d%s" % [e.n, " assist" if e.get("assist") else ""], Color("ffd54a"), 22)
 					sounds.play("coin", 0.5)
 			"landed":
 				if mine:
