@@ -1,6 +1,6 @@
 """Kratt, a servant out of Estonian folklore: farm tools and straw bound together, woken by three drops of blood.   python kratt.py out.pkl [final]
 
-Everything on him is something from a barn. A spade for a face, its own shaft bent back behind it, with a sickle and a hay fork tied in beside it;
+Everything on him is something from a barn. A spade for a head, with no eyes, its own shaft bent back behind it, with a sickle and a hay fork tied in beside it;
 an ox yoke for shoulders; poles and barrel hoops for a chest; one bundle of straw at the waist; a scythe and a hay rake for hands; a fork for one foot
 and a leather shoe on the other; a broken cartwheel on his back that the wind turns. The belt is the woven red and white kind worn in Estonia.
 He is all long thin lines, so that nobody takes him for Leshy, who is thick and low.
@@ -122,31 +122,27 @@ def build():
         return d
     def ragp(t): Q = ragq(t['P']); D = np.stack([np.hypot(q[1], q[2]) + .3 * (q[0] >= 1) for q in Q]); i = D.argmin(0); k = value(t) + .04; rd = A([c[3] == 'red' for c in rags])[i]; x = np.choose(i, [q[1] / q[3] for q in Q]); c = mix(tone(k + .04, 'sack'), tone(k, 'red'), rd * 1.); return mix(c, tone(k + .10, 'white'), rd * sst(.12, .08, np.abs(np.abs(x) - .55)))
     lo, hi = around(np.concatenate([c for c, *_ in rags]), .06); add('rags', ragf, lo, hi, 950, Wt(Wheel=1), ragp, h=(.0056, .0056, .0048), res=.9, stuff=dict(red='wool', white='linen'))
-    # ------------------------------------------------------------ the head: a spade bent over a knot of rope, something burning behind it
+    # ------------------------------------------------------------ the head: a spade bent over a knot of rope. It has no eyes: the blade points where he is going
     HL = lambda P: (P - HC) / hk; SC = curve([(0, .172, -.020), (0, .130, .062), (0, .066, .132), (0, -.014, .194), (0, -.100, .250), (0, -.150, .292)], 26); SL = np.linalg.norm(np.diff(SC, axis=0), axis=1).sum()
     WB = [(0, .046), (.12, .054), (.165, .100), (.205, .142), (.30, .153), (.60, .157), (1, .158)]
     def faceq(P):
         "on the spade: across it, down it as a share of its length, and off its face"
         q = HL(P); T, O, D = along(q, SC); return q, q[:, 0], T + np.einsum('ij,ij->i', O, D) / SL, O[:, 1] * D[:, 2] - O[:, 2] * D[:, 1]
-    def eyeq(x, s, k):   # two slanted holes, one bigger than the other
-        X, Y = x * k - .063, (.445 - s) * SL; c, n = np.cos(.50), np.sin(.50); u, v = X * c + Y * n, -X * n + Y * c; w, h_ = (.0460, .0235) if k > 0 else (.0405, .0195); return smax((np.sqrt((u / w) ** 2 + (v / h_) ** 2) - 1) * .020, v - .0062, .003)
-    def form(x, s): return -1.75 * x * x + .0150 * np.exp(-(x / .019) ** 2) * sst(.66, .30, s) - .010 * np.exp(-((np.abs(x) - .064) / .040) ** 2 - ((s - .47) / .15) ** 2) + .006 * np.sin(x * 23 + s * 9) * sst(.5, 1., s)
+    def form(x, s): return -1.75 * x * x + .0150 * np.exp(-(x / .019) ** 2) * sst(.66, .30, s) + .006 * np.sin(x * 23 + s * 9) * sst(.5, 1., s)
     def spade(P):
         q, x, s, o = faceq(P); w = prof(s, WB); ax = np.abs(x); end = 1.02 - .36 * (ax / .158) ** 1.55 - .010 * np.sin(x * 95) * (np.abs(x - .05) < .05) - .035 * np.exp(-((x + .085) / .010) ** 2)   # a pointed end, with a nick out of it
         d = smax((np.abs(o - form(x, s)) - .0072 - .0022 * sst(.95, .5, s)) * .80, np.maximum(ax - w, np.maximum((s - end) * SL * .85, -s * SL)), .004)
         d = np.minimum(d, smax(np.hypot(ax - prof(s, WB) * .97, o - form(x, s)) - .0125, np.maximum(.205 - s, s - .40) * SL, .004))   # the rolled edge for the boot to push on
-        d = smax(d, -np.minimum(eyeq(x, s, 1), eyeq(x, s, -1)), .003); return d * hk
+        return d * hk
     def spadep(t):
         q, x, s, o = faceq(t['P']); ax = np.abs(x); k = value(t); ft = sst(-.3, .2, t['N'] @ nrm(A([0, .6, .8]))); end = 1.02 - .36 * (ax / .158) ** 1.55; ed = (end - s) * SL
         hm = noise(t['P'] * [1, 1, 1], 30) - .5; c = metal('steel', k0=-.34)(t); c = mix(c, tone(k - .16 + .30 * hm, 'steel'), .55); ru = sst(.40, .60, noise(t['P'], 12) + .34 * (noise(t['P'], 44) - .5) + .30 * sst(.42, .05, s) - .30 * sst(.10, .02, ed) + .22 * sst(.09, .155, ax) + .16 * (1 - ft)); c = mix(c, mix(iron(-.02)(t), tone(k - .02 + .25 * hm, 'rust'), .5), .95 * ru)
         sc = sst(.10, .03, np.abs(((x * 3.1 + s * 2.3 + .05 * np.sin(s * 30)) * 4 % 1) - .5)) * sst(.50, .62, noise(t['P'] + 2, 16)) * sst(.55, .75, s); c = mix(c, tone(k + .10, 'steel'), .6 * sc * ft); c = mix(c, mix(metal('steel', k0=.02)(t), tone(k + .12, 'steel'), .5), sst(.030, .019, ed + .012 * (noise(t['P'], 60) - .5)) * ft)
-        h_ = np.minimum(eyeq(x, s, 1), eyeq(x, s, -1)); c = mix(c, tone(k * .32 - .05, 'black'), .94 * sst(.026, .006, h_ + .012 * (noise(t['P'], 70) - .5)) * ft); rim = sst(.0042, .0008, h_); c = mix(c, tone(k * .3 + .22, 'ember'), rim); glow(c, .8 * rim)
-        for bx, by, sz in ((-.040, .262, 1.55), (.0, .215, 1.95), (.040, .262, 1.45)):   # three drops of blood, which woke him
-            X, y = (x - bx) / sz, (by - s) * SL / sz; w = .0094 * np.sqrt(np.clip(1 - ((y + .004) / .0100) ** 2, 0, 1)) * (y < .0) + .0094 * np.clip(1 - y / .021, 0, 1) ** 1.2 * (y >= 0); dr = sst(1.15, .85, np.abs(X) / np.maximum(w, 1e-4)) * (w > 4e-4) * ft; dr = np.maximum(dr, sst(.0026, .0016, np.abs(X)) * (y < 0) * (y > -.030) * ft); c = mix(c, tone(.22 + .42 * k, 'red'), dr); glow(c, .18 * dr)
+        for y_ in (.055, .135): r_ = np.hypot(ax - .024, (s - y_) * SL); c = mix(c, tone(k - .30, 'rust'), sst(.0105, .0085, r_) * ft); c = mix(c, tone(k + .16, 'rust'), sst(.0078, .0062, r_) * ft)   # rivets that hold the socket
+        for bx, by, sz, run_ in ((-.050, .330, 1.15, .080), (.014, .395, 1.50, .125), (.058, .560, .95, .050)):   # three drops of blood, which woke him: run askew, so that they make no face
+            X, y = x - bx + .0022 * np.sin(s * 40 + bx * 90), (s - by) * SL; rag = .0006 * np.sin(np.arctan2(X, y) * 3 + bx * 60); w = .0042 * sz * (1 - .35 * np.clip(y / run_, 0, 1)); dr = np.minimum(np.hypot(X, y) - .0125 * sz + rag, np.minimum(np.maximum(np.abs(X) - w, np.maximum(-y, y - run_)), np.hypot(X, y - run_) - .0052 * sz)); wet = sst(.0012, -.0012, dr) * ft; c = mix(c, tone(.04 + .40 * k + .10 * sst(-.002, -.008, dr), 'red'), wet); glow(c, .30 * wet)
         return c
     lo, hi = H(-.20, -.20, -.07), H(.20, .22, .36); add('spade', spade, lo, hi, 3400, Wt(Head=1), spadep, h=.0044, res=2.1, stuff=dict(red='none', black='none', steel='rust'))
-    ey = [(lambda i: H(k * .066, SC[i][1] - .016, SC[i][2] - .030))(int(.445 * 25)) for k in (1, -1)]; eR = turnm(0, -.75, 0)
-    add('ember', lambda P: blend(.03, ell(P, H(0, .030, .060), A([.085, .056, .050]) * hk), ell(P, ey[0], A([.064, .040, .020]) * hk, eR), ell(P, ey[1], A([.060, .037, .020]) * hk, eR)), H(-.16, -.12, -.01), H(.16, .12, .22), 380, Wt(Head=1), lambda t: (lambda q, cr: glow(mix(tone(value(t) * .55, 'black'), tone(.30 + .50 * cr, 'ember'), cr), cr))(HL(t['P']), np.maximum(sst(.085, .02, np.abs(noise(t['P'], 22) - .5)), sst(.45, .60, t['N'] @ nrm(A([0, .68, .73]))))), h=.0060, res=1.3)
     # the spade's shaft, which runs back from its socket to a grip, and the rope that holds everything to it
     ST = curve([H(*p) for p in ((0, .150, .035), (0, .172, -.030), (.004, .205, -.110), (.006, .262, -.205), (.004, .318, -.285))], 18); GX = nrm(A([1., .10, .0])); ge = ST[-1]
     def shaft(P): d = tube(P, ST, [(0, .030), (.25, .034), (.32, .026), (1, .0235)]); return blend(.008, d, cap(P, ge - GX * .092, ge + GX * .092, .0225, .0225), smax(tube(P, ST, [(0, .038), (1, .038)]), np.abs((P - ST[6]) @ nrm(ST[7] - ST[5])) - .008, .003))
