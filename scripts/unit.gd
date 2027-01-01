@@ -50,11 +50,14 @@ var brush := -1           ## which patch of brush it stands in
 var stirred := 0.0        ## an attack or ability from the brush gives it away for this long
 var immune := 0.0
 var rally := 0.0
+var rally_by := 0.0       ## how much faster that makes it
 var poisons: Array[Dictionary] = []  ## what is poisoning it: src, key, dps, t, drains, cast
 var poison_beat := 0.0
 var fire := {}            ## the flame on it: src, dps, t, beat, cast
+var melt_hot := false     ## it was on fire when its armor melted, so more of it went
 var melt := 0.0           ## the share of its armor that has melted away, while melt_t runs
 var melt_t := 0.0
+var root_most := 1.0      ## how long it was held for
 var root_look := "snare"  ## what holds it while root runs: a snare or roots
 var carried: Unit = null
 var carry_slot := 0
@@ -66,6 +69,7 @@ var bot := ""
 var offerings := 0.0
 var earned := 0.0
 var level := 1
+var ranks := { Q = 0, W = 0, E = 0, R = 0 }  ## how far each ability is learned, 0 for not at all
 var items: Array[String] = []
 var boots := ""
 var bonus_slots := 0
@@ -110,6 +114,7 @@ var dash := {}
 var spin := {}
 var sweep := {}           ## Kratt's scythe on its way round
 var veil := 0.0           ## seconds left of Kratt going unseen
+var haste_by := 0.0       ## how much faster that is
 var haste := 0.0          ## seconds left of attacking faster, once the veil is gone
 var whirl := {}           ## Kratt's storm: nothing touches him while it turns
 var drag := {}            ## a wind is pulling it: by, left
@@ -134,6 +139,15 @@ var plan_t := 0.0
 var post := 0             ## the lane it looks after
 var seen_foe := {}
 var ward_id := 0          ## the ally a support walks with
+
+## Points for abilities it has not spent yet: it gets one with each level.
+func points() -> int:
+	return level - ranks.Q - ranks.W - ranks.E - ranks.R
+
+## Learns everything at once, whatever its level. For tests and pictures.
+func know(rank: int) -> void:
+	for k in ranks:
+		ranks[k] = clampi(rank, 1, Data.most_rank(k))
 
 func forget() -> void:  # drop links to other units so they can be freed
 	target = null

@@ -47,6 +47,7 @@ func scene(who: String) -> void:
 	foe.bot = ""
 	for h in [me, foe]:
 		h.level = 5
+		h.know(3)
 		g.recalc(h)
 		h.hp = h.max_hp
 		h.mana = h.max_mana

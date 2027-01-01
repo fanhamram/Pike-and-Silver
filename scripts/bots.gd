@@ -130,6 +130,9 @@ func _behind(h: Unit, ward: Unit, foe: Unit, tower: Unit, soak: int) -> Vector2:
 	return p
 
 func think(h: Unit, dt: float) -> void:
+	var point := g.next_learn(h) if h.points() > 0 else ""
+	if point:
+		g.learn(h, point)
 	h.think -= dt
 	h.plan_t -= dt
 	if h.think > 0:
@@ -424,7 +427,7 @@ func _cast(h: Unit, foe: Unit, fd: float, brave: bool, covered: bool, skill: Dic
 			return true
 		if fd < 700 and g.ready(h, "W") and g.use(h, "W", foe.pos if foe.root > 0 or foe.stun > 0 else h.pos.lerp(foe.pos, 0.6)):
 			return true
-		return fd < 2900 and foe.hp < (200 + 36 * h.level) * h.power * 1.05 and g.ready(h, "R") and g.use(h, "R", foe.pos)
+		return fd < 2900 and foe.hp < g.worth(h, "R") * 0.9 and g.ready(h, "R") and g.use(h, "R", foe.pos)
 	if h.sub == "leshy":
 		var friend := g.near(foe.pos, 420).any(func(u): return u.kind == "hero" and u.team == h.team and u != h)
 		if fd < 800 and (friend or fd < 420 or foe.hp < foe.max_hp * 0.35) and g.ready(h, "E") and g.use(h, "E", lead.call(1450.0, 0.34)):

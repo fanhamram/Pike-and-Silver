@@ -23,11 +23,15 @@ Items build into each other in three steps: parts for 500, upgrades for 1250 and
 takes their price off its own, and frees their slots. Boots are built the same way, from ordinary parts and upgrades, and count toward steel, health or magic. You start with four item slots and one for boots, and each second tower your side destroys opens another, up to eight.
 In the shop, click an item to see what it is made from and builds into, and double-click to buy it with any parts you lack.
 
+**Abilities.** You start with one point, and every level up to 20 gives another. A point teaches an ability or raises it a rank, passives too, and nothing works before it is learned.
+Every ability has five ranks. Q, W and E can never go past half your level, rounded up. R goes up at levels 6, 9, 12, 15 and 18. Points can be saved, and spent while dead. This is League of Legends' system, with two more ranks for the ultimate and two more levels to pay for them.
+
 | Key | What it does |
 | --- | --- |
 | Click | move, or attack what you clicked |
 | Q, W, E, R | show where the ability lands, then left-click casts it. Right-click or Escape cancels |
 | | Augustine's spin (Q) and rallying cry (R), Leshy's bloom (R), and Kratt's wind walk (W) and storm (R) fire straight away |
+| Ctrl or Shift + Q, W, E, R | spend a point on that ability, or click the + above it. Use Shift in a browser, where Ctrl+W closes the tab |
 | A, then click | walk there and attack anything on the way |
 | S | stop |
 | B | recall to base |
@@ -50,6 +54,8 @@ In the shop, click an item to see what it is made from and builds into, and doub
 | How long attacking from brush gives you away | `brush_stir` in `scripts/data.gd` |
 | How see-through brush is with someone you can see inside | `shaders/scenery.gdshaderinc`, the parts marked `BRUSH` |
 | The rules of a match | `scripts/game.gd` |
+| When points come, how many ranks there are, and the levels of the ultimate | `levels`, `ranks` and `ult_levels` in `scripts/data.gd` |
+| The order the computer learns abilities in, which is also the + that stands out for you | `LEARN` in `scripts/data.gd` |
 | Who is on each side for the hero you pick | `line_up` in `scripts/game.gd` |
 | Who starts in which lane, and who moves when you choose another | `posts` in `scripts/game.gd` |
 | The lane screen | `scripts/lane_select.gd` |

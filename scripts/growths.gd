@@ -80,7 +80,7 @@ func frame(dt: float) -> void:
 			clouds.erase(id)
 	for h in g.heroes:
 		if not h.dead and h.root > 0 and h.root_look == "roots" and w.shown(h):
-			_stand("held%d" % h.id, "roots", w.at(h), h.id * 1.3, 92, minf(1.1, _spring(Data.LESHY.hold - h.root + 0.05)) * clampf(h.root * 5, 0, 1))
+			_stand("held%d" % h.id, "roots", w.at(h), h.id * 1.3, 92, minf(1.1, _spring(h.root_most - h.root + 0.05)) * clampf(h.root * 5, 0, 1))
 	for p in g.projs:
 		if p.look == "roots":
 			_furrow(p)

@@ -157,7 +157,7 @@ func _bar(u: Unit) -> void:
 	for i in range(200, int(full), 200):
 		draw_rect(Rect2(o + Vector2(w * i / full, 0), Vector2(1.5, h)), Color(0, 0, 0, 0.45 * a))
 	if u.melt_t > 0:  # a cracked shield for as long as their armor is melted
-		_cracked(o + Vector2(w + 15 * k, 7 * k), k, Color(Flames.FIRE if u.melt > Data.CONDAMNE.melt + 0.01 else Flames.GOLD, a * clampf(u.melt_t * 3, 0, 1)))
+		_cracked(o + Vector2(w + 15 * k, 7 * k), k, Color(Flames.FIRE if u.melt_hot else Flames.GOLD, a * clampf(u.melt_t * 3, 0, 1)))
 	draw_circle(o + Vector2(-13, 8) * k, 14 * k, Color(Color("0a120d"), a))
 	_say(o + Vector2(-13, 14) * k, str(u.level), int(17 * k), Look.GOLD, a)
 	_say(q + Vector2(0, -h - 7 * k), u.name, int(18 * k), Look.INK, a)

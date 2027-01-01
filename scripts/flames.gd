@@ -224,7 +224,7 @@ func _alight(u: Unit) -> void:
 func _dripping(u: Unit) -> void:
 	var p := w.at(u)
 	var tall := w.height_of(u)
-	var hot := u.melt > Data.CONDAMNE.melt + 0.01
+	var hot := u.melt_hot
 	for i in 9 if hot else 6:
 		var k := fmod(w.clock * 1.25 + _own(i * 3 + u.id), 1.0)
 		var q := p + Vector2.from_angle(i * 2.39996 + u.id) * u.r * 0.75

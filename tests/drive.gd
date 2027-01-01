@@ -13,7 +13,7 @@ func _init() -> void:
 	root.add_child.call_deferred(m)
 	await frames(12)
 	RenderingServer.render_loop_enabled = false  # only draw the frames that are saved; needs --fixed-fps 60
-	for s in ["start", "lanes", "lane", "fight", "jacques", "leshy", "kratt", "condamne", "base", "enemy", "shop", "end"]:
+	for s in ["start", "lanes", "lane", "fight", "jacques", "leshy", "kratt", "condamne", "learn", "base", "enemy", "shop", "end"]:
 		if want.is_empty() or s in want:
 			var t := Time.get_ticks_msec()
 			await call(s)
@@ -31,12 +31,13 @@ func snap(n: String) -> void:
 	root.get_texture().get_image().save_png(out.path_join(n + ".png"))
 	RenderingServer.render_loop_enabled = false
 
-func key(k: Key) -> void:
+func key(k: Key, shift := false) -> void:
 	for down in [true, false]:
 		var e := InputEventKey.new()
 		e.keycode = k
 		e.physical_keycode = k
 		e.pressed = down
+		e.shift_pressed = shift
 		root.push_input(e)
 
 func click(p: Vector2, b := MOUSE_BUTTON_LEFT, twice := false) -> void:
@@ -147,6 +148,7 @@ func fight() -> void:
 	put(m.me, GameMap.at(1, 5600))
 	put(foe, GameMap.at(1, 5950))
 	m.me.level = 6
+	m.me.know(3)
 	m.g.recalc(m.me)
 	m.me.mana = m.me.max_mana
 	m.me.hp = m.me.max_hp
@@ -189,6 +191,7 @@ func jacques() -> void:
 	put(m.me, GameMap.at(2, 5500))
 	put(foe, GameMap.at(2, 6100))
 	m.me.level = 6
+	m.me.know(3)
 	m.g.recalc(m.me)
 	m.me.mana = m.me.max_mana
 	m.me.hp = m.me.max_hp
@@ -219,6 +222,7 @@ func leshy() -> void:
 	for h in m.g.heroes:
 		h.bot = ""
 		h.level = 8
+		h.know(3)
 		m.g.recalc(h)
 		h.mana = h.max_mana
 		h.hp = h.max_hp * 0.55
@@ -274,6 +278,7 @@ func kratt() -> void:
 	for h in m.g.heroes:
 		h.bot = ""
 		h.level = 8
+		h.know(3)
 		m.g.recalc(h)
 		h.mana = h.max_mana
 		h.hp = h.max_hp
@@ -357,6 +362,7 @@ func condamne() -> void:
 	for h in m.g.heroes:
 		h.bot = ""
 		h.level = 8
+		h.know(3)
 		m.g.recalc(h)
 		h.mana = h.max_mana
 		h.hp = h.max_hp
@@ -393,6 +399,43 @@ func condamne() -> void:
 			await snap("condamne_%s_%d" % [k, i])
 		print("  ", k, ": alight=", foes.slice(0, 3).map(func(f): return not f.fire.is_empty()), " melted=", foes.slice(0, 3).map(func(f): return f.melt if f.melt_t > 0 else 0.0))
 		await frames(20)
+
+## Learning abilities: the + above each, the tooltip, the keys, and the ultimate at level 6.
+func learn() -> void:
+	await new_match("jacques", 1)
+	await frames(6)
+	await snap("learn_first")
+	key(KEY_Q)
+	print("  not learned: armed='", m.armed, "'")
+	var plus: Button = m.hud.skills.Q.plus
+	click(plus.global_position + plus.size / 2)
+	await frames(3)
+	print("  clicked +: ranks=", m.me.ranks, " points=", m.me.points())
+	key(KEY_Q)
+	print("  learned: armed='", m.armed, "'")
+	key(KEY_ESCAPE)
+	m.g.pay(m.me, Data.RULES.levels[5])
+	for k in [KEY_E, KEY_W, KEY_Q]:
+		key(k, true)
+	await frames(6)
+	print("  Shift + E, W, Q: ranks=", m.me.ranks, " points=", m.me.points())
+	aim(m.hud.skills.Q.b.global_position + Vector2(30, 20))
+	await frames(4)
+	await snap("learn_tooltip")
+	aim(m.hud.skills.R.plus.global_position + Vector2(20, 15))
+	await frames(4)
+	await snap("learn_ultimate")
+	key(KEY_R, true)
+	await frames(3)
+	print("  Shift + R: ranks=", m.me.ranks)
+	await new_match("augustine", 1)
+	m.me.level = 5
+	m.g.learn(m.me, "W")
+	m.g.learn(m.me, "W")
+	await frames(3)
+	aim(m.hud.skills.W.b.global_position + Vector2(30, 20))
+	await frames(4)
+	await snap("learn_passive")
 
 func base() -> void:
 	await new_match("augustine", 4)

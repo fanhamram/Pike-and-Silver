@@ -22,6 +22,7 @@ func fresh(who: String) -> void:
 	m.g.heroes[1].bot = ""
 	for h in m.g.heroes:
 		h.level = 6
+		h.know(3)
 		m.g.recalc(h)
 		h.hp = h.max_hp
 		h.mana = h.max_mana
