@@ -350,7 +350,8 @@ func shop() -> void:
 	await snap("shop")
 	m.me.offerings = 9000
 	m.buy("weaken")
-	m.hud.shop_pick = "finish"
+	m.buy("arm")
+	m.hud.shop_pick = "boot9"
 	m.hud.shop()
 	await frames(3)
 	await snap("shop_later")

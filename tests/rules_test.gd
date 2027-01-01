@@ -557,7 +557,7 @@ func _items() -> void:
 		for k in i.s:
 			if not Data.STATS.has(k):
 				bad.append([id, "unknown", k])
-		if Data.tier(id) < 3 and i.cat != "boots" and Data.made_into(id).is_empty():
+		if Data.tier(id) < 3 and Data.made_into(id).is_empty():
 			bad.append([id, "leads nowhere"])
 	for hero in Data.HEROES:
 		for id in Data.BUILD[hero]:
@@ -586,15 +586,19 @@ func _items() -> void:
 	ok("a full bag takes no new item", g.why_not(j, "reg") == "No free slot")
 	ok("but takes an upgrade", g.why_not(j, "hp2") == "" and g.buy(j, "hp2") and j.items.size() == 4)
 	g.buy(j, "boot1")
-	ok("boots upgrade in their own slot", j.boots == "boot1" and g.buy(j, "boot2") and j.boots == "boot2" and j.items.size() == 4)
+	ok("boots upgrade in their own slot, missing parts and all", j.boots == "boot1" and g.buy(j, "boot2") and j.boots == "boot2" and j.items.size() == 4)
 	ok("one pair at a time", g.why_not(j, "boot3") == "Sell your boots first")
+	j.items.erase("hp2")
+	j.items.append("hitslow")
+	j.offerings = 500
+	ok("boots take in ordinary items and free their slots", g.buy(j, "boot6") and j.boots == "boot6" and j.items.size() == 3 and j.offerings == 0, [j.items, j.boots])
 	for hero in Data.HEROES:  # anyone following the suggestions ends up with full slots of finished items
 		var h := g.add_hero(hero, 0, "", 0)
 		h.offerings = 99999
 		var n := 0
 		while g.next_buy(h) and n < 60 and g.buy(h, g.next_buy(h)):
 			n += 1
-		ok("%s can buy the whole build in four slots" % hero, h.items.size() == 4 and h.items.all(func(i): return Data.tier(i) == 3) and Data.tier(h.boots) == 2, [h.items, h.boots])
+		ok("%s can buy the whole build in four slots" % hero, h.items.size() == 4 and h.items.all(func(i): return Data.tier(i) == 3) and Data.tier(h.boots) >= 2, [h.items, h.boots])
 
 	# what they do
 	_with(["follow"])
@@ -723,3 +727,33 @@ func _items() -> void:
 	a.immune = 0
 	g.damage(j, a, 9999, "phys")
 	ok("not twice", a.dead)
+
+	# boots
+	_with([])
+	for c in [["boot1", [0, 500, 0]], ["boot6", [3000, 0, 0]], ["boot4", [0, 0, 1250]], ["boot9", [0, 3000, 0]]]:
+		j.boots = c[0]
+		g.recalc(j)
+		ok("%s counts toward its category" % c[0], [j.spent.steel, j.spent.health, j.spent.magic] == c[1], j.spent)
+	_with(["boot6"])
+	j.walk_t = 3.1
+	g._strike(j, a)
+	ok("walking charges the next attack", absf(g.projs[-1].dmg / j.dmg - 1.5) < 0.01 and g._boost(j) == 1.0)
+	x = g.speed(j)
+	g.damage(j, a, 1, "phys", { atk = true })
+	ok("attacking a hero speeds you up", absf(g.speed(j) / x - 1.15) < 0.01)
+	_with(["boot8"])
+	g.slow(j, 0.5, 5)
+	g.use(j, "W", j.pos)
+	ok("using an ability shakes off slows and speeds you up", j.slow_t <= 0 and j.run == 0.25)
+	_with(["boot7"])
+	x = g.speed(j)
+	j.combat = 5
+	ok("faster out of a fight", absf(x / g.speed(j) - 1.15) < 0.01)
+	_with(["boot9"])
+	g.slow(j, 0.5, 5)
+	ok("slows are weaker", j.slow == 0.25)
+	j.slow_t = 0
+	g.move(j, a.pos)
+	x = a.hp
+	run(1.5)
+	ok("walking into an enemy hurts it once", absf(x - a.hp + a.owed - j.max_hp * 0.03 * 100 / (100 + a.armor)) < 20, [x - a.hp + a.owed, j.max_hp * 0.03, j.pos - a.pos, a.regen])

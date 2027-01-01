@@ -402,10 +402,23 @@ func shop() -> void:
 	row.add_theme_constant_override("separation", 4)
 	var boots := Look.label("Boots", 26, Data.CAT_COLOR.boots, Look.title)
 	boots.custom_minimum_size.x = TILE.x
+	boots.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	row.add_child(boots)
-	for id in Data.ITEMS:
-		if Data.ITEMS[id].cat == "boots":
-			row.add_child(_tile(id, Vector2(168, TILE.y)))
+	var pairs := Data.ITEMS.keys().filter(func(id): return Data.ITEMS[id].cat == "boots")
+	var steps := GridContainer.new()  # each pair stands above the one it builds into
+	steps.columns = pairs.filter(func(id): return Data.tier(id) == 2).size()
+	for k in ["h_separation", "v_separation"]:
+		steps.add_theme_constant_override(k, 4)
+	for id in pairs:
+		if Data.tier(id) == 1:
+			var first := _tile(id, Vector2(150, TILE.y))
+			first.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+			row.add_child(first)
+	for n in [2, 3]:
+		for id in pairs:
+			if Data.tier(id) == n:
+				steps.add_child(_tile(id, Vector2(197, TILE.y)))
+	row.add_child(steps)
 	left.add_child(row)
 	var frame := PanelContainer.new()
 	frame.add_theme_stylebox_override("panel", Look.flat(Look.DEEP, 10, Look.LINE, 1, 16))
@@ -541,7 +554,7 @@ func _shop_about(id: String) -> void:
 	var i: Dictionary = Data.ITEMS[id]
 	var tint: Color = Data.CAT_COLOR[i.cat]
 	shop_pane.add_child(Look.label(i.name, 30, tint, Look.title))
-	shop_pane.add_child(Look.label("%s, %d in all" % [i.cat.capitalize(), i.cost], 15, Look.DIM))
+	shop_pane.add_child(Look.label("%s, %d in all%s" % [i.cat.capitalize(), i.cost, ". Counts toward %s" % i.toward.capitalize() if i.has("toward") else ""], 15, Look.DIM))
 	var had := {}
 	for p in Data.parts(id):
 		had.merge(Data.ITEMS[p].s)

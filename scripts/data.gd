@@ -144,6 +144,13 @@ const STATS := {
 	cdr = { text = "Abilities recharge %d%% faster", pct = true },
 	ms = { text = "+%d move speed" },
 	recall = { text = "Recall takes %d seconds less" },
+	hitrun = { text = "Attacking a hero gives +%d%% move speed for 2 seconds", pct = true, once = true },
+	castrun = { text = "Using an ability gives +%d%% move speed for 2 seconds", pct = true, once = true },
+	shake = { text = "Using an ability shakes off slows", once = true },
+	sure = { text = "Slows are %d%% weaker on you", pct = true, once = true },
+	gallop = { text = "After 3 seconds of walking, your next attack deals +%d%% damage", pct = true, once = true },
+	swift = { text = "+%d%% move speed out of a fight", pct = true, once = true },
+	trample = { text = "Enemies you walk into take %d%% of your health as damage. Once every 4 seconds each", pct = true, once = true },
 	pen = { text = "Your hits ignore %d%% of armor", pct = true, once = true },
 	follow = { text = "After you use an ability, your next attack within 5 seconds deals +%d%% damage", pct = true, once = true },
 	hitslow = { text = "Attacks slow heroes by %d%% for 1 second", pct = true, once = true },
@@ -177,6 +184,7 @@ const EFFECT := {
 	grow_most = 600.0, grow_hero = 8.0,
 	weaken_range = 450.0, guard_time = 4.0, guard_level = 11.0,
 	share_range = 900.0, burn_time = 3.0, burn_beat = 0.5,
+	run_time = 2.0, gallop_after = 3.0, trample_every = 4.0,
 	cdr_most = 0.45,
 }
 
@@ -225,11 +233,16 @@ const ITEMS := {
 	share = { cat = "magic", cost = 3000, name = "Communion Chalice", from = ["als", "hp1"], s = { hp = 250, ap = 0.24, als = 0.22, share = 0.6 } },
 	burn = { cat = "magic", cost = 3000, name = "Hellfire Brazier", from = ["aslow", "mana"], s = { ap = 0.3, mana = 250, mana_regen = 3, aslow = 0.3, burn = 0.06 } },
 	reset = { cat = "magic", cost = 3000, name = "Reaper's Hourglass", from = ["ref", "ap1"], s = { ap = 0.22, cdr = 0.2, ref = 0.2, reset = 0.3 } },
-	# boots, which have a slot of their own
-	boot1 = { cat = "boots", cost = 500, name = "Marching Boots", s = { ms = 40 } },
-	boot2 = { cat = "boots", cost = 1250, name = "Duelist's Boots", from = ["boot1"], s = { ms = 50, aspd = 0.2 } },
-	boot3 = { cat = "boots", cost = 1250, name = "Homeward Boots", from = ["boot1"], s = { ms = 65, recall = 5 } },
-	boot4 = { cat = "boots", cost = 1250, name = "Sorcerer's Boots", from = ["boot1"], s = { ms = 50, cdr = 0.1 } },
+	# boots, which have a slot of their own, count `toward` one of the other categories, and take in parts and upgrades from them
+	boot1 = { cat = "boots", toward = "health", cost = 500, name = "Marching Boots", s = { ms = 40 } },
+	boot2 = { cat = "boots", toward = "steel", cost = 1250, name = "Duelist's Boots", from = ["boot1", "as1"], s = { ms = 50, aspd = 0.2, hitrun = 0.12 } },
+	boot3 = { cat = "boots", toward = "health", cost = 1250, name = "Homeward Boots", from = ["boot1", "reg"], s = { ms = 55, regen = 5, recall = 5 } },
+	boot4 = { cat = "boots", toward = "magic", cost = 1250, name = "Sorcerer's Boots", from = ["boot1", "cd1"], s = { ms = 50, cdr = 0.1, castrun = 0.15 } },
+	boot5 = { cat = "boots", toward = "health", cost = 1250, name = "Ironshod Boots", from = ["boot1", "arm1"], s = { ms = 45, armor = 18, sure = 0.35 } },
+	boot6 = { cat = "boots", toward = "steel", cost = 3000, name = "Cavalry Spurs", from = ["boot2", "hitslow"], s = { ms = 60, aspd = 0.5, hitslow = 0.18, hitrun = 0.15, gallop = 0.5 } },
+	boot7 = { cat = "boots", toward = "health", cost = 3000, name = "Seven-League Boots", from = ["boot3", "rest"], s = { ms = 70, hp = 200, regen = 12, rest = 0.03, recall = 6, swift = 0.15 } },
+	boot8 = { cat = "boots", toward = "magic", cost = 3000, name = "Stormrider Boots", from = ["boot4", "ref"], s = { ms = 60, cdr = 0.22, ref = 0.2, castrun = 0.25, shake = 1 } },
+	boot9 = { cat = "boots", toward = "health", cost = 3000, name = "Juggernaut Greaves", from = ["boot5", "arm"], s = { ms = 55, hp = 250, armor = 48, thorns = 0.25, sure = 0.5, trample = 0.03 } },
 }
 
 static func parts(id: String) -> Array:
@@ -254,12 +267,14 @@ static func all_parts(id: String) -> Array:
 	return out
 
 ## What was spent on an item, by category. Parts count toward their own, so crossing over scales you in both.
-static func spent_on(id: String, into := {}) -> Dictionary:
+## Boots count toward the category they are for, along with the plainer pair inside them.
+static func spent_on(id: String, into := {}, boots_toward := "") -> Dictionary:
 	var own: int = ITEMS[id].cost
+	var cat: String = boots_toward if boots_toward else ITEMS[id].get("toward", ITEMS[id].cat)
 	for p in parts(id):
 		own -= ITEMS[p].cost
-		spent_on(p, into)
-	into[ITEMS[id].cat] = into.get(ITEMS[id].cat, 0) + own
+		spent_on(p, into, cat if ITEMS[p].cat == "boots" else "")
+	into[cat] = into.get(cat, 0) + own
 	return into
 
 static func stat_text(k: String, v: float) -> String:
@@ -278,8 +293,8 @@ const BOT := {
 }
 ## What the computer buys for each hero, in this order, part by part. The shop suggests the same to you.
 const BUILD := {
-	jacques = ["dmg1", "boot1", "ls1", "crit", "boot2", "over", "ramp", "finish", "cheat", "siege"],
-	augustine = ["hp1", "boot1", "arm", "ls2", "weaken", "boot2", "over", "cheat", "finish", "splash"],
-	leshy = ["mana", "boot1", "ap1", "guard", "als", "boot4", "share", "huge", "save", "reset", "burn"],
-	kratt = ["dmg1", "boot1", "pen", "finish", "boot4", "over", "weaken", "reset", "cheat"],
+	jacques = ["dmg1", "boot1", "ls1", "crit", "boot2", "over", "boot6", "ramp", "finish", "cheat", "siege"],
+	augustine = ["hp1", "boot1", "arm", "ls2", "weaken", "boot5", "over", "boot9", "cheat", "finish", "splash"],
+	leshy = ["mana", "boot1", "ap1", "guard", "als", "boot4", "share", "huge", "boot8", "save", "reset", "burn"],
+	kratt = ["dmg1", "boot1", "pen", "finish", "boot2", "over", "weaken", "boot6", "reset", "cheat"],
 }

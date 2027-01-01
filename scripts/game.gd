@@ -152,7 +152,7 @@ func recalc(h: Unit) -> void:
 	for k in Data.STATS:
 		s[k] = 0.0
 	h.spent = { steel = 0, health = 0, magic = 0 }
-	for id in h.items:
+	for id in bag(h):
 		var on := Data.spent_on(id)
 		for cat in on:
 			h.spent[cat] += on[cat]
@@ -404,9 +404,11 @@ func mitigate(src: Unit, tg: Unit, amt: float, type: String) -> float:
 func one_hit(h: Unit, tg: Unit) -> bool:
 	return mitigate(h, tg, h.dmg * _boost(h), "phys") >= tg.hp
 
-## What Spell-Primed Blade does to the next attack.
+## What Spell-Primed Blade and Cavalry Spurs add to the next attack.
 func _boost(h: Unit) -> float:
-	return 1 + h.s.follow if h.kind == "hero" and h.follow_t > 0 else 1.0
+	if h.kind != "hero":
+		return 1.0
+	return (1 + h.s.follow if h.follow_t > 0 else 1.0) * (1 + h.s.gallop if h.walk_t >= FX.gallop_after else 1.0)
 
 ## opt: atk (an auto attack), cast (which ability), crit, dot (a beat of something lasting), burn, echo (an item's own damage, which sets off nothing more)
 func damage(src: Unit, tg: Unit, amt: float, type: String, opt := {}) -> float:
@@ -522,6 +524,7 @@ func _attack_landed(h: Unit, tg: Unit, raw: float) -> void:
 	if tg.kind == "hero":
 		if h.s.hitslow > 0:
 			slow(tg, h.s.hitslow, FX.hitslow_time)
+		_run(h, h.s.hitrun)
 		if h.s.ramp > 0:
 			h.ramp = mini(FX.ramp_most, h.ramp + 1)
 			h.ramp_t = FX.ramp_time
@@ -530,12 +533,28 @@ func _attack_landed(h: Unit, tg: Unit, raw: float) -> void:
 			if u != tg and u.team == tg.team and u.kind != "struct":
 				damage(h, u, raw * h.s.splash, "phys", { echo = true })
 
+func _run(h: Unit, n: float) -> void:
+	if n > 0 and (n >= h.run or h.run_t <= 0):
+		h.run = n
+		h.run_t = FX.run_time
+
+func _trample(h: Unit) -> void:
+	for u in near(h.pos, h.r + 14):
+		if u.team != h.team and u.kind != "struct" and t >= h.trampled.get(u.id, 0.0):
+			h.trampled[u.id] = t + FX.trample_every
+			damage(h, u, h.max_hp * h.s.trample, "phys", { echo = true })
+
 ## The timers of a hero's items, and what they do all the time.
 func _tick_items(h: Unit, dt: float) -> void:
 	h.soak_cd -= dt
 	h.save_cd -= dt
 	h.follow_t -= dt
 	h.ramp_t -= dt
+	h.run_t -= dt
+	if h.vel.length() > 50:
+		h.walk_t += dt
+		if h.s.trample > 0 and h.veil <= 0:
+			_trample(h)
 	if h.ramp_t <= 0:
 		h.ramp = 0
 	if h.shield_t > 0:
@@ -658,6 +677,8 @@ func most_wounded(h: Unit, rad: float) -> Unit:
 	return b
 
 func slow(u: Unit, a: float, time: float) -> void:
+	if u.kind == "hero":
+		a *= 1 - u.s.sure
 	if a >= u.slow or u.slow_t <= 0:
 		u.slow_t = maxf(time, u.slow_t if u.slow == a else 0.0)
 		u.slow = a
@@ -740,6 +761,9 @@ func _hero_down(h: Unit, by: Unit) -> void:
 	h.shield = 0
 	h.follow_t = 0
 	h.ramp_t = 0
+	h.run_t = 0
+	h.walk_t = 0
+	h.trampled.clear()
 	h.weak_t = 0
 	h.target = null
 	for u in units:
@@ -775,10 +799,12 @@ func _strike(u: Unit, tg: Unit) -> void:
 	if u.kind == "hero" and u.s.crit > 0 and rng.randf() < u.s.crit:
 		dmg *= 2
 		crit = true
-	if u.kind == "hero" and u.follow_t > 0:
-		dmg *= _boost(u)
+	if u.kind == "hero":
+		if _boost(u) > 1:
+			dmg *= _boost(u)
+			crit = true  # shown as a big hit
 		u.follow_t = 0
-		crit = true  # shown as a big hit
+		u.walk_t = 0
 	if u.kind == "struct":
 		if tg.kind == "hero":  # each shot in a row at a hero hurts more
 			dmg *= 1 + u.heat * 0.25
@@ -880,6 +906,9 @@ func use(h: Unit, key: String, at: Vector2) -> bool:
 	h.mana -= a.mana
 	if h.s.follow > 0:
 		h.follow_t = FX.follow_time
+	_run(h, h.s.castrun)
+	if h.s.shake > 0:
+		h.slow_t = 0
 	if h.s.guard > 0:
 		give_shield(h, h.s.guard + FX.guard_level * (h.level - 1), FX.guard_time)
 	h.cast = { key = key, lock = lock, t = a.cast, dur = a.cast, dir = dir, to = h.pos + Vector2.from_angle(dir) * d }
@@ -1273,7 +1302,10 @@ func _spawn_camp(i: int) -> void:
 		u.face = PI / 2
 
 func speed(u: Unit) -> float:
-	return u.ms * (Data.RALLY if u.rally > 0 else 1.0) * (1 - u.slow if u.slow_t > 0 else 1.0) * (1 + Data.KRATT.stalk_speed if u.veil > 0 else Data.KRATT.whirl_speed if u.whirl else 1.0)
+	var boots := 1.0
+	if u.kind == "hero":
+		boots += (u.run if u.run_t > 0 else 0.0) + (u.s.swift if u.combat <= 0 else 0.0)
+	return u.ms * boots * (Data.RALLY if u.rally > 0 else 1.0) * (1 - u.slow if u.slow_t > 0 else 1.0) * (1 + Data.KRATT.stalk_speed if u.veil > 0 else Data.KRATT.whirl_speed if u.whirl else 1.0)
 
 func _toward(u: Unit, p: Vector2, dt: float) -> bool:
 	if u.root > 0:

@@ -17,7 +17,7 @@ Break the first tower, the second tower (which opens an item slot) and the base 
 gate, so you can enter the base and destroy its summoning circle. Once all four circles are gone, destroy the throne.
 
 Items build into each other in three steps: parts for 500, upgrades for 1250 and the strongest for 3000, parts included. An upgrade keeps all its parts gave,
-takes their price off its own, and frees their slots. You start with four item slots and one for boots, and each second tower your side destroys opens another, up to eight.
+takes their price off its own, and frees their slots. Boots are built the same way, from ordinary parts and upgrades, and count toward steel, health or magic. You start with four item slots and one for boots, and each second tower your side destroys opens another, up to eight.
 In the shop, click an item to see what it is made from and builds into, and double-click to buy it with any parts you lack.
 
 | Key | What it does |
