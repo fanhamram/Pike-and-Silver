@@ -98,7 +98,7 @@ func think(h: Unit, dt: float) -> void:
 	var fd := 9999.0
 	for u in g.heroes:
 		if u.team != h.team and not u.dead and g.sees(h.team, u):
-			h.seen_foe = { pos = u.pos, t = g.t }
+			h.seen_foe = { pos = u.pos, t = g.t, hpf = u.hp / u.max_hp }
 			var d := h.pos.distance_to(u.pos)
 			if d < fd and d < 3200:
 				fd = d
@@ -150,8 +150,7 @@ func think(h: Unit, dt: float) -> void:
 		if foe and fd < 450 and h.sub == "jacques" and g.rng.randf() < skill.abil:
 			g.use(h, "E", foe.pos)
 		if fd > 1150 and threat == 0:
-			if h.recall <= 0:
-				g.start_recall(h)
+			_slip_home(h)
 		else:
 			h.recall = 0
 			_go(h, home)
@@ -168,8 +167,11 @@ func think(h: Unit, dt: float) -> void:
 				_go(h, s + (home - s).normalized() * 150)
 				return
 		if threat == 0 and fd > 1200:
-			g.start_recall(h)
+			_slip_home(h)
 			return
+
+	if foe == null and _flush(h, hpf, skill):
+		return
 
 	# the lane's fight
 	var goal := g.next_target(h.team, l)
@@ -239,6 +241,30 @@ func think(h: Unit, dt: float) -> void:
 		return
 	_hold(h, l, goal, tower, soak, skill)
 
+## Call the gods from inside the nearest brush, when there is some close by.
+func _slip_home(h: Unit) -> void:
+	if h.recall > 0:
+		return
+	var n := GameMap.brush_near(h.pos, 550)
+	if h.brush < 0 and n >= 0:
+		_go(h, GameMap.brush_middle(n))
+	else:
+		g.start_recall(h)
+
+## A wounded enemy has just slipped into brush: go in after it, unless a tower guards the spot.
+func _flush(h: Unit, hpf: float, skill: Dictionary) -> bool:
+	if h.seen_foe.is_empty() or g.t - h.seen_foe.t > 3.0 or h.cast:
+		return false
+	var n := GameMap.brush_near(h.seen_foe.pos, 130)
+	if n < 0 or n == h.brush or hpf * skill.aggr < maxf(h.seen_foe.hpf, 0.35) or h.pos.distance_to(h.seen_foe.pos) > 900:
+		return false
+	var spot := GameMap.brush_middle(n)
+	for u in g.near(spot, 750):
+		if u.kind == "struct" and u.team != h.team and u.dmg > 0:
+			return false
+	_go(h, spot)
+	return true
+
 ## Nothing to fight: stand somewhere sensible in the lane.
 func _hold(h: Unit, l: int, goal: Unit, tower: Unit, soak: int, skill: Dictionary) -> void:
 	if goal and goal.sub == "throne":
@@ -253,6 +279,10 @@ func _hold(h: Unit, l: int, goal: Unit, tower: Unit, soak: int, skill: Dictionar
 	if tower and tower.lane == l and soak < 2:
 		p = minf(p, _prog(h.team, l, tower.pos) - tower.attack_range - 130)
 	var spot := _at(h.team, l, p)
+	var n := GameMap.brush_near(spot, 300)
+	if n >= 0 and (int(g.t / 20) + h.id) % 2 == 0 and (tower == null or GameMap.brush_middle(n).distance_to(tower.pos) > tower.attack_range + 60):
+		_go(h, GameMap.brush_middle(n))   # wait out of sight, some of the time
+		return
 	_go(h, spot + GameMap.dir(l, GameMap.along(l, spot)).orthogonal() * sin(g.t * 0.7 + h.id) * 90 * skill.aggr)
 
 func _cast(h: Unit, foe: Unit, fd: float, brave: bool, covered: bool, skill: Dictionary) -> bool:

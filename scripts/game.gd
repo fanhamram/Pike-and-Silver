@@ -293,7 +293,7 @@ func closest(u: Unit, rad: float, kind := "") -> Unit:
 	var b: Unit = null
 	var bd := rad
 	for o in near(u.pos, rad):
-		if o.team != 1 - u.team or (kind and o.kind != kind) or not vulnerable(o):
+		if o.team != 1 - u.team or (kind and o.kind != kind) or not vulnerable(o) or not sees(u.team, o):
 			continue
 		var d := u.pos.distance_to(o.pos) - o.r
 		if d < bd:
@@ -554,6 +554,7 @@ func _strike(u: Unit, tg: Unit) -> void:
 		else:
 			u.heat = 0
 			dmg *= 1.35
+	_stir(u)
 	emit("atk", { pos = u.pos, a = u.face, kind = u.kind, sub = u.sub, id = u.id, team = u.team })
 	var sp := 950.0 if u.kind == "struct" else u.proj
 	if sp > 0:
@@ -643,6 +644,7 @@ func use(h: Unit, key: String, at: Vector2) -> bool:
 	h.cd[key] = h.cd_max[key]
 	h.mana -= a.mana
 	h.cast = { key = key, lock = lock, t = a.cast, dur = a.cast, dir = dir, to = h.pos + Vector2.from_angle(dir) * d }
+	_stir(h)
 	emit("cast", { id = h.id, key = key, pos = h.pos })
 	return true
 
@@ -711,20 +713,37 @@ static func sight(u: Unit) -> float:
 		"struct": return R.sight_struct
 	return 0.0
 
+## Whether `o` can make out `u`. Brush hides whoever stands in it from everyone outside, towers included, until they strike from it.
+func _spots(o: Unit, u: Unit) -> bool:
+	if o.pos.distance_to(u.pos) >= sight(o):
+		return false
+	return u.brush < 0 or u.brush == o.brush or u.stirred > 0
+
 func _look() -> void:
 	for u in units:
-		if u.dead or u.kind == "struct":
-			continue
-		var seen := [false, false]
-		if u.team < 2:
-			seen[u.team] = true
-		for o in near(u.pos, R.sight_hero):
-			if o.team < 2 and not seen[o.team] and o.pos.distance_to(u.pos) < sight(o):
-				seen[o.team] = true
-				if seen[0] and seen[1]:
-					break
-		u.hidden[0] = not seen[0]
-		u.hidden[1] = not seen[1]
+		u.brush = -1 if u.kind == "struct" else GameMap.brush_at(u.pos)
+	for u in units:
+		if not u.dead and u.kind != "struct":
+			_watch(u)
+
+## Works out which teams can see `u` now.
+func _watch(u: Unit) -> void:
+	var seen := [false, false]
+	if u.team < 2:
+		seen[u.team] = true
+	for o in near(u.pos, R.sight_hero):
+		if o.team < 2 and not seen[o.team] and _spots(o, u):
+			seen[o.team] = true
+			if seen[0] and seen[1]:
+				break
+	u.hidden[0] = not seen[0]
+	u.hidden[1] = not seen[1]
+
+## An attack or ability gives away whoever makes it from the brush, at once and for a moment after.
+func _stir(u: Unit) -> void:
+	u.stirred = R.brush_stir
+	if u.brush >= 0:
+		_watch(u)
 
 # ---------------------------------------------------------------- shop
 
@@ -806,6 +825,7 @@ func step() -> void:
 		u.slow_t -= dt
 		u.hurt -= dt
 		u.revealed -= dt
+		u.stirred -= dt
 		u.atk_cd -= dt
 		u.immune -= dt
 		u.rally -= dt
@@ -1121,7 +1141,7 @@ func _tick_minor(u: Unit, dt: float) -> void:
 			return
 	else:
 		var tower := u.kind == "struct"
-		var ok := u.target != null and not u.target.dead and vulnerable(u.target) and u.pos.distance_to(u.target.pos) - u.target.r <= (u.attack_range if tower else 560.0)
+		var ok := u.target != null and not u.target.dead and vulnerable(u.target) and sees(u.team, u.target) and u.pos.distance_to(u.target.pos) - u.target.r <= (u.attack_range if tower else 560.0)
 		if (not ok and (u.target or (tick + u.id) % 5 == 0)) or (u.aggro <= 0 and u.aggro > -5):
 			u.aggro = -9
 			_pick_target(u, tower)

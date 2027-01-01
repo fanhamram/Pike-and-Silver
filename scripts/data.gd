@@ -8,7 +8,7 @@ const RULES := {
 	recall_time = 10.0, recall_hit_stun = 1.0,
 	slots = 6, bonus_slots_max = 4, ult_level = 4,
 	skillshot_refund = 0.3, skillshot_mana = 0.5, skillshot_offerings = 15,
-	sight_hero = 1100.0, sight_troop = 700.0, sight_struct = 950.0,
+	sight_hero = 1100.0, sight_troop = 700.0, sight_struct = 950.0, brush_stir = 1.2,
 	backdoor_cut = 0.6, sell_back = 0.6,
 	troop_hp_per_min = 0.07, troop_dmg_per_min = 0.08,
 	levels = [0, 250, 600, 1050, 1600, 2250, 3000, 3900, 4900, 6000, 7300, 8800],
