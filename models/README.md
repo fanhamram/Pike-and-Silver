@@ -22,7 +22,7 @@ A mesh whose name begins with `Weapon` is left out of that measurement, so a lon
 Jacques and Augustine also have `ready`, how they stand while there is a fight on. Augustine has `charge`, his run with the halberd levelled. Kratt has `stalk`, his walk while unseen, and `whirl`, one turn of his storm.
 Kratt's wheel is turned by the game, not by the animations, except in `whirl` and `die`. Troops can have `aim`, played while they take aim.
 Towers and guardians have `idle`, `aim` and `attack`, and the second tower has `beam` instead of `attack`. The game turns every bone directly under `Root` to face the target, so weight whatever should stand still to `Root` itself.
-A bone called `Mirror` is also tipped down at the target, and shots leave from a bone called `Muzzle`.
+A bone called `Mirror` is also tipped down at the target, and shots leave from a bone called `Muzzle`. A bone called `Sun` is the shot itself: it vanishes when it is thrown and grows back.
 Any that are missing fall back to `attack` or `idle`, and a model with no animations simply stands still.
 
 **Budget.** Heroes here have up to about 25,000 triangles and one 2048 colour texture. That is about twice what
