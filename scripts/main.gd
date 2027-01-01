@@ -53,8 +53,12 @@ func _ready() -> void:
 		if not paused and not ended:
 			g.move(me, p))
 	to_start()
+	hud.start.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED  # until the cards are in their places, a click could land on the wrong hero
 	await hud.take_portraits()
 	hud.first_screen()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	hud.start.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_INHERITED
 
 func _reset() -> void:
 	armed = ""
