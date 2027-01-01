@@ -134,7 +134,7 @@ const HEROES := {
 		hp = 565.0, hp_l = 82.0, dmg = 50.0, dmg_l = 3.2, rate = 0.66, rate_l = 0.018, mana = 360.0, mana_l = 36.0, mana_regen = 4.6,
 		range = 550.0, ms = 328.0, armor = 18.0, armor_l = 2.8, mres = 28.0, regen = 1.6, r = 28.0, proj = 1250.0, wind = 0.22, delay = 0.0, delay_time = 1.0,
 		abilities = {
-			Q = { name = "Firebrand", cd = 7.5, mana = 50, range = 900.0, w = 165.0, cast = 0.28, aim = "spot", text = "Hurl a burning bundle at a spot. It bursts where it lands and leaves the ground on fire for 3 seconds." },
+			Q = { name = "Firebrand", cd = 8.0, mana = 50, range = 900.0, w = 165.0, cast = 0.28, aim = "spot", text = "Hurl a burning bundle at a spot. It bursts where it lands and leaves the ground on fire for 3 seconds." },
 			W = { name = "Melt Armor", cd = 11.0, mana = 60, range = 520.0, w = 520.0, cast = 0.3, aim = "cone", text = "A wide sheet of flame that melts away 25% of its victims' armor for 5 seconds, or 45% if they were already on fire. They take more damage from everyone." },
 			E = { name = "Wall of Fire", cd = 15.0, mana = 65, range = 750.0, w = 560.0, cast = 0.3, aim = "wall", text = "Raise a wall of flame across your aim for 4 seconds. Enemies who touch it are set on fire and slowed by 40%." },
 			R = { name = "The Pyre", cd = 90.0, mana = 120, range = 1050.0, w = 360.0, cast = 0.4, aim = "spot", text = "The ground glows, and a second later a huge pyre erupts for heavy damage and keeps burning for 4 seconds." },
