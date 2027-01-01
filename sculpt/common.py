@@ -56,9 +56,9 @@ def kit(S, extra):
             for n, v in k.items(): o[:, ids[n.replace('_', '.')]] = v(P) if callable(v) else v
             return o / np.maximum(o.sum(1, keepdims=True), 1e-9)
         return f
-    def add(name, f, lo, hi, tris, w, paint, h=.0065, group=0, res=1., stuff=None):
-        "stuff: which material each colour is here, where it is not the usual one. Its 'grain' turns a place so that wood runs along +Y"
-        a, b = (None, None) if 'REPAINT' in os.environ else mesh(f, lo, hi, h, int(tris * S['tris'])); parts.append(dict(name=name, f=f, lo=lo, hi=hi, high=a, low=b, w=w, paint=paint, group=group, res=res, stuff=stuff or {}))
+    def add(name, f, lo, hi, tris, w, paint, h=.0065, group=0, res=1., stuff=None, flat=(1, 1, 1), soft=.0025):
+        "stuff: which material each colour is here, where it is not the usual one. Its 'grain' turns a place so that wood runs along +Y. flat: squash it this way while it is laid out, so that a face stays in one piece. soft: how far apart the surface is felt for the light on it"
+        a, b = (None, None) if 'REPAINT' in os.environ else mesh(f, lo, hi, h, int(tris * S['tris'])); parts.append(dict(name=name, f=f, lo=lo, hi=hi, high=a, low=b, w=w, paint=paint, group=group, res=res, stuff=stuff or {}, flat=flat, soft=soft))
     def value(t):
         "one brightness from 0 to 1: painted light, shade in the folds, bright edges, lighter toward the head"
         L = .5 + .5 * (t['N'] @ key); ao = sst(.08, .95, t['ao']); gy = sst(-.1, top, t['P'][:, 1]); br = noise(t['P'] * [1, .4, 1], 26) * .6 + noise(t['P'], 60) * .4 - .5; bounce = .07 * np.clip(-t['N'][:, 1], 0, 1) * ao
