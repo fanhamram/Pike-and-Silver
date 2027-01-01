@@ -18,7 +18,7 @@ RAMPS = dict(  # dark to light; the hue shifts as well as the brightness
     teal=['04283c', '065a68', '0c8c8c', '22b8a4', '64dcc0', 'a8f4dc', 'e8fff4'], ember=['a01a08', 'e04010', 'ff7418', 'ffa42c', 'ffd050', 'fff090', 'ffffe0'],
     spirit=['0a3a4a', '0c7a78', '1cc2a0', '5cf0b4', 'b0ffd0', 'e4ffe8', 'ffffff'], bone=['241432', '583a4c', '92705e', 'c6a680', 'e8d4aa', 'faf0d0', 'fffef2'], bark=['120a1e', '2a1a30', '48303c', '6e4c48', '9a7058', 'c49c72', 'ecd4a6'],
     lichen=['10142c', '20323e', '3a5a44', '66864a', '9cae54', 'd2d274', 'f8f4ba'], cap=['1e0838', '46125e', '7c2290', 'b43cb0', 'e06ac4', 'f8a8d8', 'ffe4f2'], straw=['2c1222', '6c3a22', 'ac742a', 'dcaa40', 'f6d268', 'feeea2', 'fffce0'], oldwood=['120e1e', '2c2638', '4e444e', '756862', '9c8c7a', 'c6b598', 'eee2c6'],
-    rust=['180a18', '40182a', '76302a', 'a8502e', 'd07e4a', 'eab48a', 'fce6d0'], sack=['281824', '54403e', '886a50', 'b49066', 'd8b688', 'f0daae', 'fef4d8'], hair=['1c0814', '3a1620', '5c2a22', '834430', 'b06c48', 'd8a074', 'f8d4a8'])
+    wine=['1a0616', '3c0a24', '6a1230', '94203a', 'bc3c48', 'de6c64', 'f8b49c'], rust=['180a18', '40182a', '76302a', 'a8502e', 'd07e4a', 'eab48a', 'fce6d0'], sack=['281824', '54403e', '886a50', 'b49066', 'd8b688', 'f0daae', 'fef4d8'], hair=['1c0814', '3a1620', '5c2a22', '834430', 'b06c48', 'd8a074', 'f8d4a8'])
 
 def mix(a, b, k): return a + (b - a) * np.asarray(k)[..., None]
 def around(pts, r): p = A(pts, float); return p.min(0) - r, p.max(0) + r

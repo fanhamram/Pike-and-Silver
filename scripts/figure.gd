@@ -9,7 +9,7 @@ const CLIPS := {
 	aim = ["aim", "idle"], ready = ["ready", "idle"], stalk = ["stalk", "walk"], whirl = ["whirl", "ability_r"], die = ["die", "stun"],
 }
 ## The speed at which the feet in a hero's walk keep hold of the ground. It is the speed the clip was made for, see sculpt/.
-const STRIDE := { jacques = 325.0, augustine = 345.0, leshy = 330.0, kratt = 342.0 }
+const STRIDE := { jacques = 325.0, augustine = 345.0, leshy = 330.0, kratt = 342.0, condamne = 328.0 }
 ## How long a clip takes to take over from the last. Kratt jerks from one to the next.
 const EASE := { kratt = 0.05 }
 
@@ -36,6 +36,7 @@ var quirks: Quirks
 var hurt := 0.0
 var drawn := 0.0  # how far into a wind-up the clip is
 var winding := false
+var fires: Array[Dictionary] = []  # the flames Condamne carries, see Flames
 var fell := 0.0  # seconds since they died
 
 func sculpt(model: Node3D) -> void:
@@ -46,6 +47,8 @@ func sculpt(model: Node3D) -> void:
 		for s: Skeleton3D in model.find_children("*", "Skeleton3D", true, false):
 			s.add_child(quirks)
 			quirks.fit(who, s)
+	if who == "condamne":
+		Flames.kindle(self)
 	var found := model.find_children("*", "AnimationPlayer", true, false)
 	if found:
 		player = found[0]
@@ -77,6 +80,7 @@ func _play(state: String) -> void:
 const REST := {
 	leshy = { Q = 0.6, W = 0.5, E = 0.7, R = 0.94 }, kratt = { Q = 0.54, W = 0.36, E = 0.62, R = 0.0 },
 	augustine = { Q = 0.3, R = 0.85 }, jacques = { Q = 0.45, W = 0.35, E = 0.36, R = 0.7 },
+	condamne = { Q = 0.42, W = 0.48, E = 0.5, R = 1.4 },
 }
 ## And how long after a blow, standing still.
 const FOLLOW := { leshy = 0.6 }
@@ -225,6 +229,8 @@ func fade(dt: float) -> bool:
 		_play("die")
 		player.speed_scale = 1.0
 	fell += dt
+	if fires:
+		Flames.stoke(self, clampf(1.15 - fell, 0, 1), 0.0, Vector2.ZERO)
 	if fell > FALL:
 		_fx("gone", minf(shown.get("gone", 0.0) + dt / 1.1, 1.0), dt, 1000.0)
 	return shown.get("gone", 0.0) >= 1.0

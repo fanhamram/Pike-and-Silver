@@ -10,7 +10,7 @@ _g = np.random.default_rng(3); _C = 20; _pts = (np.stack(np.meshgrid(*[np.arange
 def cells(P, size):
     "irregular cells: how near a border (0 on it), and a number of the cell's own"
     d, i = _tree.query((P / size) % _C, k=2, workers=-1); return d[:, 1] - d[:, 0], _val[i[:, 0]], d[:, 0]
-MATERIAL = dict(bone='bone', red='wool', yellow='wool', blue='wool', green='wool', moss='wool', black='wool', white='linen', steel='steel', gold='gold', leather='leather', glove='leather', skin='skin', beard='hair', hair='hair', wood='wood', spirit='leaf', marble='marble', night='hide', bronze='gold', teal='wool', ember='none', bark='bark', lichen='moss', cap='cap', straw='straw', oldwood='wood', rust='rust', sack='burlap')
+MATERIAL = dict(bone='bone', red='wool', wine='wool', yellow='wool', blue='wool', green='wool', moss='wool', black='wool', white='linen', steel='steel', gold='gold', leather='leather', glove='leather', skin='skin', beard='hair', hair='hair', wood='wood', spirit='leaf', marble='marble', night='hide', bronze='gold', teal='wool', ember='none', bark='bark', lichen='moss', cap='cap', straw='straw', oldwood='wood', rust='rust', sack='burlap')
 #             rough, metal
 FEEL = dict(wool=(.97, 0), linen=(.92, 0), damask=(.72, 0), felt=(1., 0), leather=(.56, 0), wood=(.50, 0), steel=(.30, .9), gold=(.32, .9), skin=(.70, 0), hair=(.62, 0), leaf=(.60, 0), feather=(.88, 0), bone=(.66, 0), lace=(.95, 0), marble=(.42, 0), hide=(.58, 0), none=(.9, 0), bark=(.80, 0), moss=(.98, 0), cap=(.34, 0), straw=(.74, 0), rust=(.52, .55), burlap=(.97, 0))
 

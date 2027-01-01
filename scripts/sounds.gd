@@ -21,6 +21,11 @@ func _ready() -> void:
 	clips.scythe = _noise(0.34, 0.5, 0.2)
 	clips.wind = _noise(0.9, 0.12, 0.34)
 	clips.storm = _noise(2.3, 0.09, 0.5)
+	clips.flare = _fire(0.4, 0.22, 0.24, 40)
+	clips.burst = _fire(0.75, 0.07, 0.6, 60)
+	clips.sheet = _fire(0.95, 0.16, 0.36, 90)
+	clips.kindle = _fire(1.25, 0.05, 0.5, 130, true)
+	clips.pyre = _fire(2.4, 0.035, 0.95, 260)
 	clips.coin = _notes([1150, 1550], 0.22)
 	clips.land = _notes([660, 990], 0.22)
 	clips.level = _notes([440, 550, 660, 880], 0.22)
@@ -59,6 +64,24 @@ func _noise(time: float, open: float, gain: float) -> AudioStreamWAV:
 		var k := float(i) / s.size()
 		low += (randf_range(-1, 1) - low) * open * (1 - k * 0.8)
 		s[i] = low * gain * pow(1 - k, 2.5) / sqrt(open) * 1.4
+	return _wav(s)
+
+## A rush of flame with crackles in it. swell: it grows instead of dying away.
+func _fire(time: float, open: float, gain: float, cracks: int, swell := false) -> AudioStreamWAV:
+	var s := PackedFloat32Array()
+	s.resize(int(time * RATE))
+	var low := 0.0
+	for i in s.size():
+		var k := float(i) / s.size()
+		low += (randf_range(-1, 1) - low) * open * (1 - k * 0.5)
+		var loud := pow(k, 1.6) * minf(1, (1 - k) * 8) if swell else minf(1, k * 14) * pow(1 - k, 1.7)
+		s[i] = low * gain * loud * (0.8 + 0.2 * sin(i * 0.0061)) / sqrt(open) * 1.4
+	for c in cracks:
+		var at := randi() % s.size()
+		var k := float(at) / s.size()
+		var hit := randf_range(0.03, 0.16) * (k if swell else 1 - k)
+		for j in mini(70, s.size() - at):
+			s[at + j] += randf_range(-hit, hit) * exp(-j / 14.0)
 	return _wav(s)
 
 func _notes(notes: Array, time: float, horn := false) -> AudioStreamWAV:

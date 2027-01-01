@@ -14,6 +14,7 @@ var ink := Ink.new()
 var marks := Marks.new()
 var growths := Growths.new(self)  ## what Leshy's abilities look like
 var winds := Winds.new(self)      ## and what Kratt's do
+var flames := Flames.new(self)    ## and Condamne's fire
 var sun := DirectionalLight3D.new()
 var look_at_point := Vector2.ONE * GameMap.SIZE / 2
 var zoom := 1.0
@@ -62,6 +63,7 @@ func _ready() -> void:
 	add_child(marks)
 	add_child(growths)
 	add_child(winds)
+	add_child(flames)
 
 func _light() -> void:
 	var e := Environment.new()
@@ -184,14 +186,9 @@ func _ground() -> void:
 				c = Color("4f9a3a") if greek else Color("7fae45")
 			im.set_pixel(i, j, c)
 	map_tex = ImageTexture.create_from_image(im)
-	var f := FastNoiseLite.new()
-	f.frequency = 0.02
-	f.fractal_octaves = 3
-	var nt := f.get_seamless_image(256, 256)
-	nt.generate_mipmaps()
 	map_mat.shader = preload("res://shaders/ground.gdshader")
 	map_mat.set_shader_parameter("lane_map", lane_tex)
-	noise_tex = ImageTexture.create_from_image(nt)
+	noise_tex = noise_for_all()
 	map_mat.set_shader_parameter("noise", noise_tex)
 	map_mat.set_shader_parameter("sight", sight.get_texture())
 	var tiles: Array[Image] = []   # in the order the shader numbers them
@@ -361,6 +358,18 @@ func _gates() -> void:
 
 # ---------------------------------------------------------------- per match and per frame
 
+## Soft noise that everything reads from: ground, water, wind and fire.
+static func noise_for_all() -> ImageTexture:
+	if clouds == null:
+		var f := FastNoiseLite.new()
+		f.frequency = 0.02
+		f.fractal_octaves = 3
+		var nt := f.get_seamless_image(256, 256)
+		nt.generate_mipmaps()
+		clouds = ImageTexture.create_from_image(nt)
+	return clouds
+static var clouds: ImageTexture
+
 func set_game(game: Game, hero: Unit) -> void:
 	g = game
 	me = hero
@@ -370,6 +379,7 @@ func set_game(game: Game, hero: Unit) -> void:
 		d.clear()
 	growths.clear()
 	winds.clear()
+	flames.clear()
 	for f in falling:
 		f.node.queue_free()
 	falling.clear()
@@ -487,6 +497,7 @@ func frame(dt: float) -> void:
 	_shots()
 	growths.frame(dt)
 	winds.frame(dt)
+	flames.frame(dt)
 
 func arrive(id: int) -> void:
 	arrived[id] = clock
@@ -668,6 +679,8 @@ func _shots() -> void:
 				p.node.rotation = Vector3(clock * 9, -p.a, 0)
 				_tail(q, back, 70, 22, Color("ff6a1a"), 0.5, h)
 				_tail(q, back, 40, 11, Color("ffd34a"), 0.85, h)
+			"ember":
+				flames.brand(q, h, back)
 			"spore":
 				_tail(q, back, 70, 15, Color("7df0b0"), 0.5, h)
 				_tail(q, back, 34, 7, Color("e2ffee"), 0.9, h)

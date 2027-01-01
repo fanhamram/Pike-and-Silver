@@ -31,6 +31,7 @@ class Rig:
             ax = y if free is None else c @ nrm(A(k.get('ax' + sd, (0, .3, 1.)), float)); fd = nrm(grip - X[n[0]])
             for _ in range(5): fa = nrm(fd - ax * (ax @ fd)); s.limb(R, X, n, grip - fa * off, c @ A(k.get('pole' + sd, (x * .7, -.8, -.5)), float), A([x * .3, -.5, -.8])); fd = X[n[2]] - X[n[1]]
             H0 = np.stack([a, gx, np.cross(a, gx)], 1); H1 = np.stack([fa, ax, np.cross(fa, ax)], 1); R[n[2]] = H1 @ H0.T
+        if 'Basket' in J: kid('Basket', 'Weapon', turn(k.get('root', 0)).T @ turn(0, *k.get('Basket', (0, 0))))   # hangs straight down whichever way the weapon points, but for its swing
         for n, p, _ in s.B:   # what hangs from or bends at a hand
             if n not in R and p in R and n not in ('String', 'Shield'): kid(n, p, R[p] @ turn(*k.get(n, (0, 0, 0))))
         if 'String' in J: R['String'] = R['Weapon']; X['String'] = X['Weapon'] + R['Weapon'] @ (J['String'] - A([k.get('draw', 0.), 0, 0]))

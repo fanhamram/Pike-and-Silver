@@ -49,7 +49,7 @@ func _init() -> void:
 	cam.make_current()
 	if from != "game":
 		for x in m.world.find_children("*", "MultiMeshInstance3D", true, false):  # no tree in the way
-			x.visible = false
+			x.visible = x is Ink
 	for act in a.slice(3):
 		ready()
 		for i in 20:
@@ -100,7 +100,8 @@ func film(seconds: float) -> void:
 		await process_frame
 
 func do_idle(_a) -> void:
-	await film(4.0)
+	var p := (m.world.figures[m.me.id] as Figure).player
+	await film(maxf(4.0, p.get_animation(p.current_animation).length))
 
 func do_walk(_a) -> void:
 	var along := way * 600
@@ -124,7 +125,7 @@ func cast(key: String) -> void:
 	for i in 12:
 		await process_frame
 	m.g.use(m.me, key, foe.pos)
-	await film(0.9 if key != "R" else 1.4)
+	await film((3.4 if key == "R" else 1.7) if m.me.sub == "condamne" else 0.9 if key != "R" else 1.4)
 	if key == "W" and m.me.veil > 0:
 		m.g.move(m.me, spot + way * 500)
 		await film(1.6)
