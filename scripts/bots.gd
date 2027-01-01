@@ -262,7 +262,7 @@ func think(h: Unit, dt: float) -> void:
 	if h.attack_range > 300 and foe and fd < 400 and h.atk_cd > 0.3:  # keep the halberd at arm's length
 		g.move(h, h.pos + ((h.pos - foe.pos).normalized() + (home - h.pos).normalized()) * 130)
 		return
-	if h.sub in ["augustine", "kratt"] and h.veil <= 0 and g.ready(h, "Q") and h.mana > h.max_mana * 0.55:
+	if h.sub in ["augustine", "kratt"] and h.veil <= 0 and g.ready(h, "Q") and h.mana > (h.max_mana * 0.55 if h.sub == "augustine" else 230.0):  # Kratt keeps enough for an ambush
 		var n := 0
 		var mid := Vector2.ZERO
 		for u in around:
@@ -399,9 +399,9 @@ func _cast(h: Unit, foe: Unit, fd: float, brave: bool, covered: bool, skill: Dic
 			return true
 		if fd < 325 and g.ready(h, "Q") and g.use(h, "Q", lead.call(4000.0, 0.34)):
 			return true
-		if fd < 760 and fd > 230 and brave and g.ready(h, "E") and g.use(h, "E", lead.call(1500.0, 0.38)):
+		if fd < 760 and fd > 230 and (brave or h.hp > h.max_hp * 0.5) and g.ready(h, "E") and g.use(h, "E", lead.call(1500.0, 0.38)):
 			return true
-		return fd < 2200 and fd > 600 and brave and h.veil <= 0 and g.ready(h, "E") and h.mana > 140 and g.ready(h, "W") and g.use(h, "W", h.pos)
+		return fd < 2200 and fd > 500 and brave and h.veil <= 0 and g.ready(h, "E") and h.mana > 140 and g.ready(h, "W") and g.use(h, "W", h.pos)
 	if fd < 270 and g.ready(h, "Q") and g.use(h, "Q", foe.pos):
 		return true
 	if fd < 600 and fd > 170 and brave and g.ready(h, "E") and g.use(h, "E", lead.call(1000.0, 0.18)):

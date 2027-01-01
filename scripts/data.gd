@@ -61,6 +61,7 @@ const KRATT := {
 	sweep_time = 0.22, sweep_arc = 2.2,         # Scythe Sweep: how long the blade takes, and how wide it swings, in radians
 	tip = 205.0, near = 0.6,                   # past this far the blade does full damage, and closer in only this much of it
 	stalk_time = 8.0, stalk_speed = 0.3,       # On the Wind: how long it lasts, and the move speed it adds
+	haste = 0.4, haste_time = 3.0,             # the attack speed he has once it ends, however it ends, and for how long
 	seen_from = 420.0,                         # enemy heroes and towers this close see him all the same; troops and creatures never notice
 	drag_speed = 950.0, drag_far = 450.0, drag_stop = 235.0,   # Drawing Wind: how fast and how far it drags, and how near to him it lets go
 	whirl_time = 2.25, blades = 300.0,         # Whirlwind: how long it lasts, and how far out its blades cut
@@ -111,7 +112,7 @@ const HEROES := {
 		range = 225.0, ms = 342.0, armor = 29.0, armor_l = 3.5, mres = 28.0, regen = 3.0, r = 30.0, proj = 0.0, wind = 0.24, delay = 0.0, delay_time = 1.0,
 		abilities = {
 			Q = { name = "Scythe Sweep", cd = 7.0, mana = 45, range = 330.0, w = 330.0, cast = 0.3, text = "Sweep the scythe in a long arc, damaging every enemy it crosses. The outer end of the blade does full damage, closer in it does 60%." },
-			W = { name = "On the Wind", cd = 16.0, mana = 60, range = 0.0, w = 420.0, cast = 0.12, text = "For 8 seconds Kratt is 30% faster, and invisible to enemies outside the dashed ring. Attacking or being attacked ends it." },
+			W = { name = "On the Wind", cd = 16.0, mana = 60, range = 0.0, w = 420.0, cast = 0.12, text = "For 8 seconds Kratt is 30% faster, and invisible to enemies outside the dashed ring. Attacking or being attacked ends it. Once it ends he attacks 40% faster for 3 seconds." },
 			E = { name = "Drawing Wind", cd = 13.0, mana = 60, range = 800.0, w = 120.0, cast = 0.38, text = "A gust blows back along a line and drags every enemy in it toward Kratt. They cannot act while they are dragged." },
 			R = { name = "Whirlwind", cd = 85.0, mana = 100, range = 0.0, w = 480.0, cast = 0.25, text = "Spin into a storm of blades and straw for 2.25 seconds. It draws in everyone around, cuts them and interrupts their abilities. Nothing can target or hurt Kratt meanwhile." },
 		},

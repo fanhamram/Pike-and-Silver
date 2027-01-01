@@ -88,6 +88,7 @@ var dash := {}
 var spin := {}
 var sweep := {}           ## Kratt's scythe on its way round
 var veil := 0.0           ## seconds left of Kratt going unseen
+var haste := 0.0          ## seconds left of attacking faster, once the veil is gone
 var whirl := {}           ## Kratt's storm: nothing touches him while it turns
 var drag := {}            ## a wind is pulling it: by, left
 var cheat_cd := 0.0

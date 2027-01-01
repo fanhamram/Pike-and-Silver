@@ -56,6 +56,8 @@ func frame(dt: float) -> void:
 			_sweep(h, p)
 		if h.veil > 0:
 			_veil(h, p)
+		elif h.haste > 0:
+			_haste(h, p)
 	for k in walls.keys():
 		if not storms.has(k):
 			walls[k].queue_free()
@@ -112,6 +114,15 @@ func _veil(h: Unit, p: Vector2) -> void:
 	for i in 3:
 		var a := w.clock * (3.2 + i * 0.7) + i * 2.1
 		w.ink.arc(p, 52 + i * 14, 57 + i * 14, a, 1.7, AIR, 0.6, 14 + i * 34)
+
+## Quick hot wisps while he attacks faster, and the time that has left.
+func _haste(h: Unit, p: Vector2) -> void:
+	var left := clampf(h.haste / Data.KRATT.haste_time, 0.001, 0.999)
+	if h == w.me:
+		w.ink.wedge(p, 62, 70, -PI / 2, TAU * left, EMBER, 0.95)
+	for i in 4:
+		var a := w.clock * (8.0 + i) + i * 1.6
+		w.ink.arc(p, 40 + i * 9, 46 + i * 9, a, 1.5, EMBER if i % 2 else STRAW, 0.85 * minf(1, left * 4), 40 + i * 32)
 
 func _storm(h: Unit, p: Vector2, t: float) -> void:
 	var K := Data.KRATT

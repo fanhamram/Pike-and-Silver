@@ -614,6 +614,7 @@ func _hero_down(h: Unit, by: Unit) -> void:
 	h.whirl = {}
 	h.drag = {}
 	h.veil = 0
+	h.haste = 0
 	h.carried = null
 	h.recall = 0
 	h.stun = 0
@@ -905,6 +906,8 @@ func _stir(u: Unit) -> void:
 func _unveil(u: Unit) -> void:
 	if u.veil > 0:
 		u.veil = 0
+		u.haste = Data.KRATT.haste_time
+		u.atk_cd /= 1 + Data.KRATT.haste  # the blow that ended it is followed up just as quickly
 		_watch(u)
 		emit("unveil", { pos = u.pos, id = u.id })
 
@@ -1106,7 +1109,7 @@ func _swing(u: Unit, tg: Unit, dt: float) -> void:
 		return
 	if u.atk_cd > 0 or u.spin or u.sweep or u.whirl:
 		return
-	var k := Data.RALLY if u.rally > 0 else 1.0
+	var k := (Data.RALLY if u.rally > 0 else 1.0) * (1 + Data.KRATT.haste if u.haste > 0 else 1.0)
 	u.wind += dt * k
 	if u.wind >= (Data.HEROES[u.sub].wind if u.kind == "hero" else 0.2):
 		u.wind = 0
@@ -1130,6 +1133,7 @@ func _tick_hero(h: Unit, dt: float) -> void:
 	for k in h.cd:
 		if h.cd[k] > 0:
 			h.cd[k] -= dt
+	h.haste -= dt
 	if h.veil > 0:
 		if h.veil <= dt:
 			_unveil(h)

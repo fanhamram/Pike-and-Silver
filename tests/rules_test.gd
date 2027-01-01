@@ -419,6 +419,7 @@ func _kratt() -> void:
 	ok("and misses behind him", a.hp == full)
 
 	# on the wind
+	var had := 0.0
 	k = _with_kratt()
 	put(a, k.pos + Vector2(700, 0))
 	run(0.2)
@@ -451,6 +452,19 @@ func _kratt() -> void:
 			"casting": g.use(k, "E", a.pos)
 			"being hit": g.damage(a, k, 10, "phys")
 		ok(what + " ends it early, speed and all", was and k.veil <= 0 and g.speed(k) == ms and g.sees(1, k))
+		ok("and he attacks faster from then on", k.haste > K.haste_time - 0.5)
+	for quick in [false, true]:
+		k = _with_kratt()
+		put(a, k.pos + Vector2(200, 0))
+		k.haste = 9.0 if quick else 0.0
+		g.attack(k, a)
+		var blows := 0
+		for i in 240:
+			g.events.clear()
+			g.step()
+			blows += g.events.filter(func(e): return e.k == "atk" and e.id == k.id).size()
+		had = blows / had if quick else float(blows)
+	ok("by about 40%", had > 1.25 and had < 1.55, had)
 
 	# the wind that draws
 	k = _with_kratt()
@@ -474,7 +488,7 @@ func _kratt() -> void:
 	k = _with_kratt()
 	put(a, k.pos + Vector2(420, 0))
 	full = a.hp
-	var had := k.hp
+	had = k.hp
 	g.use(k, "R", k.pos)
 	run(0.3)
 	ok("the storm starts a moment after the key", not k.whirl.is_empty())
