@@ -1,6 +1,6 @@
 # Pike and Silver
 
-A 1622 pike-and-shot MOBA prototype in Godot 4.8. Three heroes, four lanes, one player against the computer.
+A 1622 pike-and-shot MOBA prototype in Godot 4.8. Four heroes, four lanes, one player against the computer.
 
 ## Open it
 
@@ -20,7 +20,7 @@ gate, so you can enter the base and destroy its summoning circle. Once all four 
 | --- | --- |
 | Click | move, or attack what you clicked |
 | Q, W, E, R | show where the ability lands, then left-click casts it. Right-click or Escape cancels |
-| | Augustine's spin (Q) and rallying cry (R) and Leshy's bloom (R) fire straight away |
+| | Augustine's spin (Q) and rallying cry (R), Leshy's bloom (R), and Kratt's wind walk (W) and storm (R) fire straight away |
 | A, then click | walk there and attack anything on the way |
 | S | stop |
 | B | recall to base |
@@ -40,6 +40,8 @@ gate, so you can enter the base and destroy its summoning circle. Once all four 
 | Who is on each side for the hero you pick | `line_up` in `scripts/game.gd` |
 | How the computer plays | `scripts/bots.gd` |
 | What Leshy's spores, roots and mushrooms look like | `scripts/growths.gd` |
+| What Kratt's wind, scythe sweep and storm look like | `scripts/winds.gd`, `shaders/storm.gdshader` |
+| How near Kratt is seen, and how far he drags and pulls | `KRATT` in `scripts/data.gd` |
 | Hero and troop models | drop `.glb` files in `models/`, see `models/README.md` |
 | Where trees, rocks and ruins stand, and their sizes | `scripts/scenery.gd` |
 | The ground's look: how rocky, how sandy | `shaders/ground.gdshader` |
@@ -51,8 +53,8 @@ gate, so you can enter the base and destroy its summoning circle. Once all four 
 | Lighting | `scripts/world.gd` |
 | Menus, bars, shop | `scripts/hud.gd` |
 
-Jacques, Augustine and Leshy are sculpted and painted by the scripts in `sculpt/`, in the style of League of Legends. So are the troops: hoplites and putti for the Pantheon, jackal-headed troopers and ba-birds for the Balance (`troops.py`, `troop_moves.py`). Cannons, towers and thrones are still plain stand-ins.
-`common.py` holds what every hero shares, `jacques.py`, `augustine.py` and `leshy.py` are the heroes, `leshy_growths.py` is the roots and mushrooms Leshy makes grow, and the `_moves.py` files are their animations.
+Jacques, Augustine, Leshy and Kratt are sculpted and painted by the scripts in `sculpt/`, in the style of League of Legends. So are the troops: hoplites and putti for the Pantheon, jackal-headed troopers and ba-birds for the Balance (`troops.py`, `troop_moves.py`). Cannons, towers and thrones are still plain stand-ins.
+`common.py` holds what every hero shares, `jacques.py`, `augustine.py`, `leshy.py` and `kratt.py` are the heroes, `leshy_growths.py` is the roots and mushrooms Leshy makes grow, and the `_moves.py` files are their animations.
 To rebuild one, inside `sculpt/`: `python jacques.py out.pkl final`, then `python rig.py out.pkl ../models/jacques.glb`. For a troop: `python troops.py hoplite out.pkl`, then `python rig.py out.pkl ../models/pike_0.glb`
 (needs numpy, scipy, scikit-image, fast_simplification, trimesh, embreex, xatlas and Pillow).
 

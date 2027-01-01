@@ -395,7 +395,7 @@ func _cast(h: Unit, foe: Unit, fd: float, brave: bool, covered: bool, skill: Dic
 		if h.veil > 0 and fd > 480:
 			return false  # not yet: the closer he is, the surer the wind
 		var many := g.near(h.pos, 420).filter(func(u): return u.kind == "hero" and u.team != h.team and g.sees(h.team, u)).size()
-		if fd < 330 and brave and (many > 1 or foe.hp < foe.max_hp * 0.7) and g.ready(h, "R") and g.use(h, "R", h.pos):
+		if fd < 330 and brave and (many > 1 or foe.hp < foe.max_hp * 0.75 or h.hp < h.max_hp * 0.5) and g.ready(h, "R") and g.use(h, "R", h.pos):
 			return true
 		if fd < 325 and g.ready(h, "Q") and g.use(h, "Q", lead.call(4000.0, 0.34)):
 			return true
