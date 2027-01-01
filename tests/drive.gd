@@ -252,7 +252,7 @@ func kratt() -> void:
 		await process_frame
 	await frames(24)
 	await snap("kratt_wind")
-	print("  dragged=", foes[0].drag.size() > 0, " veil=", m.me.veil)
+	print("  dragged=", foes[0].drag.size() > 0, " veil=", m.me.veil, " attacks faster for ", m.me.haste)
 	await frames(26)
 	key(KEY_Q)
 	aim(m.world.on_screen(foes[1].pos))
