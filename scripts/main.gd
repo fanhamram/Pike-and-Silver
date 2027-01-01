@@ -324,6 +324,7 @@ func _process(delta: float) -> void:
 	world.frame(0.0 if paused else dt)
 	_draw_ground(dt)
 	world.ink.end()
+	world.marks.end()
 	hud.overlay.tick(dt)
 	if playing:
 		hud.refresh()
@@ -375,57 +376,41 @@ func _draw_ground(dt: float) -> void:
 	elif me.cast and not me.cast.lock:
 		_aim(me, me.cast.key, me.cast.to, false)
 	if me.target and not me.target.dead:
-		ink.ring(world.at(me.target), me.target.r + 14, 6, Color("d9a6ff") if me.target.team == me.team else Color("ff6a55"), 1, 4)
+		world.marks.sight(world.at(me.target), me.target.r + 30, Color("d9a6ff") if me.target.team == me.team else Marks.THEIRS, 1, world.clock * 0.16)
 
-## Where an ability will land.
+## Where an ability will land. Every marker covers exactly what the rules in Game will hit: a body is hit once its edge is inside.
 func _aim(h: Unit, key: String, to: Vector2, foe: bool) -> void:
-	var ink := world.ink
+	var on := world.marks
 	var a: Dictionary = Data.HEROES[h.sub].abilities[key]
-	var c := Color("ff4a30") if foe else Color("a0ebff")
+	var c := Marks.THEIRS if foe else Marks.YOURS
 	var p := world.at(h)
 	var d := (to - p).normalized() if to.distance_to(p) > 1 else Vector2.from_angle(h.face)
+	var done: float = 1 - h.cast.t / h.cast.dur if h.cast and h.cast.key == key else 0.0
+	var turn := world.clock * 0.02
 	if a.has("lock"):
-		ink.ring(p, a.range, 10, c, 0.6)
+		on.reach(p, a.range, c, 0.8)
 		var t := g.lock_target(h, to)
-		if t:
-			ink.ring(world.at(t), 80, 9, Color("ffe9b0"), 1, 5)
-			ink.line(p, world.at(t), 6, Color("ffe9b0"), 0.5, 5)
+		if t:  # anyone in this line takes the bullet instead
+			on.lane(p + (world.at(t) - p).normalized() * Game.MUZZLE, world.at(t), a.w / 2, Color("ffb42e"), 0.8)
+			on.sight(world.at(t), 84, Color("ffb42e"), 1, turn * 8)
 	elif a.has("pick"):
-		ink.ring(p, a.range, 6, c, 0.5)
+		on.reach(p, a.range, c, 0.7)
 		var t := g.pick_target(h, to, a.range)
 		c = Growths.MINT if t.team == h.team else Growths.FOE
-		ink.disc(world.at(t), a.w, c, 0.2)
-		ink.ring(world.at(t), a.w, 7, c, 0.9, 5)
-		ink.ring(world.at(t), t.r + 22, 8, c, 1, 6)
+		on.area(world.at(t), a.w, c, 1, done, turn)
+		on.sight(world.at(t), t.r + 34, c, 1, turn * 8)
 	elif a.range <= 0:
-		ink.disc(p, a.w, c, 0.14)
-		ink.ring(p, a.w, 7, c, 0.85)
+		on.area(p, a.w, c, 1, done, turn)
 	elif h.sub == "kratt" and key == "Q":
-		var K := Data.KRATT
-		var a0: float = d.angle() - K.sweep_arc / 2
-		ink.wedge(p, 40, K.tip, a0, K.sweep_arc, c, 0.13)
-		ink.wedge(p, K.tip, a.range, a0, K.sweep_arc, c, 0.36)
-		ink.wedge(p, a.range - 7, a.range, a0, K.sweep_arc, c, 0.95, 4)
-		for s in [0.0, K.sweep_arc]:
-			ink.line(p + Vector2.from_angle(a0 + s) * 40, p + Vector2.from_angle(a0 + s) * a.range, 5, c, 0.85, 4)
+		on.sweep(p, Data.KRATT.tip, a.range, d.angle() - Data.KRATT.sweep_arc / 2, Data.KRATT.sweep_arc, c, 1, done)
 	elif h.sub == "jacques" and key == "W":
-		var q := p + d * minf(a.range, p.distance_to(to))
-		ink.ring(p, a.range, 6, c, 0.5)
-		ink.disc(q, a.w, c, 0.3)
-		ink.ring(q, a.w, 6, c, 0.9)
-	else:
-		var w := maxf(a.w, 40)
-		var end: Vector2 = p + d * a.range
-		var side := d.orthogonal() * w / 2
-		ink.line(p + d * 40, end, w, c, 0.32 if foe else 0.26, 4)
-		for s in [-1, 1]:
-			ink.line(p + d * 40 + side * s, end + side * s, 5, c, 0.85, 5)
-		if h.sub + key == "krattE":  # it pulls, so the arrows point back at him
-			for i in 4:
-				var q: Vector2 = p + d * (fmod(1 - world.clock * 0.9 + i / 4.0, 1.0) * (a.range - 130) + 130)
-				ink.line(q, q - d * 44, w * 0.62, c, 0.6, 5, 0)
-		else:
-			ink.line(end - d * 4, end + d * 38, w * 1.7, c, 0.7, 5, 0)
+		if not foe:
+			on.reach(p, a.range, c, 0.7)
+		on.area(p + d * minf(a.range, p.distance_to(to)), a.w, c, 1, done, turn)
+	elif h.sub == "augustine" and key == "E":
+		on.lane(p, p + d * a.range, Data.CHARGE_WIDE, c, 1, 1, done)
+	else:  # Kratt's wind pulls, so its arrows run back to him
+		on.lane(p + d * Game.MUZZLE, p + d * (Game.MUZZLE + a.range), a.w / 2, c, 1, -1 if h.sub + key == "krattE" else 1, done)
 
 func _ring(p: Vector2, r: float, l: float, c: Color) -> void:
 	rings.append({ p = p, r = r, l = l, m = l, c = c })

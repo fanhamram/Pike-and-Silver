@@ -45,6 +45,7 @@ const SPIN_TIME := 0.42
 const RALLY := 1.5
 const RALLY_TIME := 8.0
 const CHARGE_SPEED := 1000.0
+const CHARGE_WIDE := 48.0  ## how far to each side the charge picks people up
 
 ## Leshy. Poison and healing both land once every `beat` seconds.
 const LESHY := {

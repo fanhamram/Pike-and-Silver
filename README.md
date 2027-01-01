@@ -51,6 +51,7 @@ gate, so you can enter the base and destroy its summoning circle. Once all four 
 | The river: its course, its width | `BENDS` and `RIVER_HALF` in `scripts/scenery.gd`, and the same numbers in `shaders/land.gdshaderinc` |
 | The water's colours, foam and speed | `shaders/water.gdshader` |
 | The wind and the cloud shadows | `shaders/land.gdshaderinc` |
+| Where abilities land, range circles, the rings under heroes | `shaders/marks.gdshader` for the look, `scripts/marks.gd` for the shapes, `_aim` in `scripts/main.gd` for which ability gets which |
 | Petals and dust in the air | `shaders/motes.gdshader` |
 | The heroes' light, glow, outline and how they vanish | `shaders/hero.gdshader`, `shaders/hero_ink.gdshader`; each hero's own colour is `MAGIC` in `scripts/figures.gd` |
 | Lighting | `scripts/world.gd` |
@@ -75,6 +76,7 @@ All sight goes through `_spots` and `sees` in `scripts/game.gd`, so the computer
 godot --headless -s tests/rules_test.gd
 godot --headless -s tests/scenery_test.gd    # the scenery blocks nothing extra and is fair to both sides
 xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/troop_pictures.gd -- out_folder   # pictures of the troops
+xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/marks_pictures.gd -- out_folder   # every ability's marker on grass, sand and river
 xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/hero_effects.gd -- out_folder   # the heroes in every state
 godot --headless -s tests/sim_test.gd -- 4 1 45 1    # heroes per side, matches, minutes, first seed
 ```

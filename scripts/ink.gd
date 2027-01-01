@@ -1,11 +1,11 @@
 class_name Ink
 extends MultiMeshInstance3D
-## Flat coloured shapes drawn on the ground each frame: rings, areas, aim lines, shot trails.
+## Flat coloured shapes drawn on the ground each frame: rings, slices, shot trails. Where abilities land is drawn by Marks.
 
 const MOST := 400
 var n := 0
 
-func _init() -> void:
+func _init(look: Shader = preload("res://shaders/ink.gdshader"), priority := 5) -> void:
 	var quad := QuadMesh.new()
 	quad.size = Vector2.ONE
 	quad.orientation = PlaneMesh.FACE_Y
@@ -17,8 +17,8 @@ func _init() -> void:
 	multimesh.instance_count = MOST
 	multimesh.visible_instance_count = 0
 	material_override = ShaderMaterial.new()
-	material_override.shader = preload("res://shaders/ink.gdshader")
-	material_override.render_priority = 5
+	material_override.shader = look
+	material_override.render_priority = priority
 	cast_shadow = SHADOW_CASTING_SETTING_OFF
 	custom_aabb = AABB(Vector3(-3000, -10, -3000), Vector3(17000, 500, 17000))
 
