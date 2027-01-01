@@ -1,6 +1,6 @@
 # Pike and Silver
 
-A 1622 pike-and-shot MOBA prototype in Godot 4.8. Four heroes, four lanes, one player against the computer.
+A 1622 pike-and-shot MOBA prototype in Godot 4.8. Five heroes, four lanes, one player against the computer.
 
 ## Open it
 
@@ -44,6 +44,8 @@ gate, so you can enter the base and destroy its summoning circle. Once all four 
 | How the computer plays | `scripts/bots.gd` |
 | What Leshy's spores, roots and mushrooms look like | `scripts/growths.gd` |
 | What Kratt's wind, scythe sweep and storm look like | `scripts/winds.gd`, `shaders/storm.gdshader` |
+| What Condamne's fire looks like | `scripts/flames.gd`, `shaders/flame.gdshader` for the flames, `shaders/scorch.gdshader` for burning ground |
+| How long things burn, and how much armor melts | `CONDAMNE` in `scripts/data.gd` |
 | How near Kratt is seen, and how far he drags and pulls | `KRATT` in `scripts/data.gd` |
 | Hero and troop models | drop `.glb` files in `models/`, see `models/README.md` |
 | Where trees, rocks and ruins stand, and their sizes | `scripts/scenery.gd` |
@@ -57,13 +59,15 @@ gate, so you can enter the base and destroy its summoning circle. Once all four 
 | Lighting | `scripts/world.gd` |
 | Menus, bars, shop | `scripts/hud.gd` |
 
-Jacques, Augustine, Leshy and Kratt are sculpted and painted by the scripts in `sculpt/`, in the style of League of Legends. So are the troops: hoplites and putti for the Pantheon, jackal-headed troopers and ba-birds for the Balance (`troops.py`, `troop_moves.py`). Cannons, towers and thrones are still plain stand-ins.
-`common.py` holds what every hero shares, `jacques.py`, `augustine.py`, `leshy.py` and `kratt.py` are the heroes, `leshy_growths.py` is the roots and mushrooms Leshy makes grow, and the `_moves.py` files are their animations.
+Jacques, Augustine, Leshy, Kratt and Condamne are sculpted and painted by the scripts in `sculpt/`, in the style of League of Legends. So are the troops: hoplites and putti for the Pantheon, jackal-headed troopers and ba-birds for the Balance (`troops.py`, `troop_moves.py`). Cannons, towers and thrones are still plain stand-ins.
+`common.py` holds what every hero shares, `jacques.py`, `augustine.py`, `leshy.py`, `kratt.py` and `condamne.py` are the heroes, `leshy_growths.py` is the roots and mushrooms Leshy makes grow, and the `_moves.py` files are their animations.
 To rebuild one, inside `sculpt/`: `python jacques.py out.pkl final`, then `python rig.py out.pkl ../models/jacques.glb`. For a troop: `python troops.py hoplite out.pkl`, then `python rig.py out.pkl ../models/pike_0.glb`
 (needs numpy, scipy, scikit-image, fast_simplification, trimesh, embreex, xatlas and Pillow).
 To change only how a hero moves, edit their `_moves.py` and run `python move.py ../models/jacques.glb`, which leaves the shape and the paint alone and takes seconds.
 
 Every hero moves in a way of their own, and a new hero needs one too. Kratt twitches, freezes and lurches, with a calmer, limping walk. Leshy is slow and heavy. Augustine swaggers. Jacques is upright and alert, his musket ready across him.
+Condamne survived her own hanging: she carries her head a little crooked and now and then cracks it straight. She goes barefoot, holding her skirt clear with one hand, and throws fire with her whole body, without hurry.
+Her skirt follows her legs (`dress` in `condamne_moves.py`), and the fire basket on her staff always hangs straight down (the `Basket` bone in `rig.py`).
 What people do is taken from real people: `sculpt/human.py` measures runs, walks and stances in motion capture, keeps them in `human.json`, and fits them to a hero's build. The `_moves.py` files then make them bigger.
 What has to carry on from one animation to the next, such as Kratt's wheel, and how each hero takes a hit, is in `scripts/quirks.gd`. Which animation plays when is in `scripts/figure.gd`.
 A walk is made for the hero's speed in `scripts/data.gd` (`PACE` in the `_moves.py` file, `STRIDE` in `figure.gd`), and a blow lands at the hero's `wind`, so change them together.
@@ -95,7 +99,7 @@ godot --headless -s tests/sim_test.gd -- 4 1 45 1    # heroes per side, matches,
 
 Fonts: Alegreya Sans and IM Fell English, both under the SIL Open Font License (see `fonts/`).
 
-Movement: parts of how Augustine, Jacques and Leshy move are measured from the Carnegie Mellon University Graphics Lab Motion Capture Database, and the numbers taken from it are in `sculpt/human.json`.
+Movement: parts of how Augustine, Jacques, Leshy and Condamne move are measured from the Carnegie Mellon University Graphics Lab Motion Capture Database, and the numbers taken from it are in `sculpt/human.json`.
 Its terms at mocap.cs.cmu.edu (read on 2027-01-01) say: "This dataset of motions is free for all uses", and "You may include this data in commercially-sold products, but you may not resell this data directly, even in converted form."
 So it can go into a game that is sold, but never sell `human.json` or the recordings by themselves. The files were read from Bruce Hahne's BVH conversion, which adds no restrictions of its own.
 If the game is released, put this in its credits, as they ask: "The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217."

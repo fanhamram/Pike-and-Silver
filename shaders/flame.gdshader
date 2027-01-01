@@ -55,7 +55,7 @@ void fragment() {
 		float behind = max(k.z - far, 0.0);                          // how long the fire has been past here
 		float edge = (k.w * (0.97 + fine * 0.30) - abs(turn)) * far;   // how far inside the fan
 		float deep = min(min((front - far) * 2.6, edge * 3.4), 0.62);
-		deep += streak * 1.15 + fine * 0.55 - max(behind - 0.35, 0.0) * 0.85;
+		deep += 0.10 + streak * 1.0 + fine * 0.5 - max(behind - 0.42, 0.0) * 0.80;
 		deep = min(deep, min((front - far) * 9.0, edge * 12.0)) * smoothstep(0.03, 0.10, far);
 		float e = fwidth(deep) + 0.015;
 		vec3 c = vec3(0.62, 0.06, 0.02);
