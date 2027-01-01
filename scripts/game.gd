@@ -889,15 +889,15 @@ func _release(h: Unit, c: Dictionary) -> void:
 			cast.paid = true
 			h.whirl = { t = Data.KRATT.whirl_time, beat = Data.KRATT.first, cast = cast, dmg = (28 + 7 * l + 0.14 * h.dmg) * p }
 		"condamneQ":
-			_kindle(h, "brand", { pos = c.to, from = h.pos, a = c.dir, r = a.w, t = Data.CONDAMNE.flight, cast = cast, dmg = (70 + 22 * l) * p, dps = (18 + 6 * l) * p })
+			_kindle(h, "brand", { pos = c.to, from = h.pos, a = c.dir, r = a.w, t = Data.CONDAMNE.flight, cast = cast, dmg = (65 + 16 * l) * p, dps = (14 + 3 * l) * p })
 		"condamneW":
-			_kindle(h, "sheet", { pos = h.pos, a = c.dir, r = a.range, t = a.range / Data.CONDAMNE.melt_speed, hit = [], cast = cast, dmg = (60 + 18 * l) * p })
+			_kindle(h, "sheet", { pos = h.pos, a = c.dir, r = a.range, t = a.range / Data.CONDAMNE.melt_speed, hit = [], cast = cast, dmg = (50 + 13 * l) * p })
 		"condamneE":
 			var across: Vector2 = d.orthogonal() * a.w / 2
-			_kindle(h, "wall", { pos = c.to, a = c.dir, ends = [c.to - across, c.to + across], r = a.w / 2, t = Data.CONDAMNE.wall_time, hit = [], cast = cast, dmg = (40 + 12 * l) * p, dps = (22 + 7 * l) * p })
+			_kindle(h, "wall", { pos = c.to, a = c.dir, ends = [c.to - across, c.to + across], r = a.w / 2, t = Data.CONDAMNE.wall_time, hit = [], cast = cast, dmg = (35 + 9 * l) * p, dps = (16 + 4 * l) * p })
 		"condamneR":
 			cast.paid = true
-			_kindle(h, "omen", { pos = c.to, a = c.dir, r = a.w, t = Data.CONDAMNE.pyre_wait, cast = cast, dmg = (190 + 42 * l) * p, dps = (30 + 9 * l) * p })
+			_kindle(h, "omen", { pos = c.to, a = c.dir, r = a.w, t = Data.CONDAMNE.pyre_wait, cast = cast, dmg = (170 + 34 * l) * p, dps = (22 + 5 * l) * p })
 
 ## Starts one of Condamne's fires.
 func _kindle(h: Unit, look: String, more: Dictionary) -> void:

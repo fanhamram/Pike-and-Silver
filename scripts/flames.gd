@@ -174,21 +174,18 @@ func _wall(z: Dictionary) -> void:
 ## Fire blown along the ground: a front that runs out, and tongues that lie down the way it blows.
 func _sheet(b: Dictionary) -> void:
 	var half: float = Data.CONDAMNE.melt_arc / 2
-	for ring in 7:
-		var at := (ring + 1.0) / 7
-		var since: float = b.t - at * b.r / Data.CONDAMNE.melt_speed + 0.05
-		if since < 0:
-			continue
-		var heat := clampf(1.15 - since / 0.36, 0, 1)
-		if heat <= 0:
-			continue
-		var n := 2 + ring
-		for i in n:
-			var own := _own(ring * 7 + i * 3 + b.pos.x)
-			var a: float = b.a + lerpf(-half, half, (i + 0.25 + 0.5 * own) / n) * 0.94
-			var d := Vector2.from_angle(a)
-			var s := (70 + 96 * at) * (0.7 + minf(since * 5, 0.5)) * (0.72 + 0.6 * own)
-			tongue(b.pos + d * (at * b.r - 72 - 60 * own), 20 + 46 * (1 - at), d, s * 0.9, s * 1.7, own, heat - 0.3 * absf(own - 0.5), 0.10 + 0.25 * own)
+	var d := Vector2.from_angle(b.a)
+	var front: float = b.t * Data.CONDAMNE.melt_speed / b.r
+	var z: Vector3 = -Vector3(d.x, 0, d.y) * b.r * 2
+	var side: Vector3 = Vector3(-d.y, 0, d.x) * b.r * 2
+	cards._put(Transform3D(Basis(side, Vector3.UP, z), Vector3(b.pos.x, 34, b.pos.y)), Color.WHITE, 1, Color(4 + _own(int(b.pos.x)) * 0.99, 1, front, half))
+	for i in 15:  # flames that stand up out of it as it passes
+		var own := _own(i * 7 + int(b.pos.y))
+		var at := 0.30 + 0.68 * _own(i * 3 + 2)
+		var since: float = (front - at) * b.r / Data.CONDAMNE.melt_speed
+		if since > 0 and since < 0.42:
+			var s := (62 + 74 * own) * sin(PI * pow(since / 0.42, 0.6))
+			flame(b.pos + Vector2.from_angle(b.a + half * 0.92 * ((i + 0.5) / 7.5 - 1)) * at * b.r, 20, s * 0.8, s * 1.25, own, 1.1 - since * 1.6, d * 0.8)
 	var k := clampf(b.t / 0.28, 0, 1)
 	for i in 14:
 		var a: float = b.a + half * (2 * _own(i * 3) - 1)
