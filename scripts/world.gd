@@ -501,7 +501,7 @@ func _slipped(id: int) -> bool:
 func closest(u: Unit) -> float:
 	var d: float = Data.KRATT.seen_from
 	for o in g.near(u.pos, d):
-		if o.team == 1 - u.team and not o.dead and o.kind in ["hero", "struct"]:
+		if o.team == 1 - u.team and not o.dead and o.kind in ["hero", "struct"] and (me == null or u.team != me.team or shown(o)):  # your own side learns nothing of someone lurking in the brush
 			d = minf(d, o.pos.distance_to(u.pos))
 	return clampf((Data.KRATT.seen_from - d) / (Data.KRATT.seen_from - 120.0), 0, 1)
 
