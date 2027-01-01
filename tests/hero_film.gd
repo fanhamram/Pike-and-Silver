@@ -1,0 +1,149 @@
+extends SceneTree
+## Films a hero in the real game, one picture a frame, so that the way they move can be judged. One act after another:
+## xvfb-run -s "-screen 0 1280x720x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/hero_film.gd -- out_folder kratt side idle walk attack Q W E R hurt stun die
+## The third word is where it is seen from: side (close, from the front left), back (close, from behind), or game (the game's own camera, drawn nearer).
+## Then, for example: ffmpeg -framerate 30 -i out_folder/%05d.jpg -pix_fmt yuv420p kratt.mp4
+
+const EVERY := 2  # of the 60 frames a second, how many pass for each picture
+var m: Main
+var foe: Unit
+var cam := Camera3D.new()
+var from := "side"
+var out := ""
+var n := 0
+var way := Vector2.RIGHT  # along the lane
+var look := 0.0  # which way the camera takes to be their front
+var f := 0
+var spot := Vector2.ZERO
+var caption := Label.new()
+
+func _init() -> void:
+	var a := OS.get_cmdline_user_args()
+	out = a[0]
+	from = a[2]
+	m = load("res://scenes/main.tscn").instantiate()
+	root.add_child.call_deferred(m)
+	for i in 12:
+		await process_frame
+	RenderingServer.render_loop_enabled = false
+	m.pick = a[1]
+	m.size = 1
+	m.begin()
+	spot = GameMap.at(1, GameMap.lengths[1] * 0.44)
+	m.hud.visible = false
+	m.g.next_wave = 1e9
+	foe = m.g.heroes[1]
+	foe.bot = ""
+	m.me.level = 8
+	m.g.recalc(m.me)
+	var l := CanvasLayer.new()
+	l.add_child(caption)
+	caption.position = Vector2(24, 16)
+	caption.add_theme_font_size_override("font_size", 30)
+	caption.add_theme_constant_override("outline_size", 8)
+	root.add_child(l)
+	cam.fov = 26
+	cam.near = 20
+	cam.far = 9000
+	m.world.add_child(cam)
+	cam.make_current()
+	if from != "game":
+		for x in m.world.find_children("*", "MultiMeshInstance3D", true, false):  # no tree in the way
+			x.visible = false
+	for act in a.slice(3):
+		ready()
+		for i in 20:
+			await process_frame
+		print(act, " from picture ", n + 1)
+		caption.text = act if act.length() > 1 else Data.HEROES[m.me.sub].abilities[act].name
+		await call("do_" + act if act.length() > 1 else "cast", act)
+	quit()
+
+func ready() -> void:
+	var me := m.me
+	me.dead = false
+	for u in [me, foe]:
+		u.hp = 1e5
+		u.max_hp = 1e5
+		u.stun = 0
+		m.g.stop(u)
+	for k in me.cd:
+		me.cd[k] = 0
+	me.mana = 1e4
+	me.max_mana = 1e4
+	me.veil = 0
+	put(me, spot)
+	put(foe, GameMap.HOME[1])
+	way = (GameMap.at(1, GameMap.lengths[1] * 0.44 + 600) - spot).normalized()
+	me.face = way.angle() + 0.5
+	look = me.face
+	m.world.look_at_point = spot
+
+func put(u: Unit, p: Vector2) -> void:
+	u.pos = p
+	u.prev = p
+	u.vel = Vector2.ZERO
+
+func film(seconds: float) -> void:
+	for i in int(seconds * 60):
+		f += 1
+		var p := m.world.at(m.me)
+		var o := Vector3(560, 230, 430) if from == "side" else Vector3(-560, 420, 300)
+		cam.position = Vector3(p.x, 130, p.y) + (o.rotated(Vector3.UP, -look) * 1.05 if from != "game" else Vector3(0, sin(deg_to_rad(World.PITCH)), cos(deg_to_rad(World.PITCH))) * 950)
+		cam.look_at(Vector3(p.x, 130, p.y))
+		if f % EVERY == 0:
+			RenderingServer.render_loop_enabled = true
+			await RenderingServer.frame_post_draw
+			n += 1
+			root.get_texture().get_image().save_jpg("%s/%05d.jpg" % [out, n], 0.92)
+			RenderingServer.render_loop_enabled = false
+		await process_frame
+
+func do_idle(_a) -> void:
+	await film(4.0)
+
+func do_walk(_a) -> void:
+	var along := way * 600
+	look = along.angle()
+	for p in [along, along + along.orthogonal() * 0.3, Vector2.ZERO]:
+		m.g.move(m.me, spot + p)
+		await film(1.5 if p else 1.7)
+	m.g.stop(m.me)
+	await film(0.4)
+
+func do_attack(_a) -> void:
+	put(foe, spot - way * (m.me.attack_range * 0.9))
+	for i in 12:  # until they have been seen
+		await process_frame
+	m.g.attack(m.me, foe)
+	await film(3.2)
+
+func cast(key: String) -> void:
+	var r: float = Data.HEROES[m.me.sub].abilities[key].range
+	put(foe, spot - way * (minf(r, 460.0) * 0.75 if r else 240.0))
+	for i in 12:
+		await process_frame
+	m.g.use(m.me, key, foe.pos)
+	await film(0.9 if key != "R" else 1.4)
+	if key == "W" and m.me.veil > 0:
+		m.g.move(m.me, spot + way * 500)
+		await film(1.6)
+	elif m.me.whirl:
+		await film(1.9)
+
+func do_hurt(_a) -> void:
+	for i in 3:
+		m.g.damage(foe, m.me, 60, "phys")
+		await film(0.6)
+
+func do_stun(_a) -> void:
+	m.me.stun = 1.6
+	await film(2.0)
+
+func do_die(_a) -> void:
+	await film(0.3)
+	m.me.hp = 1
+	m.me.owed = 0
+	m.g.damage(foe, m.me, 1e7, "true")
+	m.me.respawn = 1e9
+	await film(2.4)

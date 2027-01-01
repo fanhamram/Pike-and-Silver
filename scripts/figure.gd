@@ -6,8 +6,12 @@ extends Node3D
 const CLIPS := {
 	idle = ["idle"], walk = ["walk", "run"], attack = ["attack", "attack1"], Q = ["ability_q", "attack"], E = ["ability_e", "attack"],
 	R = ["ability_r", "attack"], W = ["ability_w", "attack"], stun = ["stun", "idle"], spin = ["ability_q", "attack"], charge = ["ability_e", "run", "walk"],
-	aim = ["aim", "idle"], fired = ["attack"], stalk = ["stalk", "walk"], whirl = ["whirl", "ability_r"],
+	aim = ["aim", "idle"], fired = ["attack"], stalk = ["stalk", "walk"], whirl = ["whirl", "ability_r"], die = ["die", "stun"],
 }
+## The speed at which the feet in a hero's walk keep hold of the ground. It is the speed the clip was made for, see sculpt/.
+const STRIDE := { jacques = 325.0, augustine = 345.0, leshy = 330.0, kratt = 342.0 }
+## How long a clip takes to take over from the last. Kratt jerks from one to the next.
+const EASE := { kratt = 0.05 }
 
 var body: Node3D
 var arm: Node3D
@@ -27,10 +31,21 @@ var casting := ""
 var age := 9.0  # seconds since they arrived
 var storm := 0.0  # how long Kratt's pieces have been flying
 var kick := 9.0  # seconds since an aimed shot went off
+var who := ""
+var quirks: Quirks
+var hurt := 0.0
+var drawn := 0.0  # how far into a wind-up the clip is
+var winding := false
+var fell := 0.0  # seconds since they died
 
 func sculpt(model: Node3D) -> void:
 	body = model
 	add_child(model)
+	if who:
+		quirks = Quirks.new()
+		for s: Skeleton3D in model.find_children("*", "Skeleton3D", true, false):
+			s.add_child(quirks)
+			quirks.fit(who, s)
 	var found := model.find_children("*", "AnimationPlayer", true, false)
 	if found:
 		player = found[0]
@@ -52,8 +67,8 @@ func _play(state: String) -> void:
 	for want in CLIPS[state] + ["idle"]:
 		var n := _find(want)
 		if n:
-			player.play(n, 0.0 if state == "whirl" else 0.12)
-			if player.get_animation(n).loop_mode != Animation.LOOP_NONE:  # so a line of troops does not march as one
+			player.play(n, 0.0 if state == "whirl" else EASE.get(who, 0.12))
+			if who == "" and player.get_animation(n).loop_mode != Animation.LOOP_NONE:  # so a line of troops does not march as one
 				player.seek(randf() * player.get_animation(n).length)
 			return
 
@@ -118,6 +133,18 @@ func _veil(on: bool, side: String, near: float, dt: float) -> void:
 			m.next_pass.set_shader_parameter("line_colour", Color(c.darkened(0.15), 0.9 * now))
 			m.next_pass.set_shader_parameter("width", 1.5)
 
+## While they wind up, the clip follows how far along the rules say they are, and it runs free once the blow has landed.
+func _strike(u: Unit, since: float) -> void:
+	var lands: float = Data.HEROES[u.sub].wind
+	player.speed_scale = 1.0  # never nought, or the clip before would not finish fading out
+	if u.wind > 0:
+		var dt := get_process_delta_time()
+		drawn = clampf(drawn + dt, u.wind - Game.STEP * 1.5, u.wind) if winding else u.wind  # the rules tick less often than the screen
+		player.seek(clampf(drawn - dt, 0, lands))
+	elif winding:
+		player.seek(lands + maxf(since, 0))
+	winding = u.wind > 0
+
 func _wear(s: Shader) -> void:
 	for m in mats:
 		m.shader = s
@@ -143,11 +170,17 @@ func _fx(what: String, to: float, dt: float, quick: float) -> void:
 			if what in ["gone", "veil"]:
 				m.next_pass.set_shader_parameter(what, now)
 
-## A fallen hero comes apart into flakes of their own light. True once nothing is left.
+const FALL := 1.0
+## A fallen hero drops, and after FALL seconds comes apart into flakes of their own light. True once nothing is left.
 func fade(dt: float) -> bool:
-	if player:
-		player.speed_scale = 0.25
-	_fx("gone", minf(shown.get("gone", 0.0) + dt / 1.1, 1.0), dt, 1000.0)
+	if fell == 0 and player:
+		if quirks:
+			quirks.loose = true
+		_play("die")
+		player.speed_scale = 1.0
+	fell += dt
+	if fell > FALL:
+		_fx("gone", minf(shown.get("gone", 0.0) + dt / 1.1, 1.0), dt, 1000.0)
 	return shown.get("gone", 0.0) >= 1.0
 
 func pose(u: Unit, at: Vector2, clock: float, dt: float, since: float) -> void:
@@ -157,6 +190,10 @@ func pose(u: Unit, at: Vector2, clock: float, dt: float, since: float) -> void:
 	rotation.y = lerp_angle(rotation.y, -u.face, minf(1, dt * 16))
 	var hero := u.kind == "hero"
 	scale = Vector3.ONE * (1.18 if hero else 1.1) * (1.05 if u.hurt > 0 else 1.0)
+	if quirks:
+		if u.hurt > 0.1 and hurt <= 0.1:
+			quirks.hit()
+		hurt = u.hurt
 	if player:
 		kick += dt
 		if u.sub == "jacques":
@@ -167,11 +204,11 @@ func pose(u: Unit, at: Vector2, clock: float, dt: float, since: float) -> void:
 			if u.cast:
 				was_cast = u.cast.key
 				kick = 0.0
-			var swings := u.wind > 0 or (since < 0.22 and kick > since + 0.05)
 			if u.whirl:  # kept in step with the rules: he has to be whole again when it ends
 				var t: float = Data.KRATT.whirl_time - u.whirl.t
 				storm = t if clip != "whirl" or absf(storm + dt - t) > 0.08 else storm + dt
 				_play("whirl")
+				quirks.loose = true
 				player.speed_scale = 0.0
 				player.seek(storm, true)
 				return
@@ -179,8 +216,17 @@ func pose(u: Unit, at: Vector2, clock: float, dt: float, since: float) -> void:
 				for s: Skeleton3D in find_children("*", "Skeleton3D", true, false):
 					s.reset_bone_poses()
 				player.stop()
-			_play("stun" if u.stun > 0 else was_cast if u.cast or u.sweep or (was_cast and kick < REST[u.sub][was_cast] and not moving) else "attack" if swings else ("stalk" if u.veil > 0 else "walk") if moving else "idle")
-			player.speed_scale = clampf(sp / (440.0 if clip == "stalk" else 300.0), 0.6, 1.6) if clip in ["walk", "stalk"] else 1.0
+				quirks.loose = false
+				quirks.turned = 0.0
+			var after: bool = was_cast and kick < REST[u.sub].get(was_cast, 0.0) and not moving
+			_play("stun" if u.stun > 0 else was_cast if u.cast or u.sweep or after else "attack" if u.wind > 0 or (since < (0.3 if moving else 0.45) and kick > since + 0.05) else ("stalk" if u.veil > 0 else "walk") if moving else "idle")
+			player.speed_scale = clampf(sp / STRIDE[u.sub] / (1 + Data.KRATT.stalk_speed if clip == "stalk" else 1.0), 0.5, 2.0) if clip in ["walk", "stalk"] else 1.0
+			if clip != "attack":
+				winding = false
+			else:  # the blow in the clip lands when the rules say it does, however fast they attack
+				_strike(u, since)
+			if quirks and quirks.wheel >= 0:
+				quirks.spin((9.0 if clip == "ability_e" or u.veil > 0 else 5.0 if clip in ["ability_q", "attack", "ability_r"] else -2.0 if clip == "stun" else 2.2) + sp / 55.0, dt)
 			return
 		_play("stun" if u.stun > 0 else "spin" if u.spin else "charge" if u.dash else u.cast.key if u.cast else "fired" if kick < 0.4 else "attack" if since < 0.4 else "aim" if u.sub in ["jacques", "pike", "shot"] and u.wind > 0 and not moving else "walk" if moving else "idle")
 		if u.sub == "augustine" and (u.spin or (u.cast and u.cast.key == "Q")):  # keep the halberd on the sweep the rules are drawing

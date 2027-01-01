@@ -211,6 +211,7 @@ static func make(u: Unit) -> Figure:
 	var file := file_for(u.sub, u.team)
 	if file:
 		if u.kind == "hero":
+			f.who = u.sub
 			f.sculpt(_sculpted(file, f.height, f.mats, MAGIC.get(u.sub, Color("ffd76a"))))
 		else:
 			f.sculpt(_sculpted(file, SIZE.get("%s_%d" % [u.sub, u.team], f.height)))

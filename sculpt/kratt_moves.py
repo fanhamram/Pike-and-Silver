@@ -1,5 +1,29 @@
-"""Kratt's animations. He stalks on long thin legs with his head low, and the wheel on his back creaks round in every wind."""
+"""Kratt's animations. He is a heap of farm tools that magic jerks about, so nothing in him eases in or out like flesh: each part snaps to its next
+place, knocks past it, rattles and stops dead until the next jerk, every part on a beat of its own. His feet are stilts that stab down and stay put.
+The wheel on his back is turned by the game (scripts/quirks.gd), so that it can keep going round from one clip to the next."""
 from rig import *
+PACE = 342 / 112.2   # metres a second he walks: his speed in the game over the size he is drawn at
+def knock(t, a=.030, p=.085): return 0. if t <= 0 else 1 - np.exp(-t / a) * np.cos(2 * pi * t / p)   # from 0 to 1 in one jerk, past it and back
+def rattle(t, a=.075, p=.066): return 0. if t <= 0 else np.exp(-t / a) * np.sin(2 * pi * t / p)
+def ticks(t, T, ks, a=.030, p=.085):
+    "a loop of sudden moves. ks: (when, where to), where each is a number or a tuple"
+    v = A(ks[-1][1], float); w = v * 0
+    for lap in (-2, -1, 0):
+        for (s, b), (_, c) in zip(ks, [ks[-1]] + ks[:-1]): w = w + (A(b, float) - A(c, float)) * knock(t - s - lap * T, a, p)
+    return v + w
+def jerk(t, ks):
+    "one pose after another. (when, pose) is a jerk; (when, pose, seconds) swings there, slow at first"
+    k = ks[0][1]
+    for s, b, *d in ks[1:]:
+        if t > s: k = lerp(k, b, knock(t - s) if not d else min((t - s) / d[0], 1) ** 1.5)
+    return k
+def half(a, b, u=.5): return lerp(a, b, u)
+def shiver(k, t, m):
+    "every loose part trembles, each at its own rate"
+    k = dict(k); w = 2 * pi * t
+    for n, am, f, o in (('chestR', .035, 17, 0), ('headR', .09, 14, 1.), ('hipR', .03, 15, 2.)): q = k[n]; k[n] = (q[0] + m * am * np.sin(w * f + o), q[1] + m * am * .5 * np.sin(w * (f - 3) + o * 2), q[2] + m * am * np.sin(w * (f + 2) + o * 3))
+    for n, f in (('freeL', 16), ('freeR', 13)): q = k[n]; k[n] = (q[0], q[1] + m * .03 * np.sin(w * f), q[2] + m * .03 * np.cos(w * f * .9))
+    k['Yoke'] = (m * .05 * np.sin(w * 15), 0, m * .08 * np.sin(w * 18 + 1)); k['Sickle'] = (0, m * .12 * np.sin(w * 19), m * .08 * np.sin(w * 15)); k['Fork'] = (0, m * .10 * np.sin(w * 16 + 2), m * .10 * np.sin(w * 20)); k['Jaw'] = (0, k['Jaw'][1] + m * .18 * np.sin(w * 12), 0); return k
 FEET = dict(footL=((.05, 0, .14), .22, 0), footR=((-.06, 0, -.16), -.30, 0))
 WIDE = dict(footL=((.16, 0, .26), .30, 0), footR=((-.16, 0, -.28), -.55, .15))
 def body(chestR, freeL, freeR, wheel=0., jaw=0., tilt=(.0, .10), sash=0., skirt=0., **k):
@@ -20,21 +44,49 @@ HAUL = body((.55, .20, 0), (.44, 1.06, .26), (-.64, 1.00, .36), 6.2, .35, hip=(0
 HUNCH = body((.0, .96, 0), (.24, 1.02, .50), (-.26, 1.02, .50), 1.5, .0, hip=(0, -.44, -.02), hipR=(0, .44, 0), headR=(0, .50, 0), axL=(-.6, .4, .6), axR=(.6, .4, .6), poleL=(1., .2, -.2), poleR=(-1., .2, -.2))
 WHIRL = body((.0, .16, 0), (1.06, 1.40, .0), (-1.06, 1.30, .0), .0, .8, (.0, -.25), hip=(0, -.14, 0), hipR=(0, .06, 0), headR=(.0, .22, 0), axL=(.1, .2, 1.), axR=(-.72, .05, .70), poleL=(.1, 1., -.4), poleR=(-.1, 1., -.4), sash=-1.1, skirt=.75, footL=((.06, .06, .16), .5, .45), footR=((-.06, .0, -.14), -.4, .25))
 def idle(t):
-    w = t * pi * .8; b = np.sin(w); k = dict(REST); k['chestR'] = (.10 + .05 * np.sin(w * .5), .30 - .03 * b, .02 * np.sin(w * .5)); k['hip'] = (.016 * np.sin(w), -.12 + .012 * b, -.05)
-    tick = sum(np.exp(-((t - a) / .05) ** 2) for a in (.9, 1.7)); k['headR'] = (.04 + .16 * np.sin(w * .5 - .6), .14 + .03 * np.sin(w - .5), .05 + .22 * sst_(t, .80, .88) * (1 - sst_(t, 1.62, 1.72)) + .03 * tick); k['Jaw'] = (0, .24 + .07 * np.sin(w * 2), 0); k['Wheel'] = (.0, .10 + .02 * b, .30 * np.sin(w * .5))
-    for s, a in (('L', 0), ('R', 1.)): f = k['free' + s]; k['free' + s] = (f[0], f[1] + .018 * np.sin(w - a), f[2] + .02 * np.sin(w * .5 - a))
-    k['SashL'] = (.06 * np.sin(w - 1), .0, 0); return k
+    "a scarecrow, dead still, until something in him twitches"
+    T = 5.; k = dict(REST); h = k['headR']; tk = lambda *ks, **o: ticks(t, T, list(ks), **o)
+    k['headR'] = tuple(A(h) + tk((.70, (.34, .02, .16)), (.84, (.34, .06, .30)), (1.9, (-.30, .0, -.10)), (2.75, (-.30, .10, -.34)), (2.87, (.02, .0, .04)), (4.1, (.05, .22, .0)), (4.22, (.0, .0, .0))))
+    k['chestR'] = tuple(A(k['chestR']) + tk((.76, (.09, .0, .03)), (1.96, (-.12, .03, -.05)), (2.9, (.03, -.03, .02)), (4.12, (.0, .07, .0)), (4.26, (.0, .0, .0))))
+    k['hip'] = tuple(A(k['hip']) + tk((1.98, (.03, -.02, 0)), (2.92, (-.015, .01, 0)), (4.12, (0, -.035, 0)), (4.28, (0, 0, 0))))
+    k['freeR'] = tuple(A(k['freeR']) + tk((.80, (.0, .0, .03)), (1.3, (-.05, .07, .08)), (1.42, (-.02, .0, .02)), (3.3, (.02, .05, -.05)), (3.42, (0, 0, 0)))); k['freeL'] = tuple(A(k['freeL']) + tk((2.0, (.04, .03, .05)), (3.5, (.0, .12, .10)), (3.62, (.02, .06, .04)), (3.74, (.0, .12, .10)), (3.9, (0, 0, 0))))
+    k['Jaw'] = (0, .24 + float(tk((1.00, .30), (1.08, .0), (1.16, .26), (1.24, .0), (4.14, .45), (4.3, .0), a=.02)), 0); j = sum(rattle(t - s) for s in (.72, 1.92, 2.89, 4.14, 4.25)); k['Sickle'] = (0, .16 * j, .10 * j); k['Fork'] = (0, -.12 * j, .12 * j); k['Yoke'] = (.05 * j, 0, .07 * j)
+    k['SashL'] = (.05 * np.sin(t / T * 4 * pi), .03 * np.sin(t / T * 6 * pi), 0); return k
+def gait(t, P, T, down, longest, v, lift, seed, far=1., low=0.):
+    "down: when each foot comes down, left ones first. longest: the most it then stands still on the ground while he goes on over it"
+    k = dict(P); g = np.random.default_rng(seed); land = sorted((s, side) for side in (0, 1) for s in down[side])
+    for side, n, x in ((0, 'footL', 1), (1, 'footR', -1)):
+        for lap in (-1, 0, 1):
+            for i, s in enumerate(down[side]):
+                s0 = s + lap * T; nx = (down[side] + [down[side][0] + T])[i + 1] + lap * T
+                if s0 <= t < nx:
+                    hold = min(longest, nx - s0 - .17); z = lambda q, s, h=hold: v * (s + h / 2 - q); wide = .03 + .03 * ((i + side) % 2)
+                    if t < s0 + hold: k[n] = ((wide * x, 0, z(t, s0)), .10 * x, .0); break
+                    d = nx - s0 - hold; q = t - s0 - hold; u = q / d; after = (down[side] + [down[side][0] + T, down[side][1] + T])[i + 2] + lap * T; a, b = z(s0 + hold, s0), v * min(longest, after - nx - .17) / 2; f = .25 * knock(q - .02 * d, .035, .12) + .75 * knock(q - .36 * d, .035, .12); f = f + (1 - f) * sst_(u, .70, 1.)   # folds up in one jerk, is thrown forward in the next, then stabs down
+                    up = lift * sst_(u, 0, .22) * (1 - sst_(u, .72, 1.)) * (1 + .10 * np.sin(u * 22)); k[n] = ((wide * x, up, a + (b - a) * f), .10 * x, (.55 if side == 0 else .75) * sst_(u, 0, .2) * (1 - sst_(u, .55, .9)) - (.12 + .25 * side) * sst_(u, .55, .8) * (1 - sst_(u, .9, 1.))); break
+    def jolts(a=.075, p=.066): return sum(rattle(t - s - l * T, a, p) * (.7 + .5 * g2) for l in (-1, 0) for (s, _), g2 in zip(land, np.random.default_rng(seed + 9).random(len(land))))
+    def add(n, d): k[n] = tuple(A(k.get(n, (0, 0, 0)), float) + A(d, float))
+    lean = [(s, 1 if side == 0 else -1) for s, side in land]; rnd = lambda m: g.uniform(-m, m)
+    add('chestR', ticks(t, T, [(s + .012, (far * (-.27 * d + rnd(.12)), rnd(.11), far * (.19 * d + rnd(.09)))) for s, d in lean])); add('hipR', ticks(t, T, [(s, (far * .24 * d, rnd(.05), -.12 * d)) for s, d in lean]))
+    dip = sum(np.exp(-(q / .05) ** 1.0) for l in (-1, 0) for s, _ in land for q in [t - s - l * T] if q > 0); add('hip', A([0, -low - .075 * dip, 0]) + ticks(t, T, [(s + .01, (.07 * d, 0, 0)) for s, d in lean])); surge = [(t - s) % T for s, _ in land]; i = int(np.argmin(surge)); step = (land[(i + 1) % len(land)][0] - land[i][0]) % T; q = surge[i] / step; z = -q if q < .45 else -.45 - (q - .45) + sst_(q, .45, .72); add('hip', (0, 0, .40 * PACE * step * (z + .1)))   # he hangs back, frozen, then lurches to catch up
+    add('hip', (0, .030 * ticks(t, T, [(s + e, v_) for s, _ in land for e, v_ in ((.0, 0.), (.13, 1.))], .04, .12), 0))
+    hs = sorted([(s + .035 + rnd(.02)) % T for s, _ in land] + [(s + .165 + rnd(.03)) % T for s, _ in land]); sg = [1, -1, -1, 1, 1, -1, 1, -1]
+    add('headR', ticks(t, T, [(s, far * A([sg[i % 8] * g.uniform(.10, .48), rnd(.16), -sg[(i + 1) % 8] * g.uniform(.10, .46)])) for i, s in enumerate(hs)], .026, .075))
+    add('freeR', ticks(t, T, [(s + .03, (rnd(.03), .04 + rnd(.07), far * .30 * d)) for s, d in lean], .035, .10)); add('freeL', ticks(t, T, [(s + .05, (rnd(.04), rnd(.10), -far * .34 * d)) for s, d in lean], .045, .13))
+    j, q = jolts(), jolts(.11, .075); k['Yoke'] = (.08 * q, .05 * j, .18 * j); k['Sickle'] = (0, .34 * q, .20 * j); k['Fork'] = (0, -.28 * j, .24 * q); k['Jaw'] = (0, .30 + .22 * abs(jolts(.10, .13)) + .10 * j, 0)
+    add('SashL', (.25 * q, .10 * j, 0)); add('SkirtF', (.05 * q, .10 * q, 0)); add('SkirtB', (-.05 * q, -.08 * j, 0)); return k
+WALK, STALK = 1.50, 1.18
+def walk(t): return gait(t, PROWL, WALK, ([.0, .58, .94], [.22, .76, 1.26]), .36, PACE, .30, 4)
+def stalk(t): return gait(t, LOW, STALK, ([.0, .45, .74], [.17, .60, .99]), .28, PACE * 1.3, .24, 8, .6)
+def attack(t):   # the blade lands at .24
+    k = jerk(t, [(0, REST), (.01, half(REST, COCK, .55)), (.085, COCK), (.19, CUT, .05), (.24, OVER, .035), (.40, half(OVER, REST, .6)), (.50, REST)]); return shiver(k, t, .5 * sst_(t, .09, .17) * (1 - sst_(t, .18, .2)) + .9 * np.exp(-((t - .30) / .05) ** 2))
+def reap(t):   # cranked back in three notches, then round with the sweep from .30 to .52
+    k = jerk(t, [(0, REST), (.01, half(REST, REAP0, .4)), (.09, half(REST, REAP0, .75)), (.17, REAP0)]) if t < .30 else keys(t, [(.30, REAP0), (.41, REAP1, 1.3), (.52, REAP2, .8)]) if t < .52 else jerk(t, [(0, REAP2), (.62, half(REAP2, REST, .35)), (.70, half(REAP2, REST, .75)), (.77, REST)]); return shiver(k, t, .7 * sst_(t, .18, .28) * (1 - sst_(t, .29, .31)) + 1.1 * np.exp(-((t - .56) / .05) ** 2))
+def slip(t): return shiver(jerk(t, [(0, REST), (.01, HUNCH), (.25, half(HUNCH, LOW, .6)), (.34, LOW)]), t, 1.2 * sst_(t, .03, .12) * (1 - sst_(t, .22, .30)))
+def draw(t):   # the rake is flung out as the gust leaves at .38, then he hauls it in, heave by heave
+    return shiver(jerk(t, [(0, REST), (.01, half(REST, REAR, .6)), (.11, REAR), (.28, REACH, .09), (.47, half(REACH, HAUL, .38)), (.59, half(REACH, HAUL, .70)), (.71, dict(HAUL)), (.86, half(HAUL, REST)), (.93, REST)]), t, .6 * sst_(t, .14, .27) * (1 - sst_(t, .28, .3)) + .5 * sum(np.exp(-((t - s) / .03) ** 2) for s in (.40, .50, .62, .74)))
+def storm(t): return shiver(jerk(t, [(0, REST), (.01, half(REST, HUNCH, .7)), (.08, HUNCH)]), t, 2.2 * sst_(t, .03, .25))
 def sst_(t, a, b): u = np.clip((t - a) / (b - a), 0, 1); return u * u * (3 - 2 * u)
-def gait(t, T, P, step, lift, arm, low, bob, tw):
-    ph = t / T * 2 * pi; k = run(ph, P, step=step, lift=lift, bob=bob, tw=tw, low=low); s = np.sin(ph + .5)
-    f = P['freeL']; k['freeL'] = (f[0], f[1] + .05 * max(s, 0), f[2] + arm * s); f = P['freeR']; k['freeR'] = (f[0], f[1] + .05 * max(-s, 0), f[2] - arm * s); h = P['headR']; k['headR'] = (.06 * np.sin(ph), h[1] + .04 * np.cos(2 * ph), .07 * np.sin(ph)); k['Wheel'] = (.03 * np.sin(ph), .10 + .03 * np.sin(2 * ph), -2 * pi * t / T / 10 * 2); k['Jaw'] = (0, .26 + .12 * np.sin(2 * ph), 0); q = P['SashL'][1]; k['SashL'] = (.15 * np.sin(ph), q - .12 * np.sin(2 * ph), 0); return k
-def walk(t): return gait(t, .80, PROWL, .54, .34, .20, .02, .035, .22)
-def stalk(t): return gait(t, .56, LOW, .60, .30, .08, .0, .025, .12)
-def attack(t): return keys(t, [(0, REST), (.14, COCK), (.22, CUT, 1.5), (.30, OVER, .7), (.54, REST)])
-def reap(t): return keys(t, [(0, REST), (.24, REAP0), (.30, REAP0), (.40, REAP1, 1.3), (.52, REAP2, .8), (.60, REAP2), (.84, REST)])
-def slip(t): return keys(t, [(0, REST), (.12, HUNCH), (.24, HUNCH), (.50, LOW)])
-def draw(t): return keys(t, [(0, REST), (.20, REAR), (.27, REAR), (.38, REACH, 1.4), (.50, REACH), (.74, HAUL, 1.3), (.82, HAUL), (1.02, dict(REST, Wheel=(0, .10, 2 * pi)))])
-def storm(t): return keys(t, [(0, REST), (.16, HUNCH), (.25, WHIRL, .8)])
 # In the storm every piece comes off and flies round on its own. Each: how far out and how high it flies, where it starts on the circle, how many
 # times it goes round, how fast it tumbles, and where its middle is, seen from its bone. Long sharp things fly outside, on the circle where he cuts.
 STORM = 2.25
@@ -57,5 +109,21 @@ def whirl(t):
         else: ax = Ro.from_euler('YX', [i * 2.4, i * 1.1]).apply(TURN0); m = face_ @ Ro.from_rotvec(ax * (tum * t + i)).as_matrix()
         out[n] = (at, m, w, np.array(mid, float))
     k['loose'] = out; return k
-def stun(t): a = t / 1.2 * 2 * pi; return body((.14 * np.sin(a), .58, .14 * np.cos(a)), (.52, .72, .28 + .08 * np.sin(a)), (-.52, .76, .26 - .08 * np.sin(a)), .5 * np.sin(a), .45, hip=(.06 * np.cos(a), -.26, -.02), hipR=(0, .16, .06 * np.cos(a)), headR=(.45 * np.sin(a), .46, .26 * np.cos(a)))
-CLIPS = dict(idle=(5., 20, idle), walk=(.80, 30, walk), stalk=(.56, 30, stalk), attack=(.54, 40, attack), ability_q=(.84, 40, reap), ability_w=(.50, 30, slip), ability_e=(1.02, 30, draw), ability_r=(.25, 30, storm), whirl=(STORM, 40, whirl), stun=(1.2, 20, stun))
+DROOP = body((.0, .92, .10), (.46, .62, .30), (-.50, .64, .26), .0, .5, hip=(.03, -.34, -.03), hipR=(0, .30, .05), headR=(.10, .95, .30), axR=(-.85, .45, .30), poleL=(.9, .4, -.5), poleR=(-.9, .4, -.5), footL=((.14, 0, .14), .45, 0), footR=((-.14, 0, -.10), -.5, 0))
+TRY = half(DROOP, REST, .45)
+def stun(t):
+    "hung up by the strings: he sags, jerks half upright, and drops again"
+    T = 1.2; u = float(ticks(t, T, [(.0, 0.), (.50, .55), (.62, 1.), (.90, .35)], .035, .10)); k = lerp(DROOP, TRY, u); h = k['headR']; w = t / T * 2 * pi; k['headR'] = tuple(A(h) + ticks(t, T, [(.05, (.5, 0, .2)), (.33, (-.1, .1, -.3)), (.55, (-.5, -.1, -.1)), (.93, (.1, .1, .35))], .05, .14)); k['freeL'] = tuple(A(k['freeL']) + [0, 0, .10 * np.sin(w)]); k['freeR'] = tuple(A(k['freeR']) + [0, 0, -.12 * np.sin(w + .6)]); return shiver(k, t, .8 * sum(np.exp(-((t - s) / .05) ** 2) for s in (.06, .54, .66, .94, 1.26)))
+# When the magic leaves him he falls apart. Each: where its middle comes to rest, how it lies, and when it gives way.
+FLAT = turn(0, pi / 2, 0)
+HEAP = {'Foot.L': ((.30, .07, .34), turn(.9), .0), 'Foot.R': ((-.34, .08, -.10), turn(-1.2, 0, 1.4), .0), 'Shin.L': ((.44, .05, .10), turn(.8) @ FLAT, .02), 'Shin.R': ((-.48, .05, .22), turn(-.5) @ FLAT, .02), 'Thigh.L': ((.16, .06, -.34), turn(1.9) @ FLAT, .06), 'Thigh.R': ((-.22, .06, .44), turn(-1.3) @ FLAT, .05),
+    'Hips': ((.02, .20, .02), turn(.4, 1.2, .2), .10), 'Chest': ((-.06, .20, -.40), turn(2.5) @ FLAT, .14), 'Yoke': ((.02, .28, .36), turn(.35, .5, .12), .16), 'UpperArm.L': ((.62, .05, -.22), turn(2.3) @ FLAT, .14), 'UpperArm.R': ((-.70, .05, -.14), turn(.6) @ FLAT, .15), 'Forearm.L': ((.80, .05, .20), turn(-.4) @ FLAT, .12), 'Forearm.R': ((-.78, .05, .40), turn(1.2) @ FLAT, .11),
+    'Hand.L': ((.74, .07, .58), turn(.7, 0, pi / 2) @ np.stack([[0, 0, 1.], [0, 1, 0], [-1, 0, 0]], 1) @ GRIP['L'].T, .10), 'Hand.R': ((-.52, .06, .86), turn(-.3) @ np.stack([[0, 0, 1.], [-1, 0, 0], [0, 1, 0]], 1) @ GRIP['R'].T, .10), 'Neck': ((.10, .30, .62), turn(.25, .80, .10), .20), 'Sickle': ((.46, .06, .84), turn(1.1, .3, 1.45), .22), 'Fork': ((-.30, .06, -.72), turn(2.8) @ turn(0, 1.5, 0), .22)}
+def die(t):
+    k = jerk(t, [(0, REST), (.01, TRY), (.08, DROOP)]); out = {}; t = t - .09
+    for i, (n, ((x, y, z), m, late)) in enumerate(HEAP.items()):
+        q = t - late; fall = .22 + .55 * late; u = np.clip(q / fall, 0, 1) ** 2; b = q - fall; hop = 0. if b <= 0 else .16 * np.exp(-b * 5) * abs(np.sin(b * 11 + .001)); roll = Ro.from_euler('YXZ', [.3 * np.sin(i * 2.), .5 * np.sin(i * 1.3), .5 * np.cos(i * 1.7)]).as_rotvec() * (0. if b <= 0 else np.exp(-b * 6) * np.cos(b * 11)) * (n != 'Neck'); tw = .10 * rattle(b, .18, .14) * (n == 'Neck')
+        out[n] = (A([x, y + hop * (n != 'Neck'), z]), Ro.from_rotvec(roll).as_matrix() @ turn(0, tw, tw) @ m, u, A(BITS[n][5], float))
+    q = t - .08; u = np.clip(q / .26, 0, 1) ** 2; far = 1.15 * (1 - np.exp(-max(q - .1, 0) * 2.6)); a = .9; over = sst_(q, .45, .80); w = max(q - .80, 0); lie = pi / 2 * over - .16 * np.exp(-w * 5) * abs(np.sin(w * 15)) * (w > 0)   # the wheel rolls off by itself, leans, and drops
+    out['Wheel'] = (A([.35 + far * np.sin(a), .47 * np.cos(lie) + .05, -.30 - far * np.cos(a) * .6]), turn(pi / 2 - a + .5 * far) @ turn(0, lie, 0) @ turn(0, 0, -far / .47), u, A([0, 0, 0.])); k['loose'] = out; return k
+CLIPS = dict(idle=(5., 40, idle), walk=(WALK, 60, walk), stalk=(STALK, 60, stalk), attack=(.62, 60, attack), ability_q=(.84, 60, reap), ability_w=(.50, 60, slip), ability_e=(1.02, 60, draw), ability_r=(.25, 60, storm), whirl=(STORM, 40, whirl), stun=(1.2, 60, stun), die=(1.6, 60, die))
