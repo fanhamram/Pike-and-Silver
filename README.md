@@ -10,6 +10,9 @@ A 1622 pike-and-shot MOBA prototype in Godot 4.8. Three heroes, four lanes, one 
 
 ## Play
 
+Killing a hero pays half the bounty to whoever lands the final blow. The other half is shared evenly by everyone who took part in the last 10 seconds,
+the killer included: those who hurt, slowed or held the victim, and those who healed or boosted someone who did.
+
 Break the first tower, the second tower (which opens an item slot) and the base guardian in a lane. That opens the lane's
 gate, so you can enter the base and destroy its summoning circle. Once all four circles are gone, destroy the throne.
 

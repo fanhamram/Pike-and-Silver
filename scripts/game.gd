@@ -412,6 +412,7 @@ func damage(src: Unit, tg: Unit, amt: float, type: String, opt := {}) -> float:
 		tg.combat = 5
 		if by_hero:
 			src.combat = 5
+			fought(src, tg)
 			tg.last_hero = src
 			tg.last_hero_t = t
 		if tg.recall > 0:
@@ -472,6 +473,26 @@ func heal(u: Unit, n: float) -> void:
 	if not u.dead:
 		u.hp = minf(u.max_hp, u.hp + n)
 
+## Notes for the bounty: who fought a hero, and who healed or boosted one.
+func fought(src: Unit, tg: Unit) -> void:
+	if src and src.kind == "hero" and tg.kind == "hero" and src.team != tg.team:
+		tg.fought_by[src.id] = t
+
+func helped(src: Unit, u: Unit) -> void:
+	if src != u and u.kind == "hero":
+		u.helped_by[src.id] = t
+
+## Everyone who took part in bringing h down: those who fought it lately, and those who lately helped one of them.
+func took_part(h: Unit) -> Array[Unit]:
+	var who: Array[Unit] = []
+	for o in heroes:
+		if o.team != h.team and (_lately(h.fought_by, o) or heroes.any(func(f): return _lately(h.fought_by, f) and _lately(f.helped_by, o))):
+			who.append(o)
+	return who
+
+func _lately(notes: Dictionary, o: Unit) -> bool:
+	return t - notes.get(o.id, -99.0) <= R.took_part
+
 ## Health given by an ability. It counts toward what the healer has done, and shows.
 func mend(src: Unit, u: Unit, n: float, from: Unit = null) -> void:
 	n = minf(n, u.max_hp - u.hp)
@@ -479,12 +500,14 @@ func mend(src: Unit, u: Unit, n: float, from: Unit = null) -> void:
 		return
 	u.hp += n
 	src.healed += n
+	helped(src, u)
 	emit("mend", { pos = u.pos, n = n, id = u.id, kind = u.kind, from = from.id if from else -1, at = from.pos if from else u.pos })
 
 ## Each source keeps one poison on a victim; casting again starts its time over.
 func poison(src: Unit, u: Unit, dps: float, time: float, cast: Dictionary, drains := false) -> void:
 	if u.dead or u.kind == "struct":
 		return
+	fought(src, u)
 	for p in u.poisons:
 		if p.src == src and p.key == cast.key:
 			p.t = maxf(p.t, time)
@@ -597,13 +620,23 @@ func _hero_down(h: Unit, by: Unit) -> void:
 		if u.carried == h:
 			u.carried = null
 			u.stun = 0
-	var k := by if by else (h.last_hero if t - h.last_hero_t < 8 else null)
+	var k := by if by else (h.last_hero if t - h.last_hero_t <= R.took_part else null)
+	var helpers: Array[String] = []
 	if k:
 		k.kills += 1
-		var n := 200 + h.level * 20
-		pay(k, n)
-		emit("coin", { pos = h.pos, n = n, id = k.id })
-	emit("say", { s = "%s has slain %s" % [k.name, h.name] if k else "%s has fallen" % h.name, team = 1 - h.team })
+		var bounty: float = R.bounty + h.level * R.bounty_per_level
+		var who := took_part(h)
+		if not k in who:
+			who.append(k)
+		for o in who:
+			var n: float = bounty * (1 - R.final_blow) / who.size() + (bounty * R.final_blow if o == k else 0.0)
+			pay(o, n)
+			emit("coin", { pos = h.pos, n = roundi(n), id = o.id, assist = o != k })
+			if o != k:
+				o.assists += 1
+				helpers.append(o.name)
+	h.fought_by.clear()
+	emit("say", { s = "%s has slain %s%s" % [k.name, h.name, ", helped by " + ", ".join(helpers) if helpers else ""] if k else "%s has fallen" % h.name, team = 1 - h.team })
 
 ## An auto attack leaves the weapon.
 func _strike(u: Unit, tg: Unit) -> void:
@@ -786,6 +819,7 @@ func _release(h: Unit, c: Dictionary) -> void:
 			for u in heroes:
 				if u.team == h.team and not u.dead and u.pos.distance_to(h.pos) < a.w:
 					u.rally = Data.RALLY_TIME
+					helped(h, u)
 		"leshyQ":
 			shot.merge({ look = "rot", vel = d * 1350, poison = [(15 + 3.5 * l) * p, Data.LESHY.rot_time], dmg = (20 + 6 * l) * p }, true)
 			projs.append(shot)
@@ -1346,6 +1380,8 @@ func _tick_shot(p: Dictionary, dt: float) -> void:
 			continue
 		var k: float = p.fall if p.hit else 1.0
 		p.hit.append(u)
+		if p.has("slow") or p.has("hold"):
+			fought(p.src, u)
 		if p.has("slow"):
 			slow(u, p.slow[0], p.slow[1])
 		if p.has("hold"):

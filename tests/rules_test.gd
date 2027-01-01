@@ -158,6 +158,7 @@ func _init() -> void:
 	ok("spin hits around him", j.hp < j.max_hp)
 
 	_leshy()
+	_bounty()
 
 	var bad := []
 	fresh()
@@ -276,3 +277,55 @@ func _leshy() -> void:
 			if both[0].size() != n or both[1].size() != n or both[0][0] != pick or n > 1 and helpers != [1, 1]:
 				sides = false
 	ok("each side of two or four brings one Leshy", sides)
+
+## Half the bounty for the final blow, the other half shared evenly by all who took part.
+func _bounty() -> void:
+	var worth: float = Data.RULES.bounty + 6 * Data.RULES.bounty_per_level
+	var l := _with_leshy()
+	var had := [j.earned, l.earned]
+	g.damage(j, a, 10, "pure")
+	g.kill(a, j)
+	ok("a kill alone pays the whole bounty", absf(j.earned - had[0] - worth) < 0.01 and l.earned == had[1] and l.assists == 0, [j.earned - had[0], worth])
+
+	l = _with_leshy()
+	had = [j.earned, l.earned]
+	g.damage(l, a, 10, "pure")
+	g.kill(a, j)
+	ok("with one helper it splits 75 to 25", absf(j.earned - had[0] - worth * 0.75) < 0.01 and absf(l.earned - had[1] - worth * 0.25) < 0.01 and l.assists == 1 and j.kills == 1, [j.earned - had[0], l.earned - had[1]])
+
+	l = _with_leshy()
+	var b := g.add_hero("augustine", 0, "", 0)
+	had = [j.earned, l.earned, b.earned]
+	g.damage(j, a, 10, "pure")
+	g.damage(b, a, 10, "pure")
+	g.mend(l, j, 20)
+	g.kill(a, j)
+	var got := [j.earned - had[0], l.earned - had[1], b.earned - had[2]]
+	ok("healing a fighter counts, and two helpers get a sixth each", absf(got[0] - worth * 2 / 3) < 0.01 and absf(got[1] - worth / 6) < 0.01 and absf(got[2] - worth / 6) < 0.01, got)
+
+	l = _with_leshy()
+	had = [j.earned, l.earned]
+	put(l, GameMap.HOME[0])
+	g.mend(l, l, 20)
+	g.kill(a, j)
+	ok("healing only himself does not", l.earned == had[1])
+
+	l = _with_leshy()
+	g.damage(l, a, 10, "pure")
+	put(a, GameMap.HOME[1])
+	run(10.2)
+	g.kill(a, j)
+	ok("nor does a fight more than 10 s ago", l.assists == 0 and j.kills == 1)
+
+	l = _with_leshy()
+	b = g.add_hero("augustine", 0, "", 0)
+	b.level = 6
+	g.recalc(b)
+	b.mana = b.max_mana
+	put(b, j.pos + Vector2(0, 100))
+	g.step()
+	g.damage(j, a, 10, "pure")
+	g.use(b, "R", b.pos)
+	run(0.6)
+	g.kill(a, j)
+	ok("rallying a fighter counts", b.assists == 1, b.assists)

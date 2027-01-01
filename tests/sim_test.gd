@@ -27,5 +27,5 @@ func _init() -> void:
 		print("match %d: winner %d at %.1f min, setup %d ms, %.2f ms per tick, peak units %d" % [m, g.winner, g.t / 60, t1 - t0, float(wall) / g.tick, peak])
 		print("  ", " ".join(log))
 		for h in g.heroes:
-			print("  %s team %d lvl %d k%d d%d denies %d landed %d/%d healed %d earned %d at %s" % [h.name, h.team, h.level, h.kills, h.deaths, h.denies, h.landed, h.thrown, h.healed, h.earned, h.pos.round()])
+			print("  %s team %d lvl %d k%d d%d a%d denies %d landed %d/%d healed %d earned %d at %s" % [h.name, h.team, h.level, h.kills, h.deaths, h.assists, h.denies, h.landed, h.thrown, h.healed, h.earned, h.pos.round()])
 	quit()

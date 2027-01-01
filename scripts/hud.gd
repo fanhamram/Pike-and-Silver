@@ -450,15 +450,15 @@ func finish() -> void:
 	tip.visible = false
 	var v := _open("end", "Victory. Your dying god grants you a wish" if won else "Defeat. Your god is dead")
 	var grid := GridContainer.new()
-	grid.columns = 8
+	grid.columns = 9
 	grid.add_theme_constant_override("h_separation", 26)
-	for t in ["", "Level", "Kills", "Deaths", "Denied", "Healed", "Skillshots", "Offerings"]:
+	for t in ["", "Level", "Kills", "Deaths", "Assists", "Denied", "Healed", "Skillshots", "Offerings"]:
 		grid.add_child(Look.label(t, 16, Look.DIM))
 	for team in [me.team, 1 - me.team]:
 		for h in g.heroes:
 			if h.team == team:
 				var c := Look.GOOD if h == me else Color("8fd0ff") if team == me.team else Look.BAD
-				for t in [h.name + (" (you)" if h == me else ""), h.level, h.kills, h.deaths, h.denies, int(h.healed), "%d of %d" % [h.landed, h.thrown], int(h.earned)]:
+				for t in [h.name + (" (you)" if h == me else ""), h.level, h.kills, h.deaths, h.assists, h.denies, int(h.healed), "%d of %d" % [h.landed, h.thrown], int(h.earned)]:
 					grid.add_child(Look.label(str(t), 19, c, Look.bold))
 	v.add_child(grid)
 	var row := HBoxContainer.new()
