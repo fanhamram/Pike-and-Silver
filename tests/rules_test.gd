@@ -50,6 +50,7 @@ func _init() -> void:
 	ok("charge carries and stuns while carried", c[0] > 5 and c[0] == c[1], c)
 	ok("charge moved the victim, then let go", j.pos.distance_to(from) > 200 and j.carried == null and j.stun <= 0)
 
+	_reaches()
 	fresh()
 	var h0 := a.hp
 	g.damage(j, a, 200, "pure")
@@ -177,6 +178,24 @@ func _init() -> void:
 	_kratt()
 	print("%d failed" % failed)
 	quit(1 if failed else 0)
+
+## What the markers on the ground promise: a shot and a charge reach exactly their range, and no wider than they are drawn.
+func _reaches() -> void:
+	for far in [-4.0, 4.0]:
+		fresh()
+		var long: float = Game.MUZZLE + Data.HEROES.jacques.abilities.Q.range + Data.HEROES.jacques.abilities.Q.w / 2 + a.r + far
+		put(a, j.pos + Vector2.from_angle(-PI / 4) * long)
+		var hp := a.hp
+		g._release(j, { key = "Q", lock = null, dir = -PI / 4, to = a.pos })
+		run(1.2, func(): put(a, j.pos + Vector2.from_angle(-PI / 4) * long))
+		ok("Long Shot %s someone %d %s the end of its marker" % (["hits", 4, "inside"] if far < 0 else ["misses", 4, "past"]), (a.hp < hp - 5) == (far < 0), hp - a.hp)
+		fresh()
+		var side: float = Data.CHARGE_WIDE + j.r + far
+		put(j, a.pos + Vector2(-300, side))
+		hp = j.hp
+		g._release(a, { key = "E", lock = null, dir = PI, to = j.pos })
+		run(0.5)
+		ok("the charge %s someone %d %s the side of its marker" % (["hits", 4, "inside"] if far < 0 else ["misses", 4, "past"]), (j.hp < hp - 5) == (far < 0), hp - j.hp)
 
 func _gate(team: int, l: int) -> Vector2:
 	return GameMap.CORNER[team] + Vector2.from_angle(GameMap.gates[team][l]) * GameMap.BASE_R

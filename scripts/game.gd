@@ -3,6 +3,7 @@ extends RefCounted
 ## The rules of the match. No drawing and no input in here, so it can also run without a window (see tests/).
 
 const STEP := 1.0 / 30.0
+const MUZZLE := 30.0   ## how far in front of a hero their shots start
 const STATS := ["dmg", "aspd", "ls", "pen", "siege", "crit", "hp", "regen", "armor", "mres", "cheat", "ap", "cdr", "als", "aslow", "ref", "ms", "recall", "mana", "mana_regen"]
 const R := Data.RULES
 const HASH := 400.0
@@ -801,7 +802,7 @@ func _release(h: Unit, c: Dictionary) -> void:
 	var a: Dictionary = Data.HEROES[h.sub].abilities[c.key]
 	var d := Vector2.from_angle(c.dir)
 	var cast := { key = c.key, paid = false }
-	var shot := { pos = h.pos + d * 30, left = a.range, r = a.w / 2, src = h, team = h.team, hit = [], cast = cast, a = c.dir, done = false, pierce = false, fall = 1.0 }
+	var shot := { pos = h.pos + d * MUZZLE, left = a.range, r = a.w / 2, src = h, team = h.team, hit = [], cast = cast, a = c.dir, done = false, pierce = false, fall = 1.0 }
 	emit("use", { id = h.id, sub = h.sub, key = c.key, pos = h.pos, a = c.dir, to = c.to })
 	match h.sub + c.key:
 		"jacquesQ":
@@ -1257,13 +1258,14 @@ func _tick_dash(h: Unit, dt: float) -> void:
 	var d := h.dash
 	var from := h.pos
 	var v := Vector2.from_angle(d.dir)
+	dt = minf(dt, d.t)  # the last step stops where the charge ends
 	h.pos += v * Data.CHARGE_SPEED * dt
 	h.face = d.dir
 	d.t -= dt
 	collide(h)
 	if h.pos.distance_to(from) < Data.CHARGE_SPEED * dt * 0.35:
 		d.t = 0  # ran into something solid
-	for u in near(h.pos, 48):
+	for u in near(h.pos, Data.CHARGE_WIDE):
 		if u.team == h.team or u.kind == "struct" or u.whirl or u in d.hit:
 			continue
 		d.hit.append(u)
@@ -1498,9 +1500,10 @@ func _tick_pact(p: Dictionary, dt: float) -> void:
 
 func _tick_shot(p: Dictionary, dt: float) -> void:
 	var from: Vector2 = p.pos
+	dt = minf(dt, p.left / p.vel.length())  # the last step stops where its range ends
 	p.pos += p.vel * dt
 	p.left -= p.vel.length() * dt
-	if p.left <= 0:
+	if p.left <= 0.01:
 		p.done = true
 	var hits := near((from + p.pos) / 2, from.distance_to(p.pos) / 2 + p.r)
 	hits.sort_custom(func(a, b): return a.pos.distance_squared_to(from) < b.pos.distance_squared_to(from))

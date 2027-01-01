@@ -121,8 +121,7 @@ func _cloud(z: Dictionary) -> void:
 	c.position = Vector3(p.x, 26, p.y)
 	var edge := FOE if _foe(z.team) else MINT
 	var a := clampf(z.t * 2, 0, 1)
-	w.ink.disc(p, z.r, ROT if _foe(z.team) else MINT, 0.13 * a)
-	w.ink.ring(p, z.r, 7, edge, 0.85 * a, 5)
+	w.marks.area(p, z.r, edge, 0.85 * a, 0, w.clock * 0.02)
 	var k := fmod(w.clock * 0.9, 1.0)
 	w.ink.ring(p, z.r * (0.25 + 0.75 * k), 5, edge, 0.4 * (1 - k) * a, 4)
 
@@ -184,8 +183,7 @@ func _bloom(z: Dictionary) -> void:
 	var a := clampf(z.t * 2, 0, 1)
 	var edge := FOE if _foe(z.team) else MINT
 	var wide: float = z.r * minf(1, age * 4)
-	w.ink.disc(z.pos, wide, edge, 0.10 * a)
-	w.ink.ring(z.pos, wide, 9, edge, 0.9 * a, 5)
+	w.marks.area(z.pos, wide, edge, 0.9 * a, 0, w.clock * 0.01)
 	var k := fmod(age / Data.LESHY.beat * 0.5, 1.0)
 	w.ink.ring(z.pos, wide * k, 8, edge, 0.35 * (1 - k) * a, 4)
 	for i in 34:  # a sunflower's spacing, so they never stand in rows
