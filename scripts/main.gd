@@ -8,6 +8,7 @@ const TIPS := {
 	white = "White health bar: one attack kills it. Attack your own troops at white to deny the enemy.",
 	skill = "Press Q to see where it will land, then left-click to cast.",
 	tower = "Let your troops enter the red circle first, or the tower shoots you.",
+	brush = "You are in brush. Enemies outside it cannot see you until you attack or use an ability.",
 	shop = "You can afford an item. Walk to a jungle shop, or press B to recall.",
 }
 const SMOKE := Color("e8e4d6")
@@ -416,8 +417,18 @@ func _aim(h: Unit, key: String, to: Vector2, foe: bool) -> void:
 func _ring(p: Vector2, r: float, l: float, c: Color) -> void:
 	rings.append({ p = p, r = r, l = l, m = l, c = c })
 
+## Whether `e` happened to a hero the player cannot see. Showing it would give away where they hide.
+func _unseen(e: Dictionary) -> bool:
+	if e.k in ["hit", "dmg", "level", "text"]:
+		for h in g.heroes:
+			if h.id == e.get("id", -1):
+				return not world.shown(h)
+	return false
+
 func _events() -> void:
 	for e in g.events:
+		if _unseen(e):
+			continue
 		var seen: bool = e.has("pos") and world.in_view(e.pos, 100)
 		var mine: bool = me != null and e.get("id", -1) == me.id
 		match e.k:
@@ -573,6 +584,7 @@ func _tip_due(k: String) -> bool:
 			for u in g.near(me.pos, 1050):
 				if u.kind == "struct" and u.team != me.team and u.attack_range > 0:
 					return true
+		"brush": return me.brush >= 0
 		"shop": return me.offerings > 1250 and not g.at_shop(me)
 	return false
 

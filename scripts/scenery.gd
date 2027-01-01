@@ -14,11 +14,12 @@ const PIECES := {
 	lavender = [44.0, 0.0, 4.0], broom = [44.0, 0.0, 4.0], thyme = [40.0, 0.0, 3.0], aloe = [62.0, 0.0, 2.0], jars = [52.0, 0.0, 0.0],
 	stone_lime = [26.0, 0.0, 0.0], stone_sand = [26.0, 0.0, 0.0], tuft = [30.0, 0.0, 5.0], bloom = [30.0, 0.0, 5.0],
 	wall_greek = [96.0, 0.0, 0.0], gate_greek = [118.0, 0.0, 0.0], wall_desert = [96.0, 0.0, 0.0], gate_desert = [125.0, 0.0, 0.0], stall = [100.0, 0.0, 0.0],
-	reed = [44.0, 0.0, 7.0], papyrus = [46.0, 0.0, 7.0], lily = [40.0, 0.0, 0.0] }
+	reed = [44.0, 0.0, 7.0], papyrus = [46.0, 0.0, 7.0], lily = [40.0, 0.0, 0.0],
+	brush_greek = [56.0, 0.0, 6.0], brush_desert = [60.0, 0.0, 6.0] }
 ## Pieces whose painted colour is shifted a little in the game.
 const GRADE := { palm = Color(0.95, 0.94, 0.80), palm_twin = Color(0.95, 0.94, 0.80), olive = Color(0.90, 0.95, 0.90), reed = Color(1.35, 1.3, 1.1), papyrus = Color(1.35, 1.25, 1.0), lily = Color(1.2, 1.2, 1.1) }
 ## Each Greek piece and what stands in its place across the map.
-const TWIN := { olive = "palm", cypress = "palm_twin", rock_lime_a = "rock_sand_a", rock_lime_b = "rock_sand_b", column = "obelisk", temple = "hypostyle", lavender = "aloe", broom = "aloe", thyme = "tuft", stone_lime = "stone_sand", tuft = "tuft", bloom = "tuft", reed = "papyrus", lily = "lily" }
+const TWIN := { olive = "palm", cypress = "palm_twin", rock_lime_a = "rock_sand_a", rock_lime_b = "rock_sand_b", column = "obelisk", temple = "hypostyle", lavender = "aloe", broom = "aloe", thyme = "tuft", stone_lime = "stone_sand", tuft = "tuft", bloom = "tuft", reed = "papyrus", lily = "lily", brush_greek = "brush_desert" }
 
 ## The river between the two halves. It is only a look: everyone wades through it at full speed.
 ## Its course bends round both shops and past the thick of the trees, and is the same seen from either side.
@@ -133,7 +134,7 @@ static func plan() -> Dictionary:
 		while s < GameMap.lengths[l]:
 			s += r.randf_range(34, 120)
 			var p := GameMap.beside(l, s, (1 if r.randf() < 0.5 else -1) * r.randf_range(176, 206))
-			if GameMap.road(p) > 168 and GameMap.in_base(p) < 0:
+			if GameMap.road(p) > 168 and GameMap.in_base(p) < 0 and GameMap.brush_near(p, 14) < 0:
 				put.call("stone_lime" if side(p) < 0 else "stone_sand", p, r.randf_range(0.45, 0.95), shade.call(0.9))
 	# Reeds in clumps along the water, clear of the fords, and lilies where the current is slack. Each has its mirror image.
 	var along := -7000.0
@@ -156,6 +157,7 @@ static func plan() -> Dictionary:
 				if not _taken(q, 60):
 					for m: Vector2 in [q, GameMap.mir(q)]:
 						put.call("lily", m, r.randf_range(0.75, 1.0), shade.call(0.9))
+	_brush(put, r)
 	# A ring of stones round each camp, and jars left at the shops.
 	for c in GameMap.camps:
 		for i in 11:
@@ -168,6 +170,8 @@ static func plan() -> Dictionary:
 	return out
 
 static func _taken(p: Vector2, gap: float) -> bool:
+	if GameMap.brush_near(p, 30) >= 0:
+		return true
 	for i in GameMap.trees_near(p):
 		if p.distance_to(Vector2(GameMap.trees[i].x, GameMap.trees[i].y)) < GameMap.trees[i].z + gap - 50:
 			return true
@@ -175,6 +179,28 @@ static func _taken(p: Vector2, gap: float) -> bool:
 		if p.distance_to(c) < 215:
 			return true
 	return p.distance_to(GameMap.SHOPS[0]) < 260 or p.distance_to(GameMap.SHOPS[1]) < 260
+
+## Fills each strip of brush, edge to edge, so that what hides you is what you see. The tint's alpha says which strip it is.
+static func _brush(put: Callable, r: RandomNumberGenerator) -> void:
+	for n in GameMap.brush.size():
+		var b: Dictionary = GameMap.brush[n]
+		var twin := GameMap.brush_at(GameMap.mir(GameMap.brush_middle(n)))
+		if twin < n:
+			continue   # planted along with its mirror image
+		var d: Vector2 = (b.b - b.a).normalized()
+		var l: float = b.a.distance_to(b.b)
+		var s := -GameMap.BRUSH_R
+		while s < (l + GameMap.BRUSH_R if twin != n else l / 2 - 20):
+			for w in [-50.0, 0.0, 50.0]:
+				var p: Vector2 = b.a + d * (s + (24.0 if w == 0 else 0.0) + r.randf_range(-8, 8)) + d.orthogonal() * (w + r.randf_range(-7, 7))
+				if GameMap.brush_gap(n, p) > -20:
+					continue
+				var k := r.randf_range(0.9, 1.0)
+				var size := r.randf_range(0.88, 1.08)
+				for q: Vector2 in [p, GameMap.mir(p)]:
+					var at := n if q == p else twin
+					put.call("brush_greek" if side(q) < 0 and absf(river(q)) > RIVER_HALF + 20 else "brush_desert", q, size, Color(k, k, k, (at + 1) / 64.0))
+			s += 46
 
 static func _walls(put: Callable) -> void:
 	for team in 2:
