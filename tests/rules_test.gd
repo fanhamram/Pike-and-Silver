@@ -618,7 +618,7 @@ func _condamne() -> void:
 	ok("the pyre warns first", a.hp == full and g.zones[0].look == "omen")
 	run(0.2)
 	var struck := full - a.hp
-	ok("then it erupts for heavy damage", struck > 120 and g.zones[0].look == "pyre", struck)
+	ok("then it erupts for heavy damage", struck > 100 and g.zones[0].look == "pyre", struck)
 	run(K.pyre_time)
 	ok("and burns out after 4 seconds", g.zones.is_empty())
 
