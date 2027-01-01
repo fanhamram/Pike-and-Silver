@@ -1,0 +1,124 @@
+extends SceneTree
+## Checks what the player feels: presses a moment too early still count, and hits, kills and coins are seen and heard.
+## godot --headless -s tests/feel_test.gd
+
+var m: Main
+var failed := 0
+
+func ok(what: String, pass_: bool, detail = "") -> void:
+	if not pass_:
+		failed += 1
+	print("%s  %s %s" % ["ok  " if pass_ else "FAIL", what, detail])
+
+func put(u: Unit, p: Vector2) -> void:
+	u.pos = p
+	u.prev = p
+
+func fresh(who: String) -> void:
+	m.pick = who
+	m.size = 1
+	m.begin()
+	m.g.next_wave = 1e9
+	m.g.heroes[1].bot = ""
+	for h in m.g.heroes:
+		h.level = 6
+		h.know(3)
+		m.g.recalc(h)
+		h.hp = h.max_hp
+		h.mana = h.max_mana
+	var at := GameMap.at(1, GameMap.lengths[1] / 2)
+	put(m.me, at)
+	put(m.g.heroes[1], at + Vector2(120, 0))
+	m.world.look_at_point = at
+	m.g.step()
+	m.g.events.clear()
+
+func tick(n: int) -> void:
+	for i in n:
+		m._try_waiting(Game.STEP)
+		m.g.step()
+
+func _init() -> void:
+	m = load("res://scenes/main.tscn").instantiate()
+	root.add_child.call_deferred(m)
+	for i in 4:
+		await process_frame
+	m.set_process(false)
+	var at := Vector2.ZERO
+
+	fresh("jacques")
+	at = m.me.pos + Vector2(500, 0)
+	m.mouse = at
+	m._fire("Q")
+	tick(3)
+	m.mouse = m.me.pos + Vector2(0, 300)
+	m._fire("W")
+	ok("an ability asked for during another waits", m.me.cast.key == "Q" and m.waiting.get("key") == "W")
+	m.mouse = at
+	tick(16)
+	ok("and goes off right after it, where it was aimed", m.me.cast.get("key") == "W" and m.me.cast.to.distance_to(m.me.pos + Vector2(0, 300)) < 5 and m.waiting.is_empty(), m.me.cast)
+
+	fresh("jacques")
+	m.mouse = at
+	m.me.cd.E = 0.2
+	m._fire("E")
+	tick(8)
+	ok("pressed 0.2 s before it is ready, it still goes off", m.me.cast.get("key") == "E" or m.me.cd.E > 5)
+	fresh("jacques")
+	m.me.cd.E = 0.8
+	m._fire("E")
+	tick(40)
+	ok("pressed 0.8 s too early, it does not", m.me.cd.E <= 0 and m.me.cast.is_empty())
+	fresh("jacques")
+	m._fire("Q")
+	m._fire("E")
+	m.me.stun = 2.0
+	tick(70)
+	ok("it is forgotten if a stun goes on too long", m.waiting.is_empty() and m.me.cd.E <= 0)
+	fresh("jacques")
+	m.me.mana = 46
+	m._fire("Q")
+	m._fire("E")
+	ok("no mana, no waiting", m.waiting.is_empty())
+
+	fresh("augustine")
+	var foe := m.g.heroes[1]
+	await process_frame
+	m.world.frame(0.016)
+	m.g.damage(m.me, foe, 300, "phys", { atk = true })
+	m._events()
+	ok("a hit sparks, jolts and holds both of them", m.world.impacts.sparks.size() >= 2 and m.world.impacts.knocks.has(foe.id) and m.world.figures[foe.id].held > 0 and m.world.figures[m.me.id].held > 0)
+	var was := foe.pos
+	m.world.frame(0.03)
+	ok("the jolt is only to look at", foe.pos == was and m.world.figures[foe.id].jolt.length() > 2)
+	m.hud.overlay.tick(0.05)
+	ok("the health it took stays pale for a moment", m.hud.overlay.lag.has(foe.id))
+	m.hud.overlay.tick(3.0)
+	m.g.damage(foe, m.me, 200, "phys", { atk = true })
+	m._events()
+	ok("being hit shows at the edges", m.hud.overlay.sting > 0.1)
+
+	var u := Unit.new()
+	u.kind = "troop"
+	u.sub = "pike"
+	u.team = 1
+	u.hp = 10
+	u.max_hp = 440
+	u.payout = 38
+	u.r = 20
+	m.g.add(u)
+	put(u, m.me.pos + Vector2(60, 60))
+	m.world.frame(0.016)
+	m.g.damage(m.me, u, 50, "phys", { atk = true })
+	var coin: Dictionary = m.g.events.filter(func(e): return e.k == "coin")[0]
+	m._events()
+	ok("your own kill pays out in coins, and the troop falls down", coin.own and m.world.impacts.purse.size() >= 2 and m.world.impacts.fallen.size() == 1)
+	for i in 150:
+		m.world.frame(0.016)
+	var i := m.world.impacts
+	ok("and all of it clears away", i.purse.is_empty() and i.fallen.is_empty() and i.sparks.is_empty() and i.knocks.is_empty())
+	for what in Sounds.TAKES:
+		if m.sounds.made[what].is_empty():
+			ok("there is a sound for " + what, false)
+	print("\n%d failed" % failed)
+	quit(failed)

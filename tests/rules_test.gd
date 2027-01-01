@@ -236,13 +236,13 @@ func _learning() -> void:
 		g.pay(j, Data.RULES.levels[n - 1] - j.earned)
 		if g.learn(j, "R"):
 			at.append(n)
-	ok("the ultimate can be raised at 6, 11 and 16", at == [6, 11, 16], at)
+	ok("the ultimate can be raised at 6, 9, 12, 15 and 18", at == [6, 9, 12, 15, 18], at)
 	for k in ["Q", "W", "E"]:
 		while g.learn(j, k):
 			pass
-	ok("at level 18 everything is as good as it gets", j.level == 18 and j.points() == 0 and j.ranks == { Q = 5, W = 5, E = 5, R = 3 }, j.ranks)
+	ok("at level 20 everything is as good as it gets", j.level == 20 and j.points() == 0 and j.ranks == { Q = 5, W = 5, E = 5, R = 5 }, j.ranks)
 	g.pay(j, 9000)
-	ok("and that is the last level", j.level == 18)
+	ok("and that is the last level", j.level == 20)
 
 	for what in [["Q", "dmg"], ["E", "slow"], ["R", "dmg"]]:
 		var got := []

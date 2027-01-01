@@ -42,6 +42,12 @@ var drawn := 0.0  # how far into a wind-up the clip is
 var winding := false
 var fires: Array[Dictionary] = []  # the flames Condamne carries, see Flames
 var fell := 0.0  # seconds since they died
+var held := 0.0  # a blow has just met something: for this long the clip stands almost still, which gives it weight. The rules do not wait
+var jolt := Vector2.ZERO  # knocked this far aside for a moment, only to look at
+var tilt := 0.0  # and leaning this far that way
+var lit := 0.0  # how white a troop flashes
+var stung := 1.0  # how hard the last blow was: a tap hardly flashes
+var skins: Array[GeometryInstance3D] = []
 
 func sculpt(model: Node3D) -> void:
 	body = model
@@ -131,7 +137,7 @@ func glow(u: Unit, side: String, pointed: bool, dt: float, near := 0.0) -> void:
 	_fx("charge", clampf(1 - u.cast.t / u.cast.dur, 0.02, 1) if u.cast else 0.0, dt, 60.0 if u.cast else 9.0)
 	_fx("blessed", 1.0 if u.rally > 0 or u.immune > 0 else 0.0, dt, 6.0)
 	_veil(u.veil > 0, side, near, dt)
-	_fx("hit", clampf(u.hurt / 0.12, 0, 1), dt, 60.0 if u.hurt > 0 else 14.0)
+	_fx("hit", clampf(u.hurt / 0.12, 0, 1) * stung, dt, 60.0 if u.hurt > 0 else 14.0)
 	_fx("dazed", 1.0 if u.stun > 0 or u.carried else 0.0, dt, 12.0)
 	_fx("gone", maxf(1 - age / 0.8, 0.0), dt, 1000.0)
 	if shown.get("side") != side or shown.get("pointed") != pointed:
@@ -267,26 +273,51 @@ func down() -> void:
 	_play("die")
 	player.speed_scale = 1.0
 
+## The white flash of a blow on troops and creatures, who share their materials. Heroes and towers have `hit` in their own.
+func light(to: float, dt: float) -> void:
+	var now := lerpf(lit, to, 1 - exp(-dt * (60.0 if to > lit else 16.0)))
+	if now < 0.01:
+		now = 0.0
+	if now == lit:
+		return
+	lit = now
+	if skins.is_empty():
+		for m: GeometryInstance3D in find_children("*", "GeometryInstance3D", true, false):
+			skins.append(m)
+	for m in skins:
+		m.set_instance_shader_parameter("hit", lit)
+
 func pose(u: Unit, at: Vector2, clock: float, dt: float, since: float) -> void:
 	var sp := u.vel.length()
 	var moving := sp > 25 and u.carried == null
-	position = Vector3(at.x, 0, at.y)
+	position = Vector3(at.x + jolt.x, 0, at.y + jolt.y)
+	rotation.x = 0
+	rotation.z = 0
 	rotation.y = lerp_angle(rotation.y, -u.face, minf(1, dt * 16))
 	var hero := u.kind == "hero"
 	scale = Vector3.ONE * (1.18 if hero else 1.1) * (1.05 if u.hurt > 0 else 1.0)
+	if tilt > 0.002:
+		basis = Basis(Vector3(jolt.y, 0, -jolt.x).normalized(), tilt) * basis
+	if not hero:
+		light(clampf(u.hurt / 0.12, 0, 1), dt)
 	if quirks:
 		if u.hurt > 0.1 and hurt <= 0.1:
 			quirks.hit()
 		hurt = u.hurt
 	if player:
+		held -= dt
 		if hero:
 			_hero(u, sp, moving, dt, since)
+			if held > 0 and not u.spin and not u.whirl and u.wind <= 0:
+				player.speed_scale = 0.03  # never nought, as in _strike
 			return
 		if u.sub == "banner":
 			_play("plant" if Data.OSMAN.banner_time - u.life < 0.85 else "idle")
 			return
 		_play("rise" if u.rise > 0 else "stun" if u.stun > 0 else "attack" if since < 0.4 else "aim" if u.sub in ["pike", "shot", "risen"] and u.wind > 0 and not moving else "walk" if moving else "idle")
 		player.speed_scale = clampf(sp / (DEAD_STRIDE if u.sub == "risen" else 345.0), 0.6, 1.6) if clip == "walk" else 1.0
+		if held > 0:
+			player.speed_scale = 0.03
 		return
 	walk += dt * minf(14, 6 + sp / 45) if moving else 0.0
 	var w := sin(walk) if moving else 0.0

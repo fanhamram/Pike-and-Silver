@@ -20,8 +20,8 @@ Items build into each other in three steps: parts for 500, upgrades for 1250 and
 takes their price off its own, and frees their slots. Boots are built the same way, from ordinary parts and upgrades, and count toward steel, health or magic. You start with four item slots and one for boots, and each second tower your side destroys opens another, up to eight.
 In the shop, click an item to see what it is made from and builds into, and double-click to buy it with any parts you lack.
 
-**Abilities.** You start with one point, and every level up to 18 gives another. A point teaches an ability or raises it a rank, passives too, and nothing works before it is learned.
-Q, W and E have five ranks, and none can go past half your level, rounded up. R has three, at levels 6, 11 and 16. Points can be saved, and spent while dead. These are League of Legends' rules.
+**Abilities.** You start with one point, and every level up to 20 gives another. A point teaches an ability or raises it a rank, passives too, and nothing works before it is learned.
+Every ability has five ranks. Q, W and E can never go past half your level, rounded up. R goes up at levels 6, 9, 12, 15 and 18. Points can be saved, and spent while dead. This is League of Legends' system, with two more ranks for the ultimate and two more levels to pay for them.
 
 | Key | What it does |
 | --- | --- |
@@ -68,6 +68,10 @@ Q, W and E have five ranks, and none can go past half your level, rounded up. R 
 | The wind and the cloud shadows | `shaders/land.gdshaderinc` |
 | Where abilities land, range circles, the rings under heroes | `shaders/marks.gdshader` for the look, `scripts/marks.gd` for the shapes, `_aim` in `scripts/main.gd` for which ability gets which |
 | Petals and dust in the air | `shaders/motes.gdshader` |
+| What a hit looks like: the flash, the jolt, how troops fall, the coins that fly to you | `scripts/impacts.gd`, `shaders/spark.gdshader`. How hard and how loud each hit is: `_hit_seen` in `scripts/main.gd` |
+| What hits, kills and coins sound like | `sculpt/sounds.py`, which makes `sounds/`. Or put your own recordings there under the same names, `coins_0.wav`, `coins_1.wav` and so on |
+| Which sound a hero's weapon makes where it lands | `LANDS` in `scripts/main.gd` |
+| How much too early you can press an ability | `EARLY` in `scripts/main.gd` |
 | The heroes' light, glow, outline and how they vanish | `shaders/hero.gdshader`, `shaders/hero_ink.gdshader`; each hero's own colour is `MAGIC` in `scripts/figures.gd` |
 | Lighting | `scripts/world.gd` |
 | Menus, bars, shop | `scripts/hud.gd` |
@@ -103,12 +107,14 @@ All sight goes through `_spots` and `sees` in `scripts/game.gd`, so the computer
 
 ```
 godot --headless -s tests/rules_test.gd
+godot --headless -s tests/feel_test.gd       # early presses count, and hits, kills and coins show
 godot --headless -s tests/scenery_test.gd    # the scenery blocks nothing extra and is fair to both sides
 xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/troop_pictures.gd -- out_folder   # pictures of the troops
 xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/tower_pictures.gd -- out_folder game   # the towers shooting, leave out game for the models by themselves
 xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/marks_pictures.gd -- out_folder   # every ability's marker on grass, sand and river
 xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/hero_effects.gd -- out_folder   # the heroes in every state
 xvfb-run -s "-screen 0 1280x720x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/hero_film.gd -- out_folder kratt side walk idle attack Q   # films how a hero moves, see the top of the file
+xvfb-run -s "-screen 0 1280x720x24" godot --rendering-method gl_compatibility --resolution 1280x720 --write-movie out.avi --fixed-fps 30 -s tests/feel_film.gd -- augustine jacques   # a short fight with its sound
 godot --headless -s tests/sim_test.gd -- 6 1 45 1    # heroes per side, matches, minutes, first seed
 ```
 
