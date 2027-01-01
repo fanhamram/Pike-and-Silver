@@ -36,6 +36,9 @@ gate, so you can enter the base and destroy its summoning circle. Once all four 
 | --- | --- |
 | Any number: heroes, abilities, items, towers, troops, offerings | `scripts/data.gd` |
 | The lanes, gates, camps, shops and trees | `scripts/map.gd` |
+| Where the brush grows | `BRUSH_LANE` and `BRUSH_WILD` in `scripts/map.gd`; each strip also grows at the mirrored spot |
+| How long attacking from brush gives you away | `brush_stir` in `scripts/data.gd` |
+| How see-through brush is with someone you can see inside | `shaders/scenery.gdshaderinc`, the parts marked `BRUSH` |
 | The rules of a match | `scripts/game.gd` |
 | Who is on each side for the hero you pick | `line_up` in `scripts/game.gd` |
 | How the computer plays | `scripts/bots.gd` |
@@ -62,6 +65,9 @@ The Pantheon's half of the map is a rocky, grassy Greek landscape and The Balanc
 that blocks the way has a twin of the same size at the mirrored spot. The river between them is only a look too: everyone wades through it at full speed. The pieces are sculpted and painted by `sculpt/scenery_props.py`
 (shapes and colours, with the shared steps in `scenery_kit.py`), and the ground by `sculpt/scenery_ground.py`. To rebuild some, inside `sculpt/`:
 `python scenery_props.py ../scenery palm olive` or `python scenery_ground.py ../scenery sand` (also needs pymeshlab). Leave the names out to rebuild everything.
+
+Brush hides heroes and troops from every enemy outside that strip, towers included. Attacking or using an ability from it shows you for a moment, and so does anything that reveals you.
+All sight goes through `_spots` and `sees` in `scripts/game.gd`, so the computer players are fooled by brush too.
 
 ## Test
 

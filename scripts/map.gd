@@ -261,6 +261,7 @@ static func _sow() -> void:
 		if c[0] != mir(c[0]):
 			brush.append({ a = mir(c[0] - half), b = mir(c[0] + half) })
 	brush_grid.resize(BRUSH_CELLS * BRUSH_CELLS)
+	brush_grid.fill(0)
 	var k := SIZE / BRUSH_CELLS
 	for n in brush.size():
 		var box := Rect2(brush[n].a, Vector2.ZERO).expand(brush[n].b).grow(BRUSH_R)

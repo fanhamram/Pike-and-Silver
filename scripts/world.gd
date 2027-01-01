@@ -31,6 +31,8 @@ var traps := {}
 var wards: Array[Dictionary] = []
 var falling: Array[Dictionary] = []
 var sinking: Array[ShaderMaterial] = []   ## scenery that ducks when it would hide your hero
+var brushes: Array[ShaderMaterial] = []   ## the plants heroes hide in
+var opened := PackedFloat32Array()        ## how far each strip of brush has opened up, counted from 1
 var map_mat := ShaderMaterial.new()
 var water_mat := ShaderMaterial.new()
 var mote_mat := ShaderMaterial.new()
@@ -129,6 +131,11 @@ func _ground() -> void:
 		for j in range(maxi(0, int(tr.y / 50) - 2), mini(n, int(tr.y / 50) + 3)):
 			for i in range(maxi(0, int(tr.x / 50) - 2), mini(n, int(tr.x / 50) + 3)):
 				shade[j * n + i] = maxf(shade[j * n + i], 1 - Vector2(i * 50 + 25 - tr.x, j * 50 + 25 - tr.y).length() / 130)
+	for j in n:   # the earth is dark under brush too
+		for i in n:
+			var b := GameMap.brush_near(Vector2(i + 0.5, j + 0.5) * GameMap.CELL, 25) if GameMap.lane_dist[j * n + i] > 120 else -1
+			if b >= 0:
+				shade[j * n + i] = maxf(shade[j * n + i], 0.9)
 	var open: Array = []
 	for c in GameMap.camps:
 		open.append(Vector3(c.x, c.y, 210))
@@ -170,6 +177,8 @@ func _ground() -> void:
 				c = Color("63b5ae") if GameMap.lane_dist[j * n + i] < GameMap.LANE_HALF + 20 else Color("3a8a94")
 			if base < 0 and absf(p.distance_to(GameMap.CORNER[0 if p.y > p.x else 1]) - GameMap.BASE_R) < 45 and GameMap.lane_dist[j * n + i] > GameMap.LANE_HALF:
 				c = Color("f4efe4")
+			if GameMap.brush_at(p) >= 0:
+				c = Color("4f9a3a") if greek else Color("7fae45")
 			im.set_pixel(i, j, c)
 	map_tex = ImageTexture.create_from_image(im)
 	var f := FastNoiseLite.new()
@@ -241,6 +250,9 @@ func _scatter(piece: String, list: Array) -> void:
 			mesh = m.mesh
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://shaders/scenery.gdshader")
+	if piece.begins_with("brush"):
+		mat.shader = preload("res://shaders/brush.gdshader")
+		brushes.append(mat)
 	mat.set_shader_parameter("albedo_tex", from.get_active_material(0).albedo_texture)
 	mat.set_shader_parameter("sight", sight.get_texture())
 	mat.set_shader_parameter("noise", noise_tex)
@@ -259,7 +271,7 @@ func _scatter(piece: String, list: Array) -> void:
 			by[c] = []
 		by[c].append(o)
 	for c: Vector3i in by:
-		var shadow: bool = c.z == 0 and not piece in ["tuft", "bloom", "lavender", "broom", "thyme", "reed", "papyrus", "lily"]
+		var shadow: bool = c.z == 0 and not piece in ["tuft", "bloom", "lavender", "broom", "thyme", "reed", "papyrus", "lily", "brush_greek", "brush_desert"]
 		if shadow and plain:
 			_copies(plain, mat, by[c], GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY)
 			shadow = false
@@ -403,6 +415,7 @@ func frame(dt: float) -> void:
 	for m in sinking:
 		m.set_shader_parameter("hero", Vector3(me.pos.x, 0, me.pos.y) if me and not me.dead else Vector3(-9999, 0, -9999))
 	mote_mat.set_shader_parameter("centre", look_at_point)
+	_brush(dt)
 	ink.begin()
 	var live := {}
 	for u in g.units:
@@ -507,9 +520,38 @@ func _ripples(u: Unit, p: Vector2) -> void:
 		ink.ring(p, u.r * (0.8 + 1.5 * k), 5 - 3 * k, Color("e8fbf6"), (0.6 if walks else 0.35) * (1 - k), 13)
 		k = fmod(k + 0.5, 1.0)
 
+## Brush opens up while someone you can see stands in it, and bends away from heroes pushing through. Nothing stirs for a hero you cannot see.
+func _brush(dt: float) -> void:
+	if opened.is_empty():
+		opened.resize(40)
+		opened.fill(0)
+	var want := PackedFloat32Array()
+	want.resize(40)
+	want.fill(0)
+	var who := PackedVector3Array()
+	for h in g.heroes:
+		if h.dead or not shown(h):
+			continue
+		var p := at(h)
+		var n := GameMap.brush_at(p)
+		if n >= 0:
+			want[n + 1] = 1
+		if who.size() < 8 and GameMap.brush_near(p, 90) >= 0:
+			who.append(Vector3(p.x, p.y, 1))
+	while who.size() < 8:
+		who.append(Vector3.ZERO)
+	for i in 40:
+		opened[i] = move_toward(opened[i], want[i], dt * 5)
+	for m in brushes:
+		m.set_shader_parameter("open_up", opened)
+		m.set_shader_parameter("walkers", who)
+
 func _hero_marks(u: Unit, p: Vector2) -> void:
 	var foe := me != null and u.team != me.team
-	ink.ring(p, u.r * 1.5, 6, Color("9df07f") if u == me else Color("ff5a45") if foe else Color("8fd0ff"), 0.95)
+	if u == me and (u.brush >= 0 or u.veil > 0) and u.hidden[1 - u.team] and u.revealed <= 0:   # broken and pale: the enemy cannot see you
+		ink.dashes(p, u.r * 1.5 + 5, 6, Color("d9fff0"), 1, clock * 0.06, 6)
+	else:
+		ink.ring(p, u.r * 1.5, 6, Color("9df07f") if u == me else Color("ff5a45") if foe else Color("8fd0ff"), 0.95)
 	if u.rally > 0:
 		var k := fmod(clock * 2.3, 1.0)
 		ink.ring(p, 58 + k * 26, 6, Color("ffd54a"), 0.9 - k * 0.8, 6)

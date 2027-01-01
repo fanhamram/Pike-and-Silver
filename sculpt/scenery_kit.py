@@ -15,6 +15,7 @@ C = dict(  # dark to light, the hue shifting on the way
     stone=['4a2230', '7c4236', 'ac6e42', 'd09a58', 'e8be7c', 'f6dca2', 'fff4d4'], palm=['0c2430', '144434', '246a38', '45903c', '78b244', 'b0ce5c', 'e2e890'], trunk=['2a141c', '54302a', '80523a', 'a8764c', 'cc9c68', 'e6c490', 'fae6be'],
     dates=['3a0e14', '6e2416', 'a4481a', 'd07426', 'eca040', 'fcc874', 'fff0c0'], aloe=['0e2838', '1c4c4c', '347460', '5a9a74', '8cbc8a', 'c0daa8', 'eaf4d0'], dry=['3a2424', '664430', '96703e', 'c09a54', 'dcbe74', 'f0dc9e', 'fff6d0'],
     clay=['3c1420', '742c26', 'ac4c2e', 'd4703c', 'ec965a', 'fabe88', 'ffe6c4'], blue=['0e0c40', '16247c', '1c48b0', '2a74d4', '4ca4ec', '90d0fa', 'dcf4ff'], red=['30081c', '64102a', 'a01c2c', 'cc3432', 'e85c42', 'fa9068', 'ffd4b0'], gold=['3a1820', '78381e', 'b86e1e', 'e4a42c', 'fcd050', 'fff0a0', 'fffff0'],
+    meadow=['0e2a2c', '1c5236', '2f7c38', '55a63c', '8cc84a', 'c4e26a', 'f0f6a8'],
     plain=['5a5a60', '80807e', 'a4a49c', 'c4c4b8', 'dedece', 'f2f2e6', 'ffffff'], cloth=['4c3a50', '806a70', 'b09a8e', 'd6c4aa', 'ece0c6', 'f8f2e0', 'fffefa'])
 def tone(k, c): return ramp(k, C[c])
 def mix(a, b, k): return a + (b - a) * np.asarray(k)[..., None]

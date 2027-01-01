@@ -422,7 +422,7 @@ func damage(src: Unit, tg: Unit, amt: float, type: String, opt := {}) -> float:
 		if tg.recall > 0:
 			tg.recall = 0
 			tg.stun = maxf(tg.stun, R.recall_hit_stun)
-			emit("text", { pos = tg.pos, s = "Recall broken", c = "bad" })
+			emit("text", { id = tg.id, pos = tg.pos, s = "Recall broken", c = "bad" })
 		if by_hero and opt.has("atk"):  # attack a hero and their troops and towers turn on you
 			for u in near(src.pos, 750):
 				if u.team == tg.team and u.dmg > 0 and u.kind in ["troop", "struct"] and u.pos.distance_to(src.pos) - src.r <= (450.0 if u.kind == "troop" else u.attack_range):
@@ -449,7 +449,7 @@ func damage(src: Unit, tg: Unit, amt: float, type: String, opt := {}) -> float:
 				_landed(src, cast)
 		if on_hero or src == heroes[0]:
 			emit("dmg", { pos = tg.pos, r = tg.r, n = roundi(amt), crit = opt.get("crit", false), dot = opt.has("dot"), src = src.id, id = tg.id })
-	emit("hit", { pos = tg.pos, kind = tg.kind, sub = tg.sub, dot = opt.has("dot") })
+	emit("hit", { id = tg.id, pos = tg.pos, kind = tg.kind, sub = tg.sub, dot = opt.has("dot") })
 	if tg.hp <= 0:
 		kill(tg, src)
 	return amt
@@ -461,7 +461,7 @@ func _cheats(tg: Unit, amt: float) -> bool:
 	tg.owed = 0
 	tg.immune = 1.5
 	tg.cheat_cd = 120
-	emit("text", { pos = tg.pos, s = "Survived death", c = "gold" })
+	emit("text", { id = tg.id, pos = tg.pos, s = "Survived death", c = "gold" })
 	return true
 
 ## The reward for hitting a skillshot.
@@ -1344,7 +1344,7 @@ func _tick_whirl(h: Unit, dt: float) -> void:
 ## Breaks off what someone is casting or doing. What it cost is lost.
 func interrupt(u: Unit) -> void:
 	if u.kind == "hero" and (u.cast or u.dash or u.spin or u.sweep):
-		emit("text", { pos = u.pos, s = "Interrupted", c = "gold" })
+		emit("text", { id = u.id, pos = u.pos, s = "Interrupted", c = "gold" })
 	u.cast = {}
 	u.dash = {}
 	u.spin = {}

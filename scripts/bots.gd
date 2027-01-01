@@ -309,26 +309,6 @@ func think(h: Unit, dt: float) -> void:
 		return
 	_hold(h, l, goal, tower, soak, skill)
 
-## A cloud for whoever needs it most, or for the one in the thick of it; the bloom when several are hurt in a fight.
-func _mend(h: Unit) -> bool:
-	var hurt := 0
-	var poisoned := 0
-	for o in g.heroes:
-		if o.dead or o.pos.distance_to(h.pos) > Data.HEROES.leshy.abilities.R.w:
-			continue
-		if o.team == h.team and o.hp < o.max_hp * 0.6 and o.combat > 0:
-			hurt += 2 if o.hp < o.max_hp * 0.35 else 1
-		elif o.team != h.team and o.poisons and g.sees(h.team, o):
-			poisoned += 1
-	if hurt + poisoned >= 2 and hurt > 0 and g.ready(h, "R") and g.use(h, "R", h.pos):
-		return true
-	if not g.ready(h, "W"):
-		return false
-	var o := g.most_wounded(h, Data.HEROES.leshy.abilities.W.range)
-	if o == null or o.hp > o.max_hp * (0.8 if o.combat > 0 else 0.55 if h.mana > h.max_mana * 0.5 else 0.0):
-		return false
-	return g.use(h, "W", o.pos)
-
 ## Call the gods from inside the nearest brush, when there is some close by.
 func _slip_home(h: Unit) -> void:
 	if h.recall > 0:
@@ -352,6 +332,26 @@ func _flush(h: Unit, hpf: float, skill: Dictionary) -> bool:
 			return false
 	_go(h, spot)
 	return true
+
+## A cloud for whoever needs it most, or for the one in the thick of it; the bloom when several are hurt in a fight.
+func _mend(h: Unit) -> bool:
+	var hurt := 0
+	var poisoned := 0
+	for o in g.heroes:
+		if o.dead or o.pos.distance_to(h.pos) > Data.HEROES.leshy.abilities.R.w:
+			continue
+		if o.team == h.team and o.hp < o.max_hp * 0.6 and o.combat > 0:
+			hurt += 2 if o.hp < o.max_hp * 0.35 else 1
+		elif o.team != h.team and o.poisons and g.sees(h.team, o):
+			poisoned += 1
+	if hurt + poisoned >= 2 and hurt > 0 and g.ready(h, "R") and g.use(h, "R", h.pos):
+		return true
+	if not g.ready(h, "W"):
+		return false
+	var o := g.most_wounded(h, Data.HEROES.leshy.abilities.W.range)
+	if o == null or o.hp > o.max_hp * (0.8 if o.combat > 0 else 0.55 if h.mana > h.max_mana * 0.5 else 0.0):
+		return false
+	return g.use(h, "W", o.pos)
 
 ## Nothing to fight: stand somewhere sensible in the lane.
 func _hold(h: Unit, l: int, goal: Unit, tower: Unit, soak: int, skill: Dictionary) -> void:

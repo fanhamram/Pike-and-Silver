@@ -181,6 +181,50 @@ func _init() -> void:
 func _gate(team: int, l: int) -> Vector2:
 	return GameMap.CORNER[team] + Vector2.from_angle(GameMap.gates[team][l]) * GameMap.BASE_R
 
+func _brush() -> void:
+	fresh(6)
+	var n := GameMap.brush_at(MID)
+	ok("brush grows at the centre of the map", n >= 0)
+	var out := MID + Vector2.from_angle(deg_to_rad(48 + 90)) * 330
+	put(a, MID)
+	put(j, out)
+	g.stop(a)
+	g.stop(j)
+	run(0.2)
+	ok("brush hides whoever is inside", a.brush == n and a.hidden[0] and not g.sees(0, a))
+	ok("but they see out", g.sees(1, j))
+	ok("a hidden hero cannot be locked on to", g.lock_target(j, a.pos) == null)
+	a.revealed = 1.0
+	ok("a reveal reaches into it", g.sees(0, a))
+	a.revealed = 0
+	g.use(a, "R", a.pos)
+	ok("an ability gives you away at once", g.sees(0, a))
+	run(Data.RULES.brush_stir + 0.2)
+	ok("and only for a moment", not g.sees(0, a))
+	put(j, MID + Vector2.from_angle(deg_to_rad(48)) * 110)
+	run(0.2)
+	ok("two in the same brush see each other", g.sees(0, a) and g.sees(1, j))
+	var other := GameMap.brush_at(GameMap.brush_middle(n + 1 if n + 1 < GameMap.brush.size() else n - 1))
+	ok("each strip is its own", other != n)
+	# towers and troops
+	fresh(6)
+	var tw: Unit = g.structs[0][1].tower1
+	tw.dead = false
+	a.pos = tw.pos + Vector2(300, 0)
+	a.prev = a.pos
+	put(j, GameMap.HOME[0])
+	g.rehash()
+	g._look()
+	ok("a tower aims at a hero in the open", g.closest(tw, 700) == a)
+	a.hidden[0] = true
+	ok("and not at one it cannot see", g.closest(tw, 700) == null)
+	var odd := 0
+	for i in 3000:
+		var p := Vector2(g.rng.randf(), g.rng.randf()) * (GameMap.SIZE - 60) + Vector2(30, 30)
+		if (GameMap.brush_at(p) >= 0) != (GameMap.brush_at(GameMap.mir(p)) >= 0):
+			odd += 1
+	ok("both sides have the same brush", odd <= 3, str(odd))
+
 ## Leshy and Jacques against Augustine, all level 6 and half hurt.
 func _with_leshy() -> Unit:
 	fresh(6)
@@ -339,50 +383,6 @@ func _bounty() -> void:
 	run(0.6)
 	g.kill(a, j)
 	ok("rallying a fighter counts", b.assists == 1, b.assists)
-
-func _brush() -> void:
-	fresh(6)
-	var n := GameMap.brush_at(MID)
-	ok("brush grows at the centre of the map", n >= 0)
-	var out := MID + Vector2.from_angle(deg_to_rad(48 + 90)) * 330
-	put(a, MID)
-	put(j, out)
-	g.stop(a)
-	g.stop(j)
-	run(0.2)
-	ok("brush hides whoever is inside", a.brush == n and a.hidden[0] and not g.sees(0, a))
-	ok("but they see out", g.sees(1, j))
-	ok("a hidden hero cannot be locked on to", g.lock_target(j, a.pos) == null)
-	a.revealed = 1.0
-	ok("a reveal reaches into it", g.sees(0, a))
-	a.revealed = 0
-	g.use(a, "R", a.pos)
-	ok("an ability gives you away at once", g.sees(0, a))
-	run(Data.RULES.brush_stir + 0.2)
-	ok("and only for a moment", not g.sees(0, a))
-	put(j, MID + Vector2.from_angle(deg_to_rad(48)) * 110)
-	run(0.2)
-	ok("two in the same brush see each other", g.sees(0, a) and g.sees(1, j))
-	var other := GameMap.brush_at(GameMap.brush_middle(n + 1 if n + 1 < GameMap.brush.size() else n - 1))
-	ok("each strip is its own", other != n)
-	# towers and troops
-	fresh(6)
-	var tw: Unit = g.structs[0][1].tower1
-	tw.dead = false
-	a.pos = tw.pos + Vector2(300, 0)
-	a.prev = a.pos
-	put(j, GameMap.HOME[0])
-	g.rehash()
-	g._look()
-	ok("a tower aims at a hero in the open", g.closest(tw, 700) == a)
-	a.hidden[0] = true
-	ok("and not at one it cannot see", g.closest(tw, 700) == null)
-	var odd := 0
-	for i in 3000:
-		var p := Vector2(g.rng.randf(), g.rng.randf()) * (GameMap.SIZE - 60) + Vector2(30, 30)
-		if (GameMap.brush_at(p) >= 0) != (GameMap.brush_at(GameMap.mir(p)) >= 0):
-			odd += 1
-	ok("both sides have the same brush", odd <= 3, str(odd))
 
 ## Kratt for the Pantheon against Augustine, both level 6.
 func _with_kratt() -> Unit:
