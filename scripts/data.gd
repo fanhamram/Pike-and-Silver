@@ -6,14 +6,15 @@ const RULES := {
 	wave_every = 28.0, first_wave = 8.0, cannon_every = 3,
 	camp_respawn = 85.0, camp_first = 35.0, camp_timer_shown = 60.0,
 	recall_time = 10.0, recall_hit_stun = 1.0,
-	slots = 4, bonus_slots_max = 4, ult_level = 4,   # item slots to start with, and how many more second towers can open; boots have a slot of their own
+	slots = 4, bonus_slots_max = 4,   # item slots to start with, and how many more second towers can open; boots have a slot of their own
 	skillshot_refund = 0.3, skillshot_mana = 0.5, skillshot_offerings = 15,
 	sight_hero = 1100.0, sight_troop = 700.0, sight_struct = 950.0, brush_stir = 1.2,
 	bounty = 200, bounty_per_level = 20,      # what a fallen hero is worth
 	final_blow = 0.5, took_part = 10.0,       # the final blow's own share; the rest is split evenly between all who took part in these last seconds
 	backdoor_cut = 0.6, sell_back = 0.6,
 	troop_hp_per_min = 0.07, troop_dmg_per_min = 0.08,
-	levels = [0, 250, 600, 1050, 1600, 2250, 3000, 3900, 4900, 6000, 7300, 8800],
+	levels = [0, 250, 600, 1050, 1600, 2250, 3000, 3900, 4900, 6000, 7300, 8800, 10300, 11800, 13300, 14800, 16300, 17800],   # offerings earned to reach each level
+	ranks = 5, ult_levels = [6, 11, 16],       # each level gives a point. How far a basic ability goes, and the level each rank of an ultimate waits for
 }
 
 const TEAMS := [
@@ -48,7 +49,6 @@ const NEUTRAL := {
 }
 
 const SPIN_TIME := 0.42
-const RALLY := 1.5
 const RALLY_TIME := 8.0
 const CHARGE_SPEED := 1000.0
 const CHARGE_WIDE := 48.0  ## how far to each side the charge picks people up
@@ -58,7 +58,6 @@ const LESHY := {
 	beat = 0.5,
 	rot_time = 4.0, drain_range = 900.0,       # Draining Rot: how long it poisons, and how near an ally must be to get the health
 	cloud_time = 6.0, cloud_linger = 1.0,      # Spore Cloud: how long it lasts, and how long the poison stays once you step out
-	hold = 1.25,                               # Grasping Roots
 	bloom_time = 6.0,                          # Fungal Bloom
 	troop_share = 0.33,                        # troops are healed this much of what a hero is
 }
@@ -68,7 +67,7 @@ const KRATT := {
 	sweep_time = 0.22, sweep_arc = 2.2,         # Scythe Sweep: how long the blade takes, and how wide it swings, in radians
 	tip = 205.0, near = 0.6,                   # past this far the blade does full damage, and closer in only this much of it
 	stalk_time = 8.0, stalk_speed = 0.3,       # On the Wind: how long it lasts, and the move speed it adds
-	haste = 0.4, haste_time = 3.0,             # the attack speed he has once it ends, however it ends, and for how long
+	haste_time = 3.0,                          # how long he attacks faster once it ends, however it ends
 	seen_from = 420.0,                         # enemy heroes and towers this close see him all the same; troops and creatures never notice
 	drag_speed = 950.0, drag_far = 450.0, drag_stop = 235.0,   # Drawing Wind: how fast and how far it drags, and how near to him it lets go
 	whirl_time = 2.25, blades = 300.0,         # Whirlwind: how long it lasts, and how far out its blades cut
@@ -80,13 +79,15 @@ const KRATT := {
 const CONDAMNE := {
 	beat = 0.5, linger = 1.5,                  # how long someone stays alight after stepping out of a fire
 	flight = 0.4, cinders_time = 3.0,          # Firebrand: how long it is in the air, and how long the ground burns after
-	melt = 0.25, melt_hot = 0.45,              # Melt Armor: the share of armor and magic armor that melts, and from those already alight
-	melt_time = 5.0, melt_arc = 1.15, melt_speed = 1900.0,   # for how long, how wide the sheet of flame is in radians, and how fast it spreads
-	wall_time = 4.0, wall_half = 42.0, wall_slow = 0.4,      # Wall of Fire: how long it stands, half its thickness, and its slow
+	melt_time = 5.0, melt_arc = 1.15, melt_speed = 1900.0,   # Melt Armor: for how long, how wide the sheet of flame is in radians, and how fast it spreads
+	wall_time = 4.0, wall_half = 42.0,      # Wall of Fire: how long it stands, and half its thickness
 	pyre_wait = 0.9, pyre_time = 4.0,          # The Pyre: how long the ground glows before it erupts, and how long it burns after
 }
 
-## Three basic abilities and an ultimate each. A passive takes the place of a basic.
+## Three basic abilities and an ultimate each. Every ability, passives too, is learned with a point and does nothing before that.
+## A number that grows with each further point is a list, one entry for each rank: five for a basic, three for an ultimate. A plain number stays the same.
+## Any number can be a list but range, w and cast. RANKED below names those the player is shown, and {name} in the text is where it goes.
+## share: how much of the hero's attack damage is added to dmg. A passive takes the place of a basic.
 ## range 0 means centred on the hero, so it fires the moment the key is pressed.
 ## lock: follows an enemy hero. pick: cast on one hero or troop of either side, whoever is nearest the cursor.
 ## aim: what it covers when that is not a line. spot: a circle of w round the cursor. cone: out to its range. wall: a line of length w across the aim.
@@ -94,59 +95,157 @@ const HEROES := {
 	jacques = {
 		name = "Jacques", role = "Ranged skirmisher",
 		hp = 590.0, hp_l = 86.0, dmg = 58.0, dmg_l = 5.0, rate = 0.68, rate_l = 0.025, mana = 300.0, mana_l = 28.0, mana_regen = 3.2,
-		range = 610.0, ms = 325.0, armor = 20.0, armor_l = 3.0, mres = 25.0, regen = 1.6, r = 28.0, proj = 1900.0, wind = 0.2, delay = 0.0, delay_time = 1.0,
+		range = 610.0, ms = 325.0, armor = 20.0, armor_l = 3.0, mres = 25.0, regen = 1.6, r = 28.0, proj = 1900.0, wind = 0.2,
 		abilities = {
-			Q = { name = "Long Shot", cd = 8.0, mana = 45, range = 1350.0, w = 46.0, cast = 0.55, text = "Wind up, then fire a ball that passes through everything in a long line. Full damage to the first target, 65% after." },
-			W = { name = "Bear Trap", cd = 13.0, mana = 40, range = 750.0, w = 62.0, cast = 0.25, aim = "spot", text = "Set a hidden trap, up to 3 at once. The first enemy hero to step on it is held for 1.5 seconds." },
-			E = { name = "Wounding Shot", cd = 14.0, mana = 50, range = 1000.0, w = 56.0, cast = 0.2, text = "Hits the first enemy, slowing it by 45% for 1.5 seconds and revealing it for 5 seconds, even out of sight." },
-			R = { name = "The Pact's Due", cd = 80.0, mana = 100, range = 3000.0, w = 60.0, cast = 1.0, lock = true, text = "Lock onto an enemy hero you can see and take aim for 1 second. The bullet follows them for huge damage, but another enemy hero in its path takes the hit instead." },
+			Q = { name = "Long Shot", cd = [9.0, 8.5, 8.0, 7.5, 7.0], mana = 45, range = 1350.0, w = 46.0, cast = 0.55,
+				dmg = [60, 105, 150, 195, 240], share = 0.7,
+				text = "Wind up, then fire a ball that passes through everything in a long line. Full damage to the first target, 65% after." },
+			W = { name = "Bear Trap", cd = [15.0, 14.0, 13.0, 12.0, 11.0], mana = 40, range = 750.0, w = 62.0, cast = 0.25, aim = "spot",
+				dmg = [40, 68, 96, 124, 152], hold = [1.1, 1.3, 1.5, 1.7, 1.9],
+				text = "Set a hidden trap, up to 3 at once. The first enemy hero to step on it is held for {hold}." },
+			E = { name = "Wounding Shot", cd = [16.0, 15.0, 14.0, 13.0, 12.0], mana = 50, range = 1000.0, w = 56.0, cast = 0.2,
+				dmg = [55, 90, 125, 160, 195], share = 0.3, slow = [0.35, 0.4, 0.45, 0.5, 0.55],
+				text = "Hits the first enemy, slowing it by {slow} for 1.5 seconds and revealing it for 5 seconds, even out of sight." },
+			R = { name = "The Pact's Due", cd = [95.0, 80.0, 65.0], mana = 100, range = 3000.0, w = 60.0, cast = 1.0, lock = true,
+				dmg = [400, 560, 720], share = 0.75,
+				text = "Lock onto an enemy hero you can see and take aim for 1 second. The bullet follows them for huge damage, but another enemy hero in its path takes the hit instead." },
 		},
 	},
 	augustine = {
 		name = "Augustine", role = "Melee vanguard",
 		hp = 735.0, hp_l = 110.0, dmg = 62.0, dmg_l = 4.5, rate = 0.7, rate_l = 0.022, mana = 280.0, mana_l = 24.0, mana_regen = 3.0,
-		range = 150.0, ms = 345.0, armor = 32.0, armor_l = 4.0, mres = 32.0, regen = 4.0, r = 32.0, proj = 0.0, wind = 0.24, delay = 0.4, delay_time = 4.0,
+		range = 150.0, ms = 345.0, armor = 32.0, armor_l = 4.0, mres = 32.0, regen = 4.0, r = 32.0, proj = 0.0, wind = 0.24,
 		abilities = {
-			Q = { name = "Halberd Spin", cd = 7.0, mana = 40, range = 0.0, w = 290.0, cast = 0.12, text = "Spin the halberd in a full circle, damaging every enemy it hits. Augustine can move while spinning." },
-			W = { name = "Shrug It Off", passive = true, cd = 0.0, mana = 0, range = 0.0, w = 0.0, cast = 0.0, text = "40% of the damage Augustine takes is delayed, and drains from him over the next 4 seconds instead." },
-			E = { name = "Headlong Charge", cd = 12.0, mana = 60, range = 650.0, w = 60.0, cast = 0.18, text = "Charge in a line, picking up every enemy in the way and carrying them until the charge stops. They are stunned while carried." },
-			R = { name = "Rallying Cry", cd = 80.0, mana = 100, range = 0.0, w = 900.0, cast = 0.4, text = "Every allied hero in a large area, Augustine included, gains 50% attack speed and move speed for 8 seconds." },
+			Q = { name = "Halberd Spin", cd = [8.0, 7.5, 7.0, 6.5, 6.0], mana = 40, range = 0.0, w = 290.0, cast = 0.12,
+				dmg = [80, 135, 190, 245, 300], share = 0.8,
+				text = "Spin the halberd in a full circle, damaging every enemy it hits. Augustine can move while spinning." },
+			W = { name = "Shrug It Off", passive = true, cd = 0.0, mana = 0, range = 0.0, w = 0.0, cast = 0.0,
+				delay = [0.3, 0.35, 0.4, 0.45, 0.5], delay_time = 4.0,
+				text = "{delay} of the damage Augustine takes is delayed, and drains from him over the next 4 seconds instead." },
+			E = { name = "Headlong Charge", cd = [14.0, 13.0, 12.0, 11.0, 10.0], mana = 60, range = 650.0, w = 60.0, cast = 0.18,
+				dmg = [60, 100, 140, 180, 220], share = 0.4,
+				text = "Charge in a line, picking up every enemy in the way and carrying them until the charge stops. They are stunned while carried." },
+			R = { name = "Rallying Cry", cd = [95.0, 80.0, 65.0], mana = 100, range = 0.0, w = 900.0, cast = 0.4,
+				boost = [0.4, 0.5, 0.6],
+				text = "Every allied hero in a large area, Augustine included, gains {boost} attack speed and move speed for 8 seconds." },
 		},
 	},
 	leshy = {
 		name = "Leshy", role = "Support, heals and poisons", support = true, shot = "spore",
 		hp = 610.0, hp_l = 88.0, dmg = 48.0, dmg_l = 3.0, rate = 0.66, rate_l = 0.018, mana = 340.0, mana_l = 34.0, mana_regen = 4.2,
-		range = 525.0, ms = 330.0, armor = 22.0, armor_l = 3.0, mres = 30.0, regen = 2.5, r = 30.0, proj = 1200.0, wind = 0.22, delay = 0.0, delay_time = 1.0,
+		range = 525.0, ms = 330.0, armor = 22.0, armor_l = 3.0, mres = 30.0, regen = 2.5, r = 30.0, proj = 1200.0, wind = 0.22,
 		abilities = {
-			Q = { name = "Draining Rot", cd = 7.0, mana = 50, range = 950.0, w = 60.0, cast = 0.3, text = "Throw a clump of rot that poisons the first enemy it hits for 4 seconds. All the health it drains goes to your most wounded ally nearby, or to Leshy." },
-			W = { name = "Spore Cloud", cd = 11.0, mana = 70, range = 800.0, w = 230.0, cast = 0.26, pick = true, text = "Put a cloud on one hero or troop, friend or enemy. It follows them for 6 seconds, healing allies inside it and poisoning enemies." },
-			E = { name = "Grasping Roots", cd = 14.0, mana = 60, range = 850.0, w = 84.0, cast = 0.34, text = "Roots tear along the ground in a line and hold every enemy they reach for 1.25 seconds." },
-			R = { name = "Fungal Bloom", cd = 90.0, mana = 120, range = 0.0, w = 650.0, cast = 0.46, text = "Mushrooms erupt all around Leshy for 6 seconds. They heal every ally among them, and poisoned enemies among them take extra damage." },
+			Q = { name = "Draining Rot", cd = [8.0, 7.5, 7.0, 6.5, 6.0], mana = 50, range = 950.0, w = 60.0, cast = 0.3,
+				dmg = [20, 34, 48, 62, 76], dps = [15, 23, 31, 39, 47],
+				text = "Throw a clump of rot that poisons the first enemy it hits for 4 seconds. All the health it drains goes to your most wounded ally nearby, or to Leshy." },
+			W = { name = "Spore Cloud", cd = [13.0, 12.0, 11.0, 10.0, 9.0], mana = 70, range = 800.0, w = 230.0, cast = 0.26, pick = true,
+				heal = [11, 18, 25, 32, 39], dps = [9, 15, 21, 27, 33],
+				text = "Put a cloud on one hero or troop, friend or enemy. It follows them for 6 seconds, healing allies inside it and poisoning enemies." },
+			E = { name = "Grasping Roots", cd = [16.0, 15.0, 14.0, 13.0, 12.0], mana = 60, range = 850.0, w = 84.0, cast = 0.34,
+				dmg = [35, 58, 81, 104, 127], hold = [1.05, 1.15, 1.25, 1.35, 1.45],
+				text = "Roots tear along the ground in a line and hold every enemy they reach for {hold}." },
+			R = { name = "Fungal Bloom", cd = [105.0, 90.0, 75.0], mana = 120, range = 0.0, w = 650.0, cast = 0.46,
+				heal = [52, 78, 104], dps = [43, 66, 89],
+				text = "Mushrooms erupt all around Leshy for 6 seconds. They heal every ally among them, and poisoned enemies among them take extra damage." },
 		},
 	},
 	kratt = {
 		name = "Kratt", role = "Melee ambusher",
 		hp = 690.0, hp_l = 102.0, dmg = 62.0, dmg_l = 4.8, rate = 0.66, rate_l = 0.022, mana = 290.0, mana_l = 26.0, mana_regen = 3.2,
-		range = 225.0, ms = 342.0, armor = 29.0, armor_l = 3.5, mres = 28.0, regen = 3.0, r = 30.0, proj = 0.0, wind = 0.24, delay = 0.0, delay_time = 1.0,
+		range = 225.0, ms = 342.0, armor = 29.0, armor_l = 3.5, mres = 28.0, regen = 3.0, r = 30.0, proj = 0.0, wind = 0.24,
 		abilities = {
-			Q = { name = "Scythe Sweep", cd = 7.0, mana = 45, range = 330.0, w = 330.0, cast = 0.3, text = "Sweep the scythe in a long arc, damaging every enemy it crosses. The outer end of the blade does full damage, closer in it does 60%." },
-			W = { name = "On the Wind", cd = 16.0, mana = 60, range = 0.0, w = 420.0, cast = 0.12, text = "For 8 seconds Kratt is 30% faster, and invisible to enemies outside the dashed ring. Attacking or being attacked ends it. Once it ends he attacks 40% faster for 3 seconds." },
-			E = { name = "Drawing Wind", cd = 13.0, mana = 60, range = 800.0, w = 120.0, cast = 0.38, text = "A gust blows back along a line and drags every enemy in it toward Kratt. They cannot act while they are dragged." },
-			R = { name = "Whirlwind", cd = 85.0, mana = 100, range = 0.0, w = 480.0, cast = 0.25, text = "Come apart into a storm of flying tools for 2.25 seconds. It draws in everyone around, cuts them and interrupts their abilities. Nothing can target or hurt Kratt meanwhile." },
+			Q = { name = "Scythe Sweep", cd = [8.0, 7.5, 7.0, 6.5, 6.0], mana = 45, range = 330.0, w = 330.0, cast = 0.3,
+				dmg = [85, 140, 195, 250, 305], share = 0.8,
+				text = "Sweep the scythe in a long arc, damaging every enemy it crosses. The outer end of the blade does full damage, closer in it does 60%." },
+			W = { name = "On the Wind", cd = [20.0, 18.0, 16.0, 14.0, 12.0], mana = 60, range = 0.0, w = 420.0, cast = 0.12,
+				haste = [0.3, 0.35, 0.4, 0.45, 0.5],
+				text = "For 8 seconds Kratt is 30% faster, and invisible to enemies outside the dashed ring. Attacking or being attacked ends it. Once it ends he attacks {haste} faster for 3 seconds." },
+			E = { name = "Drawing Wind", cd = [15.0, 14.0, 13.0, 12.0, 11.0], mana = 60, range = 800.0, w = 120.0, cast = 0.38,
+				dmg = [45, 75, 105, 135, 165], share = 0.3,
+				text = "A gust blows back along a line and drags every enemy in it toward Kratt. They cannot act while they are dragged." },
+			R = { name = "Whirlwind", cd = [100.0, 85.0, 70.0], mana = 100, range = 0.0, w = 480.0, cast = 0.25,
+				dmg = [63, 96, 129], share = 0.14,
+				text = "Come apart into a storm of flying tools for 2.25 seconds. It draws in everyone around, cuts them and interrupts their abilities. Nothing can target or hurt Kratt meanwhile." },
 		},
 	},
 	condamne = {
 		name = "Condamne", role = "Ranged mage, burns wide areas", shot = "ember",
 		hp = 565.0, hp_l = 82.0, dmg = 50.0, dmg_l = 3.2, rate = 0.66, rate_l = 0.018, mana = 360.0, mana_l = 36.0, mana_regen = 4.6,
-		range = 550.0, ms = 328.0, armor = 18.0, armor_l = 2.8, mres = 28.0, regen = 1.6, r = 28.0, proj = 1250.0, wind = 0.22, delay = 0.0, delay_time = 1.0,
+		range = 550.0, ms = 328.0, armor = 18.0, armor_l = 2.8, mres = 28.0, regen = 1.6, r = 28.0, proj = 1250.0, wind = 0.22,
 		abilities = {
-			Q = { name = "Firebrand", cd = 8.0, mana = 50, range = 900.0, w = 165.0, cast = 0.28, aim = "spot", text = "Hurl a burning bundle at a spot. It bursts where it lands and leaves the ground on fire for 3 seconds." },
-			W = { name = "Melt Armor", cd = 11.0, mana = 60, range = 520.0, w = 520.0, cast = 0.3, aim = "cone", text = "A wide sheet of flame that melts away 25% of its victims' armor for 5 seconds, or 45% if they were already on fire. They take more damage from everyone." },
-			E = { name = "Wall of Fire", cd = 15.0, mana = 65, range = 750.0, w = 560.0, cast = 0.3, aim = "wall", text = "Raise a wall of flame across your aim for 4 seconds. Enemies who touch it are set on fire and slowed by 40%." },
-			R = { name = "The Pyre", cd = 90.0, mana = 120, range = 1050.0, w = 360.0, cast = 0.4, aim = "spot", text = "The ground glows, and a second later a huge pyre erupts for heavy damage and keeps burning for 4 seconds." },
+			Q = { name = "Firebrand", cd = [9.0, 8.5, 8.0, 7.5, 7.0], mana = 50, range = 900.0, w = 165.0, cast = 0.28, aim = "spot",
+				dmg = [65, 85, 105, 125, 145], dps = [12, 15.5, 19, 22.5, 26],
+				text = "Hurl a burning bundle at a spot. It bursts where it lands and leaves the ground on fire for 3 seconds." },
+			W = { name = "Melt Armor", cd = [13.0, 12.0, 11.0, 10.0, 9.0], mana = 60, range = 520.0, w = 520.0, cast = 0.3, aim = "cone",
+				dmg = [50, 68, 86, 104, 122], melt = [0.15, 0.2, 0.25, 0.3, 0.35], melt_hot = [0.35, 0.4, 0.45, 0.5, 0.55],
+				text = "A wide sheet of flame that melts away {melt} of its victims' armor for 5 seconds, or {melt_hot} if they were already on fire. They take more damage from everyone." },
+			E = { name = "Wall of Fire", cd = [17.0, 16.0, 15.0, 14.0, 13.0], mana = 65, range = 750.0, w = 560.0, cast = 0.3, aim = "wall",
+				dmg = [40, 54, 68, 82, 96], dps = [14, 18.5, 23, 27.5, 32], slow = [0.3, 0.35, 0.4, 0.45, 0.5],
+				text = "Raise a wall of flame across your aim for 4 seconds. Enemies who touch it are set on fire and slowed by {slow}." },
+			R = { name = "The Pyre", cd = [105.0, 90.0, 75.0], mana = 120, range = 1050.0, w = 360.0, cast = 0.4, aim = "spot",
+				dmg = [260, 360, 460], dps = [32, 45, 58],
+				text = "The ground glows, and a second later a huge pyre erupts for heavy damage and keeps burning for 4 seconds." },
 		},
 	},
 }
+
+## How the numbers that grow are named to the player. pct shows a share as a percentage, unit follows the number.
+const RANKED := {
+	dmg = { label = "Damage" },
+	dps = { label = "Damage per second" },
+	heal = { label = "Healing per second" },
+	hold = { label = "Hold", unit = " seconds" },
+	slow = { label = "Slow", pct = true },
+	delay = { label = "Damage delayed", pct = true },
+	boost = { label = "Attack and move speed", pct = true },
+	haste = { label = "Attack speed after", pct = true },
+	melt = { label = "Armor melted", pct = true },
+	melt_hot = { label = "Armor melted if on fire", pct = true },
+	cd = { label = "Recharge", unit = " seconds" },
+	mana = { label = "Mana" },
+}
+
+## The order the computer raises the basic abilities in, and what the game suggests to you: one point in each first, then the first as far
+## as it goes, and so on. The ultimate comes before all of them whenever it can be raised.
+const LEARN := {
+	jacques = ["Q", "E", "W"],
+	augustine = ["Q", "E", "W"],
+	leshy = ["W", "Q", "E"],
+	kratt = ["Q", "E", "W"],
+	condamne = ["Q", "W", "E"],
+}
+
+static func most_rank(key: String) -> int:
+	return RULES.ult_levels.size() if key == "R" else RULES.ranks
+
+## The level a hero needs for that rank of an ability. A basic never goes past half the hero's level, rounded up.
+static func rank_level(key: String, rank: int) -> int:
+	return RULES.ult_levels[rank - 1] if key == "R" else rank * 2 - 1
+
+## A number of an ability at a rank, whether it grows or not.
+static func at_rank(a: Dictionary, what: String, rank: int) -> float:
+	var v: Variant = a.get(what, 0.0)
+	return v[clampi(rank, 1, v.size()) - 1] if v is Array else v
+
+## The numbers of an ability that grow, in the order RANKED has them.
+static func growing(a: Dictionary) -> Array:
+	return RANKED.keys().filter(func(k): return a.get(k) is Array)
+
+static func plain(what: String, v: float) -> String:
+	return String.num(v * 100 if RANKED[what].has("pct") else v, 2).trim_suffix(".0")
+
+static func _unit(what: String) -> String:
+	return "%" if RANKED[what].has("pct") else RANKED[what].get("unit", "")
+
+## What an ability does, with its numbers at that rank. Before it is learned they run from the first rank to the last.
+static func ability_text(a: Dictionary, rank := 0) -> String:
+	var t: String = a.text
+	for k in growing(a):
+		var n := plain(k, at_rank(a, k, rank))
+		if rank == 0:
+			n += " to " + plain(k, a[k][-1])
+		t = t.replace("{%s}" % k, n + _unit(k))
+	return t
 
 ## Spending in a category scales you in it: [offerings spent, bonus].
 const SCALE := {

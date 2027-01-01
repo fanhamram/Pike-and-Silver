@@ -3,6 +3,7 @@ extends Node
 ## Runs the match, listens to the player, and turns what happens in the rules into sights and sounds.
 
 const TIPS := {
+	learn = "You have a point to spend on an ability. Click a + at the bottom, or press Shift with Q, W or E.",
 	buy = "You have 500 offerings. Press P to buy your first part. Parts build into stronger items.",
 	go = "Click to walk. Pick any of the four roads and go with your troops.",
 	white = "White health bar: one attack kills it. Attack your own troops at white to deny the enemy.",
@@ -217,10 +218,12 @@ func _key(e: InputEventKey) -> void:
 		KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN:
 			if locked:
 				_lock(false)
-		KEY_Q: press("Q")
-		KEY_W: press("W")
-		KEY_E: press("E")
-		KEY_R: press("R")
+		KEY_Q, KEY_W, KEY_E, KEY_R:
+			var which := OS.get_keycode_string(k)
+			if e.shift_pressed or e.ctrl_pressed:
+				learn(which)
+			else:
+				press(which)
 		KEY_B: press("B")
 		KEY_P: toggle_shop()
 		KEY_Y: _lock(not locked)
@@ -251,7 +254,9 @@ func press(k: String) -> void:
 		return
 	if not g.ready(me, k):
 		sounds.play("bad")
-		if me.cd[k] <= 0 and me.mana < a.mana:
+		if me.ranks[k] == 0:
+			hud.overlay.word(me.pos, "Learn it first: Shift + %s" % k if g.can_learn(me, k) else "Not learned yet", Color("ffd54a"))
+		elif me.cd[k] <= 0 and me.mana < g.num(me, k, "mana"):
 			hud.overlay.word(me.pos, "Not enough mana", Color("9dbcff"))
 		return
 	if a.range <= 0:  # centred on the hero: nothing to aim, so it fires at once
@@ -259,6 +264,15 @@ func press(k: String) -> void:
 		_fire(k)
 	else:
 		armed = k
+
+## Spends a point on an ability.
+func learn(k: String) -> void:
+	if not playing or paused or ended:
+		return
+	if not g.learn(me, k):
+		sounds.play("bad")
+	elif hud.telling == k:
+		hud._tell(k)
 
 func _fire(k: String) -> void:
 	if g.use(me, k, mouse) or me.dead or me.cast:
@@ -434,7 +448,7 @@ func _ring(p: Vector2, r: float, l: float, c: Color) -> void:
 
 ## Whether `e` happened to a hero the player cannot see. Showing it would give away where they hide.
 func _unseen(e: Dictionary) -> bool:
-	if e.k in ["hit", "dmg", "level", "text"]:
+	if e.k in ["hit", "dmg", "level", "learn", "text"]:
 		for h in g.heroes:
 			if h.id == e.get("id", -1):
 				return not world.shown(h)
@@ -487,7 +501,11 @@ func _events() -> void:
 				world.puff(e.pos, 40, null, 18, Color("ffd65a"), 230, 6, 0.8)
 				if mine:
 					sounds.play("level")
-					hud.feed("Level %d. %s is ready: press R" % [e.level, Data.HEROES[me.sub].abilities.R.name] if e.level == Data.RULES.ult_level else "Level %d" % e.level)
+					hud.feed("Level %d. You can %s %s" % [e.level, "upgrade" if me.ranks.R else "learn", Data.HEROES[me.sub].abilities.R.name] if e.level in Data.RULES.ult_levels and g.can_learn(me, "R") else "Level %d" % e.level)
+			"learn":
+				if mine:
+					sounds.play("land", 1.0)
+					world.puff(e.pos, 40, null, 10, Color("ffd65a"), 170, 5, 0.6)
 			"use":
 				world.last_hit[e.id] = world.clock
 				if seen:
@@ -616,6 +634,7 @@ func _fall_text(e: Dictionary) -> String:
 
 func _tip_due(k: String) -> bool:
 	match k:
+		"learn": return g.next_learn(me) != ""
 		"buy": return g.t < 25 and me.items.is_empty() and not me.boots and g.at_shop(me)
 		"go": return g.t < 60 and GameMap.in_base(me.pos) == me.team and not g.at_shop(me)
 		"white":
@@ -642,6 +661,9 @@ func _tip_due(k: String) -> bool:
 func _tips(dt: float) -> void:
 	if tip_t > 0:
 		tip_t -= dt
+		if hud.tip_text.text == TIPS.learn and not _tip_due("learn"):
+			tip_t = 0
+		hud.tip.visible = not hud.info.visible  # they share a place
 		if tip_t <= 0:
 			hud.tip.visible = false
 		return

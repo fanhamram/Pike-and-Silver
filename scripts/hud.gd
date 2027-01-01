@@ -2,7 +2,7 @@ class_name Hud
 extends CanvasLayer
 ## Panels: the hero's bar at the bottom, the shop, the pause menu, the first screen and the last.
 
-const KEYS := [["Click", "Move, or attack what you click. Right-click works too"], ["Q W E R", "Show where an ability will land, then left-click to cast or right-click to cancel. Abilities centred on you fire at once"], ["A", "Move toward the cursor and attack on the way"], ["S", "Stop"], ["Minimap", "Hold to look somewhere else, right-click to move there"], ["Y", "Lock the camera to your hero, or free it"], ["Space", "Hold to centre on your hero"], ["Edges, arrows", "Move the free camera"], ["Wheel", "Zoom in and out"], ["B", "Recall to base, 10 seconds"], ["P", "Shop"], ["M", "Sound on or off"], ["Esc", "Pause"]]
+const KEYS := [["Click", "Move, or attack what you click. Right-click works too"], ["Q W E R", "Show where an ability will land, then left-click to cast or right-click to cancel. Abilities centred on you fire at once"], ["Ctrl or Shift + Q W E R", "Spend a point on that ability. So does the + above it. You get a point with each level"], ["A", "Move toward the cursor and attack on the way"], ["S", "Stop"], ["Minimap", "Hold to look somewhere else, right-click to move there"], ["Y", "Lock the camera to your hero, or free it"], ["Space", "Hold to centre on your hero"], ["Edges, arrows", "Move the free camera"], ["Wheel", "Zoom in and out"], ["B", "Recall to base, 10 seconds"], ["P", "Shop"], ["M", "Sound on or off"], ["Esc", "Pause"]]
 const GOALS := { tower1 = "destroy the first tower", tower2 = "destroy the second tower to unlock an item slot", guardian = "destroy the base guardian to open the gate", circle = "flood the base and destroy the summoning circle", throne = "destroy the god's throne to win" }
 
 var main: Main
@@ -26,6 +26,9 @@ var tip_text := Look.label("", 19, Color("14231b"), Look.bold)
 var info := PanelContainer.new()
 var info_name := Look.label("", 19, Color("14231b"), Look.bold)
 var info_text := Look.label("", 17, Color("24382c"))
+var info_ranks := GridContainer.new()  ## the numbers that grow, rank by rank
+var info_note := Look.label("", 16, Color("24382c"), Look.bold)
+var telling := ""           ## the ability the cursor is on
 var channel := VBoxContainer.new()
 var channel_name := Look.shadowed(Look.label("", 20, Look.INK, Look.bold))
 var channel_bar := ProgressBar.new()
@@ -165,17 +168,19 @@ func _deck() -> void:
 	side.add_child(Look.button("Menu", func(): main.pause(true)))
 	row.add_child(side)
 	play.add_child(p)
+	for k in ["Q", "W", "E", "R"]:
+		_plus(k)
 
 func _skill(k: String) -> Control:
 	var b := Button.new()
 	b.focus_mode = Control.FOCUS_NONE
-	b.custom_minimum_size = Vector2(62, 62) if k != "B" else Vector2(48, 62)
+	b.custom_minimum_size = Vector2(62, 72) if k != "B" else Vector2(48, 72)
 	b.expand_icon = true
 	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	for st in ["normal", "hover", "pressed", "disabled"]:
 		var s: StyleBoxFlat = Look.flat(Color("2f5040"), 8, Look.GOLD if st == "hover" else Look.LINE, 1, 9)
 		s.content_margin_top = 4
-		s.content_margin_bottom = 13
+		s.content_margin_bottom = 23
 		b.add_theme_stylebox_override(st, s)
 	var shade := ColorRect.new()
 	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -198,23 +203,91 @@ func _skill(k: String) -> Control:
 	b.add_child(armed)
 	b.pressed.connect(func(): main.press(k))
 	b.mouse_entered.connect(func(): _tell(k))
-	b.mouse_exited.connect(func(): info.visible = false)
-	skills[k] = { b = b, shade = shade, n = n, key = key, armed = armed }
+	b.mouse_exited.connect(_hush)
+	var pips := HBoxContainer.new()  # one for each rank, lit as they are learned
+	pips.add_theme_constant_override("separation", 3)
+	pips.alignment = BoxContainer.ALIGNMENT_CENTER
+	pips.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pips.position = Vector2(0, 62)
+	pips.size = Vector2(62, 5)
+	b.add_child(pips)
+	for i in Data.most_rank(k) if k != "B" else 0:
+		var pip := ColorRect.new()
+		pip.custom_minimum_size = Vector2(8, 5)
+		pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pips.add_child(pip)
+	skills[k] = { b = b, shade = shade, n = n, key = key, armed = armed, pips = pips }
 	return b
+
+## The + that floats above an ability while there is a point to spend on it.
+func _plus(k: String) -> void:
+	var b := Look.button("+", func(): main.learn(k), true)
+	for st in ["normal", "hover", "pressed"]:
+		var s: StyleBoxFlat = b.get_theme_stylebox(st).duplicate()
+		s.set_content_margin_all(0)
+		b.add_theme_stylebox_override(st, s)
+	b.custom_minimum_size = Vector2(44, 34)
+	b.add_theme_font_size_override("font_size", 28)
+	b.visible = false
+	b.mouse_entered.connect(func(): _tell(k))
+	b.mouse_exited.connect(_hush)
+	play.add_child(b)
+	skills[k].plus = b
+
+func _hush() -> void:
+	telling = ""
+	info.visible = false
 
 func _tell(k: String) -> void:
 	var me := main.me
+	telling = k
+	info_ranks.visible = k != "B"
+	info_note.visible = k != "B"
 	if k == "B":
 		info_name.text = "Recall"
 		info_text.text = "Stand still for %d seconds to return to base. Any hit breaks it and stuns you for 1 second." % (Data.RULES.recall_time - me.s.recall)
 	else:
 		var a: Dictionary = Data.HEROES[me.sub].abilities[k]
-		info_name.text = a.name + (", passive" if a.has("passive") else ": %s s, %d mana" % [String.num(a.cd * (1 - me.s.cdr), 1).trim_suffix(".0"), a.mana])
-		info_text.text = a.text + (" Unlocks at level %d." % Data.RULES.ult_level if k == "R" and me.level < Data.RULES.ult_level else "")
+		info_name.text = a.name + (", passive" if a.has("passive") else ": %s s, %d mana" % [String.num(Data.at_rank(a, "cd", me.ranks[k]) * (1 - me.s.cdr), 1).trim_suffix(".0"), Data.at_rank(a, "mana", me.ranks[k])])
+		info_text.text = Data.ability_text(a, me.ranks[k])
+		_tell_ranks(a, k)
 	info.visible = true
+	info.reset_size()
+
+## Every rank's numbers side by side, with the one you have standing out, and what it takes to get the next.
+func _tell_ranks(a: Dictionary, k: String) -> void:
+	var me := main.me
+	for c in info_ranks.get_children():
+		info_ranks.remove_child(c)
+		c.queue_free()
+	info_ranks.columns = Data.most_rank(k) + 1
+	for what in Data.growing(a):
+		var pct: bool = Data.RANKED[what].has("pct")
+		var name_ := Look.label(Data.RANKED[what].label, 15, Color("24382c"))
+		name_.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		info_ranks.add_child(name_)
+		for i in a[what].size():
+			var on: bool = i + 1 == me.ranks[k]
+			var l := Look.label(Data.plain(what, a[what][i]) + ("%" if pct else ""), 17 if on else 15, Color("8a4b00") if on else Color("5f7266"), Look.bold if on else null)
+			l.custom_minimum_size.x = 40
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			info_ranks.add_child(l)
+	var notes: Array[String] = []
+	if a.has("share"):
+		notes.append("Damage also grows by %d%% of your attack damage." % roundi(a.share * 100))
+	var at := main.g.next_rank_at(me, k)
+	if at == 0:
+		notes.append("Fully upgraded.")
+	elif main.g.can_learn(me, k):
+		notes.append("Click the + to %s it." % ("upgrade" if me.ranks[k] else "learn"))
+	elif me.level < at:
+		notes.append("%s at level %d." % ["Next rank" if me.ranks[k] else "Can be learned", at])
+	else:
+		notes.append("%s with your next point." % ("Can be upgraded" if me.ranks[k] else "Can be learned"))
+	info_note.text = " ".join(notes)
 
 func _middle() -> void:
-	for p in [[tip, Vector2(0, -210)], [info, Vector2(0, -160)]]:
+	for p in [[tip, Vector2(0, -210)], [info, Vector2(0, -216)]]:
 		p[0].add_theme_stylebox_override("panel", Look.flat(Look.INK, 8, Color.TRANSPARENT, 0, 14))
 		p[0].mouse_filter = Control.MOUSE_FILTER_IGNORE
 		p[0].visible = false
@@ -222,7 +295,11 @@ func _middle() -> void:
 	tip.add_child(tip_text)
 	var v := VBoxContainer.new()
 	v.add_child(info_name)
-	v.add_child(Look.wrap(info_text, 380))
+	v.add_child(Look.wrap(info_text, 440))
+	info_ranks.add_theme_constant_override("v_separation", 0)
+	info_ranks.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(info_ranks)
+	v.add_child(Look.wrap(info_note, 440))
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	info.add_child(v)
 	_pin(channel, Control.PRESET_CENTER_BOTTOM, Vector2(0, -262))
@@ -267,6 +344,7 @@ func refresh() -> void:
 	bars.hp.late.anchor_right = me.hp / full
 	bars.hp.late.anchor_left = maxf(0, me.hp - me.owed) / full
 	level.text = "Lv %d" % me.level
+	var suggested := g.next_learn(me) if me.points() > 0 else ""
 	for k in skills:
 		var s: Dictionary = skills[k]
 		var wait := 0.0
@@ -274,14 +352,19 @@ func refresh() -> void:
 		if k == "B":
 			s.b.modulate = Color(0.55, 0.55, 0.55) if me.dead else Color.WHITE
 		else:
-			var a: Dictionary = Data.HEROES[me.sub].abilities[k]
-			var locked: bool = k == "R" and me.level < Data.RULES.ult_level
-			if locked:
-				text = "Lv %d" % Data.RULES.ult_level
+			var locked: bool = me.ranks[k] == 0
+			if locked and me.level < g.next_rank_at(me, k):
+				text = "Lv %d" % g.next_rank_at(me, k)
 			elif me.cd[k] > 0:
 				wait = me.cd[k] / me.cd_max[k]
 				text = str(ceili(me.cd[k])) if me.cd[k] > 9.5 else "%.1f" % me.cd[k]
-			s.b.modulate = Color(0.55, 0.55, 0.55) if locked or me.dead else Color(0.6, 0.72, 1.2) if me.mana < a.mana else Color.WHITE
+			s.b.modulate = Color(0.55, 0.55, 0.55) if locked or me.dead else Color(0.6, 0.72, 1.2) if me.mana < g.num(me, k, "mana") else Color.WHITE
+			for i in s.pips.get_child_count():
+				s.pips.get_child(i).color = Look.GOLD if i < me.ranks[k] else Color(0.03, 0.06, 0.04, 0.9)
+			s.plus.visible = g.can_learn(me, k)
+			s.plus.modulate = Color.WHITE if k == suggested else Color(0.78, 0.78, 0.78)
+			s.plus.size = s.plus.custom_minimum_size
+			s.plus.global_position = Vector2(s.b.global_position.x + (s.b.size.x - s.plus.size.x) / 2, bars.hp.box.global_position.y - 54)
 		s.shade.material.set_shader_parameter("left", wait)
 		s.n.text = text
 		s.armed.visible = main.armed == k
@@ -749,7 +832,7 @@ func _abilities(id: String) -> Control:
 		head.add_child(Look.label(k, 24, Look.GOLD, Look.title))
 		head.add_child(Look.label(a.name + (" (passive)" if a.has("passive") else ""), 18, Look.INK, Look.bold))
 		v.add_child(head)
-		var text := Look.wrap(Look.label(a.text, 15, Look.DIM), wide)
+		var text := Look.wrap(Look.label(Data.ability_text(a), 15, Look.DIM), wide)
 		text.custom_minimum_size.y = 126  # the longest text, so that nothing below it jumps from one hero to the next
 		v.add_child(text)
 		row.add_child(v)
