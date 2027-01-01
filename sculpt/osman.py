@@ -21,7 +21,7 @@ def build():
     def more(J, HC):
         h, c = J['hips'], J['chest']
         return [('Plume', 'Head', HC + A([0, .20, -.13])), ('PlumeTip', 'Plume', HC + A([0, -.14, -.20])), ('SkirtF', 'Hips', h + A([0, -.02, .15])), ('SkirtFT', 'SkirtF', h + A([0, -.30, .19])), ('SkirtB', 'Hips', h + A([0, .0, -.12])), ('SkirtL', 'Hips', h + A([.13, .0, .03])), ('SkirtR', 'Hips', h + A([-.13, .0, .03])),
-                ('SkirtBT', 'SkirtB', h + A([0, -.38, -.22])), ('SashR', 'Hips', h + A([-.115, .0, .145])), ('Blade', 'Hips', h + A([.17, .02, .05])), ('Quiver', 'Hips', h + A([-.20, .0, -.05])), ('String', 'Weapon', A([-.115, 0, 0.])), ('Arrow', 'String', A([-.115, 0, 0.]))]
+                ('SkirtBT', 'SkirtB', h + A([0, -.38, -.22])), ('SashR', 'Hips', h + A([-.115, .0, .145])), ('Blade', 'Hips', h + A([.17, .02, .05])), ('Quiver', 'Hips', h + A([-.20, .0, -.05])), ('BowU', 'Weapon', A([.005, .09, 0.])), ('BowD', 'Weapon', A([.005, -.09, 0.])), ('String', 'Weapon', A([-.115, 0, 0.])), ('Arrow', 'String', A([-.115, 0, 0.]))]
     K = kit(S, more); J, HC, H, hk, add, Wt, cloth, metal, value, dy = K.J, K.HC, K.H, K.hk, K.add, K.Wt, K.cloth, K.metal, K.value, K.up; py = lambda x, y, z: A([x, y + dy, z])
     def sec(P, f=.78): return np.arctan2(P[:, 0], P[:, 2] / f), np.hypot(P[:, 0], P[:, 2] / f)
     def wrap(a): return (a + pi) % (2 * pi) - pi
@@ -123,7 +123,7 @@ def build():
     def throat(P):
         y = P[:, 1] - dy; d = cap(P, py(0, 1.545, -.030), H(0, -.03, -.012), .070, .074) + .0016 * np.sin(y * 300); x = np.abs(P[:, 0]); bib = smax(smax(np.abs(np.hypot(P[:, 0], (P[:, 2] + .012) / .90) - prof(y, [(1.47, .158), (1.54, .118), (1.60, .088), (1.66, .084)])) * .8 - .0060, np.maximum(1.478 + 1.05 * x - y, y - 1.660), .004), -P[:, 2] + .0, .006); return np.minimum(smax(d, 1.50 - y, .01), bib)
     def throatp(t): y = t['P'][:, 1] - dy; x = np.abs(t['P'][:, 0]); e = (y - 1.478 - 1.05 * x) * .69; f = sst(.05, .07, np.hypot(t['P'][:, 0], t['P'][:, 2]) ) * (t['P'][:, 2] > 0) * (y < 1.655); c = coal(t, -.06); c = mix(c, tone(value(t) - .22, 'lapis'), f * sst(.0, .004, e)); return rim(c, t, np.maximum(sst(.0105, .0085, e), sst(.0030, .0016, np.abs(e - .030))) * f)
-    add('throat', throat, py(-.17, 1.46, -.13), py(.17, 1.84, .16), 700, Wt(Chest=lambda P: sst(1.66 + dy, 1.58 + dy, P[:, 1]), Neck=lambda P: sst(1.58 + dy, 1.66 + dy, P[:, 1]) * sst(1.80 + dy, 1.72 + dy, P[:, 1]) + .01, Head=lambda P: sst(1.72 + dy, 1.80 + dy, P[:, 1])), throatp, h=.0050, stuff=dict(coal='linen'))
+    add('throat', throat, py(-.17, 1.46, -.13), py(.17, 1.84, .16), 700, Wt(Chest=lambda P: sst(1.66 + dy, 1.58 + dy, P[:, 1]), Neck=lambda P: sst(1.58 + dy, 1.66 + dy, P[:, 1]) + .01), throatp, h=.0050, stuff=dict(coal='linen'))
     head(K, gold, rim, coal); below(K, gold, rim, coal, leatherp, sec, wrap, py); limbs(K, gold, rim, coal, leatherp, bonep, py); arms(K, gold, rim, leatherp, bonep)
     return K
 
@@ -302,7 +302,7 @@ def arms(K, gold, rim, leatherp, bonep):
         m = A([x, 1, 1]); Sh, El, Wr = [J[k] * m for k in ('shoulder', 'elbow', 'wrist')]; U, F = Limb(Sh, El), Limb(El, Wr); ua, fa, ha = 'UpperArm_' + s, 'Forearm_' + s, 'Hand_' + s
         def sleeve(P, U=U, F=F): t, r, a = U(P); fo = .006 * np.sin(t * 24 + 2 * np.sin(a + 1)) + .004 * np.sin(a * 6); d = smax((r - prof(t, [(-.15, .060), (.1, .068), (.5, .064), (.85, .060), (1.1, .052)]) - fo) * .88, np.maximum(-.22 - t, t - 1.12) * U.L, .012); t2, r2, a2 = F(P); return blend(.022, d, smax((r2 - .052 - .004 * np.sin(t2 * 40)) * .9, np.maximum(-.14 - t2, t2 - .30) * F.L, .01))
         def sleevep(t, U=U):
-            u, r, a = U(t['P']); k = value(t); c = tone(k - .21, 'lapis')
+            u, r, a = U(t['P']); k = value(t); c = mix(tone(k - .02, 'coal'), tone(k - .16, 'lapis'), .35)
             for b, sl in ((.46, .06), (.60, -.05), (.74, .05)): z = np.abs(u - b - sl * np.sin(a)) * U.L; st = sst(.0125, .0110, z); c = dark(mix(c, tone(k, 'hide2'), st), st, .3); c = mix(c, gold(t), sst(.0022, .0010, np.abs(z - .0085)))
             return c
         lo, hi = around([U.at(-.2), El, F.at(.3)], .095); add('sleeve' + s, sleeve, lo, hi, 620, Wt(**{ua: lambda P, F=F: sst(.10, -.12, F(P)[0]), fa: lambda P, F=F: sst(-.12, .10, F(P)[0])}), sleevep, h=.0056, stuff=dict(lapis='wool'))
@@ -343,7 +343,7 @@ def arms(K, gold, rim, leatherp, bonep):
             return c
         lo, hi = around([Wr - a * .075, Wr + a * .14 * hs], .085 * hs); add('hand' + s, hand, lo, hi, 1250, Wt(**{ha: 1}), handp, h=.0036, res=1.5)
     # ------------------------------------------------------------ the bow: +X toward the target, +Y along it. The hand holds it at 0
-    wW = Wt(Weapon=1); BW = curve([(-.030, -.605, 0), (-.062, -.555, 0), (-.112, -.500, 0), (-.085, -.400, 0), (-.022, -.270, 0), (.018, -.140, 0), (.004, -.055, 0), (.004, .055, 0), (.018, .140, 0), (-.022, .270, 0), (-.085, .400, 0), (-.112, .500, 0), (-.062, .555, 0), (-.030, .605, 0)], 64); NK = A([-.088, .532, 0])
+    wW = Wt(Weapon=lambda P: sst(.26, .07, np.abs(P[:, 1])) + 1e-3, BowU=lambda P: sst(.07, .26, P[:, 1]), BowD=lambda P: sst(.07, .26, -P[:, 1])); BW = curve([(-.030, -.605, 0), (-.062, -.555, 0), (-.112, -.500, 0), (-.085, -.400, 0), (-.022, -.270, 0), (.018, -.140, 0), (.004, -.055, 0), (.004, .055, 0), (.018, .140, 0), (-.022, .270, 0), (-.085, .400, 0), (-.112, .500, 0), (-.062, .555, 0), (-.030, .605, 0)], 64); NK = A([-.088, .532, 0])
     def bowq(P): T, O, D = along(P, BW); n = O[:, 0] * D[:, 1] - O[:, 1] * D[:, 0]; return T, n, P[:, 2], np.abs(T - .5) * 2
     def bow(P):   # thin toward the target and wide across, but for the grip and the stiff tips
         T, n, z, s = bowq(P); a = prof(s, [(0, .0200), (.09, .0215), (.17, .0135), (.50, .0115), (.72, .0125), (.80, .0150), (1, .0085)]); b = prof(s, [(0, .0165), (.09, .0180), (.20, .0235), (.50, .0240), (.72, .0160), (.80, .0095), (1, .0075)]); d = (np.sqrt((n / a) ** 2 + (z / b) ** 2) - 1) * np.minimum(a, b) * .85; d = smax(d, np.abs(P[:, 1]) - .612, .004)
@@ -353,7 +353,7 @@ def arms(K, gold, rim, leatherp, bonep):
         P = t['P']; T, n, z, s = bowq(P); k = value(t) + .03; back = sst(-.002, .003, n); c = mix(tone(k - .02, 'bone') * [.72, .62, .50], tone(k - .03, 'wine'), back); p = VINE(P[:, 1] * 6.4, .5 + z / .044); c = rim(c, t, sst(.02, -.02, p) * back * (np.abs(z) < .0205) * (s > .18) * (s < .70), .5); c = mix(c, tone(k, 'hide2'), sst(.135, .125, s)); tp_ = sst(.76, .78, s); c = mix(c, tone(k - .06, 'coal'), tp_); return rim(c, t, np.maximum(np.max([sst(.0085, .0070, np.abs(np.abs(P[:, 1]) - y)) for y in (.066, .440)], 0), sst(.965, .975, s)))
     add('bow', bow, (-.15, -.63, -.04), (.05, .63, .04), 1500, wW, bowp, h=(.0044, .0062, .0044), group=1, res=1.3, stuff=dict(wine='leather'))
     sx = -.115; up_ = lambda P: np.clip(np.abs(P[:, 1]) / NK[1], 0, 1)
-    add('string', lambda P: np.minimum(cap(P, NK * [1, -1, 1], (sx, 0, 0), .0042), cap(P, NK, (sx, 0, 0), .0042)) - .0016 * (np.abs(P[:, 1]) < .035), (-.14, -.56, -.02), (-.07, .56, .02), 260, Wt(Weapon=up_, String=lambda P: 1 - up_(P)), lambda t: mix(tone(value(t) + .16, 'bone'), tone(value(t), 'red'), (np.abs(t['P'][:, 1]) < .032) * 1.), h=(.0034, .010, .0034), group=1, res=.6, stuff=dict(bone='none'))
+    add('string', lambda P: np.minimum(cap(P, NK * [1, -1, 1], (sx, 0, 0), .0042), cap(P, NK, (sx, 0, 0), .0042)) - .0016 * (np.abs(P[:, 1]) < .035), (-.14, -.56, -.02), (-.07, .56, .02), 260, Wt(BowU=lambda P: up_(P) * (P[:, 1] > 0), BowD=lambda P: up_(P) * (P[:, 1] <= 0), String=lambda P: 1 - up_(P)), lambda t: mix(tone(value(t) + .16, 'bone'), tone(value(t), 'red'), (np.abs(t['P'][:, 1]) < .032) * 1.), h=(.0034, .010, .0034), group=1, res=.6, stuff=dict(bone='none'))
     def arrow(P):   # a long light war arrow: a narrow steel head and low feathers
         q = P - [sx, 0, 0]; X = q[:, 0]; r = np.hypot(q[:, 1], q[:, 2]); an = np.arctan2(q[:, 1], q[:, 2]); d = smax(r - .0060, np.maximum(-X, X - .60), .002); h_ = smax(np.abs(q[:, 1]) - prof(X, [(.585, .0075), (.615, .0160), (.690, .0005)]), np.maximum(np.abs(q[:, 2]) - prof(X, [(.585, .0075), (.615, .0070), (.690, .0010)]), np.maximum(.580 - X, X - .690)), .002); f = np.abs(((an / (2 * pi) * 3 + .25) % 1) - .5) * 2 * pi / 3 * np.maximum(r, .004); w = smax(f - .0026, np.maximum(r - prof(X, [(.025, .008), (.050, .024), (.150, .018), (.175, .006)]), np.maximum(.022 - X, X - .175)), .002); return np.minimum(d, np.minimum(h_, w))
     add('arrow', arrow, (sx - .01, -.03, -.03), (sx + .70, .03, .03), 620, Wt(Arrow=1), lambda t: (lambda X: np.where((X > .583)[:, None], steel(t), np.where((X < .18)[:, None] & (np.hypot(t['P'][:, 1], t['P'][:, 2]) > .0068)[:, None], mix(tone(value(t) + .12, 'bone'), tone(value(t), 'red'), (np.abs(X - .10) < .012) * 1.), tone(value(t) + .08, 'wood'))))(t['P'][:, 0] - sx), h=(.0050, .0036, .0036), group=1, res=.9, stuff=dict(bone='feather', red='feather'))

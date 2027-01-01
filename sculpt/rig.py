@@ -33,8 +33,14 @@ class Rig:
             H0 = np.stack([a, gx, np.cross(a, gx)], 1); H1 = np.stack([fa, ax, np.cross(fa, ax)], 1); R[n[2]] = H1 @ H0.T
         if 'Basket' in J: kid('Basket', 'Weapon', turn(k.get('root', 0)).T @ turn(0, *k.get('Basket', (0, 0))))   # hangs straight down whichever way the weapon points, but for its swing
         for n, p, _ in s.B:   # what hangs from or bends at a hand
-            if n not in R and p in R and n not in ('String', 'Shield'): kid(n, p, R[p] @ turn(*k.get(n, (0, 0, 0))))
+            if n not in R and p in R and n not in ('String', 'Shield', 'BowU', 'BowD', 'Arrow'): kid(n, p, R[p] @ turn(*k.get(n, (0, 0, 0))))
         if 'String' in J: R['String'] = R['Weapon']; X['String'] = X['Weapon'] + R['Weapon'] @ (J['String'] - A([k.get('draw', 0.), 0, 0]))
+        if 'BowU' in J:   # the limbs of a bow bend as it is drawn
+            b = .46 * k.get('draw', 0.); [s_(n, 'Weapon', R['Weapon'] @ turn(0, 0, a)) for s_ in (kid,) for n, a in (('BowU', b), ('BowD', -b))]
+        if 'Arrow' in J:   # arrow: 0 in the quiver, 1 in the right hand, 2 on the string, and the way between. quiver: where its tail is there, and which way it points
+            a = k.get('arrow', 2.); (q, qd), sd = k['quiver'], lambda v: (lambda u: np.stack([u, nrm(np.cross(A([.2, .1, 1.]), u)), np.cross(u, nrm(np.cross(A([.2, .1, 1.]), u)))], 1))(nrm(v)); G, *_ = s.G['R']
+            at = [(X['Quiver'] + R['Quiver'] @ (A(q, float) + up - J['Quiver']), sd(R['Quiver'] @ A(qd, float))), (X['Hand.R'] + R['Hand.R'] @ (G - J['Hand.R']), sd(c @ A(k.get('held', (.3, -.5, .8)), float))), (X['String'], R['String'])]
+            i = min(int(a), 1); u = a - i; r0, r1 = at[i][1], at[i + 1][1]; R['Arrow'] = r0 @ Ro.from_rotvec(Ro.from_matrix(r0.T @ r1).as_rotvec() * u).as_matrix(); X['Arrow'] = at[i][0] * (1 - u) + at[i + 1][0] * u
         if 'Shield' in J:   # its place and the way it faces, both on the chest
             q, f = [A(v, float) for v in k['shield']]; z = nrm(c @ f); y = nrm(A([0, 1., 0]) - z * z[1]); R['Shield'] = np.stack([np.cross(y, z), y, z], 1); X['Shield'] = X['Chest'] + c @ (q + up - J['Chest'])
         for n in R:
