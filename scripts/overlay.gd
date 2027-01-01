@@ -60,8 +60,8 @@ func _draw() -> void:
 func _bar(u: Unit) -> void:
 	var me := world.me
 	var a := 1.0
-	if u.veil > 0 and me and u.team != me.team:  # no clearer than the shimmer it hangs over
-		a = smoothstep(0.1, 0.7, world.closest(u))
+	if u.veil > 0 and me and u.team != me.team:  # no clearer than the shade it hangs over
+		a = smoothstep(0.3, 0.9, world.closest(u))
 		if a <= 0:
 			return
 	var p := world.at(u)

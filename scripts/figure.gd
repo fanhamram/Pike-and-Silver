@@ -91,7 +91,7 @@ func glow(u: Unit, side: String, pointed: bool, dt: float, near := 0.0) -> void:
 			m.next_pass.set_shader_parameter("width", 2.6 if pointed else 1.1)
 
 ## Going unseen. Their own side sees a dark smoky ghost, clearest to whoever plays it and firmer while an enemy is close enough to see it.
-## An enemy sees only a warp in the air, which grows clearer the closer they are.
+## An enemy sees only a flat dark shade, which grows more solid the closer they are.
 func _veil(on: bool, side: String, near: float, dt: float) -> void:
 	var was: float = shown.get("veil", 0.0)
 	if on and was == 0:
@@ -106,11 +106,11 @@ func _veil(on: bool, side: String, near: float, dt: float) -> void:
 			shown.erase("pointed")  # have the line drawn in its own colour again
 		return
 	var close := smoothstep(0.0, 1.0, near)
-	_fx("paint", 0.20 * close * close if side == "foe" else (0.34 if side == "me" else 0.22) + 0.22 * close, dt, 8.0)
-	_fx("bend", lerpf(0.25, 1.15, close) if side == "foe" else 0.7, dt, 8.0)
-	_fx("smoke", 0.35 * close if side == "foe" else 1.0, dt, 8.0)
-	_fx("rim_light", lerpf(0.05, 0.40, close) if side == "foe" else 1.0 if side == "me" else 0.7, dt, 8.0)
-	var c := Color("e8f4ff") if side == "foe" else Color("bfeee6").lerp(Color("ff8a3a"), 0.75 * minf(1, near * 6)) if side == "me" else Color("8fc4ff")
+	_fx("paint", 0.10 * close * close if side == "foe" else (0.34 if side == "me" else 0.22) + 0.22 * close, dt, 8.0)
+	_fx("bend", 0.35 if side == "foe" else 0.7, dt, 8.0)
+	_fx("smoke", lerpf(0.26, 0.85, close) if side == "foe" else 1.0, dt, 8.0)
+	_fx("rim_light", 0.0 if side == "foe" else 1.0 if side == "me" else 0.7, dt, 8.0)
+	var c := Color("bfeee6").lerp(Color("ff8a3a"), 0.75 * minf(1, near * 6)) if side == "me" else Color("8fc4ff")
 	for m in mats:
 		m.set_shader_parameter("glint", Color(c, shown.get("rim_light", 0.0)))
 		m.next_pass.set_shader_parameter("drawn", 0.0 if side == "foe" else 1.0)
