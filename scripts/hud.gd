@@ -586,7 +586,7 @@ func take_portraits() -> void:
 		add_child(vp)
 		c.look_at(Vector3(6, 100, 0) * tall)
 		f.rotation.y = -u.face
-		f.pose(u, Vector2.ZERO, 0, 0, 9)
+		f.pose(u, Vector2.ZERO, 0, 0, 1 if id == "augustine" else 9)  # at ease he holds the halberd before his face, so he is shown ready for a fight
 		await RenderingServer.frame_post_draw
 		await RenderingServer.frame_post_draw
 		portraits[id] = ImageTexture.create_from_image(vp.get_texture().get_image())
