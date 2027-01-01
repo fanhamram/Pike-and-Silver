@@ -1,5 +1,6 @@
 """Kratt's animations. He is a heap of farm tools that magic jerks about, so nothing in him eases in or out like flesh: each part snaps to its next
 place, knocks past it, rattles and stops dead until the next jerk, every part on a beat of its own. His feet are stilts that stab down and stay put.
+His walk is calmer: it lurches from leg to leg and is stiff, but does not shake.
 The wheel on his back is turned by the game (scripts/quirks.gd), so that it can keep going round from one clip to the next."""
 from rig import *
 PACE = 342 / 112.2   # metres a second he walks: his speed in the game over the size he is drawn at
@@ -75,8 +76,29 @@ def gait(t, P, T, down, longest, v, lift, seed, far=1., low=0.):
     add('freeR', ticks(t, T, [(s + .03, (rnd(.03), .04 + rnd(.07), far * .30 * d)) for s, d in lean], .035, .10)); add('freeL', ticks(t, T, [(s + .05, (rnd(.04), rnd(.10), -far * .34 * d)) for s, d in lean], .045, .13))
     j, q = jolts(), jolts(.11, .075); k['Yoke'] = (.08 * q, .05 * j, .18 * j); k['Sickle'] = (0, .34 * q, .20 * j); k['Fork'] = (0, -.28 * j, .24 * q); k['Jaw'] = (0, .30 + .22 * abs(jolts(.10, .13)) + .10 * j, 0)
     add('SashL', (.25 * q, .10 * j, 0)); add('SkirtF', (.05 * q, .10 * q, 0)); add('SkirtB', (-.05 * q, -.08 * j, 0)); return k
-WALK, STALK = 1.50, 1.18
-def walk(t): return gait(t, PROWL, WALK, ([.0, .58, .94], [.22, .76, 1.26]), .36, PACE, .30, 4)
+def settle(t, a=.085, w=15.5): return 0. if t <= 0 else 1 - np.exp(-t / a) * (np.cos(w * t) + np.sin(w * t) / a / w)   # from 0 to 1 in about a fifth of a second, a little past it and back
+LEFT, RIGHT = [.0, .84, 1.62, 2.40], [.36, 1.23, 1.97, 2.80]   # when each foot comes down. He limps: the steps onto the fork foot are the long ones
+WALK = 3.20
+def walk(t):
+    "stiff, uneven steps. He throws his weight over each leg in turn, his body arrives after the foot, and then holds still until the next. Only once a loop does something in him twitch"
+    k = dict(PROWL); hold = .37; land = sorted([(s, 1) for s in LEFT] + [(s, -1) for s in RIGHT]); T = WALK; odd = [1., .8, 1.15, .9, 1.05, .75, 1.2, .9]
+    def go(late, f, **o):   # each part goes to its next place a moment after the foot lands. f: where, from the foot and how big this step is
+        ks = [(s + late, A(f(d, m), float)) for (s, d), m in zip(land, odd)]; v = ks[-1][1]; w = v * 0
+        for lap in (-1, 0):
+            for (s, b), (_, c) in zip(ks, [ks[-1]] + ks[:-1]): w = w + (b - c) * settle(t - s - lap * T, **o)
+        return v + w
+    def add(n, d): k[n] = tuple(A(k.get(n, (0, 0, 0)), float) + A(d, float))
+    for down, n, x in ((LEFT, 'footL', 1), (RIGHT, 'footR', -1)):
+        i = max(j for j in range(-1, 4) if (down[j] if j >= 0 else down[-1] - T) <= t); s0 = down[i] if i >= 0 else down[-1] - T; nx = down[i + 1] if i < 3 else down[0] + T; q = t - s0; far = PACE * hold / 2
+        if q < hold: k[n] = ((.05 * x, .05 * sst_(q, hold - .08, hold), far - PACE * q), .10 * x, .35 * sst_(q, hold - .10, hold)); continue
+        u = (q - hold) / (nx - s0 - hold); g = sst_(u, .06, .94); up = .05 * (1 - u) ** 2 + .22 * np.sin(pi * u); k[n] = (((.05 + .07 * np.sin(pi * u)) * x, up, far * (2 * g - 1)), .10 * x, .35 + .30 * np.sin(pi * min(u * 1.4, 1)) - .50 * sst_(u, .45, .95) + .15 * sst_(u, .9, 1.))
+    add('hip', go(.02, lambda d, m: (.075 * d * m, 0, 0))); add('hipR', go(.0, lambda d, m: (.20 * d, 0, -.10 * d * m))); add('chestR', go(.05, lambda d, m: (-.20 * d * m, .05 * (m - 1), .15 * d * m))); add('headR', go(.11, lambda d, m: (.16 * d * m, .10 * (m - 1), -.20 * d * m)))
+    add('freeR', go(.09, lambda d, m: (0, .03 * m, .20 * d * m), a=.11, w=12.)); add('freeL', go(.11, lambda d, m: (0, .03 * m, -.22 * d * m), a=.11, w=12.))
+    q = min((t - s) % T for s, _ in land); dip = np.exp(-((q - .09) / .07) ** 2); step = min((s - t) % T for s, _ in land); add('hip', (0, -.02 - .07 * dip, -.09 * max(1 - sst_(q, .0, .20), 1 - sst_(step, .0, .12)))); add('chestR', (0, .06 * dip, 0)); add('headR', (0, .07 * np.exp(-((q - .14) / .07) ** 2), 0))
+    sway = lambda late: sum(d * m * np.exp(-r / .16) * np.sin(2 * pi * r / .34) for (s, d), m in zip(land, odd) for r in [(t - s - late) % T] if r < 1.); a, b = sway(.03), sway(.09)   # what is tied on swings and comes to rest
+    k['Yoke'] = (.03 * a, 0, .08 * a); k['Sickle'] = (0, .14 * b, .08 * b); k['Fork'] = (0, -.10 * b, .10 * b); k['Jaw'] = (0, .28 + .10 * abs(a), 0); add('SashL', (.10 * b, .05 * a, 0)); add('SkirtF', (.03 * a, .05 * b, 0)); add('SkirtB', (-.03 * a, -.05 * b, 0))
+    add('headR', ticks(t, T, [(2.05, (.22, -.04, .26)), (2.28, (0, 0, 0))], .04, .13)); return k
+STALK = 1.18
 def stalk(t): return gait(t, LOW, STALK, ([.0, .45, .74], [.17, .60, .99]), .28, PACE * 1.3, .24, 8, .6)
 def attack(t):   # the blade lands at .24
     k = jerk(t, [(0, REST), (.01, half(REST, COCK, .55)), (.085, COCK), (.19, CUT, .05), (.24, OVER, .035), (.40, half(OVER, REST, .6)), (.50, REST)]); return shiver(k, t, .5 * sst_(t, .09, .17) * (1 - sst_(t, .18, .2)) + .9 * np.exp(-((t - .30) / .05) ** 2))

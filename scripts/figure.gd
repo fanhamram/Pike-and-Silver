@@ -67,7 +67,7 @@ func _play(state: String) -> void:
 	for want in CLIPS[state] + ["idle"]:
 		var n := _find(want)
 		if n:
-			player.play(n, 0.0 if state == "whirl" else EASE.get(who, 0.12))
+			player.play(n, 0.0 if state == "whirl" else EASE.get(who, 0.25 if state == "idle" else 0.12))
 			if who == "" and player.get_animation(n).loop_mode != Animation.LOOP_NONE:  # so a line of troops does not march as one
 				player.seek(randf() * player.get_animation(n).length)
 			return
@@ -188,7 +188,8 @@ func _hero(u: Unit, sp: float, moving: bool, dt: float, since: float) -> void:
 		if absf(player.current_animation_position - t) > 0.05:
 			player.seek(t)
 	if quirks.wheel >= 0:
-		quirks.spin((9.0 if clip == "E" or u.veil > 0 else 5.0 if clip in ["Q", "attack", "R"] else -2.0 if clip == "stun" else 2.2) + sp / 55.0, dt)
+		# walking turns it no faster than standing does, or it would run smoothly instead of catching on every spoke
+		quirks.spin(9.0 + sp / 55.0 if u.veil > 0 else 9.0 if clip == "E" else 5.0 if clip in ["Q", "attack", "R"] else -2.0 if clip == "stun" else 2.2, dt)
 
 func _wear(s: Shader) -> void:
 	for m in mats:

@@ -17,8 +17,9 @@ upright and face forward the usual glTF way (+Z). In Blender that means facing t
 
 A mesh whose name begins with `Weapon` is left out of that measurement, so a long weapon does not shrink its owner.
 
-**Animations.** Name them `idle`, `walk`, `attack`, `ability_q`, `ability_w`, `ability_e`, `ability_r` and `stun`.
-Jacques also has `aim`, played while he takes aim for a basic attack. Kratt has `stalk`, his walk while unseen, and `whirl`, one turn of his storm.
+**Animations.** Name them `idle`, `walk`, `attack`, `ability_q`, `ability_w`, `ability_e`, `ability_r`, `stun` and `die`.
+Jacques and Augustine also have `ready`, how they stand while there is a fight on. Augustine has `charge`, his run with the halberd levelled. Kratt has `stalk`, his walk while unseen, and `whirl`, one turn of his storm.
+Kratt's wheel is turned by the game, not by the animations, except in `whirl` and `die`. Troops can have `aim`, played while they take aim.
 Any that are missing fall back to `attack` or `idle`, and a model with no animations simply stands still.
 
 **Budget.** Heroes here have up to about 25,000 triangles and one 2048 colour texture. That is about twice what
