@@ -21,6 +21,7 @@ var clock := 0.0
 var arrived := {}  # when each hero last stepped out of the light at their throne
 var pointed: Unit  # the unit under the cursor
 var fading: Array[Figure] = []  # heroes who just died
+var slipping: Array[Figure] = []  # enemies who have just gone unseen
 var blend := 0.0                ## how far between the last two ticks we are
 var sight: SubViewport
 var sight_pen: Node2D
@@ -372,7 +373,10 @@ func set_game(game: Game, hero: Unit) -> void:
 	falling.clear()
 	for f in fading:
 		f.queue_free()
+	for f in slipping:
+		f.queue_free()
 	fading.clear()
+	slipping.clear()
 	arrived.clear()
 	last_hit.clear()
 
@@ -446,17 +450,24 @@ func frame(dt: float) -> void:
 		f.pose(u, p, clock, dt, clock - last_hit.get(u.id, -9.0))
 		_ripples(u, p)
 		if u.kind == "hero":
-			f.glow(u, "me" if u == me else "foe" if me and u.team != me.team else "ally", u == pointed, dt)
+			f.glow(u, "me" if u == me else "foe" if me and u.team != me.team else "ally", u == pointed, dt, closest(u) if u.veil > 0 else 0.0)
 			_hero_marks(u, p)
 	for id in figures.keys():
 		if not live.has(id):
 			if figures[id].mats and figures[id].visible and _fell(id):
 				fading.append(figures[id])
+			elif figures[id].mats and figures[id].visible and _slipped(id):
+				slipping.append(figures[id])
 			else:
 				figures[id].queue_free()
 			figures.erase(id)
 	fading = fading.filter(func(f):
 		if not f.fade(dt):
+			return true
+		f.queue_free()
+		return false)
+	slipping = slipping.filter(func(f):
+		if not f.slip(dt):
 			return true
 		f.queue_free()
 		return false)
@@ -482,6 +493,17 @@ func arrive(id: int) -> void:
 ## Whether a figure is gone because its hero died, rather than slipped out of sight.
 func _fell(id: int) -> bool:
 	return g.units.any(func(u): return u.id == id and u.dead)
+
+func _slipped(id: int) -> bool:
+	return g.heroes.any(func(u): return u.id == id and u.veil > 0)
+
+## How near the closest enemy who could see through Kratt's veil is: 0 at the edge of the ring or beyond, 1 beside him.
+func closest(u: Unit) -> float:
+	var d: float = Data.KRATT.seen_from
+	for o in g.near(u.pos, d):
+		if o.team == 1 - u.team and not o.dead and o.kind in ["hero", "struct"]:
+			d = minf(d, o.pos.distance_to(u.pos))
+	return clampf((Data.KRATT.seen_from - d) / (Data.KRATT.seen_from - 120.0), 0, 1)
 
 func _struct_down(u: Unit, live: Dictionary) -> void:
 	live[u.id] = true
@@ -550,6 +572,8 @@ func _hero_marks(u: Unit, p: Vector2) -> void:
 	var foe := me != null and u.team != me.team
 	if u == me and (u.brush >= 0 or u.veil > 0) and u.hidden[1 - u.team] and u.revealed <= 0:   # broken and pale: the enemy cannot see you
 		ink.dashes(p, u.r * 1.5 + 5, 6, Color("d9fff0"), 1, clock * 0.06, 6)
+	elif foe and u.veil > 0:
+		ink.ring(p, u.r * 1.5, 5, Color("ff5a45"), 0.5 * closest(u))
 	else:
 		ink.ring(p, u.r * 1.5, 6, Color("9df07f") if u == me else Color("ff5a45") if foe else Color("8fd0ff"), 0.95)
 	if u.rally > 0:

@@ -4,10 +4,19 @@ extends Control
 
 var world: World
 var texts: Array[Dictionary] = []
+var mist := ColorRect.new()  # closes in round the view while nobody can see you
+var hid := 0.0
+var spotted := 0.0
 
 func _init() -> void:
 	set_anchors_preset(PRESET_FULL_RECT)
 	mouse_filter = MOUSE_FILTER_IGNORE
+	mist.set_anchors_preset(PRESET_FULL_RECT)
+	mist.mouse_filter = MOUSE_FILTER_IGNORE
+	mist.show_behind_parent = true
+	mist.material = ShaderMaterial.new()
+	mist.material.shader = preload("res://shaders/mist.gdshader")
+	add_child(mist)
 
 func word(p: Vector2, s: String, c: Color, size := 22) -> void:
 	if world.in_view(p, 100):
@@ -17,6 +26,15 @@ func tick(dt: float) -> void:
 	for t in texts:
 		t.l -= dt
 	texts = texts.filter(func(t): return t.l > 0)
+	var me := world.me if world else null
+	var on := me != null and not me.dead and me.veil > 0
+	hid = move_toward(hid, 1.0 if on else 0.0, dt * (2.5 if on else 5.0))
+	spotted = move_toward(spotted, 1.0 if on and world.closest(me) > 0 else 0.0, dt * 5)
+	mist.visible = hid > 0
+	if hid > 0:
+		mist.material.set_shader_parameter("noise", world.noise_tex)
+		mist.material.set_shader_parameter("strength", hid)
+		mist.material.set_shader_parameter("spotted", spotted)
 	queue_redraw()
 
 func _say(at: Vector2, s: String, size: int, c: Color, a := 1.0) -> void:
@@ -41,6 +59,11 @@ func _draw() -> void:
 
 func _bar(u: Unit) -> void:
 	var me := world.me
+	var a := 1.0
+	if u.veil > 0 and me and u.team != me.team:  # no clearer than the shimmer it hangs over
+		a = smoothstep(0.1, 0.7, world.closest(u))
+		if a <= 0:
+			return
 	var p := world.at(u)
 	var q := world.on_screen(p, world.height_of(u) + (30 if u.kind == "hero" else 14))
 	if u.kind == "struct" and q.y < 100 and world.on_screen(p).y > 130:
@@ -51,7 +74,7 @@ func _bar(u: Unit) -> void:
 	var w := (118.0 if hero else 150.0 if st else 50.0) * k
 	var h := (13.0 if hero or st else 7.0) * k
 	var o := q - Vector2(w / 2, h)
-	draw_rect(Rect2(o - Vector2(2, 2), Vector2(w + 4, h + 4 + (6 * k if hero else 0.0))), Color("0a120d"))
+	draw_rect(Rect2(o - Vector2(2, 2), Vector2(w + 4, h + 4 + (6 * k if hero else 0.0))), Color(Color("0a120d"), a))
 	if st and not world.g.vulnerable(u):
 		draw_rect(Rect2(o, Vector2(w, h)), Color("8d958f"))
 		return
@@ -59,7 +82,7 @@ func _bar(u: Unit) -> void:
 	var white := me != null and not me.dead and u.kind in ["troop", "neutral"] and world.g.one_hit(me, u)  # one auto attack would kill it
 	var mine := me == null and u.team == 0 or me != null and u.team == me.team
 	var c := Color.WHITE if white else Color("58c25a") if u == me else Color("4b9be0") if mine else Color("e0a63c") if u.team == 2 else Color("e0412f")
-	draw_rect(Rect2(o, Vector2(w * f, h)), c)
+	draw_rect(Rect2(o, Vector2(w * f, h)), Color(c, a))
 	if white:
 		draw_rect(Rect2(o - Vector2(3, 3), Vector2(w + 6, h + 6)), Color.WHITE, false, 2)
 	if not hero:
@@ -67,9 +90,9 @@ func _bar(u: Unit) -> void:
 	if u.owed > 1:  # the damage Augustine has put off
 		var part := minf(f, u.owed / u.max_hp)
 		draw_rect(Rect2(o + Vector2(w * (f - part), 0), Vector2(w * part, h)), Color("ffb347"))
-	draw_rect(Rect2(o + Vector2(0, h + 1), Vector2(w * u.mana / u.max_mana, 5 * k)), Color("5b8cff"))
+	draw_rect(Rect2(o + Vector2(0, h + 1), Vector2(w * u.mana / u.max_mana, 5 * k)), Color(Color("5b8cff"), a))
 	for i in range(200, int(u.max_hp), 200):
-		draw_rect(Rect2(o + Vector2(w * i / u.max_hp, 0), Vector2(1.5, h)), Color(0, 0, 0, 0.45))
-	draw_circle(o + Vector2(-13, 8) * k, 14 * k, Color("0a120d"))
-	_say(o + Vector2(-13, 14) * k, str(u.level), int(17 * k), Look.GOLD)
-	_say(q + Vector2(0, -h - 7 * k), u.name, int(18 * k), Look.INK)
+		draw_rect(Rect2(o + Vector2(w * i / u.max_hp, 0), Vector2(1.5, h)), Color(0, 0, 0, 0.45 * a))
+	draw_circle(o + Vector2(-13, 8) * k, 14 * k, Color(Color("0a120d"), a))
+	_say(o + Vector2(-13, 14) * k, str(u.level), int(17 * k), Look.GOLD, a)
+	_say(q + Vector2(0, -h - 7 * k), u.name, int(18 * k), Look.INK, a)

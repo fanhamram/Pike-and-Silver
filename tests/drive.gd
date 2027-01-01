@@ -240,6 +240,17 @@ func kratt() -> void:
 	await frames(50)
 	await snap("kratt_unseen")
 	print("  unseen: enemy sees him=", m.g.sees(1, m.me), " left=", m.me.veil)
+	m.me.veil = 99
+	for near in [370, 210]:  # what he, his side and the enemy each see as he walks up to one of them
+		put(foes[1], m.me.pos - along * near + side * 40)
+		m.g._look()
+		for who in [m.me, m.g.heroes[1], foes[1]]:
+			m.world.me = who
+			await frames(45)
+			await snap("kratt_unseen_%d_%s" % [near, "self" if who == m.me else "ally" if who.team == 0 else "foe"])
+	m.world.me = m.me
+	put(foes[1], at + along * 560 + side * 30)
+	m.me.veil = 5
 	put(m.me, at)
 	m.g.stop(m.me)
 	m.me.face = along.angle()
@@ -264,14 +275,28 @@ func kratt() -> void:
 	await frames(8)
 	await snap("kratt_sweep")
 	await frames(40)
+	for u in m.g.units:
+		if u.kind == "troop":
+			u.pos += along * 2600
+			u.prev = u.pos
+	for h in [m.me] + foes.slice(0, 3):  # clear of the brush
+		put(h, h.pos - along * 520)
+	m.me.face = PI * 0.6
+	await frames(20)
 	key(KEY_R)
 	while m.me.cast:
 		await process_frame
-	await frames(30)
+	await frames(12)
+	await snap("kratt_storm_start")
+	await frames(18)
 	await snap("kratt_storm")
 	print("  storm: distances=", foes.slice(0, 3).map(func(f): return roundi(f.pos.distance_to(m.me.pos))))
 	await frames(45)
 	await snap("kratt_storm_late")
+	await frames(48)
+	await snap("kratt_storm_end")
+	await frames(20)
+	await snap("kratt_storm_after")
 
 func base() -> void:
 	await new_match("augustine", 4)

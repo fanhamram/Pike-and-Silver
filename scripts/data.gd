@@ -114,7 +114,7 @@ const HEROES := {
 			Q = { name = "Scythe Sweep", cd = 7.0, mana = 45, range = 330.0, w = 330.0, cast = 0.3, text = "Sweep the scythe in a long arc, damaging every enemy it crosses. The outer end of the blade does full damage, closer in it does 60%." },
 			W = { name = "On the Wind", cd = 16.0, mana = 60, range = 0.0, w = 420.0, cast = 0.12, text = "For 8 seconds Kratt is 30% faster, and invisible to enemies outside the dashed ring. Attacking or being attacked ends it. Once it ends he attacks 40% faster for 3 seconds." },
 			E = { name = "Drawing Wind", cd = 13.0, mana = 60, range = 800.0, w = 120.0, cast = 0.38, text = "A gust blows back along a line and drags every enemy in it toward Kratt. They cannot act while they are dragged." },
-			R = { name = "Whirlwind", cd = 85.0, mana = 100, range = 0.0, w = 480.0, cast = 0.25, text = "Spin into a storm of blades and straw for 2.25 seconds. It draws in everyone around, cuts them and interrupts their abilities. Nothing can target or hurt Kratt meanwhile." },
+			R = { name = "Whirlwind", cd = 85.0, mana = 100, range = 0.0, w = 480.0, cast = 0.25, text = "Come apart into a storm of flying tools for 2.25 seconds. It draws in everyone around, cuts them and interrupts their abilities. Nothing can target or hurt Kratt meanwhile." },
 		},
 	},
 }

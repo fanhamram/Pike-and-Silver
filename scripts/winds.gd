@@ -6,10 +6,12 @@ extends Node3D
 const AIR := Color("dff3ea")
 const STRAW := Color("f0c95a")
 const STEEL := Color("cfe0f5")
+const SHADE := Color("20222e")
 const EMBER := Color("ff8a3a")
 
 var w: World
 var gusts: Array[Dictionary] = []   ## lines the wind is still blowing along
+var next_wisp := 0.0
 var storms := {}                    ## hero id -> how long it has been turning
 var walls := {}                     ## hero id -> the funnel round him
 
@@ -22,6 +24,7 @@ func clear() -> void:
 	for k in walls:
 		walls[k].queue_free()
 	walls.clear()
+	next_wisp = 0.0
 
 func _foe(team: int) -> bool:
 	return w.me != null and team != w.me.team
@@ -103,7 +106,7 @@ func _sweep(h: Unit, p: Vector2) -> void:
 			var q: Vector2 = p + Vector2.from_angle(a) * (K.tip + 110 * fmod(i * 0.618, 1.0))
 			w.ink.line(q, q + Vector2.from_angle(a + 1.2) * 26, 3, STRAW, 1 - i / 8.0, 70)
 
-## The ring from which he can be seen, the time he has left, and a little wind about his feet.
+## The ring from which he can be seen, the time he has left, and the dark mist that trails after him. An enemy gets none of it.
 func _veil(h: Unit, p: Vector2) -> void:
 	if _foe(h.team):
 		return
@@ -111,9 +114,10 @@ func _veil(h: Unit, p: Vector2) -> void:
 		var near_ := w.g.near(p, Data.KRATT.seen_from + 260).any(func(u): return u.team == 1 - h.team and u.kind in ["hero", "struct"] and w.shown(u))
 		w.ink.dashes(p, Data.KRATT.seen_from, 7, EMBER if near_ else AIR, 0.95 if near_ else 0.55, w.clock * 0.012)
 	w.ink.wedge(p, 62, 70, -PI / 2, TAU * clampf(h.veil / Data.KRATT.stalk_time, 0.001, 0.999), STRAW, 0.95)
-	for i in 3:
-		var a := w.clock * (3.2 + i * 0.7) + i * 2.1
-		w.ink.arc(p, 52 + i * 14, 57 + i * 14, a, 1.7, AIR, 0.6, 14 + i * 34)
+	if w.clock > next_wisp:
+		next_wisp = w.clock + 0.11
+		var back := -Vector2.from_angle(h.face)
+		w.puff(p + back * 24 + back.orthogonal() * randf_range(-26, 26), randf_range(24, 120), back.angle(), 2, SHADE, 70, 8, 0.9, true)
 
 ## Quick hot wisps while he attacks faster, and the time that has left.
 func _haste(h: Unit, p: Vector2) -> void:

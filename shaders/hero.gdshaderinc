@@ -1,5 +1,5 @@
 // Shared by a hero's body and its ink line, so that both dissolve along the same edge.
-uniform float veil : hint_range(0.0, 1.0) = 0.0; // how far they have faded into the wind
+uniform float veil : hint_range(0.0, 1.0) = 0.0; // how far they have faded from sight
 uniform float gone : hint_range(0.0, 1.0) = 0.0; // 0 whole, 1 vanished
 
 float speck(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
