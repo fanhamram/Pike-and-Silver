@@ -81,10 +81,22 @@ static func line_up(pick: String, size: int, roll := 0) -> Array:
 
 ## The lanes those heroes look after at first. Both sides meet in the two middle lanes. With four, each has one more in an outer lane,
 ## and with six there are two in each middle lane and one in each outer one.
-static func posts(team: int, size: int) -> Array:
-	if size > 4:
-		return [1, 1, 2, 0, 3, 2].slice(0, size)
-	return [1] if size == 1 else [1, 1] if size == 2 else [1, 1, 2, 0 if team == 0 else 3]
+## `lane` is the one you chose. In the other middle lane you keep the same partner, and those who were there take the one you left.
+## In an outer lane you go alone and whoever had it takes your place, so that with six there are always two in each middle lane.
+## The other side always has somebody in your lane, so you never stand there alone.
+static func posts(team: int, size: int, lane := 1) -> Array:
+	if size <= 2:
+		return [lane, lane].slice(0, size)
+	var out := [1, 1, 2, 0, 3, 2].slice(0, size) if size > 4 else [1, 1, 2, 0 if team == 0 else 3]
+	if team == 1:
+		if size <= 4 and lane == 0:
+			out[3] = 0
+	elif lane != 1:
+		if lane == 2:
+			return out.map(func(l): return 3 - l if l in [1, 2] else l)
+		out[out.find(lane) if lane in out else 3] = 1
+		out[0] = lane
+	return out
 
 static func struct_pos(k: String, l: int) -> Vector2:
 	if k == "circle":

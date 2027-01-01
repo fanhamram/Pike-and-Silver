@@ -4,6 +4,7 @@ class_name Data
 const RULES := {
 	start_offerings = 500, passive_per_sec = 2.0, share_range = 1200.0,
 	wave_every = 28.0, first_wave = 8.0, cannon_every = 3,
+	lane_time = 120.0,  # how long the computer players keep to the lanes the lane screen showed, before they go wherever they are needed
 	camp_respawn = 85.0, camp_first = 35.0, camp_timer_shown = 60.0,
 	recall_time = 10.0, recall_hit_stun = 1.0,
 	slots = 4, bonus_slots_max = 4, ult_level = 4,   # item slots to start with, and how many more second towers can open; boots have a slot of their own
