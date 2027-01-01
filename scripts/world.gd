@@ -11,6 +11,7 @@ var g: Game
 var me: Unit
 var cam := Camera3D.new()
 var ink := Ink.new()
+var marks := Marks.new()
 var growths := Growths.new(self)  ## what Leshy's abilities look like
 var winds := Winds.new(self)      ## and what Kratt's do
 var sun := DirectionalLight3D.new()
@@ -58,6 +59,7 @@ func _ready() -> void:
 	cam.far = 7000
 	add_child(cam)
 	add_child(ink)
+	add_child(marks)
 	add_child(growths)
 	add_child(winds)
 
@@ -421,6 +423,7 @@ func frame(dt: float) -> void:
 	mote_mat.set_shader_parameter("centre", look_at_point)
 	_brush(dt)
 	ink.begin()
+	marks.begin()
 	var live := {}
 	for u in g.units:
 		if u.dead:
@@ -530,7 +533,7 @@ func _struct(u: Unit, f: Figure, dt: float) -> void:
 	if me and u.attack_range > 0 and u.team != me.team and not me.dead:
 		var d := me.pos.distance_to(u.pos)
 		if d < u.attack_range + 420:
-			ink.dashes(u.pos, u.attack_range + me.r, 8, Color("ff5a45"), 0.95 if d < u.attack_range + u.r else 0.45, clock * 0.01)
+			marks.reach(u.pos, u.attack_range + me.r, Marks.THEIRS, 1.0 if d < u.attack_range + me.r else 0.5, 48, clock * 0.01)
 
 ## Rings on the water round the legs of whoever is wading, quicker while they walk.
 func _ripples(u: Unit, p: Vector2) -> void:
@@ -571,17 +574,17 @@ func _brush(dt: float) -> void:
 func _hero_marks(u: Unit, p: Vector2) -> void:
 	var foe := me != null and u.team != me.team
 	if u == me and (u.brush >= 0 or u.veil > 0) and u.hidden[1 - u.team] and u.revealed <= 0:   # broken and pale: the enemy cannot see you
-		ink.dashes(p, u.r * 1.5 + 5, 6, Color("d9fff0"), 1, clock * 0.06, 6)
+		marks.reach(p, u.r * 1.5 + 8, Color("d9fff0"), 1, 6, clock * 0.06, 6)
 	elif foe and u.veil > 0:
-		ink.ring(p, u.r * 1.5, 5, Color("ff5a45"), 0.5 * closest(u))
+		marks.reach(p, u.r * 1.5 + 3, Marks.THEIRS, 0.5 * closest(u), 0, 0, 6)
 	else:
-		ink.ring(p, u.r * 1.5, 6, Color("9df07f") if u == me else Color("ff5a45") if foe else Color("8fd0ff"), 0.95)
+		marks.reach(p, u.r * 1.5 + 3, Color("6fe04a") if u == me else Marks.THEIRS if foe else Marks.YOURS, 1, 0, 0, 6)
 	if u.rally > 0:
 		var k := fmod(clock * 2.3, 1.0)
 		ink.ring(p, 58 + k * 26, 6, Color("ffd54a"), 0.9 - k * 0.8, 6)
 		ink.disc(p, 54, Color("ffd54a"), 0.2)
 	if u.revealed > 0 and foe:
-		ink.dashes(p, 68, 7, Color("ffd54a"), 1, clock * 0.1)
+		marks.reach(p, 72, Color("ffc21a"), 1, 4, clock * 0.1, 7)
 	if u.immune > 0:
 		ink.disc(p, 70, Color("fff6c8"), 0.45, 6)
 	if u.stun > 0:
@@ -599,16 +602,13 @@ func _hero_marks(u: Unit, p: Vector2) -> void:
 		if shown(u.cast.lock):  # spores gather round whoever gets the cloud
 			var q: float = 1 - u.cast.t / u.cast.dur
 			var r: float = Data.HEROES[u.sub].abilities[u.cast.key].w
-			ink.ring(at(u.cast.lock), r * (1.25 - q * 0.25), 7, Growths.FOE if foe else Growths.MINT, 0.3 + q * 0.6, 5)
+			marks.area(at(u.cast.lock), r, Growths.FOE if foe else Growths.MINT, 0.4 + q * 0.6, q, clock * 0.02)
 	elif u.cast and u.cast.lock and shown(u.cast.lock):
 		var tg := at(u.cast.lock)
 		var q: float = 1 - u.cast.t / u.cast.dur
 		var c := Color("ff5a45") if foe else Color("ffe9b0")
 		ink.line(p, tg, 6 + q * 10, c, 0.35 + q * 0.4, 60)
-		ink.ring(tg, 120 - q * 60, 7, c, 1, 5)
-		for i in 4:
-			var d := Vector2.from_angle(i * TAU / 4 + q * 2)
-			ink.line(tg + d * (130 - q * 60), tg + d * (85 - q * 50), 7, Color.WHITE, 1, 6)
+		marks.sight(tg, 150 - q * 70, c, 1, q * 2)
 
 func _zones() -> void:
 	var keep := {}
@@ -619,10 +619,7 @@ func _zones() -> void:
 			keep[z.id] = true
 			_trap(z.id, z.pos, 1.0)
 		elif z.look == "smite":
-			var c := Color("ff3a20")
-			ink.disc(z.pos, z.r, c, 0.25)
-			ink.disc(z.pos, z.r * (1 - z.t / z.dur), Color("ff5a30"), 0.45, 4)
-			ink.ring(z.pos, z.r, 8, Color("ff7a55"), 1, 5)
+			marks.area(z.pos, z.r - 15, Marks.THEIRS, 1, 1 - z.t / z.dur, clock * 0.02)
 	for h in g.heroes:
 		if not h.dead and h.root > 0 and h.root_look == "snare" and shown(h):
 			keep[-h.id] = true

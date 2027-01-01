@@ -109,7 +109,7 @@ func _veil(h: Unit, p: Vector2) -> void:
 		return
 	if h == w.me:
 		var near_ := w.closest(h) > 0
-		w.ink.dashes(p, Data.KRATT.seen_from, 7, EMBER if near_ else AIR, 0.95 if near_ else 0.55, w.clock * 0.012)
+		w.marks.reach(p, Data.KRATT.seen_from, EMBER if near_ else AIR, 1.0 if near_ else 0.6, 24, w.clock * 0.012)
 	w.ink.wedge(p, 62, 70, -PI / 2, TAU * clampf(h.veil / Data.KRATT.stalk_time, 0.001, 0.999), STRAW, 0.95)
 
 ## Quick hot wisps while he attacks faster, and the time that has left.
@@ -127,10 +127,8 @@ func _storm(h: Unit, p: Vector2, t: float) -> void:
 	var a := clampf(t * 6, 0, 1) * clampf(h.whirl.t * 5, 0, 1)
 	var edge := Color("ff6a45") if _foe(h.team) else AIR
 	var ink := w.ink
-	ink.disc(p, far, edge, 0.08 * a)
-	ink.ring(p, far, 6, edge, 0.8 * a, 4)
-	ink.disc(p, K.blades, EMBER if _foe(h.team) else STEEL, 0.10 * a)
-	ink.ring(p, K.blades, 5, STEEL, 0.7 * a, 5)
+	w.marks.area(p, far, edge, 0.75 * a, 0, t * 0.05)
+	w.marks.reach(p, K.blades, EMBER if _foe(h.team) else STEEL, 0.8 * a)
 	for i in 3:  # the air runs inward
 		var k := fmod(t * 1.5 + i / 3.0, 1.0)
 		ink.ring(p, lerpf(far, 120, k), 5, edge, 0.4 * sin(k * PI) * a, 5)
