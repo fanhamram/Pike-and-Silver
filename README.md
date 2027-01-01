@@ -20,8 +20,8 @@ Items build into each other in three steps: parts for 500, upgrades for 1250 and
 takes their price off its own, and frees their slots. Boots are built the same way, from ordinary parts and upgrades, and count toward steel, health or magic. You start with four item slots and one for boots, and each second tower your side destroys opens another, up to eight.
 In the shop, click an item to see what it is made from and builds into, and double-click to buy it with any parts you lack.
 
-**Abilities.** You start with one point, and every level up to 18 gives another. A point teaches an ability or raises it a rank, passives too, and nothing works before it is learned.
-Q, W and E have five ranks, and none can go past half your level, rounded up. R has three, at levels 6, 11 and 16. Points can be saved, and spent while dead. These are League of Legends' rules.
+**Abilities.** You start with one point, and every level up to 20 gives another. A point teaches an ability or raises it a rank, passives too, and nothing works before it is learned.
+Every ability has five ranks. Q, W and E can never go past half your level, rounded up. R goes up at levels 6, 9, 12, 15 and 18. Points can be saved, and spent while dead. This is League of Legends' system, with two more ranks for the ultimate and two more levels to pay for them.
 
 | Key | What it does |
 | --- | --- |

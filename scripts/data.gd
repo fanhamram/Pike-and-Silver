@@ -13,8 +13,8 @@ const RULES := {
 	final_blow = 0.5, took_part = 10.0,       # the final blow's own share; the rest is split evenly between all who took part in these last seconds
 	backdoor_cut = 0.6, sell_back = 0.6,
 	troop_hp_per_min = 0.07, troop_dmg_per_min = 0.08,
-	levels = [0, 250, 600, 1050, 1600, 2250, 3000, 3900, 4900, 6000, 7300, 8800, 10300, 11800, 13300, 14800, 16300, 17800],   # offerings earned to reach each level
-	ranks = 5, ult_levels = [6, 11, 16],       # each level gives a point. How far a basic ability goes, and the level each rank of an ultimate waits for
+	levels = [0, 250, 600, 1050, 1600, 2250, 3000, 3900, 4900, 6000, 7300, 8800, 10300, 11800, 13300, 14800, 16300, 17800, 19300, 20800],   # offerings earned to reach each level
+	ranks = 5, ult_levels = [6, 9, 12, 15, 18],   # each level gives a point. How far a basic ability goes, and the level each rank of an ultimate waits for
 }
 
 const TEAMS := [
@@ -85,7 +85,7 @@ const CONDAMNE := {
 }
 
 ## Three basic abilities and an ultimate each. Every ability, passives too, is learned with a point and does nothing before that.
-## A number that grows with each further point is a list, one entry for each rank: five for a basic, three for an ultimate. A plain number stays the same.
+## A number that grows with each further point is a list, one entry for each of its five ranks. A plain number stays the same.
 ## Any number can be a list but range, w and cast. RANKED below names those the player is shown, and {name} in the text is where it goes.
 ## share: how much of the hero's attack damage is added to dmg. A passive takes the place of a basic.
 ## range 0 means centred on the hero, so it fires the moment the key is pressed.
@@ -106,8 +106,8 @@ const HEROES := {
 			E = { name = "Wounding Shot", cd = [16.0, 15.0, 14.0, 13.0, 12.0], mana = 50, range = 1000.0, w = 56.0, cast = 0.2,
 				dmg = [55, 90, 125, 160, 195], share = 0.3, slow = [0.35, 0.4, 0.45, 0.5, 0.55],
 				text = "Hits the first enemy, slowing it by {slow} for 1.5 seconds and revealing it for 5 seconds, even out of sight." },
-			R = { name = "The Pact's Due", cd = [95.0, 80.0, 65.0], mana = 100, range = 3000.0, w = 60.0, cast = 1.0, lock = true,
-				dmg = [400, 560, 720], share = 0.75,
+			R = { name = "The Pact's Due", cd = [95.0, 87.5, 80.0, 72.5, 65.0], mana = 100, range = 3000.0, w = 60.0, cast = 1.0, lock = true,
+				dmg = [400, 480, 560, 640, 720], share = 0.75,
 				text = "Lock onto an enemy hero you can see and take aim for 1 second. The bullet follows them for huge damage, but another enemy hero in its path takes the hit instead." },
 		},
 	},
@@ -125,8 +125,8 @@ const HEROES := {
 			E = { name = "Headlong Charge", cd = [14.0, 13.0, 12.0, 11.0, 10.0], mana = 60, range = 650.0, w = 60.0, cast = 0.18,
 				dmg = [60, 100, 140, 180, 220], share = 0.4,
 				text = "Charge in a line, picking up every enemy in the way and carrying them until the charge stops. They are stunned while carried." },
-			R = { name = "Rallying Cry", cd = [95.0, 80.0, 65.0], mana = 100, range = 0.0, w = 900.0, cast = 0.4,
-				boost = [0.4, 0.5, 0.6],
+			R = { name = "Rallying Cry", cd = [95.0, 87.5, 80.0, 72.5, 65.0], mana = 100, range = 0.0, w = 900.0, cast = 0.4,
+				boost = [0.4, 0.45, 0.5, 0.55, 0.6],
 				text = "Every allied hero in a large area, Augustine included, gains {boost} attack speed and move speed for 8 seconds." },
 		},
 	},
@@ -144,8 +144,8 @@ const HEROES := {
 			E = { name = "Grasping Roots", cd = [16.0, 15.0, 14.0, 13.0, 12.0], mana = 60, range = 850.0, w = 84.0, cast = 0.34,
 				dmg = [35, 58, 81, 104, 127], hold = [1.05, 1.15, 1.25, 1.35, 1.45],
 				text = "Roots tear along the ground in a line and hold every enemy they reach for {hold}." },
-			R = { name = "Fungal Bloom", cd = [105.0, 90.0, 75.0], mana = 120, range = 0.0, w = 650.0, cast = 0.46,
-				heal = [52, 78, 104], dps = [43, 66, 89],
+			R = { name = "Fungal Bloom", cd = [105.0, 97.5, 90.0, 82.5, 75.0], mana = 120, range = 0.0, w = 650.0, cast = 0.46,
+				heal = [52, 65, 78, 91, 104], dps = [43, 54.5, 66, 77.5, 89],
 				text = "Mushrooms erupt all around Leshy for 6 seconds. They heal every ally among them, and poisoned enemies among them take extra damage." },
 		},
 	},
@@ -163,8 +163,8 @@ const HEROES := {
 			E = { name = "Drawing Wind", cd = [15.0, 14.0, 13.0, 12.0, 11.0], mana = 60, range = 800.0, w = 120.0, cast = 0.38,
 				dmg = [45, 75, 105, 135, 165], share = 0.3,
 				text = "A gust blows back along a line and drags every enemy in it toward Kratt. They cannot act while they are dragged." },
-			R = { name = "Whirlwind", cd = [100.0, 85.0, 70.0], mana = 100, range = 0.0, w = 480.0, cast = 0.25,
-				dmg = [63, 96, 129], share = 0.14,
+			R = { name = "Whirlwind", cd = [100.0, 92.5, 85.0, 77.5, 70.0], mana = 100, range = 0.0, w = 480.0, cast = 0.25,
+				dmg = [63, 79.5, 96, 112.5, 129], share = 0.14,
 				text = "Come apart into a storm of flying tools for 2.25 seconds. It draws in everyone around, cuts them and interrupts their abilities. Nothing can target or hurt Kratt meanwhile." },
 		},
 	},
@@ -182,8 +182,8 @@ const HEROES := {
 			E = { name = "Wall of Fire", cd = [17.0, 16.0, 15.0, 14.0, 13.0], mana = 65, range = 750.0, w = 560.0, cast = 0.3, aim = "wall",
 				dmg = [40, 54, 68, 82, 96], dps = [14, 18.5, 23, 27.5, 32], slow = [0.3, 0.35, 0.4, 0.45, 0.5],
 				text = "Raise a wall of flame across your aim for 4 seconds. Enemies who touch it are set on fire and slowed by {slow}." },
-			R = { name = "The Pyre", cd = [105.0, 90.0, 75.0], mana = 120, range = 1050.0, w = 360.0, cast = 0.4, aim = "spot",
-				dmg = [260, 360, 460], dps = [32, 45, 58],
+			R = { name = "The Pyre", cd = [105.0, 97.5, 90.0, 82.5, 75.0], mana = 120, range = 1050.0, w = 360.0, cast = 0.4, aim = "spot",
+				dmg = [260, 310, 360, 410, 460], dps = [32, 38.5, 45, 51.5, 58],
 				text = "The ground glows, and a second later a huge pyre erupts for heavy damage and keeps burning for 4 seconds." },
 		},
 	},

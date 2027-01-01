@@ -147,7 +147,7 @@ func points() -> int:
 ## Learns everything at once, whatever its level. For tests and pictures.
 func know(rank: int) -> void:
 	for k in ranks:
-		ranks[k] = clampi(rank, 1, Data.most_rank(k)) if k != "R" else clampi(ceili(rank / 2.0), 1, Data.most_rank(k))
+		ranks[k] = clampi(rank, 1, Data.most_rank(k))
 
 func forget() -> void:  # drop links to other units so they can be freed
 	target = null
