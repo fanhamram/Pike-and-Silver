@@ -55,6 +55,9 @@ func _plan(h: Unit) -> void:
 	if mates == 1:  # alone, so follow the enemy it last saw
 		if h.seen_foe and g.t - h.seen_foe.t < 25:
 			h.post = GameMap.nearest_lane(h.seen_foe.pos)
+	elif g.t < Data.RULES.lane_time:
+		h.lane = h.post
+		return
 	var best := h.lane if h.lane >= 0 else h.post
 	var score := -1e9
 	for l in GameMap.LANES:
@@ -91,7 +94,13 @@ func _supports(h: Unit) -> bool:
 	return Data.HEROES[h.sub].has("support")
 
 ## The ally a support walks with: whoever is in a fight or hurt, with a liking for the player and for whoever it follows already.
+## To begin with it is whoever it shares a lane with, and it holds that lane by itself while they are not there.
 func _ward(h: Unit) -> Unit:
+	if g.t < Data.RULES.lane_time:
+		for o in g.heroes:
+			if o != h and o.team == h.team and o.post == h.post and not _supports(o):
+				h.ward_id = o.id
+				return null if o.dead or GameMap.in_base(o.pos) == h.team or GameMap.nearest_lane(o.pos) != h.post else o
 	var b: Unit = null
 	var best := -1e9
 	for o in g.heroes:

@@ -7,6 +7,7 @@ signal let_go
 signal sent(p: Vector2)
 
 var world: World
+var way := -1  ## the lane to point out, or -1
 var pic := TextureRect.new()
 var marks := Control.new()
 
@@ -58,6 +59,12 @@ func _marks() -> void:
 	var square := func(p: Vector2, r: float, c: Color) -> void:
 		marks.draw_rect(Rect2(p * k - Vector2.ONE * (r + 1.2), Vector2.ONE * 2 * (r + 1.2)), dark)
 		marks.draw_rect(Rect2(p * k - Vector2.ONE * r, Vector2.ONE * 2 * r), c)
+	if way >= 0:
+		var road := PackedVector2Array()
+		for i in range(0, GameMap.lanes[way].size(), 4):
+			road.append(GameMap.lanes[way][i] * k)
+		marks.draw_polyline(road, dark, 6, true)
+		marks.draw_polyline(road, Look.GOLD, 3.5, true)
 	for s in GameMap.SHOPS:
 		square.call(s, 3.5, Look.GOLD)
 	for c in g.camps:

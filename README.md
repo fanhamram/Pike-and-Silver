@@ -10,6 +10,9 @@ A 1622 pike-and-shot MOBA prototype in Godot 4.8. Five heroes, four lanes, six a
 
 ## Play
 
+Pick a hero, then a lane: click it on the map or in the list, or press 1 to 4, and Enter starts the match. With six a side there are always two heroes in each middle lane to begin with, so in an outer lane you go alone.
+Somebody on the other side always meets you. Your lane is gold on the minimap until you leave the base. You are free to go anywhere after that.
+
 Killing a hero pays half the bounty to whoever lands the final blow. The other half is shared evenly by everyone who took part in the last 10 seconds,
 the killer included: those who hurt, slowed or held the victim, and those who healed or boosted someone who did.
 
@@ -54,6 +57,9 @@ Every ability has five ranks. Q, W and E can never go past half your level, roun
 | When points come, how many ranks there are, and the levels of the ultimate | `levels`, `ranks` and `ult_levels` in `scripts/data.gd` |
 | The order the computer learns abilities in, which is also the + that stands out for you | `LEARN` in `scripts/data.gd` |
 | Who is on each side for the hero you pick | `line_up` in `scripts/game.gd` |
+| Who starts in which lane, and who moves when you choose another | `posts` in `scripts/game.gd` |
+| The lane screen | `scripts/lane_select.gd` |
+| How long everyone keeps to the lane they start in | `lane_time` in `scripts/data.gd` |
 | How the computer plays | `scripts/bots.gd` |
 | What Leshy's spores, roots and mushrooms look like | `scripts/growths.gd` |
 | What Kratt's wind, scythe sweep and storm look like | `scripts/winds.gd`, `shaders/storm.gdshader` |
