@@ -36,6 +36,8 @@ var marks: Array[Dictionary] = []
 var rings: Array[Dictionary] = []
 var told := {}
 var tip_t := 0.0
+var told_mend := {}        ## health each hero has been given since it was last shown
+var mend_t := 0.0
 var mouse := Vector2.ZERO  ## the cursor, on the ground
 
 func _ready() -> void:
@@ -60,6 +62,7 @@ func _reset() -> void:
 	pan = Vector2.ZERO
 	marks.clear()
 	rings.clear()
+	told_mend.clear()
 	acc = 0
 	ended = false
 	paused = false
@@ -86,13 +89,11 @@ func to_start() -> void:
 
 func begin() -> void:
 	_reset()
-	var other := "augustine" if pick == "jacques" else "jacques"
-	var posts: Array = { 1: [1], 2: [1, 2], 4: [1, 0, 2, 3] }[size]
+	var sides := Game.line_up(pick, size)
 	var list := []
-	for i in size:
-		list.append({ id = pick if i % 2 == 0 else other, team = 0, bot = "" if i == 0 else skill, post = posts[i] })
-	for i in size:
-		list.append({ id = other if i % 2 == 0 else pick, team = 1, bot = skill, post = posts[i] })
+	for team in 2:
+		for i in size:
+			list.append({ id = sides[team][i], team = team, bot = "" if team == 0 and i == 0 else skill, post = Game.posts(team, size)[i] })
 	g = Game.new(list, randi() | 1)
 	me = g.heroes[0]
 	world.set_game(g, me)
@@ -364,7 +365,7 @@ func _draw_ground(dt: float) -> void:
 		ink.ring(r.p, r.r * (1.1 - k * 0.8), 18 * k + 2, r.c, k, 7)
 	rings = rings.filter(func(r): return r.l > 0)
 	for h in g.heroes:
-		if h.cast and h != me and world.shown(h) and not h.dead and not h.cast.lock and (Data.HEROES[h.sub].abilities[h.cast.key].range > 0 or h.cast.key == "Q"):
+		if h.cast and h != me and world.shown(h) and not h.dead and not h.cast.lock and (Data.HEROES[h.sub].abilities[h.cast.key].range > 0 or h.cast.key == "Q" or h.sub == "leshy"):
 			_aim(h, h.cast.key, h.cast.to, me != null and h.team != me.team)
 	if me == null or me.dead:
 		return
@@ -388,6 +389,13 @@ func _aim(h: Unit, key: String, to: Vector2, foe: bool) -> void:
 		if t:
 			ink.ring(world.at(t), 80, 9, Color("ffe9b0"), 1, 5)
 			ink.line(p, world.at(t), 6, Color("ffe9b0"), 0.5, 5)
+	elif a.has("pick"):
+		ink.ring(p, a.range, 6, c, 0.5)
+		var t := g.pick_target(h, to, a.range)
+		c = Growths.MINT if t.team == h.team else Growths.FOE
+		ink.disc(world.at(t), a.w, c, 0.2)
+		ink.ring(world.at(t), a.w, 7, c, 0.9, 5)
+		ink.ring(world.at(t), t.r + 22, 8, c, 1, 6)
 	elif a.range <= 0:
 		ink.disc(p, a.w, c, 0.14)
 		ink.ring(p, a.w, 7, c, 0.85)
@@ -419,10 +427,22 @@ func _events() -> void:
 					_attack_seen(e)
 			"hit":
 				if seen:
+					if e.get("dot"):
+						world.puff(e.pos, 60, null, 2, Growths.ROT, 90, 5, 0.5)
+						continue
 					world.puff(e.pos, 50, null, 4, Color("e1cdaa") if e.kind == "struct" else Color("d83434") if e.kind == "hero" else Color("ffefbe"), 130, 4, 0.35)
 			"dmg":
 				if me:
-					hud.overlay.word(e.pos, str(e.n), Look.BAD if mine else Color("ffd54a") if e.crit else Color.WHITE, 32 if e.crit else 22)
+					hud.overlay.word(e.pos, str(e.n), Look.BAD if mine else Color("ffd54a") if e.crit else Color("dca0f2") if e.dot else Color.WHITE, 32 if e.crit else 19 if e.dot else 22)
+			"mend":
+				if not seen or e.kind != "hero" or not me:
+					continue
+				var to: Unit = g.heroes.filter(func(h): return h.id == e.id)[0]
+				if not world.shown(to):
+					continue
+				if e.from >= 0:
+					world.growths.flow(e.at, to)
+				told_mend[e.id] = told_mend.get(e.id, 0.0) + e.n
 			"text": hud.overlay.word(e.pos, e.s, { bad = Look.BAD, deny = Color("d9a6ff"), gold = Color("ffd54a") }[e.c], 24)
 			"coin":
 				if mine:
@@ -484,12 +504,20 @@ func _events() -> void:
 				if me:
 					hud.feed(e.s)
 	g.events.clear()
+	if world.clock >= mend_t and told_mend:  # several heals land together, so they show as one number
+		mend_t = world.clock + Data.LESHY.beat
+		for h in g.heroes:
+			if told_mend.get(h.id, 0.0) >= 1:
+				hud.overlay.word(h.pos + Vector2(0, -35), "+%d" % roundi(told_mend[h.id]), Growths.MINT, 22)
+		told_mend.clear()
 
 func _attack_seen(e: Dictionary) -> void:
 	if e.kind == "struct":
 		sounds.play("thud", 0.5)
 	elif e.sub == "augustine":
 		sounds.play("clash")
+	elif e.sub == "leshy":
+		sounds.play("spores", 0.35)
 	elif e.sub == "shot" and e.team == 0:
 		sounds.play("bow", 0.3)
 	elif e.sub == "shot":  # a ba-bird spits fire
@@ -503,6 +531,13 @@ func _attack_seen(e: Dictionary) -> void:
 		sounds.play("boom" if big else "bang", 0.8 if e.kind == "hero" else 0.22)
 
 func _ability_seen(e: Dictionary) -> void:
+	if e.sub == "leshy":
+		if e.key in ["Q", "W"]:
+			world.puff(e.pos + Vector2.from_angle(e.a) * 60, 100, e.a, 8, Growths.ROT if e.key == "Q" else Growths.MINT, 200, 9, 0.5)
+		sounds.play({ Q = "spit", W = "spores", E = "roots", R = "bloom" }[e.key], 1.2 if e.key in ["E", "R"] else 0.9)
+		if e.key == "R":
+			world.shake = 7
+		return
 	if e.sub == "jacques" and e.key != "W":
 		var p: Vector2 = e.pos + Vector2.from_angle(e.a) * 150
 		world.puff(p, 110, e.a, 14, SMOKE, 260, 20, 1.2, true)

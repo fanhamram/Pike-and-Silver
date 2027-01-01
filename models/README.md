@@ -5,7 +5,8 @@ No code needs to change. Godot imports it the next time the project is opened.
 
 | File | What it is |
 | --- | --- |
-| `jacques.glb`, `augustine.glb` | the heroes |
+| `jacques.glb`, `augustine.glb`, `leshy.glb` | the heroes |
+| `leshy_roots.glb`, `leshy_shrooms.glb` | the roots and mushrooms that Leshy's abilities grow, drawn by `scripts/growths.gd` |
 | `pike_0.glb`, `shot_0.glb`, `cannon_0.glb` | The Pantheon's troops |
 | `pike_1.glb`, `shot_1.glb`, `cannon_1.glb` | The Balance's troops |
 | `tower1_0.glb`, `tower2_0.glb`, `guardian_0.glb`, `circle_0.glb`, `throne_0.glb` | The Pantheon's structures (`_1` for The Balance) |

@@ -44,6 +44,9 @@ var hurt := 0.0
 var revealed := 0.0
 var immune := 0.0
 var rally := 0.0
+var poisons: Array[Dictionary] = []  ## what is poisoning it: src, key, dps, t, drains, cast
+var poison_beat := 0.0
+var root_look := "snare"  ## what holds it while root runs: a snare or roots
 var carried: Unit = null
 var carry_slot := 0
 var hidden := [false, false]  ## out of sight of each team
@@ -91,15 +94,18 @@ var deaths := 0
 var denies := 0
 var landed := 0
 var thrown := 0
+var healed := 0.0         ## health given to allies and to itself by its abilities
 # the computer player's notes
 var think := 0.0
 var flee := false
 var plan_t := 0.0
 var post := 0             ## the lane it looks after
 var seen_foe := {}
+var ward_id := 0          ## the ally a support walks with
 
 func forget() -> void:  # drop links to other units so they can be freed
 	target = null
 	carried = null
 	owed_to = null
+	poisons.clear()
 	last_hero = null

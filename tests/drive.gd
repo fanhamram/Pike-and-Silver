@@ -13,7 +13,7 @@ func _init() -> void:
 	root.add_child.call_deferred(m)
 	await frames(12)
 	RenderingServer.render_loop_enabled = false  # only draw the frames that are saved; needs --fixed-fps 60
-	for s in ["start", "lane", "fight", "jacques", "base", "enemy", "shop", "end"]:
+	for s in ["start", "lane", "fight", "jacques", "leshy", "base", "enemy", "shop", "end"]:
 		if want.is_empty() or s in want:
 			var t := Time.get_ticks_msec()
 			await call(s)
@@ -158,6 +158,62 @@ func jacques() -> void:
 	key(KEY_W)
 	key(KEY_ESCAPE)
 	print("  escape cancels the aim: armed='", m.armed, "' paused=", m.paused)
+
+func leshy() -> void:
+	await new_match("leshy", 4)
+	ff(24)
+	var at := GameMap.at(1, 5300)
+	var us := m.g.heroes.slice(0, 4)
+	var foes := m.g.heroes.slice(4)
+	for h in m.g.heroes:
+		h.bot = ""
+		h.level = 8
+		m.g.recalc(h)
+		h.mana = h.max_mana
+		h.hp = h.max_hp * 0.55
+	var along := (GameMap.at(1, 5700) - at).normalized()
+	put(m.me, at)
+	put(us[1], at + along * 300 + along.orthogonal() * 60)
+	put(us[2], at + along * 120 + along.orthogonal() * 230)
+	put(us[3], GameMap.HOME[0])
+	put(foes[0], at + along * 560)
+	put(foes[1], at + along * 640 + along.orthogonal() * 190)
+	put(foes[2], at + along * 430 - along.orthogonal() * 200)
+	put(foes[3], GameMap.HOME[1])
+	m.me.face = along.angle()
+	await frames(40)
+	key(KEY_Q)
+	click(m.world.on_screen(foes[0].pos))
+	while m.me.cast:
+		await process_frame
+	await frames(8)
+	await snap("leshy_rot")
+	await frames(45)
+	print("  poisoned=", foes[0].poisons.size(), " healed=", m.me.healed)
+	key(KEY_W)
+	aim(m.world.on_screen(us[1].pos))
+	await frames(3)
+	await snap("leshy_cloud_aim")
+	click(m.world.on_screen(us[1].pos))
+	await frames(100)
+	await snap("leshy_cloud")
+	key(KEY_E)
+	click(m.world.on_screen(foes[0].pos))
+	while m.me.cast:
+		await process_frame
+	await frames(17)
+	await snap("leshy_roots")
+	await frames(25)
+	await snap("leshy_held")
+	print("  held=", foes[0].root, " by ", foes[0].root_look)
+	key(KEY_R)
+	while m.me.cast:
+		await process_frame
+	await frames(8)
+	await snap("leshy_bloom_start")
+	await frames(70)
+	await snap("leshy_bloom")
+	print("  healed=", m.me.healed)
 
 func base() -> void:
 	await new_match("augustine", 4)

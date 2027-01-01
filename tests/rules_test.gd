@@ -157,6 +157,8 @@ func _init() -> void:
 	run(0.7)
 	ok("spin hits around him", j.hp < j.max_hp)
 
+	_leshy()
+
 	var bad := []
 	fresh()
 	for team in 2:
@@ -175,3 +177,102 @@ func _init() -> void:
 
 func _gate(team: int, l: int) -> Vector2:
 	return GameMap.CORNER[team] + Vector2.from_angle(GameMap.gates[team][l]) * GameMap.BASE_R
+
+## Leshy and Jacques against Augustine, all level 6 and half hurt.
+func _with_leshy() -> Unit:
+	fresh(6)
+	var l := g.add_hero("leshy", 0, "", 0)
+	l.level = 6
+	g.recalc(l)
+	l.mana = l.max_mana
+	put(l, a.pos + Vector2(-500, 0))
+	put(j, l.pos + Vector2(0, 250))
+	g.step()
+	for h in [j, a, l]:
+		h.regen = 0
+		h.hp = h.max_hp * 0.5
+	j.hp = j.max_hp * 0.3
+	return l
+
+func _leshy() -> void:
+	var l := _with_leshy()
+	var jh := j.hp
+	var ah := a.hp
+	g.use(l, "Q", a.pos)
+	run(1)
+	ok("rot poisons the first enemy it hits", a.poisons.size() == 1 and a.hp < ah, a.poisons.size())
+	var mid := a.hp
+	run(2)
+	ok("the health drained goes to the most wounded ally", j.hp > jh and l.hp == l.max_hp * 0.5, [j.hp - jh, mid - a.hp])
+	run(2)
+	ok("and the poison ends after 4 s", a.poisons.is_empty())
+
+	l = _with_leshy()
+	put(a, l.pos + Vector2(700, 0))
+	g.use(l, "W", j.pos + Vector2(40, 20))
+	run(0.4)
+	ok("a spore cloud goes to the one under the cursor", g.zones.size() == 1 and g.zones[0].host == j)
+	put(j, a.pos + Vector2(-120, 0))
+	jh = j.hp
+	ah = a.hp
+	run(1.2)
+	ok("it follows them, heals allies and poisons enemies", g.zones[0].pos.distance_to(a.pos) < 130 and j.hp > jh and a.hp < ah and a.poisons.size() == 1)
+	g.kill(j, null)
+	run(0.1)
+	ok("it stays where its carrier falls", g.zones.size() == 1 and g.zones[0].host == null)
+	run(5)
+	ok("and lasts 6 seconds", g.zones.is_empty())
+	for who in ["himself", "an enemy", "a troop"]:
+		l = _with_leshy()
+		if who == "a troop":
+			run(Data.RULES.first_wave + 2)
+			put(l, GameMap.at(1, GameMap.lengths[1] / 2))
+		var tg := l
+		if who == "an enemy":
+			tg = a
+		elif who == "a troop":
+			for u in g.units:
+				if u.kind == "troop" and u.team == 0:
+					tg = u
+			put(tg, l.pos + Vector2(0, -300))
+			g.rehash()
+		g.use(l, "W", tg.pos)
+		run(0.4)
+		ok("it can go on " + who, tg != l and g.zones and g.zones[0].host == tg or who == "himself" and g.zones and g.zones[0].host == l)
+
+	l = _with_leshy()
+	var b := g.add_hero("jacques", 1, "", 0)
+	put(b, a.pos + Vector2(150, 0))
+	g.step()
+	g.use(l, "E", a.pos)
+	run(0.95)
+	ok("roots pass through and hold everyone in the line", a.root > 0 and b.root > 0 and a.root_look == "roots", [a.root, b.root])
+	var at := a.pos
+	g.move(a, a.pos + Vector2(500, 0))
+	run(0.3)
+	ok("the held cannot walk", a.pos.distance_to(at) < 1)
+	run(1.3)
+	ok("for 1.25 seconds", a.root <= 0 and a.pos.distance_to(at) > 1)
+
+	l = _with_leshy()
+	b = g.add_hero("jacques", 1, "", 0)
+	put(b, l.pos + Vector2(0, -300))
+	g.step()
+	b.regen = 0
+	var bh := b.hp
+	g.poison(l, a, 1.0, 20.0, { key = "Q", paid = true })
+	jh = j.hp
+	ah = a.hp
+	g.use(l, "R", l.pos)
+	run(3)
+	ok("fungal bloom heals allies", j.hp > jh)
+	ok("and hurts only the poisoned", a.hp < ah - 50 and b.hp == bh, [ah - a.hp, bh - b.hp])
+
+	var sides := true
+	for pick in Data.HEROES:
+		for n in [1, 2, 4]:
+			var both := Game.line_up(pick, n)
+			var helpers: Array = both.map(func(s): return s.count("leshy"))
+			if both[0].size() != n or both[1].size() != n or both[0][0] != pick or n > 1 and helpers != [1, 1]:
+				sides = false
+	ok("each side of two or four brings one Leshy", sides)

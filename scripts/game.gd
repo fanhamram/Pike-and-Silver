@@ -56,6 +56,23 @@ func _init(hero_list: Array, seed_value := 0) -> void:
 		add_hero(h.id, h.team, h.get("bot", ""), h.get("post", 0))
 	rehash()
 
+## Who plays when you pick a hero: [your side, the other side]. Each side has one Leshy as soon as there is an ally to heal.
+static func line_up(pick: String, size: int) -> Array:
+	var fighters := Data.HEROES.keys().filter(func(k): return not Data.HEROES[k].has("support"))
+	var support := Data.HEROES.keys().filter(func(k): return Data.HEROES[k].has("support"))
+	var a: String = pick if pick in fighters else fighters[1]
+	var b: String = fighters[0] if a == fighters[1] else fighters[1]
+	if size == 1:
+		return [[pick], [a if pick in support else b]]
+	var us := [a, support[0], b, a]
+	if pick in support:
+		us = [support[0], a, b, a]
+	return [us.slice(0, size), [b, support[0], a, b].slice(0, size)]
+
+## The lanes those heroes look after at first. Both sides meet in the two middle lanes, and each has a fourth hero in an outer one.
+static func posts(team: int, size: int) -> Array:
+	return [1] if size == 1 else [1, 1] if size == 2 else [1, 1, 2, 0 if team == 0 else 3]
+
 static func struct_pos(k: String, l: int) -> Vector2:
 	if k == "circle":
 		return GameMap.at(l, 0)
@@ -413,7 +430,7 @@ func damage(src: Unit, tg: Unit, amt: float, type: String, opt := {}) -> float:
 	if _cheats(tg, amt):
 		return amt
 	tg.hp -= amt
-	tg.hurt = 0.12
+	tg.hurt = 0.04 if opt.has("dot") else 0.12
 	if by_hero:
 		var cast: Dictionary = opt.get("cast", {})
 		if opt.has("atk") and src.s.ls > 0 and tg.kind != "struct":
@@ -421,13 +438,13 @@ func damage(src: Unit, tg: Unit, amt: float, type: String, opt := {}) -> float:
 		if on_hero and cast:
 			if src.s.als > 0:
 				heal(src, amt * src.s.als)
-			if src.s.aslow > 0:
+			if src.s.aslow > 0 and not opt.has("dot"):
 				slow(tg, src.s.aslow, 1.2)
 			if not cast.paid:
 				_landed(src, cast)
 		if on_hero or src == heroes[0]:
-			emit("dmg", { pos = tg.pos, r = tg.r, n = roundi(amt), crit = opt.get("crit", false), src = src.id, id = tg.id })
-	emit("hit", { pos = tg.pos, kind = tg.kind, sub = tg.sub })
+			emit("dmg", { pos = tg.pos, r = tg.r, n = roundi(amt), crit = opt.get("crit", false), dot = opt.has("dot"), src = src.id, id = tg.id })
+	emit("hit", { pos = tg.pos, kind = tg.kind, sub = tg.sub, dot = opt.has("dot") })
 	if tg.hp <= 0:
 		kill(tg, src)
 	return amt
@@ -454,6 +471,53 @@ func _landed(h: Unit, c: Dictionary) -> void:
 func heal(u: Unit, n: float) -> void:
 	if not u.dead:
 		u.hp = minf(u.max_hp, u.hp + n)
+
+## Health given by an ability. It counts toward what the healer has done, and shows.
+func mend(src: Unit, u: Unit, n: float, from: Unit = null) -> void:
+	n = minf(n, u.max_hp - u.hp)
+	if u.dead or n <= 0:
+		return
+	u.hp += n
+	src.healed += n
+	emit("mend", { pos = u.pos, n = n, id = u.id, kind = u.kind, from = from.id if from else -1, at = from.pos if from else u.pos })
+
+## Each source keeps one poison on a victim; casting again starts its time over.
+func poison(src: Unit, u: Unit, dps: float, time: float, cast: Dictionary, drains := false) -> void:
+	if u.dead or u.kind == "struct":
+		return
+	for p in u.poisons:
+		if p.src == src and p.key == cast.key:
+			p.t = maxf(p.t, time)
+			p.dps = dps
+			return
+	u.poisons.append({ src = src, key = cast.key, dps = dps, t = time, drains = drains, cast = cast })
+
+func _tick_poison(u: Unit, dt: float) -> void:
+	u.poison_beat += dt
+	if u.poison_beat >= Data.LESHY.beat - 0.001:
+		u.poison_beat = 0
+		for p in u.poisons.duplicate():
+			var had := u.hp
+			var n := minf(had, damage(p.src, u, p.dps * Data.LESHY.beat, "magic", { cast = p.cast, dot = true }))
+			if p.drains and n > 0:
+				var to := most_wounded(p.src, Data.LESHY.drain_range)
+				if to:
+					mend(p.src, to, n, u)
+			if u.dead:
+				return
+	for p in u.poisons:
+		p.t -= dt
+	u.poisons = u.poisons.filter(func(p): return p.t > 0)
+
+## The hero on h's side with the smallest share of health left, or null when nobody near is hurt.
+func most_wounded(h: Unit, rad: float) -> Unit:
+	var b: Unit = null
+	var low := 0.999
+	for o in heroes:
+		if o.team == h.team and not o.dead and o.pos.distance_to(h.pos) < rad and o.hp / o.max_hp < low:
+			low = o.hp / o.max_hp
+			b = o
+	return b
 
 func slow(u: Unit, a: float, time: float) -> void:
 	if a >= u.slow or u.slow_t <= 0:
@@ -527,6 +591,7 @@ func _hero_down(h: Unit, by: Unit) -> void:
 	h.owed = 0
 	h.wind = 0
 	h.rally = 0
+	h.poisons.clear()
 	h.target = null
 	for u in units:
 		if u.carried == h:
@@ -557,7 +622,7 @@ func _strike(u: Unit, tg: Unit) -> void:
 	emit("atk", { pos = u.pos, a = u.face, kind = u.kind, sub = u.sub, id = u.id, team = u.team })
 	var sp := 950.0 if u.kind == "struct" else u.proj
 	if sp > 0:
-		var look: String = "bolt" if u.kind == "struct" else "cannonball" if u.sub == "cannon" else ["arrow", "flame"][u.team] if u.sub == "shot" else "ball"
+		var look: String = "bolt" if u.kind == "struct" else "cannonball" if u.sub == "cannon" else ["arrow", "flame"][u.team] if u.sub == "shot" else Data.HEROES[u.sub].get("shot", "ball")
 		projs.append({ homing = tg, pos = u.pos + Vector2.from_angle(u.face) * u.r, sp = sp, dmg = dmg, crit = crit, src = u, team = u.team, r = 6.0, look = look, a = u.face, done = false,
 			splash = u.splash if u.kind == "struct" else 70.0 if u.sub == "cannon" else 0.0 })
 	else:
@@ -630,6 +695,9 @@ func use(h: Unit, key: String, at: Vector2) -> bool:
 		if lock == null:
 			return false
 		at = lock.pos
+	elif a.has("pick"):
+		lock = pick_target(h, at, a.range)
+		at = lock.pos
 	h.recall = 0
 	h.wind = 0
 	var d := h.pos.distance_to(at)
@@ -658,13 +726,31 @@ func lock_target(h: Unit, at: Vector2) -> Unit:
 				b = u
 	return b
 
+## The one a spore cloud would go to: a hero near the cursor, else a troop there, else the nearest hero in reach. Leshy counts.
+func pick_target(h: Unit, at: Vector2, reach: float) -> Unit:
+	var b: Unit = h
+	var bd := h.pos.distance_to(at)
+	for u in heroes:
+		if not u.dead and sees(h.team, u) and u.pos.distance_to(h.pos) < reach + u.r and u.pos.distance_to(at) < bd:
+			bd = u.pos.distance_to(at)
+			b = u
+	if bd < 110:
+		return b
+	bd = 70
+	for u in near(at, 70):
+		if u.kind == "troop" and sees(h.team, u) and u.pos.distance_to(h.pos) < reach + u.r and u.pos.distance_to(at) < bd:
+			bd = u.pos.distance_to(at)
+			b = u
+	return b
+
 func _release(h: Unit, c: Dictionary) -> void:
 	var lock: Unit = c.lock
 	if lock:
 		if lock.dead:
 			h.cd[c.key] = 3
 			return
-		h.face = (lock.pos - h.pos).angle()
+		if lock != h:
+			h.face = (lock.pos - h.pos).angle()
 		c.dir = h.face
 	var l := h.level - 1
 	var p := h.power
@@ -700,6 +786,20 @@ func _release(h: Unit, c: Dictionary) -> void:
 			for u in heroes:
 				if u.team == h.team and not u.dead and u.pos.distance_to(h.pos) < a.w:
 					u.rally = Data.RALLY_TIME
+		"leshyQ":
+			shot.merge({ look = "rot", vel = d * 1350, poison = [(15 + 3.5 * l) * p, Data.LESHY.rot_time], dmg = (20 + 6 * l) * p }, true)
+			projs.append(shot)
+		"leshyW":
+			cast.paid = true
+			uid += 1
+			zones.append({ id = uid, look = "spores", host = lock, pos = lock.pos, r = a.w, t = Data.LESHY.cloud_time, beat = Data.LESHY.beat, src = h, team = h.team, cast = cast, heal = (11 + 3 * l) * p, dps = (9 + 2.5 * l) * p })
+		"leshyE":
+			shot.merge({ look = "roots", vel = d * 1450, pierce = true, hold = Data.LESHY.hold, dmg = (35 + 10 * l) * p }, true)
+			projs.append(shot)
+		"leshyR":
+			cast.paid = true
+			uid += 1
+			zones.append({ id = uid, look = "bloom", pos = h.pos, r = a.w, t = Data.LESHY.bloom_time, beat = Data.LESHY.beat, src = h, team = h.team, cast = cast, heal = (22 + 6 * l) * p, dps = (18 + 5 * l) * p })
 
 func sees(team: int, u: Unit) -> bool:
 	return u.team == team or u.kind == "struct" or u.revealed > 0 or not u.hidden[team]
@@ -811,6 +911,8 @@ func step() -> void:
 		u.rally -= dt
 		if u.aggro > 0:
 			u.aggro -= dt
+		if u.poisons:
+			_tick_poison(u, dt)
 		if u.kind == "hero":
 			u.cheat_cd -= dt
 			u.combat -= dt
@@ -972,7 +1074,8 @@ func _tick_hero(h: Unit, dt: float) -> void:
 		_tick_spin(h, dt)
 	if h.cast:
 		if h.cast.lock:
-			h.face = (h.cast.lock.pos - h.pos).angle()
+			if h.cast.lock != h:
+				h.face = (h.cast.lock.pos - h.pos).angle()
 			h.cast.dir = h.face
 		h.cast.t -= dt
 		if h.cast.t <= 0:
@@ -1245,6 +1348,12 @@ func _tick_shot(p: Dictionary, dt: float) -> void:
 		p.hit.append(u)
 		if p.has("slow"):
 			slow(u, p.slow[0], p.slow[1])
+		if p.has("hold"):
+			u.root = maxf(u.root, p.hold)
+			u.root_look = "roots"
+			u.dash = {}
+		if p.has("poison"):
+			poison(p.src, u, p.poison[0], p.poison[1], p.cast, true)
 		if p.has("reveal"):
 			u.revealed = p.reveal
 			if u.kind == "hero":
@@ -1265,16 +1374,38 @@ func _tick_zones(dt: float) -> void:
 				if h.team != z.team and not h.dead and h.pos.distance_to(z.pos) < z.r:
 					z.t = 0
 					h.root = 1.5
+					h.root_look = "snare"
 					h.dash = {}
 					emit("snap", { pos = z.pos })
 					damage(z.src, h, z.dmg, "magic", { cast = z.cast })
 					break
+		elif z.look in ["spores", "bloom"]:
+			_tick_growth(z, dt)
 		elif z.t <= 0:
 			emit("slam", { pos = z.pos, r = z.r, god = true })
 			for u in near(z.pos, z.r - 15):
 				if u.team == 1 - z.team and u.kind != "struct":
 					damage(null, u, 210, "magic")
 	zones = zones.filter(func(z): return z.t > 0)
+
+## Spore Cloud and Fungal Bloom: everyone inside is healed or hurt once a beat.
+func _tick_growth(z: Dictionary, dt: float) -> void:
+	if z.get("host"):
+		if z.host.dead:
+			z.host = null  # it stays where its carrier fell
+		else:
+			z.pos = z.host.pos
+	z.beat -= dt
+	if z.beat > 0.001:
+		return
+	z.beat += Data.LESHY.beat
+	for u in near(z.pos, z.r):
+		if u.team == z.team and u.kind != "struct":
+			mend(z.src, u, z.heal * Data.LESHY.beat * (1.0 if u.kind == "hero" else Data.LESHY.troop_share))
+		elif u.team != z.team and z.look == "spores":
+			poison(z.src, u, z.dps, Data.LESHY.cloud_linger, z.cast)
+		elif u.team != z.team and u.poisons:
+			damage(z.src, u, z.dps * Data.LESHY.beat, "magic", { cast = z.cast, dot = true })
 
 ## A god defends itself with blows you can see coming.
 func _tick_thrones(dt: float) -> void:

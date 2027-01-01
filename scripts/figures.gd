@@ -4,14 +4,14 @@ class_name Figures
 ## Each figure looks for a sculpted model first: res://models/<name>.glb (see models/README.md for the names).
 ## When there is none it builds a plain stand-in from a few blocks, so the game always runs.
 
-const HEIGHT := { jacques = 150.0, augustine = 160.0, pike = 100.0, shot = 104.0, cannon = 60.0, sprite = 60.0, stump = 120.0,
+const HEIGHT := { jacques = 150.0, augustine = 160.0, leshy = 190.0, pike = 100.0, shot = 104.0, cannon = 60.0, sprite = 60.0, stump = 120.0,
 	tower1 = 300.0, tower2 = 380.0, guardian = 340.0, circle = 80.0, throne = 390.0 }
 
 ## How tall each sculpted troop is from foot to crown, where that differs from the height its health bar needs (putti and ba-birds hover).
 const SIZE := { pike_0 = 98.0, pike_1 = 104.0, shot_0 = 72.0, shot_1 = 64.0 }
 
 ## The colour of each hero's power.
-const MAGIC := { jacques = Color("a8bcf0"), augustine = Color("ffb938") }
+const MAGIC := { jacques = Color("a8bcf0"), augustine = Color("ffb938"), leshy = Color("7df0b0") }
 
 static var sight_mats: Array[ShaderMaterial] = []
 static var cache := {}
@@ -358,10 +358,15 @@ static func shot(p: Dictionary) -> Node3D:
 	if look == "arrow":
 		part(n, "shot_arrow", func(): return [L(Vector3(-24, 0, 0), Vector3(20, 0, 0), 1.3, 1.3, "8a5a30"), L(Vector3(18, 0, 0), Vector3(34, 0, 0), 4.6, 0.1, "ffd257"), P(box(15, 7.5, 0.8), "e23b3b", Vector3(-20, 0, 0)), P(box(15, 0.8, 7.5), "fff6e6", Vector3(-20, 0, 0))])
 		return n
+	if look == "roots":  # only the roots it pulls out of the ground show
+		return n
+	if look == "rot":
+		part(n, "shot_rot", func(): return [P(ball(12, 7, 4), "7a3a8c"), P(ball(7, 6, 3), "c45ae0", Vector3(7, 6, 5)), P(ball(6, 6, 3), "7df0b0", Vector3(3, 3, -9)), P(ball(6, 6, 3), "d98bf0", Vector3(-6, 8, -2)), P(ball(5, 6, 3), "a4f5c8", Vector3(-4, -3, 10))], bright)
+		return n
 	if look == "flame":
 		part(n, "shot_flame", func(): return [P(ball(8, 7, 4), "ff7a1f", Vector3(-3, 0, 0), Vector3.ZERO, Vector3(1.7, 1, 1)), P(ball(6.2, 7, 4), "ffc53a", Vector3(3, 1.5, 0), Vector3.ZERO, Vector3(1.3, 1, 1.15)), P(ball(4.2, 6, 3), "fff3b0", Vector3(8, 2.5, 0))], bright)
 		return n
-	var col: String = { ball = "4a3c2c", cannonball = "2b2a2a", bolt = Data.TEAMS[p.team].glow.to_html(false), pierce = "fff2bd", wound = "ffb0a0", pact = "f6f8ff" }[look]
-	var size: float = { ball = 5.0, cannonball = 11.0, bolt = 14.0, pierce = 9.0, wound = 9.0, pact = 18.0 }[look]
+	var col: String = { ball = "4a3c2c", cannonball = "2b2a2a", bolt = Data.TEAMS[p.team].glow.to_html(false), pierce = "fff2bd", wound = "ffb0a0", pact = "f6f8ff", spore = "b6ffd6" }[look]
+	var size: float = { ball = 5.0, cannonball = 11.0, bolt = 14.0, pierce = 9.0, wound = 9.0, pact = 18.0, spore = 8.0 }[look]
 	part(n, "shot_%s%s" % [look, col], func(): return [P(ball(size, 6, 3), col)], plain if look == "cannonball" else bright)
 	return n
