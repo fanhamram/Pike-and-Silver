@@ -1,6 +1,6 @@
 # Pike and Silver
 
-A 1622 pike-and-shot MOBA prototype in Godot 4.8. Two heroes, four lanes, one player against the computer.
+A 1622 pike-and-shot MOBA prototype in Godot 4.8. Three heroes, four lanes, one player against the computer.
 
 ## Open it
 
@@ -10,6 +10,9 @@ A 1622 pike-and-shot MOBA prototype in Godot 4.8. Two heroes, four lanes, one pl
 
 ## Play
 
+Killing a hero pays half the bounty to whoever lands the final blow. The other half is shared evenly by everyone who took part in the last 10 seconds,
+the killer included: those who hurt, slowed or held the victim, and those who healed or boosted someone who did.
+
 Break the first tower, the second tower (which opens an item slot) and the base guardian in a lane. That opens the lane's
 gate, so you can enter the base and destroy its summoning circle. Once all four circles are gone, destroy the throne.
 
@@ -17,7 +20,7 @@ gate, so you can enter the base and destroy its summoning circle. Once all four 
 | --- | --- |
 | Click | move, or attack what you clicked |
 | Q, W, E, R | show where the ability lands, then left-click casts it. Right-click or Escape cancels |
-| | Augustine's spin (Q) and rallying cry (R) fire straight away |
+| | Augustine's spin (Q) and rallying cry (R) and Leshy's bloom (R) fire straight away |
 | A, then click | walk there and attack anything on the way |
 | S | stop |
 | B | recall to base |
@@ -34,7 +37,9 @@ gate, so you can enter the base and destroy its summoning circle. Once all four 
 | Any number: heroes, abilities, items, towers, troops, offerings | `scripts/data.gd` |
 | The lanes, gates, camps, shops and trees | `scripts/map.gd` |
 | The rules of a match | `scripts/game.gd` |
+| Who is on each side for the hero you pick | `line_up` in `scripts/game.gd` |
 | How the computer plays | `scripts/bots.gd` |
+| What Leshy's spores, roots and mushrooms look like | `scripts/growths.gd` |
 | Hero and troop models | drop `.glb` files in `models/`, see `models/README.md` |
 | Where trees, rocks and ruins stand, and their sizes | `scripts/scenery.gd` |
 | The ground's look: how rocky, how sandy | `shaders/ground.gdshader` |
@@ -46,8 +51,8 @@ gate, so you can enter the base and destroy its summoning circle. Once all four 
 | Lighting | `scripts/world.gd` |
 | Menus, bars, shop | `scripts/hud.gd` |
 
-Jacques and Augustine are sculpted and painted by the scripts in `sculpt/`, in the style of League of Legends. So are the troops: hoplites and putti for the Pantheon, jackal-headed troopers and ba-birds for the Balance (`troops.py`, `troop_moves.py`). Cannons, towers and thrones are still plain stand-ins.
-`common.py` holds what every hero shares, `jacques.py` and `augustine.py` are the heroes, and the `_moves.py` files are their animations.
+Jacques, Augustine and Leshy are sculpted and painted by the scripts in `sculpt/`, in the style of League of Legends. So are the troops: hoplites and putti for the Pantheon, jackal-headed troopers and ba-birds for the Balance (`troops.py`, `troop_moves.py`). Cannons, towers and thrones are still plain stand-ins.
+`common.py` holds what every hero shares, `jacques.py`, `augustine.py` and `leshy.py` are the heroes, `leshy_growths.py` is the roots and mushrooms Leshy makes grow, and the `_moves.py` files are their animations.
 To rebuild one, inside `sculpt/`: `python jacques.py out.pkl final`, then `python rig.py out.pkl ../models/jacques.glb`. For a troop: `python troops.py hoplite out.pkl`, then `python rig.py out.pkl ../models/pike_0.glb`
 (needs numpy, scipy, scikit-image, fast_simplification, trimesh, embreex, xatlas and Pillow).
 
@@ -63,7 +68,7 @@ godot --headless -s tests/rules_test.gd
 godot --headless -s tests/scenery_test.gd    # the scenery blocks nothing extra and is fair to both sides
 xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/troop_pictures.gd -- out_folder   # pictures of the troops
 xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/hero_effects.gd -- out_folder   # the heroes in every state
-godot --headless -s tests/sim_test.gd -- 4 1 45      # heroes per side, matches, minutes, first seed
+godot --headless -s tests/sim_test.gd -- 4 1 45 1    # heroes per side, matches, minutes, first seed
 ```
 
 ## Export

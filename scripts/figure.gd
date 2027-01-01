@@ -57,6 +57,8 @@ func _play(state: String) -> void:
 			return
 
 ## since: seconds since this unit last attacked
+## How long Leshy's clips run on after an ability has gone off.
+const REST := { Q = 0.3, W = 0.36, E = 0.5, R = 0.84 }
 const SIDES := { me = Color("ffe9b8"), ally = Color("9fd4ff"), foe = Color("ff5a3c") }
 
 ## Shows on a hero's body what is happening to them. side: me, ally or foe. pointed: the cursor is on them.
@@ -115,6 +117,14 @@ func pose(u: Unit, at: Vector2, clock: float, dt: float, since: float) -> void:
 			if was_cast in ["Q", "E", "R"] and not u.cast and u.stun <= 0 and not u.dead:
 				kick = 0.0
 			was_cast = u.cast.key if u.cast else ""
+		if u.sub == "leshy":
+			if u.cast:
+				was_cast = u.cast.key
+				kick = 0.0
+			var swings := u.wind > 0 or (since < 0.22 and kick > since + 0.05)
+			_play("stun" if u.stun > 0 else was_cast if u.cast or (was_cast and kick < REST[was_cast] and not moving) else "attack" if swings else "walk" if moving else "idle")
+			player.speed_scale = clampf(sp / 300.0, 0.6, 1.6) if clip == "walk" else 1.0
+			return
 		_play("stun" if u.stun > 0 else "spin" if u.spin else "charge" if u.dash else u.cast.key if u.cast else "fired" if kick < 0.4 else "attack" if since < 0.4 else "aim" if u.sub in ["jacques", "pike", "shot"] and u.wind > 0 and not moving else "walk" if moving else "idle")
 		if u.sub == "augustine" and (u.spin or (u.cast and u.cast.key == "Q")):  # keep the halberd on the sweep the rules are drawing
 			player.seek(Data.SPIN_TIME - u.spin.t if u.spin else 0.0, true)

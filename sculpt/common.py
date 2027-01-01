@@ -16,7 +16,8 @@ RAMPS = dict(  # dark to light; the hue shifts as well as the brightness
     green=['0a1c30', '0f4038', '17704a', '2f9e54', '62c866', 'a8ea86', 'e8ffc0'], moss=['120c24', '22283c', '32464c', '4a6a5e', '749572', 'aac49c', 'e4f2d0'],
     marble=['4a3e66', '8478a0', 'b8aec4', 'dcd4d8', 'f0eae2', 'fbf6ec', 'ffffff'], night=['080616', '12122e', '20244e', '343e74', '5566a0', '8a9ccc', 'cfdcf4'], bronze=['2a1020', '5a2420', '964a20', 'c87a30', 'eaa850', 'ffd68c', 'fff4d0'],
     teal=['04283c', '065a68', '0c8c8c', '22b8a4', '64dcc0', 'a8f4dc', 'e8fff4'], ember=['a01a08', 'e04010', 'ff7418', 'ffa42c', 'ffd050', 'fff090', 'ffffe0'],
-    spirit=['0a3a4a', '0c7a78', '1cc2a0', '5cf0b4', 'b0ffd0', 'e4ffe8', 'ffffff'], hair=['1c0814', '3a1620', '5c2a22', '834430', 'b06c48', 'd8a074', 'f8d4a8'])
+    spirit=['0a3a4a', '0c7a78', '1cc2a0', '5cf0b4', 'b0ffd0', 'e4ffe8', 'ffffff'], bone=['241432', '583a4c', '92705e', 'c6a680', 'e8d4aa', 'faf0d0', 'fffef2'], bark=['120a1e', '2a1a30', '48303c', '6e4c48', '9a7058', 'c49c72', 'ecd4a6'],
+    lichen=['10142c', '20323e', '3a5a44', '66864a', '9cae54', 'd2d274', 'f8f4ba'], cap=['1e0838', '46125e', '7c2290', 'b43cb0', 'e06ac4', 'f8a8d8', 'ffe4f2'], hair=['1c0814', '3a1620', '5c2a22', '834430', 'b06c48', 'd8a074', 'f8d4a8'])
 
 def mix(a, b, k): return a + (b - a) * np.asarray(k)[..., None]
 def around(pts, r): p = A(pts, float); return p.min(0) - r, p.max(0) + r
@@ -37,7 +38,7 @@ def tone(k, col):
     d, tint = s.marks(m); return ramp(k + d, RAMPS[col]) * tint
 
 def joints(S):
-    k, w = S['leg'], S['wide']; up = (k - 1) * .95; j = dict(hips=(0, .98, 0), spine=(0, 1.13, 0), chest=(0, 1.29, 0), neck=(0, 1.55 - S.get('sunk', 0) / 2, -.005), head=(0, 1.66 - S.get('sunk', 0), .01), shoulder=(.262 * w, 1.475, -.01), elbow=(.262 * w + .223, 1.225, -.035), wrist=(.262 * w + .413, 1.015, .03))
+    k, w = S['leg'], S['wide']; up = (k - 1) * .95; j = dict(hips=(0, .98, 0), spine=(0, 1.13, 0), chest=(0, 1.29, 0), neck=(0, 1.55 - S.get('sunk', 0) / 2, S.get('ahead', 0) / 2 - .005), head=(0, 1.66 - S.get('sunk', 0), S.get('ahead', 0) + .01), shoulder=(.262 * w, 1.475, -.01), elbow=(.262 * w + .223, 1.225, -.035), wrist=(.262 * w + .413, 1.015, .03))
     a_ = S.get('arm', 1.); sh0 = j['shoulder']; j.update({n: tuple(sh0[i] + (j[n][i] - sh0[i]) * a_ for i in range(3)) for n in ('elbow', 'wrist')}); j = {n: A([x, y + up, z]) for n, (x, y, z) in j.items()}
     j.update({n: A([x, y * k, z]) for n, (x, y, z) in dict(thigh=(.13, .95, 0), knee=(.175, .53, .02), ankle=(.195, .115, -.025)).items()}); return j
 

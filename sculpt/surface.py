@@ -10,9 +10,9 @@ _g = np.random.default_rng(3); _C = 20; _pts = (np.stack(np.meshgrid(*[np.arange
 def cells(P, size):
     "irregular cells: how near a border (0 on it), and a number of the cell's own"
     d, i = _tree.query((P / size) % _C, k=2, workers=-1); return d[:, 1] - d[:, 0], _val[i[:, 0]], d[:, 0]
-MATERIAL = dict(red='wool', yellow='wool', blue='wool', green='wool', moss='wool', black='wool', white='linen', steel='steel', gold='gold', leather='leather', glove='leather', skin='skin', beard='hair', hair='hair', wood='wood', spirit='leaf', marble='marble', night='hide', bronze='gold', teal='wool', ember='none')
+MATERIAL = dict(bone='bone', red='wool', yellow='wool', blue='wool', green='wool', moss='wool', black='wool', white='linen', steel='steel', gold='gold', leather='leather', glove='leather', skin='skin', beard='hair', hair='hair', wood='wood', spirit='leaf', marble='marble', night='hide', bronze='gold', teal='wool', ember='none', bark='bark', lichen='moss', cap='cap')
 #             rough, metal
-FEEL = dict(wool=(.97, 0), linen=(.92, 0), damask=(.72, 0), felt=(1., 0), leather=(.56, 0), wood=(.50, 0), steel=(.30, .9), gold=(.32, .9), skin=(.70, 0), hair=(.62, 0), leaf=(.60, 0), feather=(.88, 0), bone=(.66, 0), lace=(.95, 0), marble=(.42, 0), hide=(.58, 0), none=(.9, 0))
+FEEL = dict(wool=(.97, 0), linen=(.92, 0), damask=(.72, 0), felt=(1., 0), leather=(.56, 0), wood=(.50, 0), steel=(.30, .9), gold=(.32, .9), skin=(.70, 0), hair=(.62, 0), leaf=(.60, 0), feather=(.88, 0), bone=(.66, 0), lace=(.95, 0), marble=(.42, 0), hide=(.58, 0), none=(.9, 0), bark=(.80, 0), moss=(.98, 0), cap=(.34, 0))
 
 class Surface:
     def __init__(s, t, swap):
@@ -49,6 +49,11 @@ class Surface:
         elif m == 'hide': k = .10 * (noise(P * [1, .25, 1], 160) - .5) + .10 * blot + .10 * worn
         elif m == 'bone': k = -.15 * sst(.05, .01, np.abs(noise(P * [1, .10, 1], 75) - .5)) + .13 * (noise(P, 190) - .5) + .15 * blot
         elif m == 'leaf': k = .10 * (noise(P, 130) - .5) + .12 * blot; tint = 1 - (.30 * sst(.62, .80, noise(P + 6, 48)))[:, None] * A([0, .15, .6])
+        elif m == 'bark':   # long fissures between plates, and paler wood where it is rubbed
+            fis = sst(.060, .010, np.abs(noise(P * [1, .20, 1], 44) - .5)); fine = noise(P * [1, .10, 1], 190) - .5; k = -.20 * fis + .13 * fine + .16 * blot + .20 * worn; tint = 1 - (.22 * sst(.55, .78, noise(P + 4, 15)))[:, None] * A([.55, .05, .30])
+        elif m == 'moss':   # small cushions, some gone yellow
+            e, c, d = cells(P + .003 * (noise(P, 90) - .5)[:, None], .0125); k = .15 * (.45 - d) + .10 * (c - .5) + .12 * (noise(P, 240) - .5) + .16 * blot + .08 * worn; tint = 1 - (.30 * sst(.52, .78, noise(P + 6, 17)))[:, None] * A([-.25, .05, .75])
+        elif m == 'cap': k = .05 * (noise(P, 120) - .5) + .12 * blot
         elif m == 'feather': k = .06 * (noise(P, 240) - .5)
         elif m == 'hair': k = .05 * (noise(P * [1, .1, 1], 300) - .5)
         else: k = np.zeros(s.n)

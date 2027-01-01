@@ -7,10 +7,10 @@ func _init() -> void:
 	for m in int(a[1]) if a.size() > 1 else 1:
 		m += int(a[3]) - 1 if a.size() > 3 else 0
 		var list := []
+		var sides := Game.line_up(["jacques", "augustine", "leshy"][m % 3], size)  # the same sides the game itself puts together
 		for team in 2:
 			for i in size:
-				var id: String = ["jacques", "augustine"][(i + team + m) % 2]
-				list.append({ id = id, team = team, bot = "normal", post = [[1], [1, 2], [], [0, 1, 2, 3]][size - 1][i] })
+				list.append({ id = sides[(team + m) % 2][i], team = team, bot = "normal", post = Game.posts(team, size)[i] })
 		var t0 := Time.get_ticks_msec()
 		var g := Game.new(list, m + 1)
 		var t1 := Time.get_ticks_msec()
@@ -27,5 +27,5 @@ func _init() -> void:
 		print("match %d: winner %d at %.1f min, setup %d ms, %.2f ms per tick, peak units %d" % [m, g.winner, g.t / 60, t1 - t0, float(wall) / g.tick, peak])
 		print("  ", " ".join(log))
 		for h in g.heroes:
-			print("  %s team %d lvl %d k%d d%d denies %d landed %d/%d earned %d at %s" % [h.name, h.team, h.level, h.kills, h.deaths, h.denies, h.landed, h.thrown, h.earned, h.pos.round()])
+			print("  %s team %d lvl %d k%d d%d a%d denies %d landed %d/%d healed %d earned %d at %s" % [h.name, h.team, h.level, h.kills, h.deaths, h.assists, h.denies, h.landed, h.thrown, h.healed, h.earned, h.pos.round()])
 	quit()

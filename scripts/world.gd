@@ -11,6 +11,7 @@ var g: Game
 var me: Unit
 var cam := Camera3D.new()
 var ink := Ink.new()
+var growths := Growths.new(self)  ## what Leshy's abilities look like
 var sun := DirectionalLight3D.new()
 var look_at_point := Vector2.ONE * GameMap.SIZE / 2
 var zoom := 1.0
@@ -53,6 +54,7 @@ func _ready() -> void:
 	cam.far = 7000
 	add_child(cam)
 	add_child(ink)
+	add_child(growths)
 
 func _light() -> void:
 	var e := Environment.new()
@@ -349,6 +351,7 @@ func set_game(game: Game, hero: Unit) -> void:
 		for k in d:
 			d[k].queue_free()
 		d.clear()
+	growths.clear()
 	for f in falling:
 		f.node.queue_free()
 	falling.clear()
@@ -452,6 +455,7 @@ func frame(dt: float) -> void:
 		w.node.visible = g.ward_up(w.team, w.lane)
 	_zones()
 	_shots()
+	growths.frame(dt)
 
 func arrive(id: int) -> void:
 	arrived[id] = clock
@@ -521,7 +525,12 @@ func _hero_marks(u: Unit, p: Vector2) -> void:
 		var turn: float = (1 - u.spin.t / Data.SPIN_TIME) * TAU
 		var tail := minf(turn, 2.4)
 		ink.arc(p, 95, Data.HEROES.augustine.abilities.Q.w, u.spin.dir + turn - tail, maxf(tail, 0.05), Color("fff0b0"), 0.75, 76)
-	if u.cast and u.cast.lock and shown(u.cast.lock):
+	if u.cast and u.cast.lock and Data.HEROES[u.sub].abilities[u.cast.key].has("pick"):
+		if shown(u.cast.lock):  # spores gather round whoever gets the cloud
+			var q: float = 1 - u.cast.t / u.cast.dur
+			var r: float = Data.HEROES[u.sub].abilities[u.cast.key].w
+			ink.ring(at(u.cast.lock), r * (1.25 - q * 0.25), 7, Growths.FOE if foe else Growths.MINT, 0.3 + q * 0.6, 5)
+	elif u.cast and u.cast.lock and shown(u.cast.lock):
 		var tg := at(u.cast.lock)
 		var q: float = 1 - u.cast.t / u.cast.dur
 		var c := Color("ff5a45") if foe else Color("ffe9b0")
@@ -539,13 +548,13 @@ func _zones() -> void:
 				continue  # hidden from the enemy once it is set
 			keep[z.id] = true
 			_trap(z.id, z.pos, 1.0)
-		else:
+		elif z.look == "smite":
 			var c := Color("ff3a20")
 			ink.disc(z.pos, z.r, c, 0.25)
 			ink.disc(z.pos, z.r * (1 - z.t / z.dur), Color("ff5a30"), 0.45, 4)
 			ink.ring(z.pos, z.r, 8, Color("ff7a55"), 1, 5)
 	for h in g.heroes:
-		if not h.dead and h.root > 0 and shown(h):
+		if not h.dead and h.root > 0 and h.root_look == "snare" and shown(h):
 			keep[-h.id] = true
 			_trap(-h.id, at(h), 0.8)
 	for k in traps.keys():
@@ -592,6 +601,13 @@ func _shots() -> void:
 				p.node.rotation = Vector3(clock * 9, -p.a, 0)
 				_tail(q, back, 70, 22, Color("ff6a1a"), 0.5, h)
 				_tail(q, back, 40, 11, Color("ffd34a"), 0.85, h)
+			"spore":
+				_tail(q, back, 70, 15, Color("7df0b0"), 0.5, h)
+				_tail(q, back, 34, 7, Color("e2ffee"), 0.9, h)
+			"rot":
+				p.node.rotation = Vector3(clock * 7, -p.a, clock * 5)
+				_tail(q, back, 170, 40, Color("9a3fc0"), 0.5, h)
+				_tail(q, back, 95, 17, Color("7df0b0"), 0.75, h)
 			"ball": _tail(q, back, 40, 6, Color("fff0c8"), 0.7, h)
 			"bolt": _tail(q, back, 90, 26, Data.TEAMS[p.team].glow, 0.55, h)
 			"pierce":
