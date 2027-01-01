@@ -32,12 +32,10 @@ class Rig:
             for _ in range(5): fa = nrm(fd - ax * (ax @ fd)); s.limb(R, X, n, grip - fa * off, c @ A(k.get('pole' + sd, (x * .7, -.8, -.5)), float), A([x * .3, -.5, -.8])); fd = X[n[2]] - X[n[1]]
             H0 = np.stack([a, gx, np.cross(a, gx)], 1); H1 = np.stack([fa, ax, np.cross(fa, ax)], 1); R[n[2]] = H1 @ H0.T
         for n, p, _ in s.B:   # what hangs from or bends at a hand
-            if n not in R and p in R and n not in ('String', 'Shield', 'Scales'): kid(n, p, R[p] @ turn(*k.get(n, (0, 0, 0))))
+            if n not in R and p in R and n not in ('String', 'Shield'): kid(n, p, R[p] @ turn(*k.get(n, (0, 0, 0))))
         if 'String' in J: R['String'] = R['Weapon']; X['String'] = X['Weapon'] + R['Weapon'] @ (J['String'] - A([k.get('draw', 0.), 0, 0]))
         if 'Shield' in J:   # its place and the way it faces, both on the chest
             q, f = [A(v, float) for v in k['shield']]; z = nrm(c @ f); y = nrm(A([0, 1., 0]) - z * z[1]); R['Shield'] = np.stack([np.cross(y, z), y, z], 1); X['Shield'] = X['Chest'] + c @ (q + up - J['Chest'])
-        if 'Scales' in J:   # hangs upright from the left hand however it is held
-            G = s.G['L'][0]; R['Scales'] = turn(*k.get('scales', (0, 0, 0))); X['Scales'] = X['Hand.L'] + R['Hand.L'] @ (G - J['Hand.L'])
         for n in R:
             if n != 'Root': R[n] = root @ R[n]; X[n] = root @ X[n]
         if 'loose' in k: s.scatter(R, X, k['loose'])
@@ -54,13 +52,16 @@ class Rig:
         X[n[1]] = e; X[n[2]] = o + v * L; R[n[0]] = frame(e - o, p) @ frame(b0 - a0, pole0).T; R[n[1]] = frame(X[n[2]] - e, p) @ frame(c0 - b0, pole0).T
 
 class Chain:
-    "no arms or legs to place, as in a bird or a tower: every bone turns on the one before it. hip: moves the whole body; at: bone -> how far it is moved"
-    def __init__(s, d): s.B = d['bones']; s.id = {b[0]: i for i, b in enumerate(s.B)}
+    "no arms, as in a bird, a beast or a tower: every bone turns on the one before it. hip: moves the whole body; at: bone -> how far it is moved"
+    def __init__(s, d): s.B = d['bones']; s.id = {b[0]: i for i, b in enumerate(s.B)}; s.J = {b[0]: b[2] for b in s.B}; s.legs = d['grips'].get('legs', [])
     def solve(s, k):
-        R, X = {}, {}; J = {b[0]: b[2] for b in s.B}; at = dict(k.get('at', {}), Hips=k.get('hip', (0, 0, 0)))
+        "step: a beast's foot -> how far it stands from its place, and how it is turned. Legs bend so that the feet stay there whatever the body does"
+        R, X = {}, {}; J = s.J; at = dict(k.get('at', {}), Hips=k.get('hip', (0, 0, 0)))
         for n, p, j in s.B:
             if p is None: R[n], X[n] = np.eye(3), A([0, 0, 0.]); continue
             R[n] = R[p] @ turn(*k.get(n, (0, 0, 0))); X[n] = X[p] + R[p] @ (j - J[p] + A(at.get(n, (0, 0, 0)), float))
+            for up, lo, foot, pole in s.legs:
+                if n == foot: off, r = k.get('step', {}).get(foot, ((0, 0, 0), (0, 0, 0))); Rig.limb(s, R, X, (up, lo, foot), J[foot] + A(off, float), A(pole, float), A(pole, float)); R[foot] = turn(*r)
         return R, X
 
 # ---------------------------------------------------------------- poses

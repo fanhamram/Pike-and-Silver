@@ -1,10 +1,9 @@
-"""The towers and base guardians, three for each side, sculpted and painted like the troops.
-python towers.py brazier|mirror|jupiter|cobra|eye|anubis|marble_ruin|sand_ruin out.pkl
+"""The towers, two for each side, sculpted and painted like the troops. The base guardians are in guardians.py and use the same tools.
+python towers.py brazier|mirror|cobra|eye|marble_ruin|sand_ruin out.pkl
 
-The Pantheon builds in marble: a Doric column with a fire on top, a round temple carrying a burning mirror like the one Archimedes is said
-to have turned on ships, and a colossus after the Artemision Bronze, a god about to throw. The Balance builds in sandstone: a pylon with a
-rearing cobra, the uraeus on a pharaoh's brow, a pylon carrying the winged sun with the eye of Horus in it, and Anubis in black granite
-with the scales he weighs hearts on. Whatever hangs from the bone Turret turns to face what the tower is shooting at; the rest stands still."""
+The Pantheon builds in marble: a Doric column with a fire on top, and a round temple carrying a burning mirror like the one Archimedes is
+said to have turned on ships. The Balance builds in sandstone: a pylon with a rearing cobra, the uraeus on a pharaoh's brow, and a pylon
+carrying the winged sun with the eye of Horus in it. Whatever hangs from the bone Turret turns to face what the tower is shooting at; the rest stands still."""
 from troops import *
 from troops import turn3
 RAMPS['eye'] = RAMPS['orb']
@@ -136,69 +135,6 @@ def mirror():
         bk = (q[:, 2] < -.02) * (r < .33) * (r > .16); c = np.where((bk > .5)[:, None], bronze(t), c); lau = laurel(a / (2 * pi), (r - .245) / .055, 18) * bk; c = mix(c, gold(t), lau); return glow(c, fr * np.clip(.75 - 2.2 * r + .45 * ry, 0, 1))
     add('disc', disc, MC - [.55, .55, .14], MC + [.55, .55, .12], 2900, Wt(Mirror=1), discp, h=(.0065, .0065, .006), res=1.25, stuff=dict(steel='gold')); return K
 
-def jupiter():
-    S = dict(hand=1.22, head=1.06, leg=1.10, tris=.95, wide=1.20, arm=1.06); K = kit(S, lambda J, HC: [('Cape', 'Chest', J['chest'] + A([.04, .16, -.15])), ('CapeTip', 'Cape', J['chest'] + A([.04, -.22, -.21]))]); K.idn = {b[0] for b in K.bones}
-    J, HC, H, hk, add, Wt, metal, value, dy = K.J, K.HC, K.H, K.hk, K.add, K.Wt, K.metal, K.value, K.up; gold = metal('gold')
-    def mus(X, d, P):   # the chest, ribs and belly of a heroic nude
-        y = X[:, 1] - dy; x = X[:, 0]; g = sst(-.02, .05, X[:, 2]); d = d - .026 * np.exp(-(((x - .100) / .085) ** 2 + ((y - 1.385) / .058) ** 2)) * g; d = d + g * (.013 * np.exp(-(x / .013) ** 2) * (y > 1.02) * (y < 1.45) + .012 * np.exp(-((y - 1.315 + .9 * (x - .10) ** 2) / .012) ** 2) * (x < .20))
-        d = np.where((y > .55) & (y < 1.14) & (x < .34), smax(d, (np.hypot(x, X[:, 2] / .84) - prof(y, [(.55, .40), (.72, .29), (.90, .215), (.98, .186), (1.14, .186)])) * .8, .02), d)   # room for the mantle
-        for yy in (1.250, 1.185, 1.115): d = d + .008 * np.exp(-((y - yy) / .010) ** 2) * (x < .085) * g
-        d = d + .009 * np.exp(-((x - .095) / .012) ** 2) * (y > 1.04) * (y < 1.29) * g + .014 * np.exp(-((y - 1.01 - .55 * x) / .014) ** 2) * (x > .05) * (x < .22) * g
-        for i in range(3): d = d + .006 * np.exp(-((y - 1.295 + .045 * i + .35 * (x - .17)) / .008) ** 2) * (x > .135) * (x < .25) * g
-        return d + .010 * np.exp(-(X[:, 0] / .016) ** 2) * sst(.02, -.05, X[:, 2]) * (y > 1.0) * (y < 1.45)
-    f, lo, hi, w = person(K, [(.90, .188), (1.0, .176), (1.10, .178), (1.25, .236), (1.38, .276), (1.46, .256), (1.53, .155), (1.58, .100), (1.66, .078)], (.122, .108, .074, .088, .058), (.140, .118, .080, .096, .062), (.060, .085, .138), mus, .78, 0., .07)
-    vein = lambda P: sst(.012, .004, np.abs(noise(P + .05 * np.stack([noise(P + i, 12) - .5 for i in (0, 5, 9)], 1) * 2 + 3, 6.5) - .5)) * sst(.44, .56, noise(P + 21, 5))
-    def body(t):
-        P = t['P']; k = value(t) + .01; c = tone(k, 'marble'); x = np.abs(P[:, 0]); Q = np.stack([x, P[:, 1], P[:, 2]], 1); v = vein(P); c = mix(c, tone(k + .10, 'gold'), v); F, L = Limb(J['elbow'], J['wrist'])(Q), Limb(J['knee'], J['ankle'])(Q); g = np.maximum((F[0] > .42) * (F[0] < .97) * (F[1] < .1), (L[0] > .12) * (L[0] < .93) * (L[1] < .13)) * 1.; c = dark(mix(c, gold(t), g), g); r = np.maximum(near(F[0] - .70, .10, .02) * (F[1] < .1), near(L[0] - .52, .26, .02) * near(L[2], .7, .1) * (L[1] < .13)) * (g > .5); c = inlay(t, c, k, r, 'red'); foot = sum(near(P[:, 2] - J['ankle'][2] - z, .012) for z in (.04, .10)) * (P[:, 1] < .11) * (x < .42) + (P[:, 1] < .020); return mix(c, gold(t), np.clip(foot, 0, 1))
-    add('body', f, lo, hi, 2300, w, body, h=.0095)
-    def headp(t):
-        q = (t['P'] - HC) / hk; x, y = np.abs(q[:, 0]), q[:, 1]; k = value(t) + .05; c = tone(k, 'marble'); fr = q[:, 2] > .05; c = mix(c, tone(k + .1, 'gold'), vein(t['P'] + 2)); c = faint(c, .40, fr * np.exp(-(((x - .043) / .032) ** 2 + ((y - .014) / .017) ** 2))); br = np.exp(-(np.abs(y - .043 - .25 * (x - .02) + 1.6 * np.maximum(x - .06, 0) ** 1.2) / .010) ** 2) * sst(.008, .016, x) * sst(.088, .076, x) * fr; c = mix(c, tone(k - .15, 'gold'), br); m = fr * np.hypot((x - .043) / .0215, (y - .008) / .0125); g = (m < 1.05) * fr; return glow(eyes_glow(c, q, .043, .008, (.0215, .0125)), g)
-    skull = K.skull; add('head', lambda P: skull(P, 1.1), H(-.15, -.24, -.16), H(.15, .18, .20), 1000, Wt(Head=lambda P: sst(HC[1] - .20, HC[1] - .10, P[:, 1]) + .05, Neck=lambda P: sst(HC[1] - .10, HC[1] - .20, P[:, 1])), headp, h=.0065, res=1.6, stuff=dict(skin='marble'))
-    rg = np.random.default_rng(8); cl, bd = [], []
-    for i in range(90): v = nrm(rg.normal(size=3)); v[1] = abs(v[1]) * 1.1 - .35; v = nrm(v); cl += [(H(*(v * [.118, .125, .120] + [0, .022, -.014])), rg.uniform(.028, .040))] if not (v[2] > .30 and v[1] < .55) else []
-    for i in range(26): a = rg.uniform(-1., 1.) * 2.1; cl.append((H(.125 * np.sin(a), rg.uniform(-.19, -.06), -.035 - .095 * np.cos(a)), rg.uniform(.034, .046)))
-    for i in range(46): a = rg.uniform(-1.25, 1.25); v = rg.uniform(0, 1); bd.append((H((.098 - .045 * v) * np.sin(a), -.075 - .030 * abs(np.cos(a)) - .125 * v * np.cos(a) ** .5, .035 + (.095 - .018 * v) * np.cos(a)), rg.uniform(.024, .036) * (1 - .2 * v)))
-    bd += [(H(x * s, y, z), r) for s in (1, -1) for x, y, z, r in ((.012, -.056, .136, .016), (.030, -.062, .128, .017), (.046, -.078, .112, .018))]
-    def balls(P, c): return np.min([np.linalg.norm(P - p, axis=1) - r * hk for p, r in c], 0) + .0035 * np.sin(np.min([np.linalg.norm(P - p, axis=1) for p, r in c], 0).clip(0, .05) * 260)
-    mouth = lambda P: ell(P, H(0, -.083, .140), A([.022, .007, .030]) * hk)
-    hairp = lambda t: tone(value(t) - .15 + .04 * noise(t['P'], 40), 'gold')
-    add('hair', lambda P: np.minimum(smax(ell(P, H(0, .030, -.022), A([.138, .134, .134]) * hk), ((P - HC)[:, 2] / hk - .045 - .9 * np.maximum((P - HC)[:, 1] / hk - .06, 0)) * hk, .01), balls(P, cl)), H(-.20, -.27, -.20), H(.20, .20, .14), 1000, Wt(Head=1), hairp, h=.0072)
-    add('beard', lambda P: smax(balls(P, bd), -mouth(P), .004), H(-.15, -.27, -.01), H(.15, -.02, .19), 640, Wt(Head=1), hairp, h=.0062, res=1.2)
-    def crown(P):
-        q = (P - HC) / hk @ turn3(0, -.12, 0); a = np.arctan2(q[:, 0], q[:, 2] + .012); r = np.hypot(q[:, 0], (q[:, 2] + .012) * .97); d = np.maximum(np.abs(r - .140) - .012, np.abs(q[:, 1] - .078) - .020); w_ = 2 * pi / 11; i = np.clip(np.floor(a / w_ + .5), -4, 4); u = a - i * w_; an = .95; s = (r - .138) * np.sin(an) + (q[:, 1] - .080) * np.cos(an); o = (r - .138) * np.cos(an) - (q[:, 1] - .080) * np.sin(an); L = .185; ry = np.maximum(np.maximum(np.abs(u) * r, np.abs(o) * 1.5) - .024 * np.clip(1 - s / L, 0, 1), np.maximum(-.01 - s, s - L)); return np.minimum(d, ry) * hk * .85
-    add('crown', crown, H(-.34, .0, -.34), H(.34, .26, .36), 620, Wt(Head=1), gold, h=.0075)
-    # a red mantle: wrapped round his hips, its top rolled over, one end thrown over his left shoulder and down his back
-    def wr(P): th = np.arctan2(P[:, 0], P[:, 2] / .86); r = np.hypot(P[:, 0], P[:, 2] / .86); top = 1.01 + dy + .055 * np.sin(th); v = (top - P[:, 1]) / (.40 + .13 * np.cos(th + .9)); return th, r, v, top
-    def wrap(P): th, r, v, top = wr(P); f = np.abs(np.sin(th * 5 + 2.4 * v + .9 * np.sin(th * 2))); R = .196 + .125 * np.clip(v, 0, 1.1) ** .85 + .036 * sst(0, .35, v) + .026 * f * sst(.03, .4, v); d = smax(np.abs((r - R) * .7) - .015, np.maximum(-v, v - 1) * .36, .01); roll = np.hypot(r - .215, P[:, 1] - top) - .036 - .008 * np.sin(th * 9 + 40 * (P[:, 1] - top)); return blend(.015, d, roll * .9)
-    def wrp(t): th, r, v, top = wr(t['P']); k = value(t) + .03; c = tone(k, 'red'); g = np.maximum(band(v, .885, .965, .012), band(v, .82, .845, .008)); return dark(mix(c, tone(k + .06, 'gold'), g), g)
-    sd = lambda x: (lambda P: .62 * sst(.05, .9, wr(P)[2]) * sst(-.06, .06, P[:, 0] * x)); add('wrap', wrap, (-.40, .42 + dy, -.37), (.40, 1.13 + dy, .37), 1350, Wt(Hips=lambda P: 1 - .62 * sst(.05, .9, wr(P)[2]), Thigh_L=sd(1), Thigh_R=sd(-1)), wrp, h=.011)
-    sh = curve([J['hips'] + A(p) for p in ((.17, .10, .13), (.215, .33, .185), (.20, .47, .135), (.17, .535, .0), (.13, .47, -.15), (.03, .30, -.205))], 24)
-    def sash(P): T, O, D = along(P, sh); n_ = nrm(np.cross(D, A([1., 0, 0]) * .25 + np.stack([O[:, 0] * 0, 0 * T, 0 * T], 1))); s = O[:, 0]; n = np.sqrt(np.maximum((O * O).sum(1) - s * s, 0)); return smax(np.abs(s) - .082, n - .026 - .008 * np.sin(s * 120), .012)
-    lo_, hi_ = around(sh, .11); add('sash', sash, lo_, hi_, 420, Wt(Chest=lambda P: sst(.02, .25, along(P, sh)[0]) + 1e-3, Spine=lambda P: sst(.25, .0, along(P, sh)[0])), lambda t: (lambda s, k: dark(mix(tone(k, 'red'), tone(k + .06, 'gold'), near(np.abs(s) - .066, .012)), near(np.abs(s) - .066, .012)))(along(t['P'], sh)[1][:, 0], value(t) + .03), h=.0085)
-    def cp(P): v = (1.49 + dy - P[:, 1]) / 1.0; x = P[:, 0] - .05; hw = .17 + .13 * v; return v, x / hw
-    def cape(P): v, u = cp(P); z = -(.205 + .17 * np.clip(v, 0, 1.2)) + .05 * np.abs(u) ** 2.2 + .026 * np.sin(u * 9 + 2 * v) * np.clip(v, .15, 1); return smax((np.abs(P[:, 2] - z) - .014) * .66, np.maximum((np.abs(u) - 1) * .2, np.maximum(-v, v - 1 + .05 * np.abs(np.sin(u * 4.5))) * .9), .01)
-    def capep(t): v, u = cp(t['P']); k = value(t) + .02; g = np.maximum(band(v, .90, .95, .008), sst(.90, .93, np.abs(u))); b = (meander(u * 4.5, (v - .78) / .08) < .12) * band(v, .78, .865, .003) * (np.abs(u) < .86); c = tone(k, 'red'); return dark(mix(c, tone(k + .06, 'gold'), np.maximum(g, b)), np.maximum(g, b))
-    cv = lambda P: cp(P)[0]; add('cape', cape, (-.30, .46 + dy, -.47), (.40, 1.53 + dy, -.08), 620, Wt(Chest=lambda P: sst(.35, .0, cv(P)) + 1e-3, Cape=lambda P: sst(0, .35, cv(P)) * sst(1, .5, cv(P)), CapeTip=lambda P: sst(.5, 1., cv(P))), capep, h=.011, res=.9)
-    for s, x in (('L', 1), ('R', -1)): m = A([x, 1, 1]); K.fist(s, x, Limb(J['elbow'] * m, J['wrist'] * m), J['wrist'] * m, 'marble', tris=330)
-    gl = K.grips['L'][0]; add('palm', lambda P: ell(P, gl, (.050, .058, .050)), gl - .07, gl + .07, 90, Wt(Hand_L=1), lambda t: tone(value(t) + .02, 'marble'), h=.008)
-    def plinth(P): return np.min([drum(P, .60, -.40, -.31, .018), drum(P, .545, -.32, -.24, .014), drum(P, .490, -.25, -.06, .01), drum(P, .535, -.075, .0, .014)], 0)
-    def plp(t):
-        P = t['P']; r, y = np.hypot(P[:, 0], P[:, 2]), P[:, 1]; k = value(t) + .10; c = tone(k, 'marble'); u = angle(P) / (2 * pi); fz = band(y, -.235, -.085) * (r < .505) * (r > .48); c = inlay(t, c, k, fz, 'red'); m = laurel(u, (y + .16) / .052, 30) * fz; g = np.maximum(m, band(y, -.052, -.018) * (r > .52)); c = np.where((g > .5)[:, None], gold(t), dark(c, g * 1.)); c = mix(c, tone(k + .1, 'gold'), vein(P + 4) * (y > -.02)); return leafy(t, k, c, y + .40, h=.36)
-    add('plinth', plinth, (-.62, -.41, -.62), (.62, .01, .62), 1000, Wt(Root=1), plp, h=.0095, flat=True)
-    # the thunderbolt as the Greeks drew it: a grip, and three forks of lightning from either end
-    def forks():
-        out = []
-        for s in (1, -1):
-            for i, (x, y) in enumerate(((0, .78), (.16, .60), (-.16, .60))):
-                p = [A([0, .10 * s, 0])]; n = 5
-                for j in range(1, n + 1): u = j / n; p.append(A([x * np.sin(u * pi * .62) * 1.15 + (.045 if j % 2 else -.045) * (1 - .5 * u) * (j < n), s * (.10 + (y - .10) * u), (.040 if (j + i) % 2 else -.040) * (j < n)]))
-                out += [(p[j], p[j + 1], j / n, (j + 1) / n) for j in range(n)]
-        return out
-    FK = forks(); hb = Wt(Weapon=1)
-    def bolt(P): d = np.min([cap(P, a, b, .026 * (1 - u) + .006, .026 * (1 - v) + .003) for a, b, u, v in FK], 0); return np.minimum(d, smax(np.hypot(P[:, 0], P[:, 2]) - prof(np.abs(P[:, 1]), [(0, .036), (.07, .034), (.095, .058), (.13, .050), (.17, .020)]), np.abs(P[:, 1]) - .17, .006))
-    def boltp(t): P = t['P']; r = np.hypot(P[:, 0], P[:, 2]); g = np.abs(P[:, 1]) < .125; c = np.where(g[:, None], gold(t), tone(.72 + .28 * value(t) + .1 * np.sin(P[:, 1] * 60), 'ember')); return glow(c, (~g) * 1.)
-    add('bolt', bolt, (-.26, -.80, -.09), (.26, .80, .09), 900, hb, boltp, h=(.0065, .009, .0065), group=1); return K
-
 # ---------------------------------------------------------------- the Balance
 def pylon(K, w0, w1, y0, y1, flare, look, tris=900):
     "a battered sandstone block with rolled corners, a flaring cornice and painted walls"
@@ -273,36 +209,6 @@ def eye():
     for q in K.parts[-2:]: q['stuff'] = dict(blue='feather', white='feather', red='feather', teal='feather')
     return K
 
-def anubis():
-    RAMPS['night'] = ['06060f', '10101f', '1c1e33', '30344f', '525a78', '8e98b4', 'e2ecfa']
-    S = dict(hand=1.22, head=1.10, leg=1.14, tris=1.5, wide=1.16, arm=1.06, skip=('khopesh', 'shield')); K = jackal(S, 'Scales', ([(.90, .176), (1.0, .160), (1.10, .162), (1.25, .226), (1.38, .276), (1.46, .262), (1.53, .165), (1.58, .100), (1.66, .080)], (.118, .102, .070, .084, .056), (.130, .110, .076, .092, .057), (.056, .082, .138))); J, add, Wt, value, metal = K.J, K.add, K.Wt, K.value, K.metal; gold = metal('gold')
-    for p in K.parts:
-        if p['name'] in ('body', 'head', 'handL', 'handR'): p['stuff'] = dict(night='granite')
-    def plinth(P): return np.min([slab(P, .56, -.42, -.33, .016), slab(P, .505, -.34, -.27, .012), slab(P, .455, -.28, -.08, .01), slab(P, .505, -.095, .0, .012)], 0)
-    def plp(t):
-        P = t['P']; y = P[:, 1]; u, w, f = face(P); k = value(t) + .10; c = tone(k, 'sand'); fz = band(y, -.265, -.100) * (w < .47); c = inlay(t, c, k, fz, 'blue'); g = fz * writing(u + .5, y + .2425, .125, .125, 7) * (np.abs(y + .18) < .0625); up = y > -.012; rim = up * near(w - .43, .012); tp_ = up * (w < .415); c = mix(c, tone(k - .22, 'night'), tp_ * 1.); g = np.maximum(g, np.maximum(rim, band(y, -.070, -.030) * (w > .49))); c = np.where((g > .5)[:, None], gold(t), dark(c, g * 1.)); return sandy(t, k, c, y + .42, h=.30)
-    add('plinth', plinth, (-.58, -.43, -.58), (.58, .01, .58), 620, Wt(Root=1), plp, h=.0095, stuff=dict(night='granite'), flat=True)
-    # a lotus sceptre with a blue sun in the flower
-    hb = Wt(Weapon=1); O_ = A([0, 1.16, 0])
-    def staff(P):
-        r, y = np.hypot(P[:, 0], P[:, 2]), P[:, 1]; d = smax(r - prof(y, [(-1.08, .024), (.80, .021), (.86, .034), (.90, .046), (.94, .034)]), np.maximum(y - .96, -1.08 - y), .004); d = np.minimum(d, np.min([np.hypot(r - .024, (y - q)) - .014 for q in (-.16, .16, .74, -.98)], 0)); a, b, i = wedge(P, 6)
-        for off, L, w, out in ((0, .25, .062, .13), (.5, .20, .050, .17)):
-            a, b, i = wedge(P, 6, off); v = (y - .93) / L; c_ = .030 + out * np.clip(v, 0, 1.1) ** 1.3; d = np.minimum(d, smax((np.hypot((b - c_) * 1.0, 0) - .012), np.maximum(np.abs(a) - w * np.sin(np.clip(v, 0, 1) * pi * .80 + .42) ** 1.0 * (v < 1.1), np.maximum(-v, v - 1) * L), .005) * .8)
-        return d
-    def staffp(t): y = t['P'][:, 1]; a, b, i = wedge(t['P'], 6); k = value(t); c = tone(k, 'blue'); g = np.minimum.reduce([np.abs(y - q) for q in (-.16, .16, .74, -.98)]) < .024; g = g | (y > .82) & (y < .935) | (y < -.96); c = np.where(g[:, None], gold(t), c); pt = y > .935; return np.where(pt[:, None], mix(tone(k + .02, 'blue'), tone(k + .05, 'gold'), sst(1.07, 1.15, y)), np.where((np.abs(y) < .15)[:, None], tone(k - .05, 'leather'), c))
-    add('staff', staff, (-.21, -1.10, -.21), (.21, 1.22, .21), 900, hb, staffp, h=(.0065, .016, .0065), group=1, stuff=dict(blue='cap'))
-    add('orb', lambda P: np.linalg.norm(P - O_, axis=1) - .098, O_ - .11, O_ + .11, 260, hb, lambda t: glow(tone(.38 + .42 * noise(t['P'], 26), 'orb'), 1. + 0 * t['ao']), h=.008, group=1, res=1.2)
-    # the scales: a heart in one pan, a feather in the other
-    so = A([1.4, 1., 0])
-    def sc_(P): q = P - so; return q, np.stack([np.abs(q[:, 0]), q[:, 1], q[:, 2]], 1)
-    def scales(P):
-        q, X = sc_(P); d = np.minimum(cap(X, (0, -.10, 0), (0, .06, 0), .017), blend(.01, cap(X, (0, -.10, 0), (.17, -.075, 0), .016, .013), cap(X, (.17, -.075, 0), (.25, -.10, 0), .013, .010))); d = np.minimum(d, np.hypot(np.hypot(X[:, 0], X[:, 1] - .085) - .022, X[:, 2]) - .010); p = X - A([.25, 0, 0])
-        for i in range(3): a = i * 2 * pi / 3 + .5; d = np.minimum(d, cap(X, (.25, -.10, 0), (.25 + .105 * np.cos(a), -.42, .105 * np.sin(a)), .0065))
-        r = np.hypot(p[:, 0], p[:, 2]); d = np.minimum(d, smax(np.abs(ell(p, (0, -.415, 0), (.128, .070, .128))) - .010, p[:, 1] + .418, .005)); return np.minimum(d, np.hypot(r - .125, p[:, 1] + .418) - .010)
-    add('scales', scales, so - [.41, .51, .15], so + [.41, .13, .15], 1000, Wt(Scales=1), lambda t: gold(t), h=.007, group=1)
-    def load(P): q, X = sc_(P); h = A([.25, -.395, 0]); s = q - h; ht = blend(.02, ell(np.stack([np.abs(s[:, 0]), s[:, 1], s[:, 2]], 1), (.026, .030, 0), (.036, .038, .034)), cap(s, (0, .02, 0), (0, -.025, 0), .034, .012)); s = q + [.25, .36, 0]; u = np.clip((s[:, 1] + .05) / .20, 0, 1); fe = smax(np.abs(s[:, 2] + .02) - .008, np.maximum(np.abs(s[:, 0] - .03 * u ** 2) - .036 * np.sin(u * pi * .82 + .2), np.abs(s[:, 1] - .05) - .10), .005); return np.minimum(ht, fe * .8)
-    add('load', load, so - [.34, .46, .06], so + [.34, -.20, .06], 260, Wt(Scales=1), lambda t: np.where((t['P'][:, 0] > so[0])[:, None], tone(value(t) + .05, 'red'), tone(value(t) + .2, 'white')), h=.006, group=1, stuff=dict(white='feather', red='cap')); return K
-
 # ---------------------------------------------------------------- what is left when one falls, the same heap for all three
 def heap(seed, stones, spread=.62):
     "tumbled blocks: where each lies, how big, and how it is turned"
@@ -338,6 +244,6 @@ def sand_ruin():
     def shard(P): q = (P - D_) @ R_; r = np.hypot(q[:, 0], q[:, 1]); return smax(smax(r - .24, np.abs(q[:, 2]) - .022 - .010 * sst(.20, .22, r), .006), q[:, 0] * .5 + q[:, 1] * .8 - .05 - .02 * np.sin(q[:, 0] * 60), .004)
     add('shard', shard, D_ - .30, D_ + .30, 260, w, lambda t: (lambda r: np.where((r > .20)[:, None], gold(t), tone(value(t) + .1, 'blue')))(np.hypot(*((t['P'] - D_) @ R_)[:, :2].T)), h=.0085); return K
 
-ALL = dict(brazier='Tower', mirror='Tower', jupiter='Guardian', cobra='Tower', eye='Tower', anubis='Guardian', marble_ruin='Ruin', sand_ruin='Ruin')
+ALL = dict(brazier='Tower', mirror='Tower', cobra='Tower', eye='Tower', marble_ruin='Ruin', sand_ruin='Ruin')
 if __name__ == '__main__':
     n, T = sys.argv[1], int(os.environ.get('T', 1536)); finish(ALL[n], globals()[n], sys.argv[2], T, 1024 if T >= 1024 else T, moves='tower_moves:' + n.upper())
