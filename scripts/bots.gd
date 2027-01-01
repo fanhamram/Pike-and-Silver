@@ -79,13 +79,46 @@ func _plan(h: Unit) -> void:
 			if danger >= 3:
 				v += 500 + (400 if mine.sub in ["guardian", "circle"] else 0)
 		for o in g.heroes:
-			if o != h and o.team == h.team and not o.dead and GameMap.nearest_lane(o.pos) == l:
+			if o != h and o.team == h.team and not o.dead and not _supports(o) and GameMap.nearest_lane(o.pos) == l:
 				v -= 450
 		v -= h.pos.distance_to(_at(h.team, l, clampf(_prog(h.team, l, h.pos), 1500, 7000))) * 0.06
 		if v > score:
 			score = v
 			best = l
 	h.lane = best
+
+func _supports(h: Unit) -> bool:
+	return Data.HEROES[h.sub].has("support")
+
+## The ally a support walks with: whoever is in a fight or hurt, with a liking for the player and for whoever it follows already.
+func _ward(h: Unit) -> Unit:
+	var b: Unit = null
+	var best := -1e9
+	for o in g.heroes:
+		if o == h or o.team != h.team or o.dead or _supports(o) or o.recall > 0 or GameMap.in_base(o.pos) == h.team:
+			continue
+		var v := -0.12 * h.pos.distance_to(o.pos) + 500 * (1 - o.hp / o.max_hp)
+		if o.combat > 0:
+			v += 250
+		if o.bot == "":
+			v += 250
+		if o.id == h.ward_id:
+			v += 350
+		if v > best:
+			best = v
+			b = o
+	h.ward_id = b.id if b else 0
+	return b
+
+## Just behind the ward, on the far side from danger, and out of reach of a tower that nobody is soaking.
+func _behind(h: Unit, ward: Unit, foe: Unit, tower: Unit, soak: int) -> Vector2:
+	var away: Vector2 = GameMap.HOME[h.team] - ward.pos
+	if foe and foe.pos.distance_to(ward.pos) < 1300:
+		away = away.normalized() + (ward.pos - foe.pos).normalized()
+	var p := ward.pos + away.normalized() * 190 + Vector2.from_angle(g.t * 0.5 + h.id) * 50
+	if tower and soak < 2 and p.distance_to(tower.pos) < tower.attack_range + 110:
+		p = tower.pos + (p - tower.pos).normalized() * (tower.attack_range + 110)
+	return p
 
 func think(h: Unit, dt: float) -> void:
 	h.think -= dt
@@ -105,6 +138,9 @@ func think(h: Unit, dt: float) -> void:
 				foe = u
 	if h.plan_t <= 0:
 		_plan(h)
+	var ward := _ward(h) if _supports(h) else null
+	if ward:
+		h.lane = GameMap.nearest_lane(ward.pos)
 	var l := h.lane
 	var home: Vector2 = GameMap.HOME[h.team]
 	var hpf := h.hp / h.max_hp
@@ -130,6 +166,11 @@ func think(h: Unit, dt: float) -> void:
 			g.move(h, z.pos + (h.pos - z.pos + Vector2(1, 0)).normalized() * 240)
 			return
 
+	for z in g.zones:  # step out of poison, unless the cloud is on this very hero
+		if z.look == "spores" and z.team != h.team and z.host != h and z.pos.distance_to(h.pos) < z.r + 20 and h.cast.is_empty() and g.rng.randf() < skill.dodge * 0.5:
+			g.move(h, z.pos + (h.pos - z.pos + (home - h.pos).normalized() * 60).normalized() * (z.r + 130))
+			return
+
 	# home, hurt or shopping
 	if h.pos.distance_to(home) < 340 and hpf < 0.92:
 		g.stop(h)
@@ -147,8 +188,10 @@ func think(h: Unit, dt: float) -> void:
 		elif u.team == 1 - h.team and u.dmg > 0 and u.kind != "hero":
 			threat += 1
 	if h.flee:
-		if foe and fd < 450 and h.sub == "jacques" and g.rng.randf() < skill.abil:
+		if foe and fd < 450 and h.sub in ["jacques", "leshy"] and g.rng.randf() < skill.abil:
 			g.use(h, "E", foe.pos)
+		if h.sub == "leshy" and foe and fd < 900 and h.cast.is_empty():
+			g.use(h, "W", h.pos)
 		if fd > 1150 and threat == 0:
 			_slip_home(h)
 		else:
@@ -197,13 +240,15 @@ func think(h: Unit, dt: float) -> void:
 		covered = tower != null and foe.pos.distance_to(tower.pos) < tower.attack_range + 40 and soak < 2 and not (foe.hp < h.dmg * 1.6 and hpf > 0.7 and fd < h.attack_range + 60)
 		if h.cast.is_empty() and g.rng.randf() < skill.abil and _cast(h, foe, fd, brave, covered, skill):
 			return
+	if h.sub == "leshy" and h.cast.is_empty() and g.rng.randf() < skill.abil and _mend(h):
+		return
 	if h.cast:
 		return
 	if tower and h.combat > 4.6 and tower.target == h and not killable and h.pos.distance_to(tower.pos) < tower.attack_range + 60:
 		var away := tower.pos + (h.pos - tower.pos).normalized() * (tower.attack_range + 260)
 		_go(h, away.lerp(_at(h.team, l, _prog(h.team, l, tower.pos) - tower.attack_range - 260), 0.5))
 		return
-	if h.sub == "jacques" and foe and fd < 400 and h.atk_cd > 0.3:  # keep the halberd at arm's length
+	if h.attack_range > 300 and foe and fd < 400 and h.atk_cd > 0.3:  # keep the halberd at arm's length
 		g.move(h, h.pos + ((h.pos - foe.pos).normalized() + (home - h.pos).normalized()) * 130)
 		return
 	if h.sub == "augustine" and g.ready(h, "Q") and h.mana > h.max_mana * 0.55:
@@ -213,6 +258,10 @@ func think(h: Unit, dt: float) -> void:
 				n += 1
 		if n >= 3 and g.use(h, "Q", h.pos):
 			return
+
+	if ward and h.pos.distance_to(ward.pos) > 620:
+		_go(h, _behind(h, ward, foe, tower, soak))
+		return
 
 	# targets, best first
 	var reach := h.attack_range + (120.0 if h.attack_range > 300 else 260.0)
@@ -239,6 +288,9 @@ func think(h: Unit, dt: float) -> void:
 	if weak and hpf > 0.4:
 		_hit(h, weak)
 		return
+	if ward:
+		_go(h, _behind(h, ward, foe, tower, soak))
+		return
 	_hold(h, l, goal, tower, soak, skill)
 
 ## Call the gods from inside the nearest brush, when there is some close by.
@@ -264,6 +316,26 @@ func _flush(h: Unit, hpf: float, skill: Dictionary) -> bool:
 			return false
 	_go(h, spot)
 	return true
+
+## A cloud for whoever needs it most, or for the one in the thick of it; the bloom when several are hurt in a fight.
+func _mend(h: Unit) -> bool:
+	var hurt := 0
+	var poisoned := 0
+	for o in g.heroes:
+		if o.dead or o.pos.distance_to(h.pos) > Data.HEROES.leshy.abilities.R.w:
+			continue
+		if o.team == h.team and o.hp < o.max_hp * 0.6 and o.combat > 0:
+			hurt += 2 if o.hp < o.max_hp * 0.35 else 1
+		elif o.team != h.team and o.poisons and g.sees(h.team, o):
+			poisoned += 1
+	if hurt + poisoned >= 2 and hurt > 0 and g.ready(h, "R") and g.use(h, "R", h.pos):
+		return true
+	if not g.ready(h, "W"):
+		return false
+	var o := g.most_wounded(h, Data.HEROES.leshy.abilities.W.range)
+	if o == null or o.hp > o.max_hp * (0.8 if o.combat > 0 else 0.55 if h.mana > h.max_mana * 0.5 else 0.0):
+		return false
+	return g.use(h, "W", o.pos)
 
 ## Nothing to fight: stand somewhere sensible in the lane.
 func _hold(h: Unit, l: int, goal: Unit, tower: Unit, soak: int, skill: Dictionary) -> void:
@@ -296,6 +368,11 @@ func _cast(h: Unit, foe: Unit, fd: float, brave: bool, covered: bool, skill: Dic
 		if fd < 700 and g.ready(h, "W") and g.use(h, "W", foe.pos if foe.root > 0 or foe.stun > 0 else h.pos.lerp(foe.pos, 0.6)):
 			return true
 		return fd < 2900 and foe.hp < (200 + 36 * h.level) * h.power * 1.05 and g.ready(h, "R") and g.use(h, "R", foe.pos)
+	if h.sub == "leshy":
+		var friend := g.near(foe.pos, 420).any(func(u): return u.kind == "hero" and u.team == h.team and u != h)
+		if fd < 800 and (friend or fd < 420 or foe.hp < foe.max_hp * 0.35) and g.ready(h, "E") and g.use(h, "E", lead.call(1450.0, 0.34)):
+			return true
+		return fd < 880 and h.mana > h.max_mana * 0.3 and g.ready(h, "Q") and g.use(h, "Q", lead.call(1350.0, 0.3))
 	if covered:
 		return false
 	if fd < 270 and g.ready(h, "Q") and g.use(h, "Q", foe.pos):

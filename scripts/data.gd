@@ -9,6 +9,8 @@ const RULES := {
 	slots = 6, bonus_slots_max = 4, ult_level = 4,
 	skillshot_refund = 0.3, skillshot_mana = 0.5, skillshot_offerings = 15,
 	sight_hero = 1100.0, sight_troop = 700.0, sight_struct = 950.0, brush_stir = 1.2,
+	bounty = 200, bounty_per_level = 20,      # what a fallen hero is worth
+	final_blow = 0.5, took_part = 10.0,       # the final blow's own share; the rest is split evenly between all who took part in these last seconds
 	backdoor_cut = 0.6, sell_back = 0.6,
 	troop_hp_per_min = 0.07, troop_dmg_per_min = 0.08,
 	levels = [0, 250, 600, 1050, 1600, 2250, 3000, 3900, 4900, 6000, 7300, 8800],
@@ -44,8 +46,19 @@ const RALLY := 1.5
 const RALLY_TIME := 8.0
 const CHARGE_SPEED := 1000.0
 
+## Leshy. Poison and healing both land once every `beat` seconds.
+const LESHY := {
+	beat = 0.5,
+	rot_time = 4.0, drain_range = 900.0,       # Draining Rot: how long it poisons, and how near an ally must be to get the health
+	cloud_time = 6.0, cloud_linger = 1.0,      # Spore Cloud: how long it lasts, and how long the poison stays once you step out
+	hold = 1.25,                               # Grasping Roots
+	bloom_time = 6.0,                          # Fungal Bloom
+	troop_share = 0.33,                        # troops are healed this much of what a hero is
+}
+
 ## Three basic abilities and an ultimate each. A passive takes the place of a basic.
 ## range 0 means centred on the hero, so it fires the moment the key is pressed.
+## lock: follows an enemy hero. pick: cast on one hero or troop of either side, whoever is nearest the cursor.
 const HEROES := {
 	jacques = {
 		name = "Jacques", role = "Ranged skirmisher",
@@ -69,13 +82,24 @@ const HEROES := {
 			R = { name = "Rallying Cry", cd = 80.0, mana = 100, range = 0.0, w = 900.0, cast = 0.4, text = "Every allied hero in a large area, Augustine included, gains 50% attack speed and move speed for 8 seconds." },
 		},
 	},
+	leshy = {
+		name = "Leshy", role = "Support, heals and poisons", support = true, shot = "spore",
+		hp = 610.0, hp_l = 88.0, dmg = 48.0, dmg_l = 3.0, rate = 0.66, rate_l = 0.018, mana = 340.0, mana_l = 34.0, mana_regen = 4.2,
+		range = 525.0, ms = 330.0, armor = 22.0, armor_l = 3.0, mres = 30.0, regen = 2.5, r = 30.0, proj = 1200.0, wind = 0.22, delay = 0.0, delay_time = 1.0,
+		abilities = {
+			Q = { name = "Draining Rot", cd = 7.0, mana = 50, range = 950.0, w = 60.0, cast = 0.3, text = "Throw a clump of rot that poisons the first enemy it hits for 4 seconds. All the health it drains goes to your most wounded ally nearby, or to Leshy." },
+			W = { name = "Spore Cloud", cd = 11.0, mana = 70, range = 800.0, w = 230.0, cast = 0.26, pick = true, text = "Put a cloud on one hero or troop, friend or enemy. It follows them for 6 seconds, healing allies inside it and poisoning enemies." },
+			E = { name = "Grasping Roots", cd = 14.0, mana = 60, range = 850.0, w = 84.0, cast = 0.34, text = "Roots tear along the ground in a line and hold every enemy they reach for 1.25 seconds." },
+			R = { name = "Fungal Bloom", cd = 90.0, mana = 120, range = 0.0, w = 650.0, cast = 0.46, text = "Mushrooms erupt all around Leshy for 6 seconds. They heal every ally among them, and poisoned enemies among them take extra damage." },
+		},
+	},
 }
 
 ## Spending in a category scales you in it: [offerings spent, bonus].
 const SCALE := {
 	steel = { label = "Steel", stat = "attack damage", mana = 0.0, steps = [[500, 0.06], [1500, 0.14], [3000, 0.26], [5000, 0.42]] },
 	health = { label = "Health", stat = "maximum health", mana = 0.0, steps = [[500, 0.06], [1500, 0.13], [3000, 0.23], [5000, 0.36]] },
-	magic = { label = "Magic", stat = "ability damage", mana = 2.0, steps = [[500, 0.08], [1500, 0.18], [3000, 0.32], [5000, 0.52]] },
+	magic = { label = "Magic", stat = "ability damage and healing", mana = 2.0, steps = [[500, 0.08], [1500, 0.18], [3000, 0.32], [5000, 0.52]] },
 }
 const CATEGORIES := ["steel", "health", "magic", "boots"]
 const CAT_COLOR := { steel = Color("e8a24a"), health = Color("7cc46a"), magic = Color("a98bf0"), boots = Color("8fb7c9") }
@@ -94,12 +118,12 @@ const ITEMS := {
 	mr = { cat = "health", cost = 1250, name = "Magic Armor", text = "+150 health, +35 armor against magic", s = { hp = 150, mres = 35 } },
 	hp2 = { cat = "health", cost = 3000, name = "Massive Health", text = "+700 health", s = { hp = 700 } },
 	cheat = { cat = "health", cost = 3000, name = "Survive Death", text = "+250 health. A killing blow leaves you at 1 health and unhurtable for 1.5 seconds, once every 2 minutes", s = { hp = 250, cheat = 1 } },
-	ap1 = { cat = "magic", cost = 500, name = "Ability Damage", text = "+12% ability damage", s = { ap = 0.12 } },
+	ap1 = { cat = "magic", cost = 500, name = "Ability Damage", text = "+12% ability damage and healing", s = { ap = 0.12 } },
 	mana = { cat = "magic", cost = 500, name = "Extra Mana", text = "+200 mana, +2 mana per second", s = { mana = 200, mana_regen = 2 } },
 	cd1 = { cat = "magic", cost = 500, name = "Shorter Cooldowns", text = "Abilities recharge 12% faster", s = { cdr = 0.12 } },
 	als = { cat = "magic", cost = 1250, name = "Ability Lifesteal", text = "Abilities heal for 15% of damage dealt to heroes", s = { als = 0.15, ap = 0.06 } },
 	aslow = { cat = "magic", cost = 1250, name = "Slowing Abilities", text = "Abilities slow heroes by 30% for 1.2 seconds", s = { aslow = 0.3, ap = 0.08 } },
-	ap2 = { cat = "magic", cost = 3000, name = "Huge Ability Damage", text = "+40% ability damage", s = { ap = 0.4 } },
+	ap2 = { cat = "magic", cost = 3000, name = "Huge Ability Damage", text = "+40% ability damage and healing", s = { ap = 0.4 } },
 	ref = { cat = "magic", cost = 3000, name = "Skillshot Recharge", text = "Landing a skillshot returns another 25% of its cooldown", s = { ref = 0.25, ap = 0.15 } },
 	boot1 = { cat = "boots", cost = 500, name = "Move Speed", text = "+40 move speed", s = { ms = 40 } },
 	boot2 = { cat = "boots", cost = 1000, name = "Move and Attack Speed", text = "+45 move speed, +15% attack speed", s = { ms = 45, aspd = 0.15 } },
@@ -115,4 +139,5 @@ const BOT := {
 const BUILD := {
 	jacques = ["dmg1", "boot1", "as1", "ls1", "pen", "crit", "hp1", "siege"],
 	augustine = ["hp1", "boot1", "dmg1", "arm", "ls1", "hp2", "pen", "crit"],
+	leshy = ["mana", "boot1", "ap1", "cd1", "hp1", "als", "ap2", "ref"],
 }
