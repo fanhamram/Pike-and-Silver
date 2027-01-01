@@ -580,7 +580,7 @@ func take_portraits() -> void:
 		c.fov = 31
 		c.far = 2000
 		c.near = 10
-		var tall := minf(f.height, 190) / 155.0 if f.height > 170 else 1.0  # step back for antlers
+		var tall := minf(f.height, 212) / 155.0 if f.height > 170 else 1.0  # step back for antlers
 		c.position = Vector3(6, 135, 430) * tall
 		vp.add_child(c)
 		add_child(vp)
