@@ -39,6 +39,12 @@ void fragment() {
 	if (left < 0.0) {
 		discard;
 	}
+	// Faded into the wind: a fine weave of holes, with bands of it blowing through.
+	float weave = fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711056, 0.00583715))));
+	float gale = 0.5 + 0.5 * sin(from.y * 0.07 + from.x * 0.03 - TIME * 7.0);
+	if (weave < veil * (0.12 + 0.28 * gale)) {
+		discard;
+	}
 	vec3 c = texture(albedo_tex, UV).rgb * tint.rgb;
 	vec3 f = texture(feel_tex, UV).rgb;
 	float lit = smoothstep(0.12, 0.75, 1.0 - f.r);
@@ -74,6 +80,7 @@ void fragment() {
 	float flow = power + blessed > 0.0 ? 0.6 + 0.4 * sin(from.y * 0.16 - TIME * 13.0 + cloud3(from * 0.05) * 5.0) : 0.0;
 	e += magic * (climb * (0.35 + 0.9 * edge) + power * (pow(edge, 1.6) * 1.1 * flow + 0.10));
 	e += aura * blessed * (pow(edge, 1.7) * 0.95 * flow + 0.07);
+	e = mix(e, vec3(0.62, 0.86, 0.80) * (0.20 + dot(c, vec3(0.3)) + 1.5 * pow(edge, 1.2)), 0.66 * veil);
 	// A blow flashes white, then red.
 	e = mix(e, vec3(1.0, 0.88, 0.78), 0.28 * hit * hit) + vec3(0.8, 0.12, 0.05) * hit * pow(edge, 1.4);
 	// The burning edge of a hero who is coming or going.

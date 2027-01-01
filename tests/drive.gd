@@ -13,7 +13,7 @@ func _init() -> void:
 	root.add_child.call_deferred(m)
 	await frames(12)
 	RenderingServer.render_loop_enabled = false  # only draw the frames that are saved; needs --fixed-fps 60
-	for s in ["start", "lane", "fight", "jacques", "leshy", "base", "enemy", "shop", "end"]:
+	for s in ["start", "lane", "fight", "jacques", "leshy", "kratt", "base", "enemy", "shop", "end"]:
 		if want.is_empty() or s in want:
 			var t := Time.get_ticks_msec()
 			await call(s)
@@ -214,6 +214,64 @@ func leshy() -> void:
 	await frames(70)
 	await snap("leshy_bloom")
 	print("  healed=", m.me.healed)
+
+func kratt() -> void:
+	await new_match("kratt", 4)
+	ff(24)
+	var at := GameMap.at(1, 5300)
+	var foes := m.g.heroes.slice(4)
+	for h in m.g.heroes:
+		h.bot = ""
+		h.level = 8
+		m.g.recalc(h)
+		h.mana = h.max_mana
+		h.hp = h.max_hp
+		put(h, GameMap.HOME[h.team])
+	var along := (GameMap.at(1, 5700) - at).normalized()
+	var side := along.orthogonal()
+	put(m.me, at)
+	put(foes[0], at + along * 690)
+	put(foes[1], at + along * 560 + side * 30)
+	put(foes[2], at + along * 300 - side * 330)
+	m.me.face = along.angle()
+	await frames(40)
+	key(KEY_W)
+	m.g.move(m.me, at - along * 400)
+	await frames(50)
+	await snap("kratt_unseen")
+	print("  unseen: enemy sees him=", m.g.sees(1, m.me), " left=", m.me.veil)
+	put(m.me, at)
+	m.g.stop(m.me)
+	m.me.face = along.angle()
+	key(KEY_E)
+	aim(m.world.on_screen(foes[0].pos))
+	await frames(3)
+	await snap("kratt_wind_aim")
+	click(m.world.on_screen(foes[0].pos))
+	while m.me.cast:
+		await process_frame
+	await frames(24)
+	await snap("kratt_wind")
+	print("  dragged=", foes[0].drag.size() > 0, " veil=", m.me.veil)
+	await frames(26)
+	key(KEY_Q)
+	aim(m.world.on_screen(foes[1].pos))
+	await frames(3)
+	await snap("kratt_sweep_aim")
+	click(m.world.on_screen(foes[1].pos))
+	while m.me.cast:
+		await process_frame
+	await frames(8)
+	await snap("kratt_sweep")
+	await frames(40)
+	key(KEY_R)
+	while m.me.cast:
+		await process_frame
+	await frames(30)
+	await snap("kratt_storm")
+	print("  storm: distances=", foes.slice(0, 3).map(func(f): return roundi(f.pos.distance_to(m.me.pos))))
+	await frames(45)
+	await snap("kratt_storm_late")
 
 func base() -> void:
 	await new_match("augustine", 4)

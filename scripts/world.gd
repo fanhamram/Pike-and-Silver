@@ -12,6 +12,7 @@ var me: Unit
 var cam := Camera3D.new()
 var ink := Ink.new()
 var growths := Growths.new(self)  ## what Leshy's abilities look like
+var winds := Winds.new(self)      ## and what Kratt's do
 var sun := DirectionalLight3D.new()
 var look_at_point := Vector2.ONE * GameMap.SIZE / 2
 var zoom := 1.0
@@ -55,6 +56,7 @@ func _ready() -> void:
 	add_child(cam)
 	add_child(ink)
 	add_child(growths)
+	add_child(winds)
 
 func _light() -> void:
 	var e := Environment.new()
@@ -352,6 +354,7 @@ func set_game(game: Game, hero: Unit) -> void:
 			d[k].queue_free()
 		d.clear()
 	growths.clear()
+	winds.clear()
 	for f in falling:
 		f.node.queue_free()
 	falling.clear()
@@ -456,6 +459,7 @@ func frame(dt: float) -> void:
 	_zones()
 	_shots()
 	growths.frame(dt)
+	winds.frame(dt)
 
 func arrive(id: int) -> void:
 	arrived[id] = clock

@@ -516,6 +516,9 @@ func _choice(row: Control, title: String, picks: Dictionary, field: String) -> v
 				b.add_theme_color_override(c, Color("14231b"))
 		row.add_child(b)
 
+## How wide the heroes' cards are. Four of them have to fit side by side.
+const CARD := 344.0
+
 func _card(id: String) -> Control:
 	var d: Dictionary = Data.HEROES[id]
 	var p := PanelContainer.new()
@@ -528,7 +531,7 @@ func _card(id: String) -> Control:
 	p.add_child(v)
 	var pic := TextureRect.new()
 	pic.texture = portraits.get(id)
-	pic.custom_minimum_size = Vector2(440, 210)
+	pic.custom_minimum_size = Vector2(CARD, CARD * 0.477)
 	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -538,7 +541,7 @@ func _card(id: String) -> Control:
 	for k in d.abilities:
 		var a: Dictionary = d.abilities[k]
 		v.add_child(Look.label("%s  %s%s" % [k, a.name, " (passive)" if a.has("passive") else ""], 17, Look.INK, Look.bold))
-		v.add_child(Look.wrap(Look.label(a.text, 15, Look.DIM), 440))
+		v.add_child(Look.wrap(Look.label(a.text, 14, Look.DIM), CARD))
 	p.gui_input.connect(func(e):
 		if e is InputEventMouseButton and e.pressed:
 			main.pick = id
@@ -555,7 +558,7 @@ func take_portraits() -> void:
 		vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 		var env := Environment.new()
 		env.background_mode = Environment.BG_COLOR
-		env.background_color = { jacques = Color("35604a"), leshy = Color("4a4060") }.get(id, Color("44566a"))
+		env.background_color = { jacques = Color("35604a"), leshy = Color("4a4060"), kratt = Color("5e4a34") }.get(id, Color("44566a"))
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 		env.ambient_light_color = Color("c8d6f0")
 		env.ambient_light_energy = 0.95
@@ -577,7 +580,7 @@ func take_portraits() -> void:
 		c.fov = 31
 		c.far = 2000
 		c.near = 10
-		var tall := f.height / 155.0 if f.height > 170 else 1.0  # step back for antlers
+		var tall := minf(f.height, 190) / 155.0 if f.height > 170 else 1.0  # step back for antlers
 		c.position = Vector3(6, 135, 430) * tall
 		vp.add_child(c)
 		add_child(vp)

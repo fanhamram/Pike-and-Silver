@@ -6,7 +6,7 @@ extends Node3D
 const CLIPS := {
 	idle = ["idle"], walk = ["walk", "run"], attack = ["attack", "attack1"], Q = ["ability_q", "attack"], E = ["ability_e", "attack"],
 	R = ["ability_r", "attack"], W = ["ability_w", "attack"], stun = ["stun", "idle"], spin = ["ability_q", "attack"], charge = ["ability_e", "run", "walk"],
-	aim = ["aim", "idle"], fired = ["attack"],
+	aim = ["aim", "idle"], fired = ["attack"], stalk = ["stalk", "walk"], whirl = ["whirl", "ability_r"],
 }
 
 var body: Node3D
@@ -33,7 +33,7 @@ func sculpt(model: Node3D) -> void:
 	var found := model.find_children("*", "AnimationPlayer", true, false)
 	if found:
 		player = found[0]
-		for a in ["idle", "walk", "run", "stun"]:
+		for a in ["idle", "walk", "run", "stun", "stalk", "whirl"]:
 			var n := _find(a)
 			if n:
 				player.get_animation(n).loop_mode = Animation.LOOP_LINEAR
@@ -57,8 +57,8 @@ func _play(state: String) -> void:
 			return
 
 ## since: seconds since this unit last attacked
-## How long Leshy's clips run on after an ability has gone off.
-const REST := { Q = 0.3, W = 0.36, E = 0.5, R = 0.84 }
+## How long a hero's clips run on after an ability has gone off.
+const REST := { leshy = { Q = 0.3, W = 0.36, E = 0.5, R = 0.84 }, kratt = { Q = 0.54, W = 0.36, E = 0.62, R = 0.0 } }
 const SIDES := { me = Color("ffe9b8"), ally = Color("9fd4ff"), foe = Color("ff5a3c") }
 
 ## Shows on a hero's body what is happening to them. side: me, ally or foe. pointed: the cursor is on them.
@@ -66,14 +66,15 @@ func glow(u: Unit, side: String, pointed: bool, dt: float) -> void:
 	if mats.is_empty():
 		return
 	age += dt
-	var key: String = "spin" if u.spin else "dash" if u.dash else u.cast.key if u.cast else ""
+	var key: String = "spin" if u.spin or u.whirl else "dash" if u.dash else u.cast.key if u.cast else ""
 	if casting and key != casting and u.stun <= 0:  # it went off
 		flash = 1.0
 	casting = key
 	flash = move_toward(flash, 0.0, dt / 0.55)
-	_fx("power", maxf(flash * flash, 0.55 if u.spin or u.dash else 0.0), dt, 30.0)
+	_fx("power", maxf(flash * flash, 0.55 if u.spin or u.dash or u.whirl else 0.0), dt, 30.0)
 	_fx("charge", clampf(1 - u.cast.t / u.cast.dur, 0.02, 1) if u.cast else 0.0, dt, 60.0 if u.cast else 9.0)
 	_fx("blessed", 1.0 if u.rally > 0 or u.immune > 0 else 0.0, dt, 6.0)
+	_fx("veil", 1.0 if u.veil > 0 else 0.0, dt, 9.0)
 	_fx("hit", clampf(u.hurt / 0.12, 0, 1), dt, 60.0 if u.hurt > 0 else 14.0)
 	_fx("dazed", 1.0 if u.stun > 0 or u.carried else 0.0, dt, 12.0)
 	_fx("gone", maxf(1 - age / 0.8, 0.0), dt, 1000.0)
@@ -94,7 +95,7 @@ func _fx(what: String, to: float, dt: float, quick: float) -> void:
 		shown[what] = now
 		for m in mats:
 			m.set_shader_parameter(what, now)
-			if what == "gone":
+			if what in ["gone", "veil"]:
 				m.next_pass.set_shader_parameter(what, now)
 
 ## A fallen hero comes apart into flakes of their own light. True once nothing is left.
@@ -117,13 +118,13 @@ func pose(u: Unit, at: Vector2, clock: float, dt: float, since: float) -> void:
 			if was_cast in ["Q", "E", "R"] and not u.cast and u.stun <= 0 and not u.dead:
 				kick = 0.0
 			was_cast = u.cast.key if u.cast else ""
-		if u.sub == "leshy":
+		if REST.has(u.sub):
 			if u.cast:
 				was_cast = u.cast.key
 				kick = 0.0
 			var swings := u.wind > 0 or (since < 0.22 and kick > since + 0.05)
-			_play("stun" if u.stun > 0 else was_cast if u.cast or (was_cast and kick < REST[was_cast] and not moving) else "attack" if swings else "walk" if moving else "idle")
-			player.speed_scale = clampf(sp / 300.0, 0.6, 1.6) if clip == "walk" else 1.0
+			_play("stun" if u.stun > 0 else "whirl" if u.whirl else was_cast if u.cast or u.sweep or (was_cast and kick < REST[u.sub][was_cast] and not moving) else "attack" if swings else ("stalk" if u.veil > 0 else "walk") if moving else "idle")
+			player.speed_scale = clampf(sp / (440.0 if clip == "stalk" else 300.0), 0.6, 1.6) if clip in ["walk", "stalk"] else 1.0
 			return
 		_play("stun" if u.stun > 0 else "spin" if u.spin else "charge" if u.dash else u.cast.key if u.cast else "fired" if kick < 0.4 else "attack" if since < 0.4 else "aim" if u.sub in ["jacques", "pike", "shot"] and u.wind > 0 and not moving else "walk" if moving else "idle")
 		if u.sub == "augustine" and (u.spin or (u.cast and u.cast.key == "Q")):  # keep the halberd on the sweep the rules are drawing

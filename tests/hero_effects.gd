@@ -37,7 +37,7 @@ func _init() -> void:
 	c.near = 10
 	w.add_child(c)
 	for mat in Figures.sight_mats: mat.set_shader_parameter("sight", null)
-	for s in ["jacques", "augustine", "leshy"]:
+	for s in ["jacques", "augustine", "leshy", "kratt"]:
 		var fs := []
 		var states := [{}, {rim=1}, {charge=0.6}, {power=1.0}, {blessed=1.0}, {hit=1.0}, {dazed=1.0}, {gone=0.45}]
 		for i in states.size():

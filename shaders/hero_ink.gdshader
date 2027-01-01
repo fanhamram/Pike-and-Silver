@@ -18,7 +18,7 @@ void vertex() {
 }
 
 void fragment() {
-	if (left_of(from) < 0.02 * step(0.001, gone)) {
+	if (left_of(from) < 0.02 * step(0.001, gone) || veil > 0.35) {
 		discard;
 	}
 	vec3 c = texture(albedo_tex, UV).rgb;

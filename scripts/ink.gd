@@ -49,9 +49,13 @@ func ring(p: Vector2, r: float, w: float, c: Color, a := 1.0, h := 3.0) -> void:
 func dashes(p: Vector2, r: float, w: float, c: Color, a: float, turn: float) -> void:
 	_put(_round(p, r + w / 2, 3), c, a, Color(2, (r - w / 2) / (r + w / 2), turn, roundf(r / 18)))
 
-## A sweep that fades toward its start: from angle a0, going round by `turn` radians.
+## A sweep that fades toward its start: from angle a0, going round by `turn` radians, the other way when that is negative.
 func arc(p: Vector2, r0: float, r1: float, a0: float, turn: float, c: Color, a := 1.0, h := 3.0) -> void:
 	_put(_round(p, r1, h), c, a, Color(3, r0 / r1, fposmod(a0 / TAU, 1.0), turn / TAU))
+
+## An even slice of a ring.
+func wedge(p: Vector2, r0: float, r1: float, a0: float, turn: float, c: Color, a := 1.0, h := 3.0) -> void:
+	_put(_round(p, r1, h), c, a, Color(5, r0 / r1, fposmod(a0 / TAU, 1.0), turn / TAU))
 
 func line(a: Vector2, b: Vector2, w: float, c: Color, o := 1.0, h := 3.0, w1 := -1.0) -> void:
 	if w1 < 0:
