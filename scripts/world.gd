@@ -652,14 +652,16 @@ func _shots() -> void:
 			p.shown_at = p.pos
 			p.h0 = (190.0 if p.look == "bolt" else 58.0) if p.has("homing") else 80.0
 			p.off = Vector2.ZERO
-			var by = figures.get(p.src.id) if p.look == "bolt" else null
-			if by is Figure and by.turret and by.visible:  # it leaves from the fire, the cobra's mouth or the hand
-				p.h0 = by.turret.muzzle.y
-				p.off = Vector2(by.turret.muzzle.x, by.turret.muzzle.z) - p.pos
+			p.born = clock
 			p.d0 = maxf(1, p.pos.distance_to(p.homing.pos)) if p.has("homing") else 1.0
 			add_child(p.node)
 		keep[p.node] = true
 		shots[p.node] = p.node
+		if p.look == "bolt" and clock - p.born < 0.11:  # it leaves from the fire, the cobra's mouth or the hand, and goes along with the swing
+			var by = figures.get(p.src.id)
+			if by is Figure and by.turret and by.visible:
+				p.h0 = by.turret.muzzle.y
+				p.off = Vector2(by.turret.muzzle.x, by.turret.muzzle.z) - p.shown_at
 		var q: Vector2 = p.pos  # shots are drawn ahead from where they were
 		if p.has("vel"):
 			q = p.pos - p.vel * Game.STEP * (1 - blend)
@@ -691,7 +693,7 @@ func _shots() -> void:
 				_tail(q, back, 95, 17, Color("7df0b0"), 0.75, h)
 			"ball": _tail(q, back, 40, 6, Color("fff0c8"), 0.7, h)
 			"bolt":
-				var big := 1.6 if p.src.sub == "guardian" else 1.0
+				var big := (1.6 if p.src.sub == "guardian" else 1.0) * clampf((clock - p.born) / 0.16, 0.1, 1)  # the tail grows as it flies
 				p.node.rotation = Vector3(clock * 9, -p.a, 0)
 				_tail(q, back, 150 * big, 34 * big, Beams.HEM[p.team], 0.55, h)
 				_tail(q, back, 105 * big, 21 * big, Beams.GLOW[p.team], 0.85, h)
