@@ -52,7 +52,7 @@ void fragment() {
 		fill += 0.26 * done * cut(done * h.x * 2.0 - at.x - h.x, px * 2.0);
 		if (abs(k.y) > 0.5) {
 			float ends = smoothstep(h.y * 0.6, h.y * 0.6 + gap * 0.8, at.x + h.x) * smoothstep(h.y * 0.25, h.y * 0.25 + 30.0, h.x - at.x - abs(at.y) * 0.3);
-			lit = 0.85 * ends * arrows(vec2(at.x * k.y, at.y), h.y * 0.70, gap, clamp(h.y * 0.3, 9.0, 15.0), px);
+			lit = 0.95 * ends * arrows(vec2(at.x * k.y, at.y), h.y * 0.70, gap, clamp(h.y * 0.3, 9.0, 15.0), px);
 		}
 		show = mix(0.25, 1.0, smoothstep(0.0, 130.0, at.x + h.x));
 		glow = min(16.0, h.y * 0.45);
@@ -99,7 +99,7 @@ void fragment() {
 		float wide = (r - inner) * 0.5;
 		float gap = (inner + wide) * span / 5.0;
 		float ends = smoothstep(0.0, 0.25, off);
-		lit = max(lit, 0.85 * ends * arrows(vec2(-a * (inner + wide), l - inner - wide), wide * 0.56, gap, 13.0, px));
+		lit = max(lit, 0.95 * ends * arrows(vec2(-a * (inner + wide), l - inner - wide), wide * 0.56, gap, 13.0, px));
 		show = mix(0.2, 1.0, smoothstep(30.0, 130.0, l));
 	} else {
 		// A sight on one person: a ring with four points that close on them.
@@ -126,11 +126,11 @@ void fragment() {
 		float body = in_ * (fill + halo * (1.0 - fill));
 		vec3 col = mix(c, bright, clamp(max(line, lit * lit), 0.0, 1.0));
 		float alpha = max(body, in_ * max(line * 0.95, lit));
-		float dark = hem * hem * 0.42 * (1.0 - in_);
+		float dark = hem * hem * 0.60 * (1.0 - in_);
 		// A thin shadow inside the bright line too, so that it stands out from its own glow on sand.
-		float edge = in_ * (1.0 - line) * 0.30 * exp(-max(d - rim, 0.0) / 3.0) * (1.0 - lit);
+		float edge = in_ * (1.0 - line) * 0.55 * exp(-max(d - rim, 0.0) / 3.5) * (1.0 - lit);
 		col = mix(mix(col, vec3(0.03, 0.06, 0.10), edge), vec3(0.03, 0.06, 0.10), 1.0 - in_);
 		ALBEDO = col;
-		ALPHA = COLOR.a * show * (alpha + edge * 0.5 + dark);
+		ALPHA = COLOR.a * show * (alpha + edge * 0.7 + dark);
 	}
 }
