@@ -22,5 +22,5 @@ Jacques, Augustine and Condamne also have `ready`, how they stand while there is
 Kratt's wheel is turned by the game, not by the animations, except in `whirl` and `die`. Condamne's fires are lit by the game at the `Basket` bone and in her left hand. Troops can have `aim`, played while they take aim.
 Any that are missing fall back to `attack` or `idle`, and a model with no animations simply stands still.
 
-**Budget.** Heroes here have up to about 25,000 triangles and one 2048 colour texture. That is about twice what
+**Budget.** Heroes here have about 25,000 triangles (Condamne, with the most detailed face, has 28,000) and one 2048 colour texture. That is about twice what
 fan-made League of Legends skins use (around 11,000 to 13,000). Troops come in crowds, so they have about 3,000 to 4,000 triangles and one 1024 colour texture each.
