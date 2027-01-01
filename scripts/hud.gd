@@ -33,6 +33,8 @@ var sheet := PanelContainer.new()  ## shop, pause and result all use this one
 var sheet_is := ""
 var start := Control.new()
 var portraits := {}
+var lanes: LaneSelect             ## while you choose your lane, otherwise null
+var from_above: ImageTexture      ## the whole map, for choosing a lane on
 var slot_key := ""
 var shop_pick := ""               ## the item the shop's right side is about
 var shop_hover := ""              ## the one under the cursor, shown instead while it is there
@@ -298,7 +300,7 @@ func refresh() -> void:
 	for h in g.heroes:
 		k[0 if h.team == me.team else 1] += h.kills
 	clock.text = "%d    %d:%02d    %d" % [k[0], int(g.t / 60), int(g.t) % 60, k[1]]
-	var l := GameMap.nearest_lane(me.pos)
+	var l := main.lane if main.bound else GameMap.nearest_lane(me.pos)
 	var nt := g.next_target(me.team, l)
 	var left := 0
 	for o in g.structs[1 - me.team]:
@@ -643,15 +645,27 @@ func finish() -> void:
 	v.add_child(grid)
 	var row := HBoxContainer.new()
 	row.add_child(Look.button("Play again", func(): main.begin(), true))
+	row.add_child(Look.button("Change lane", func(): main.to_lanes()))
 	row.add_child(Look.button("Change hero", func(): main.to_start()))
 	v.add_child(row)
 	sheet.reset_size()
 
 # ---------------------------------------------------------------- the first screen
 
-func first_screen() -> void:
+func lane_screen() -> void:
+	clear_start()
+	lanes = LaneSelect.new()
+	start.add_child(lanes)
+	lanes.setup(main, portraits, from_above)
+
+func clear_start() -> void:
+	lanes = null
 	for c in start.get_children():
+		start.remove_child(c)
 		c.queue_free()
+
+func first_screen() -> void:
+	clear_start()
 	var shade := ColorRect.new()
 	shade.color = Color(0.05, 0.1, 0.07, 0.55)
 	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -679,7 +693,7 @@ func first_screen() -> void:
 	_choice(opts, "Heroes per side", { 1: "1", 2: "2", 4: "4", 6: "6" }, "size")
 	_choice(opts, "   Computer players", { easy = "Easy", normal = "Normal", hard = "Hard" }, "skill")
 	opts.add_child(Look.label("    "))
-	opts.add_child(Look.button("Start match", func(): main.begin(), true))
+	opts.add_child(Look.button("Choose lane", func(): main.to_lanes(), true))
 	var help := Look.shadowed(Look.label("Click to move and attack. Press Q, W, E or R to see where an ability lands, then left-click to cast it. A attack-moves, B recalls, P opens the shop.", 17))
 	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(help)
@@ -796,5 +810,31 @@ func take_portraits() -> void:
 		f.pose(u, Vector2.ZERO, 0, 0, 1 if id == "augustine" else 9)  # at ease he holds the halberd before his face, so he is shown ready for a fight
 		await RenderingServer.frame_post_draw
 		await RenderingServer.frame_post_draw
-		portraits[id] = ImageTexture.create_from_image(vp.get_texture().get_image())
+		portraits[id] = _shot(vp)
 		vp.queue_free()
+	await _take_map()
+
+func _shot(vp: SubViewport) -> ImageTexture:
+	var im := vp.get_texture().get_image()
+	im.generate_mipmaps()  # so that it stays smooth when it is drawn small
+	return ImageTexture.create_from_image(im)
+
+## Takes a picture of the whole battlefield from straight above, once.
+func _take_map() -> void:
+	var vp := SubViewport.new()
+	vp.size = Vector2i(1440, 1440)
+	vp.world_3d = main.world.get_world_3d()
+	vp.msaa_3d = Viewport.MSAA_2X
+	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	var c := Camera3D.new()
+	c.projection = Camera3D.PROJECTION_ORTHOGONAL
+	c.size = GameMap.SIZE
+	c.near = 10
+	c.far = 3000
+	c.position = Vector3(GameMap.SIZE / 2, 2000, GameMap.SIZE / 2)
+	c.rotation_degrees.x = -90
+	vp.add_child(c)
+	add_child(vp)
+	await RenderingServer.frame_post_draw
+	from_above = _shot(vp)
+	vp.queue_free()

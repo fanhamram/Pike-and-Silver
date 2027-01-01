@@ -13,7 +13,7 @@ func _init() -> void:
 	root.add_child.call_deferred(m)
 	await frames(12)
 	RenderingServer.render_loop_enabled = false  # only draw the frames that are saved; needs --fixed-fps 60
-	for s in ["start", "lane", "fight", "jacques", "leshy", "kratt", "condamne", "base", "enemy", "shop", "end"]:
+	for s in ["start", "lanes", "lane", "fight", "jacques", "leshy", "kratt", "condamne", "base", "enemy", "shop", "end"]:
 		if want.is_empty() or s in want:
 			var t := Time.get_ticks_msec()
 			await call(s)
@@ -76,6 +76,56 @@ func start() -> void:
 	m.to_start()
 	await frames(4)
 	await snap("start")
+
+## Chooses lanes on the map, in the list and with the keys, then starts from there.
+func lanes() -> void:
+	m.pick = "augustine"
+	m.size = 6
+	m.to_start()
+	m.to_lanes()
+	await frames(4)
+	await snap("lanes")
+	var s := m.hud.lanes
+	click(s.map.global_position + s._on_map(GameMap.at(0, GameMap.lengths[0] * 0.5)))
+	await frames(8)
+	print("  clicked lane 1 on the map: ", m.lane == 0)
+	click(s.rows[2].p.get_global_rect().get_center())
+	await frames(2)
+	print("  clicked lane 3 in the list: ", m.lane == 2)
+	key(KEY_4)
+	await frames(60)
+	print("  pressed 4: ", m.lane == 3)
+	await snap("lanes_4")
+	var team := s.team
+	key(KEY_ESCAPE)
+	await frames(2)
+	print("  Escape goes back: ", m.hud.lanes == null and not m.playing)
+	m.to_lanes()
+	await frames(2)
+	print("  the team is still the same: ", m.hud.lanes.team == team)
+	for b in [["Back", func(): return m.hud.lanes == null], ["Choose lane", func(): return m.hud.lanes != null]]:
+		click(m.hud.start.find_children("*", "Button", true, false).filter(func(x): return x.text == b[0])[0].get_global_rect().get_center())
+		await frames(3)
+		print("  the button ", b[0], " works: ", b[1].call())
+	click(m.hud.lanes.find_children("*", "Button", true, false).filter(func(x): return x.text == "Start match")[0].get_global_rect().get_center())
+	await frames(30)
+	print("  the match has that team, and you go to lane 4: ", m.playing and range(6).all(func(i): return m.g.heroes[i].sub == team[i]) and m.me.post == 3, " ", m.hud.goal.text)
+	await snap("lanes_match")
+	ff(40)
+	await frames(2)
+	print("  after 40 s, lanes of your team: ", m.g.heroes.slice(1, 6).map(func(h): return "%s %d" % [h.name, GameMap.nearest_lane(h.pos) + 1]))
+	put(m.me, GameMap.at(3, 5000))
+	await frames(3)
+	print("  the gold road goes once you are out: ", m.hud.minimap.way == -1)
+	m.g.winner = 0
+	await frames(3)
+	m.to_lanes()
+	await frames(3)
+	print("  Change lane after a match: ", m.hud.lanes != null and not m.playing and m.lane == 3)
+	key(KEY_ENTER)
+	await frames(3)
+	print("  Enter starts the match: ", m.playing and m.hud.lanes == null)
+	m.lane = 1
 
 func lane() -> void:
 	await new_match("augustine", 4)

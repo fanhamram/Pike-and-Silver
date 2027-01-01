@@ -4,7 +4,7 @@ extends Node
 
 const TIPS := {
 	buy = "You have 500 offerings. Press P to buy your first part. Parts build into stronger items.",
-	go = "Click to walk. Pick any of the four roads and go with your troops.",
+	go = "Click to walk. Your lane is the gold road on the minimap. Go there with your troops.",
 	white = "White health bar: one attack kills it. Attack your own troops at white to deny the enemy.",
 	skill = "Press Q to see where it will land, then left-click to cast.",
 	tower = "Let your troops enter the red circle first, or the tower shoots you.",
@@ -24,6 +24,9 @@ var me: Unit
 var pick := "augustine"
 var skill := "normal"
 var size := 6               ## heroes per side
+var lane := 1               ## the lane you chose, counted from 0
+var bound := false          ## still on your way to it, from the start of the match until you first leave the base
+var roll := -1              ## who else plays: drawn once for each match, so the lane screen shows the team you get
 var playing := false
 var paused := false
 var ended := false
@@ -94,13 +97,28 @@ func to_start() -> void:
 	hud.start.visible = true
 	hud.first_screen()
 
+func sides() -> Array:
+	if roll < 0:
+		roll = randi() % 100
+	return Game.line_up(pick, size, roll)
+
+## Back from the lanes to the heroes, with the match behind them still going.
+func to_heroes() -> void:
+	hud.first_screen()
+
+func to_lanes() -> void:
+	if playing:
+		to_start()
+	hud.lane_screen()
+
 func begin() -> void:
 	_reset()
-	var sides := Game.line_up(pick, size, randi() % 100)
+	var both := sides()
+	roll = -1
 	var list := []
 	for team in 2:
 		for i in size:
-			list.append({ id = sides[team][i], team = team, bot = "" if team == 0 and i == 0 else skill, post = Game.posts(team, size)[i] })
+			list.append({ id = both[team][i], team = team, bot = "" if team == 0 and i == 0 else skill, post = Game.posts(team, size, lane)[i] })
 	g = Game.new(list, randi() | 1)
 	me = g.heroes[0]
 	world.set_game(g, me)
@@ -108,6 +126,7 @@ func begin() -> void:
 	world.look_at_point = me.pos
 	locked = true
 	playing = true
+	bound = true
 	told = {}
 	hud.face.texture = hud.portraits.get(pick)
 	for k in ["Q", "W", "E", "R"]:
@@ -115,6 +134,7 @@ func begin() -> void:
 		var passive: bool = Data.HEROES[pick].abilities[k].has("passive")
 		hud.skills[k].key.text = "Passive" if passive else k
 	hud.skills.B.b.icon = load("res://ui/recall.svg")
+	hud.clear_start()
 	hud.start.visible = false
 	hud.play.visible = true
 	hud.feed("The Pantheon against The Balance. Troops march in %d seconds" % Data.RULES.first_wave)
@@ -166,6 +186,8 @@ func cheat(what: String) -> void:
 
 func _unhandled_input(e: InputEvent) -> void:
 	if not playing:
+		if hud.lanes and e is InputEventKey and e.pressed and not e.echo:
+			_lane_key(e)
 		return
 	if e is InputEventMouseButton:
 		if e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN] and e.pressed:
@@ -174,6 +196,15 @@ func _unhandled_input(e: InputEvent) -> void:
 			_click(e)
 	elif e is InputEventKey and not e.echo:
 		_key(e)
+
+func _lane_key(e: InputEventKey) -> void:
+	match e.physical_keycode if e.physical_keycode else e.keycode:
+		KEY_1, KEY_KP_1: hud.lanes.choose(0)
+		KEY_2, KEY_KP_2: hud.lanes.choose(1)
+		KEY_3, KEY_KP_3: hud.lanes.choose(2)
+		KEY_4, KEY_KP_4: hud.lanes.choose(3)
+		KEY_ENTER, KEY_KP_ENTER: begin()
+		KEY_ESCAPE: to_heroes()
 
 func _click(e: InputEventMouseButton) -> void:
 	if not e.pressed:
@@ -325,8 +356,11 @@ func _process(delta: float) -> void:
 		if g.winner >= 0:
 			if playing and not ended:
 				_finish()
-			elif not playing:
+			elif not playing:  # the match behind the menus is over, so start another
+				var choosing := hud.lanes != null
 				to_start()
+				if choosing:
+					hud.lane_screen()
 	world.blend = clampf(acc / Game.STEP, 0, 1)
 	_camera(dt)
 	world.pointed = _under() if me and not paused and not ended else null
@@ -337,6 +371,9 @@ func _process(delta: float) -> void:
 	world.marks.end()
 	hud.overlay.tick(dt)
 	if playing:
+		if bound and GameMap.in_base(me.pos) != me.team:
+			bound = false
+		hud.minimap.way = lane if bound else -1
 		hud.refresh()
 		if not paused and not ended:
 			_tips(dt)
