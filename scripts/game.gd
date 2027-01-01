@@ -1114,7 +1114,7 @@ func why_not(h: Unit, id: String) -> String:
 	if owns(h, id):
 		return "Owned"
 	var q := quote(h, id)
-	if Data.ITEMS[id].cat == "boots":
+	if Data.is_boots(id):
 		if h.boots and not h.boots in q.used:
 			return "Sell your boots first"
 	elif h.items.size() - q.used.size() >= slots_of(h):
@@ -1134,7 +1134,7 @@ func buy(h: Unit, id: String) -> bool:
 			h.boots = ""
 		else:
 			h.items.erase(p)
-	if Data.ITEMS[id].cat == "boots":
+	if Data.is_boots(id):
 		h.boots = id
 	else:
 		h.items.append(id)

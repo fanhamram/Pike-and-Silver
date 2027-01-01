@@ -389,37 +389,12 @@ func shop() -> void:
 	var both := HBoxContainer.new()
 	both.add_theme_constant_override("separation", 18)
 	v.add_child(both)
-	var left := VBoxContainer.new()
-	left.add_theme_constant_override("separation", 8)
-	both.add_child(left)
 	var cols := HBoxContainer.new()
 	cols.add_theme_constant_override("separation", 18)
-	left.add_child(cols)
+	both.add_child(cols)
 	shop_tiles = {}
 	for cat in Data.SCALE:
 		cols.add_child(_shelf(cat))
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 4)
-	var boots := Look.label("Boots", 26, Data.CAT_COLOR.boots, Look.title)
-	boots.custom_minimum_size.x = TILE.x
-	boots.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	row.add_child(boots)
-	var pairs := Data.ITEMS.keys().filter(func(id): return Data.ITEMS[id].cat == "boots")
-	var steps := GridContainer.new()  # each pair stands above the one it builds into
-	steps.columns = pairs.filter(func(id): return Data.tier(id) == 2).size()
-	for k in ["h_separation", "v_separation"]:
-		steps.add_theme_constant_override(k, 4)
-	for id in pairs:
-		if Data.tier(id) == 1:
-			var first := _tile(id, Vector2(150, TILE.y))
-			first.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-			row.add_child(first)
-	for n in [2, 3]:
-		for id in pairs:
-			if Data.tier(id) == n:
-				steps.add_child(_tile(id, Vector2(197, TILE.y)))
-	row.add_child(steps)
-	left.add_child(row)
 	var frame := PanelContainer.new()
 	frame.add_theme_stylebox_override("panel", Look.flat(Look.DEEP, 10, Look.LINE, 1, 16))
 	shop_pane = VBoxContainer.new()
@@ -472,23 +447,28 @@ func _shelf(cat: String) -> Control:
 		for k in ["h_separation", "v_separation"]:
 			grid.add_theme_constant_override(k, 4)
 		for id in ids:
-			grid.add_child(_tile(id, TILE))
+			grid.add_child(_tile(id))
 		col.add_child(grid)
 	return col
 
-func _tile(id: String, area: Vector2) -> Control:
+func _tile(id: String) -> Control:
 	var p := Panel.new()
-	p.custom_minimum_size = area
+	p.custom_minimum_size = TILE
 	p.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	var n := Look.label(Data.ITEMS[id].name, 14, Look.INK, Look.bold)
 	n.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	n.add_theme_constant_override("line_spacing", -4)
 	n.position = Vector2(6, 2)
-	n.size = Vector2(area.x - 10, 32)
+	n.size = Vector2(TILE.x - 10, 32)
 	p.add_child(n)
 	var c := Look.label("", 14, Look.GOLD, Look.bold)
-	c.position = Vector2(6, area.y - 19)
+	c.position = Vector2(6, TILE.y - 19)
 	p.add_child(c)
+	var tag: Label = null
+	if Data.is_boots(id):
+		tag = Look.label("Boots", 13, Look.DIM)
+		tag.position = Vector2(TILE.x - 38, TILE.y - 19)
+		p.add_child(tag)
 	p.gui_input.connect(func(e):
 		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 			if e.double_click and not main.g.owns(main.me, id):
@@ -502,7 +482,7 @@ func _tile(id: String, area: Vector2) -> Control:
 		if shop_hover == id:
 			shop_hover = ""
 			_shop_paint())
-	shop_tiles[id] = { p = p, name = n, cost = c }
+	shop_tiles[id] = { p = p, name = n, cost = c, tag = tag }
 	return p
 
 func _look_at(id: String) -> void:
@@ -540,7 +520,9 @@ func _shop_paint() -> void:
 		t.p.add_theme_stylebox_override("panel", Look.flat(back, 7, Look.INK if k == id else Look.GOLD if k in below else tint if k in above else Look.LINE, 3 if near else 1, 6))
 		t.p.modulate.a = 1.0 if own or near or not g.why_not(me, k) else 0.6
 		t.name.add_theme_color_override("font_color", Color("10170f") if own else Look.INK)
-		t.cost.text = "Yours" if own else str(q.price) + (" left to pay" if t.p.custom_minimum_size.x > 150 else " left") if q.used else str(q.price)
+		t.cost.text = "Yours" if own else str(q.price) + " left" if q.used else str(q.price)
+		if t.tag:
+			t.tag.add_theme_color_override("font_color", Color("10170f") if own else Look.DIM)
 		t.cost.add_theme_color_override("font_color", Color("10170f") if own else Look.GOOD if q.used else Look.GOLD)
 	_shop_about(id)
 
@@ -554,7 +536,7 @@ func _shop_about(id: String) -> void:
 	var i: Dictionary = Data.ITEMS[id]
 	var tint: Color = Data.CAT_COLOR[i.cat]
 	shop_pane.add_child(Look.label(i.name, 30, tint, Look.title))
-	shop_pane.add_child(Look.label("%s, %d in all%s" % [i.cat.capitalize(), i.cost, ". Counts toward %s" % i.toward.capitalize() if i.has("toward") else ""], 15, Look.DIM))
+	shop_pane.add_child(Look.label("%s%s, %d in all" % [i.cat.capitalize(), " boots, in their own slot" if Data.is_boots(id) else "", i.cost], 15, Look.DIM))
 	var had := {}
 	for p in Data.parts(id):
 		had.merge(Data.ITEMS[p].s)

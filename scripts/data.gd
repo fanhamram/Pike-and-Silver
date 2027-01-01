@@ -126,7 +126,7 @@ const SCALE := {
 	health = { label = "Health", stat = "maximum health", mana = 0.0, steps = [[500, 0.06], [1500, 0.13], [3000, 0.23], [5000, 0.36]] },
 	magic = { label = "Magic", stat = "ability damage and healing", mana = 2.0, steps = [[500, 0.08], [1500, 0.18], [3000, 0.32], [5000, 0.52]] },
 }
-const CAT_COLOR := { steel = Color("e8a24a"), health = Color("7cc46a"), magic = Color("a98bf0"), boots = Color("8fb7c9") }
+const CAT_COLOR := { steel = Color("e8a24a"), health = Color("7cc46a"), magic = Color("a98bf0") }
 
 ## What each stat does, as the shop says it. %d is the number, and pct shows a share as a percentage.
 ## once: an effect rather than a number, so having it from two items counts once, the stronger one.
@@ -233,17 +233,20 @@ const ITEMS := {
 	share = { cat = "magic", cost = 3000, name = "Communion Chalice", from = ["als", "hp1"], s = { hp = 250, ap = 0.24, als = 0.22, share = 0.6 } },
 	burn = { cat = "magic", cost = 3000, name = "Hellfire Brazier", from = ["aslow", "mana"], s = { ap = 0.3, mana = 250, mana_regen = 3, aslow = 0.3, burn = 0.06 } },
 	reset = { cat = "magic", cost = 3000, name = "Reaper's Hourglass", from = ["ref", "ap1"], s = { ap = 0.22, cdr = 0.2, ref = 0.2, reset = 0.3 } },
-	# boots, which have a slot of their own, count `toward` one of the other categories, and take in parts and upgrades from them
-	boot1 = { cat = "boots", toward = "health", cost = 500, name = "Marching Boots", s = { ms = 40 } },
-	boot2 = { cat = "boots", toward = "steel", cost = 1250, name = "Duelist's Boots", from = ["boot1", "as1"], s = { ms = 50, aspd = 0.2, hitrun = 0.12 } },
-	boot3 = { cat = "boots", toward = "health", cost = 1250, name = "Homeward Boots", from = ["boot1", "reg"], s = { ms = 55, regen = 5, recall = 5 } },
-	boot4 = { cat = "boots", toward = "magic", cost = 1250, name = "Sorcerer's Boots", from = ["boot1", "cd1"], s = { ms = 50, cdr = 0.1, castrun = 0.15 } },
-	boot5 = { cat = "boots", toward = "health", cost = 1250, name = "Ironshod Boots", from = ["boot1", "arm1"], s = { ms = 45, armor = 18, sure = 0.35 } },
-	boot6 = { cat = "boots", toward = "steel", cost = 3000, name = "Cavalry Spurs", from = ["boot2", "hitslow"], s = { ms = 60, aspd = 0.5, hitslow = 0.18, hitrun = 0.15, gallop = 0.5 } },
-	boot7 = { cat = "boots", toward = "health", cost = 3000, name = "Seven-League Boots", from = ["boot3", "rest"], s = { ms = 70, hp = 200, regen = 12, rest = 0.03, recall = 6, swift = 0.15 } },
-	boot8 = { cat = "boots", toward = "magic", cost = 3000, name = "Stormrider Boots", from = ["boot4", "ref"], s = { ms = 60, cdr = 0.22, ref = 0.2, castrun = 0.25, shake = 1 } },
-	boot9 = { cat = "boots", toward = "health", cost = 3000, name = "Juggernaut Greaves", from = ["boot5", "arm"], s = { ms = 55, hp = 250, armor = 48, thorns = 0.25, sure = 0.5, trample = 0.03 } },
+	# boots belong to a category like the rest, but go in a slot of their own
+	boot1 = { cat = "health", boots = true, cost = 500, name = "Marching Boots", s = { ms = 40 } },
+	boot2 = { cat = "steel", boots = true, cost = 1250, name = "Duelist's Boots", from = ["boot1", "as1"], s = { ms = 50, aspd = 0.2, hitrun = 0.12 } },
+	boot3 = { cat = "health", boots = true, cost = 1250, name = "Homeward Boots", from = ["boot1", "reg"], s = { ms = 55, regen = 5, recall = 5 } },
+	boot4 = { cat = "magic", boots = true, cost = 1250, name = "Sorcerer's Boots", from = ["boot1", "cd1"], s = { ms = 50, cdr = 0.1, castrun = 0.15 } },
+	boot5 = { cat = "health", boots = true, cost = 1250, name = "Ironshod Boots", from = ["boot1", "arm1"], s = { ms = 45, armor = 18, sure = 0.35 } },
+	boot6 = { cat = "steel", boots = true, cost = 3000, name = "Cavalry Spurs", from = ["boot2", "hitslow"], s = { ms = 60, aspd = 0.5, hitslow = 0.18, hitrun = 0.15, gallop = 0.5 } },
+	boot7 = { cat = "health", boots = true, cost = 3000, name = "Seven-League Boots", from = ["boot3", "rest"], s = { ms = 70, hp = 200, regen = 12, rest = 0.03, recall = 6, swift = 0.15 } },
+	boot8 = { cat = "magic", boots = true, cost = 3000, name = "Stormrider Boots", from = ["boot4", "ref"], s = { ms = 60, cdr = 0.22, ref = 0.2, castrun = 0.25, shake = 1 } },
+	boot9 = { cat = "health", boots = true, cost = 3000, name = "Juggernaut Greaves", from = ["boot5", "arm"], s = { ms = 55, hp = 250, armor = 48, thorns = 0.25, sure = 0.5, trample = 0.03 } },
 }
+
+static func is_boots(id: String) -> bool:
+	return ITEMS[id].has("boots")
 
 static func parts(id: String) -> Array:
 	return ITEMS[id].get("from", [])
@@ -270,10 +273,10 @@ static func all_parts(id: String) -> Array:
 ## Boots count toward the category they are for, along with the plainer pair inside them.
 static func spent_on(id: String, into := {}, boots_toward := "") -> Dictionary:
 	var own: int = ITEMS[id].cost
-	var cat: String = boots_toward if boots_toward else ITEMS[id].get("toward", ITEMS[id].cat)
+	var cat: String = boots_toward if boots_toward else ITEMS[id].cat
 	for p in parts(id):
 		own -= ITEMS[p].cost
-		spent_on(p, into, cat if ITEMS[p].cat == "boots" else "")
+		spent_on(p, into, cat if is_boots(p) else "")
 	into[cat] = into.get(cat, 0) + own
 	return into
 
