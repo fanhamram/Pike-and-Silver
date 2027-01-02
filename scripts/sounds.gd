@@ -54,6 +54,8 @@ func _ready() -> void:
 	clips.ringing = _bell([2780, 2793], 1.3)
 	clips.hiss = _noise(1.1, 0.55, 0.13)
 	clips.buzz = _throat(0.55, [[0.0, 90], [0.15, 190], [0.6, 165], [1.0, 80]], 0.14)
+	clips.howl = _throat(1.7, [[0.0, 210], [0.12, 330], [0.3, 452], [0.7, 430], [1.0, 262]], 0.05)
+	clips.snarl = _throat(0.6, [[0.0, 118], [0.2, 88], [0.6, 104], [1.0, 58]], 0.42)
 	hummer.stream = _hum()
 	hummer.volume_db = -80
 	add_child(hummer)

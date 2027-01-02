@@ -39,9 +39,10 @@ Matches count once they have been played to the end, unless the testing tools in
 | --- | --- |
 | Click | move, or attack what you clicked |
 | Q, W, E, R | show where the ability lands, then left-click casts it. Right-click or Escape cancels |
-| | Augustine's spin (Q) and rallying cry (R), Leshy's bloom (R), Kratt's wind walk (W) and storm (R), and the Green Man's slam (E) fire straight away |
+| | Augustine's spin (Q) and rallying cry (R), Leshy's bloom (R), Kratt's wind walk (W) and storm (R), the Green Man's slam (E), Wolfe's change (R) and the werewolf's howl (E) fire straight away |
 | | The Green Man's ultimate (R) goes off by itself when he or an ally near him falls |
 | W again, as Swan | takes the planted shield up before its time is over |
+| R again, as the werewolf | turns back into Wolfe before the time is over |
 | Ctrl or Shift + Q, W, E, R | spend a point on that ability, or click the + above it. Use Shift in a browser, where Ctrl+W closes the tab |
 | A, then click | walk there and attack anything on the way |
 | S | stop |
@@ -104,6 +105,9 @@ The match runs on the host's computer, so it ends if the host leaves, and nobody
 | How long Jacinto weakens, how fast his voice carries, and what mana hurts as it burns | `JACINTO` in `scripts/data.gd` |
 | What the Green Man's brambles, vines, slam and revival look like | `scripts/thickets.gd`. Its models come from `sculpt/greenman_growths.py` |
 | How long his brambles stand, how his vines pull and drain, and how long the fallen lie before he brings them back | `GREENMAN` in `scripts/data.gd` |
+| What Wolfe's shot, net, claws, change, bite and howl look like | `scripts/hunt.gd` |
+| How far his recoil and his arm throw, how long the net flies and the leap takes, and how far his shot scatters | `WOLFE` in `scripts/data.gd` |
+| What a hero who changes shape is while it lasts | `FORMS` in `scripts/data.gd` |
 | What Osman's dead and his growing strength look like | `scripts/risen.gd` |
 | What Corvino's musket, smoke, flash and blessed ball look like | `scripts/powder.gd`, `shaders/powder.gdshader` |
 | What a blinded player still sees, and someone in an enemy's smoke | `_murk` in `scripts/overlay.gd` and `shaders/blind.gdshader`, and `shut` in `scripts/minimap.gd` for the map |
@@ -136,11 +140,11 @@ The match runs on the host's computer, so it ends if the host leaves, and nobody
 | Lighting | `scripts/world.gd` |
 | Menus, bars, shop | `scripts/hud.gd` |
 
-Jacques, Augustine, Leshy, Kratt, Condamne, Osman, Corvino, Swan, the Green Man and Jacinto are sculpted and painted by the scripts in `sculpt/`, in the style of League of Legends. So are the troops: hoplites and putti for the Pantheon, jackal-headed troopers and ba-birds for the Balance (`troops.py`, `troop_moves.py`), the towers and the rubble they leave (`towers.py`, `tower_moves.py`), and the base guardians, a brazen bull and a giant scarab (`guardians.py`, `guardian_moves.py`). Cannons, summoning circles and thrones are still plain stand-ins.
+Jacques, Augustine, Leshy, Kratt, Condamne, Osman, Corvino, Swan, the Green Man, Jacinto and Wolfe are sculpted and painted by the scripts in `sculpt/`, in the style of League of Legends. So are the troops: hoplites and putti for the Pantheon, jackal-headed troopers and ba-birds for the Balance (`troops.py`, `troop_moves.py`), the towers and the rubble they leave (`towers.py`, `tower_moves.py`), and the base guardians, a brazen bull and a giant scarab (`guardians.py`, `guardian_moves.py`). Cannons, summoning circles and thrones are still plain stand-ins.
 `masonry.py` is what the towers and the guardians are made of: their marble, sandstone, paint, gilding and carved signs, and the light painted on them, which is the same from every side because towers and their tops face any way.
-`common.py` holds what every hero shares, `jacques.py`, `augustine.py`, `leshy.py`, `kratt.py`, `condamne.py`, `osman.py`, `corvino.py`, `swan.py`, `greenman.py` and `jacinto.py` are the heroes, `swan_arms.py` draws the swan and the chalice on Swan's shield, `swan_wagon.py` is his war wagon, `jacinto_candle.py` is the candle Jacinto rings his Interdict with, `dead.py` is the dead Osman raises and his banner, `ornament.py` draws the Ottoman vines and medallions on their clothes, `leshy_growths.py` is the roots and mushrooms Leshy makes grow, and the `_moves.py` files are their animations. `wolfe.py` and `werewolf.py` are the two shapes of a planned hero, Wolfe, who has his models but cannot be played yet, and `wolfe_net.py` is the net he throws.
+`common.py` holds what every hero shares, `jacques.py`, `augustine.py`, `leshy.py`, `kratt.py`, `condamne.py`, `osman.py`, `corvino.py`, `swan.py`, `greenman.py` and `jacinto.py` are the heroes, `swan_arms.py` draws the swan and the chalice on Swan's shield, `swan_wagon.py` is his war wagon, `jacinto_candle.py` is the candle Jacinto rings his Interdict with, `dead.py` is the dead Osman raises and his banner, `ornament.py` draws the Ottoman vines and medallions on their clothes, `leshy_growths.py` is the roots and mushrooms Leshy makes grow, and the `_moves.py` files are their animations. `wolfe.py` and `werewolf.py` are the two shapes of Wolfe, and `wolfe_net.py` is the net he throws.
 `foliage.py` is what the Green Man is made with: vines laid along a body, and leaves grown on it. `greenman_growths.py` is what his abilities grow: a clump of brambles, a length of vine that joins on to the next, and the flowers that come up round the fallen.
-`kalthoff.py` is another planned hero who has his model but cannot be played yet, and `kalthoff_turret.py` is the turret he builds.
+`kalthoff.py` is a planned hero who has his model but cannot be played yet, and `kalthoff_turret.py` is the turret he builds.
 To rebuild one, inside `sculpt/`: `python jacques.py out.pkl final`, then `python rig.py out.pkl ../models/jacques.glb`. For a troop: `python troops.py hoplite out.pkl`, then `python rig.py out.pkl ../models/pike_0.glb`. For a tower: `python towers.py mirror out.pkl`, then `python rig.py out.pkl ../models/tower2_0.glb`. For a guardian: `python guardians.py bull out.pkl`, then `python rig.py out.pkl ../models/guardian_0.glb`
 (needs numpy, scipy, scikit-image, fast_simplification, trimesh, embreex, xatlas and Pillow, and pymeshlab for the troops, towers, guardians and Swan's wagon, which on Linux also needs the packages `libopengl0` and `libglu1-mesa`).
 To change only how a hero moves, edit their `_moves.py` and run `python move.py ../models/jacques.glb`, which leaves the shape and the paint alone and takes seconds.

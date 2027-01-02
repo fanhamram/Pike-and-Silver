@@ -16,7 +16,7 @@ func _init() -> void:
 		await process_frame
 	await frames(4)
 	RenderingServer.render_loop_enabled = false  # only draw the frames that are saved; needs --fixed-fps 60
-	for s in ["start", "lanes", "lane", "fight", "jacques", "leshy", "kratt", "condamne", "osman", "corvino", "swan", "greenman", "jacinto", "silenced", "innates", "innates_more", "learn", "base", "enemy", "shop", "end", "account"]:
+	for s in ["start", "lanes", "lane", "fight", "jacques", "leshy", "kratt", "condamne", "osman", "corvino", "swan", "greenman", "jacinto", "silenced", "wolfe", "innates", "innates_more", "learn", "base", "enemy", "shop", "end", "account"]:
 		if want.is_empty() or s in want:
 			var t := Time.get_ticks_msec()
 			await call(s)
@@ -646,6 +646,60 @@ func greenman() -> void:
 			await frames(i)
 			await snap("greenman_R_%d" % n)
 			n += 1
+
+## Everything Wolfe does as a man, the change, everything he does as a werewolf, and an enemy he can smell.
+func wolfe() -> void:
+	await new_match("wolfe", 4)
+	ff(24)
+	var at := GameMap.at(1, 5300)
+	var foes := m.g.heroes.slice(4)
+	for h in m.g.heroes:
+		h.bot = ""
+		h.level = 9
+		h.know(5 if h == m.me else 3)
+		m.g.recalc(h)
+		h.mana = h.max_mana
+		h.hp = h.max_hp
+		h.regen = 0
+		put(h, GameMap.HOME[h.team])
+	var along := (GameMap.at(1, 5700) - at).normalized()
+	var side := along.orthogonal()
+	for u in m.g.units:
+		if u.kind == "troop":
+			put(u, u.pos + along * 2600)
+	for form in ["wolfe", "werewolf"]:
+		for k in ["Q", "W", "E", "R"]:
+			for h in m.g.heroes:
+				m.g.stop(h)
+			m.me.mana = m.me.max_mana
+			put(m.me, at)
+			m.me.face = along.angle()
+			var far: float = { wolfeQ = 560, wolfeW = 300, werewolfQ = 480, werewolfE = 300 }.get(form + k, 180)
+			for i in 2:
+				foes[i].hp = foes[i].max_hp
+				put(foes[i], at + along * (far + 50 * i) + side * (110 * i - 20))
+				foes[i].face = along.angle() + PI
+			await frames(36)
+			var to := m.world.on_screen(foes[0].pos)
+			key(OS.find_keycode_from_string(k))
+			aim(to)
+			if Data.of(m.me).abilities[k].range > 0:
+				await frames(3)
+				await snap("%s_%s_aim" % [form, k])
+				click(to)
+			for i in [15, 6, 12, 40] if k != "R" else [28, 12, 20, 60]:
+				await frames(i)
+				await snap("%s_%s_%d" % [form, k, n])
+				n += 1
+			await frames(60)
+		assert(m.me.shape() == ("werewolf" if form == "wolfe" else "wolfe"))
+	foes[0].hp = foes[0].max_hp * 0.2
+	put(foes[0], at + along * 640 - side * 200)
+	m.g.attack(m.me, foes[1])
+	for i in [20, 8, 30]:
+		await frames(i)
+		await snap("wolfe_attack_%d" % n)
+		n += 1
 
 ## Jacinto: what he aims and fires, his ring round someone who has just used an ability, and what it looks like to be silenced by another one.
 func jacinto() -> void:
