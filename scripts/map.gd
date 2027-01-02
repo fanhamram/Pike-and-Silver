@@ -53,6 +53,11 @@ static func mir(p: Vector2) -> Vector2:
 static func mir_lane(l: int) -> int:
 	return LANES - 1 - l
 
+## The lane a neutral camp stands beside. The mirrored half numbers its lanes the other way round.
+static func camp_lane(camp: int) -> int:
+	var n := CAMP_SPOTS.size()
+	return CAMP_SPOTS[camp][0] if camp < n else mir_lane(CAMP_SPOTS[camp - n][0])
+
 static func build() -> void:
 	if not lanes.is_empty():
 		return
