@@ -590,6 +590,10 @@ func kalthoff() -> void:
 	await frames(30)
 	await snap("kalthoff_attack")
 	for to in [at + side * 400, at - side * 300, at - along * 500]:  # across, back again, and away
+		if to == at - along * 500:
+			put(m.me, at + along * 130)
+			m.g.attack(m.me, foes[1])
+			await frames(20)
 		m.g.move(m.me, to)
 		for i in [24, 7, 7]:
 			await frames(i)

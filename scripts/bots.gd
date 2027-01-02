@@ -193,7 +193,7 @@ func think(h: Unit, dt: float) -> void:
 			return
 
 	for z in g.zones:  # out of the fire, and away from where one is about to start
-		if z.look in ["cinders", "pyre", "omen", "brand", "wall", "rain", "brambles", "pot", "smoke"] and z.team != h.team and h.cast.is_empty() and h.hid < 1:
+		if z.look in ["cinders", "pyre", "omen", "brand", "wall", "rain", "brambles", "pot", "smoke", "keg"] and z.team != h.team and h.cast.is_empty() and h.hid < 1:
 			var from: Vector2 = z.pos
 			var clear: float = z.r + h.r
 			if z.look == "wall":
@@ -243,6 +243,11 @@ func think(h: Unit, dt: float) -> void:
 		if h.sub == "corvino" and foe and h.cast.is_empty() and g.rng.randf() < skill.abil:
 			if fd < 440 and g.use(h, "E", foe.pos) or fd < 700 and g.use(h, "W", foe.pos):
 				return
+		if h.sub == "kalthoff" and foe and h.cast.is_empty() and g.rng.randf() < skill.abil:  # blown back, and something else to fight
+			if fd < 560 and g.use(h, "E", _keg_at(h, foe, skill, false)) or fd < 750 and g.use(h, "W", h.pos.lerp(foe.pos, 0.3)):
+				return
+			if h.mark != foe and fd < h.attack_range:  # his gun stays on them while he runs
+				g.attack(h, foe)
 		if h.sub == "swan" and foe and fd < 520 and h.cast.is_empty() and g.rng.randf() < skill.abil:
 			if _shut_out(h, h, foe) or fd < 240 and g.use(h, "Q", foe.pos):
 				return
@@ -314,6 +319,8 @@ func think(h: Unit, dt: float) -> void:
 		var away := tower.pos + (h.pos - tower.pos).normalized() * (tower.attack_range + 260)
 		_go(h, away.lerp(_at(h.team, l, _prog(h.team, l, tower.pos) - tower.attack_range - 260), 0.5))
 		return
+	if h.sub == "kalthoff" and foe and not covered and h.burst.is_empty() and _walk_and_shoot(h, foe, fd, killable, home):
+		return
 	if h.attack_range > 300 and foe and fd < 400 and h.atk_cd > 0.3 and h.doomed.is_empty():  # keep the halberd at arm's length
 		g.move(h, h.pos + ((h.pos - foe.pos).normalized() + (home - h.pos).normalized()) * 130)
 		return
@@ -329,6 +336,8 @@ func think(h: Unit, dt: float) -> void:
 	if h.sub == "osman" and weak_wave(h, around) and g.ready(h, "E") and h.mana > h.max_mana * 0.65 and g.rng.randf() < skill.abil:
 		if g.use(h, "E", around.filter(func(u): return u.kind == "troop" and u.team != h.team)[0].pos):
 			return
+	if h.sub == "kalthoff" and g.ready(h, "W") and h.mana > h.max_mana * 0.5 and g.rng.randf() < skill.abil and _post(h, around, goal, soak):
+		return
 	if h.sub in ["condamne", "osman", "greenman"] and g.ready(h, "Q") and h.mana > h.max_mana * 0.55 and g.rng.randf() < skill.abil and _burn_wave(h):
 		return
 	if h.sub == "wolfe" and not h.form and g.ready(h, "W") and h.mana > h.max_mana * 0.6 and g.rng.randf() < skill.abil and _blow_wave(h, around):
@@ -352,8 +361,8 @@ func think(h: Unit, dt: float) -> void:
 	if foe and not covered and (fd < reach + 250 if killable else (fd < reach + 60 and brave)):
 		_hit(h, foe)
 		return
-	for u in around:  # a banner that goes on raising the dead comes before the troops
-		if u.sub == "banner" and u.team != h.team and h.pos.distance_to(u.pos) < h.attack_range + 250 and not (tower and soak < 2 and u.pos.distance_to(tower.pos) < tower.attack_range - h.attack_range + 40):
+	for u in around:  # a banner that goes on raising the dead, or a turret that goes on shooting, comes before the troops
+		if u.sub in ["banner", "turret"] and u.team != h.team and h.pos.distance_to(u.pos) < h.attack_range + 250 and not (tower and soak < 2 and u.pos.distance_to(tower.pos) < tower.attack_range - h.attack_range + 40):
 			_hit(h, u)
 			return
 	var white: Unit = null
@@ -500,6 +509,41 @@ func _burn_wave(h: Unit) -> bool:
 			at = u.pos + u.vel * (a.cast + ({ osman = Data.OSMAN.rain, condamne = Data.CONDAMNE.flight }.get(h.sub, 0.5)))
 	return most > 2 and g.use(h, "Q", at)
 
+## Where Kalthoff throws his keg so that `foe` is blown away from him, or back to him when he is after them.
+func _keg_at(h: Unit, foe: Unit, skill: Dictionary, back: bool) -> Vector2:
+	var wait: float = Data.HEROES.kalthoff.abilities.E.cast + Data.KALTHOFF.flight + g.turn_left(h, foe.pos)
+	var at: Vector2 = foe.pos + foe.vel * wait * skill.aim * 0.8 + Vector2(g.rng.randf_range(-1, 1), g.rng.randf_range(-1, 1)) * skill.noise
+	return at + (at - h.pos).normalized() * (70 if back else -70)
+
+## Kalthoff need not stand still to shoot. He backs away from whoever has to come close to hurt him, and stays on the heels of whoever is nearly dead.
+func _walk_and_shoot(h: Unit, foe: Unit, fd: float, killable: bool, home: Vector2) -> bool:
+	var flees := killable and foe.vel.length() > 60 and foe.vel.dot(foe.pos - h.pos) > 0
+	var presses := foe.attack_range < h.attack_range - 120 and fd < foe.attack_range + 190
+	if fd - foe.r > h.attack_range or not flees and not presses:
+		return false
+	if h.mark != foe:
+		g.attack(h, foe)
+	g.move(h, foe.pos + foe.vel * 0.4 if flees else h.pos + ((h.pos - foe.pos).normalized() * 1.4 + (home - h.pos).normalized()) * 110)
+	return true
+
+## Whether another of Kalthoff's turrets would be of use here, and there is a place for it out of reach of their towers.
+func _turret(h: Unit, toward: Vector2) -> bool:
+	var close := g.turrets(h).filter(func(u): return u.pos.distance_to(h.pos) < 480 and u.life > 6)
+	if close.size() >= g.num(h, "W", "guns"):
+		return false
+	var d := (toward - h.pos).normalized()
+	var at := h.pos + d * 130 + d.orthogonal() * (95 if (close.size() + h.id) % 2 else -95)
+	if g.near(at, 900).any(func(u): return u.kind == "struct" and u.team != h.team and u.dmg > 0 and u.pos.distance_to(at) < u.attack_range + 40):
+		return false
+	return g.use(h, "W", at)
+
+## A turret for the lane: where several enemy troops come on, or where a tower is being taken.
+func _post(h: Unit, around: Array[Unit], goal: Unit, soak: int) -> bool:
+	var foes := around.filter(func(u): return u.kind == "troop" and u.team == 1 - h.team and u.pos.distance_to(h.pos) < 640)
+	if foes.size() >= 3:
+		return _turret(h, foes[0].pos)
+	return goal != null and soak >= 2 and h.pos.distance_to(goal.pos) < goal.attack_range + 200 and _turret(h, goal.pos)
+
 ## Wolfe's blast into three or more enemy troops at once.
 func _blow_wave(h: Unit, around: Array[Unit]) -> bool:
 	for u in around:
@@ -575,6 +619,20 @@ func _cast(h: Unit, foe: Unit, fd: float, brave: bool, covered: bool, skill: Dic
 					return true
 		# smoke on whoever shoots from afar, and on someone who would get away
 		return fd < 720 and h.mana > h.max_mana * 0.35 and (h.combat > 3 and foe.attack_range > 300 or brave and foe.hp < foe.max_hp * 0.5) and g.ready(h, "W") and g.use(h, "W", lead.call(1e6, (A.W.cast + Data.CORVINO.flight) * 0.7))
+	if h.sub == "kalthoff":
+		var A: Dictionary = Data.HEROES.kalthoff.abilities
+		var guns := g.turrets(h).filter(func(u): return u.pos.distance_to(foe.pos) < Data.TURRET.range and u.rise <= 0).size()
+		if not covered and fd < h.attack_range + 40 and (brave or h.hp < h.max_hp * 0.55) and foe.hp > foe.max_hp * 0.2 and (guns > 0 or h.ranks.W == 0 or not g.ready(h, "W")) and g.ready(h, "R") and g.use(h, "R", h.pos):
+			return true
+		if fd < 330 and foe.attack_range < 300 and g.ready(h, "E") and g.use(h, "E", _keg_at(h, foe, skill, false)):  # off him
+			return true
+		if fd < 820 and (brave or fd < h.attack_range) and h.mana > h.max_mana * 0.25 and g.ready(h, "W") and _turret(h, foe.pos):
+			return true
+		if not covered and fd - foe.r < A.Q.range and g.ready(h, "Q") and g.use(h, "Q", foe.pos):
+			return true
+		var packed := g.near(foe.pos, A.E.w * 0.9).filter(func(u): return u.kind == "hero" and u.team != h.team and g.sees(h.team, u)).size()
+		var flees: bool = brave and foe.vel.length() > 60 and foe.vel.dot(foe.pos - h.pos) > 0
+		return fd < A.E.range + 60 and (packed > 1 or flees or foe.hp < g.worth(h, "E") * 1.1 or h.mana > h.max_mana * 0.5) and g.ready(h, "E") and g.use(h, "E", _keg_at(h, foe, skill, flees))
 	if h.sub == "swan":
 		var A: Dictionary = Data.HEROES.swan.abilities
 		if not covered and fd < A.Q.range + foe.r and g.ready(h, "Q") and g.use(h, "Q", lead.call(1e6, A.Q.cast)):

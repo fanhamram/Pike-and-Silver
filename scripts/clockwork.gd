@@ -110,7 +110,7 @@ func _wound(u: Unit) -> void:
 	var big := u.sub == "kalthoff"
 	var a := clampf(h.wound * 2.5, 0, 1)
 	var tall := 120.0 if big else 78.0
-	_cog(p, 88 if big else 58, w.clock * (3.4 if big else -5.0) + u.id, 0.9 * a)
+	_cog(p, 88 if big else 58, w.clock * (3.4 if big else -5.0) + u.id, 0.72 * a)
 	w.powder.shine(p, tall, 105 if big else 78, BRASS, (0.34 + 0.10 * sin(w.clock * 23 + u.id)) * a)
 	for i in 6 if big else 4:
 		var k := fposmod(w.clock * 2.6 + Flames._own(i * 3 + u.id), 1.0)
@@ -122,9 +122,9 @@ func _wound(u: Unit) -> void:
 static func barrel() -> Node3D:
 	var n := Node3D.new()
 	Figures.part(n, "powder_keg", func():
-		var q := [Figures.P(Figures.cyl(17, 14, 20, 11), "8c5c31", Vector3(0, -10, 0)), Figures.P(Figures.cyl(14, 17, 20, 11), "96663a", Vector3(0, 10, 0)), Figures.P(Figures.cyl(12.5, 12.5, 1.5, 11), "b98a55", Vector3(0, 20, 0)), Figures.P(Figures.cyl(12.5, 12.5, 1.5, 11), "6b4524", Vector3(0, -20, 0))]
+		var q := [Figures.P(Figures.cyl(17, 14, 20, 11), "b98250", Vector3(0, -10, 0)), Figures.P(Figures.cyl(14, 17, 20, 11), "c68d58", Vector3(0, 10, 0)), Figures.P(Figures.cyl(12.5, 12.5, 1.5, 11), "e0b27a", Vector3(0, 20, 0)), Figures.P(Figures.cyl(12.5, 12.5, 1.5, 11), "96683e", Vector3(0, -20, 0))]
 		for y in [-16, -5, 5, 16]:
-			q.append(Figures.P(Figures.cyl(17.6 - absf(y) * 0.15 + 0.2, 17.6 - absf(y) * 0.15 + 0.2, 3, 11), "3b3836", Vector3(0, y, 0)))
+			q.append(Figures.P(Figures.cyl(17.6 - absf(y) * 0.15 + 0.2, 17.6 - absf(y) * 0.15 + 0.2, 3, 11), "6d6a68", Vector3(0, y, 0)))
 		q.append(Figures.L(Vector3(0, 20, 0), Vector3(4, 33, 1), 2.0, 1.5, "e0cda2"))
 		return q)
 	return n

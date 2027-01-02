@@ -128,7 +128,7 @@ void fragment() {
 		float e = fwidth(d) + 0.03;
 		float a = smoothstep(0.0, e, d) * k.y;
 		float glow = smoothstep(1.0, 0.1, r) * 0.20 * k.y;
-		ALBEDO = mix(hem, heart, smoothstep(0.25, 0.60, d) * 0.7) * a + hem * glow * (1.0 - a);
+		ALBEDO = mix(hem * 0.92, heart, smoothstep(0.25, 0.60, d) * 0.38) * a + hem * glow * (1.0 - a);
 		ALPHA = a * 0.72;
 	}
 }

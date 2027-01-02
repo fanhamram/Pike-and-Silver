@@ -1,37 +1,29 @@
 # Planned heroes
 
-Heroes that are designed but not in the game yet. How to build one is in [making-a-hero.md](making-a-hero.md), with the rules every hero follows.
+Everyone in the design document is in the game now. A hero who is designed but not built yet goes here, with what the designer decided, what is still open, and what was chosen for them in the meantime. How to build one is in [making-a-hero.md](making-a-hero.md), with the rules every hero follows.
 
-Each has three parts. **From the design document** is the original text. **Decided since** is what the designer added later. **Still open** has to be answered before the hero is built, so ask rather than guess. A part called **Chosen by Claude** was not decided by the designer, who left it open, so it changes as soon as the designer says otherwise. Names of abilities are open for every one of them, and so is every number that is not under **Decided since**.
+## Kalthoff's abilities are only a suggestion
 
-| Hero | Fights | In short |
-| --- | --- | --- |
-| [Kalthoff](#kalthoff) | Ranged | fast gun at shorter range, builds turrets |
+Kalthoff can be played, but the designer never said what he should do beyond this:
 
-## Kalthoff
-
-**From the design document:** "Coming from the Kalthoff family of gunsmiths, he is here to test out his newest invention, a high capacity musket"
-
-**Decided since**
-- He wears a dirty apron, covered in grease.
+- "Coming from the Kalthoff family of gunsmiths, he is here to test out his newest invention, a high capacity musket." (the design document)
 - He does his damage at shorter range than Jacques.
 - He builds turrets to support him. They have low health, and enemies can target them.
 - His gun never reloads, because nothing in the game does.
-- He has a model: `models/kalthoff.glb`, made by `sculpt/kalthoff.py` and `kalthoff_moves.py`. He stands, walks, attacks (the ball leaves 0.14 seconds into `attack`), is stunned and dies. He is dressed as a burgher of the time, as Jason asked, which was read as about 1622. What exactly he wears, its colors (black and dark red-brown wool, white linen) and his face are suggestions.
-- His turret has one too: `models/kalthoff_turret.glb`, made by `sculpt/kalthoff_turret.py` and `kalthoff_turret_moves.py`. A small clockwork gun on a wooden tripod. It was a suggestion, and Jason likes it. It can be set up (`plant`), shoot (as `attack` starts) and fall apart (`die`).
+- He wears a dirty apron, covered in grease, over the clothes of a burgher of the time.
 
-**Chosen by Claude**
-- One turret can stand at the first rank and three at the last, for 30 seconds each. They shoot his target first, otherwise the nearest enemy.
-- A quick burst of shots at one enemy.
-- A powder keg that he throws. It blows up and knocks enemies back.
-- His ultimate makes him and his turrets fire twice as fast for a few seconds.
-- His innate passive: he can shoot while walking.
+The rest was **chosen by Claude**, every name and number included, so it changes as soon as the designer says otherwise:
 
-**Still open**
-- Whether the designer wants anything under **Chosen by Claude** changed.
+| Key | Name | What it does |
+| --- | --- | --- |
+| innate | Never Reloads | he shoots while walking, for a part of his damage that grows with his level |
+| Q | Rapid Fire | a quick burst of shots at one enemy |
+| W | Clockwork Turret | a turret for 30 seconds. One can stand at the first rank and three at the last. They shoot his target first, otherwise the nearest enemy |
+| E | Powder Keg | a keg that he throws. It blows up and throws enemies back |
+| R | Overwound | he and his turrets shoot twice as fast for a few seconds |
 
-**To plan for:** the name `Turret` is taken in the code. `scripts/turret.gd` is the part of a tower that turns toward its target. It turns every bone directly under `Root`, and the tripod must stay put, so it has to skip the turret's `Stand` bone.
+All of it is in his entry in `HEROES` in `scripts/data.gd`, with `KALTHOFF` and `TURRET` there for what does not grow.
 
 ## The twelfth hero
 
-The design document names eleven heroes, and a match has six on each side. So even with everyone built, one hero has to appear twice unless a twelfth is added. Whether there will be one is not decided.
+The design document names eleven heroes. Corvino, whom the designer added later, is the twelfth, so a match of six on each side has somebody different in every place.
