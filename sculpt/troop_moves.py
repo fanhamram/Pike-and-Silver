@@ -3,11 +3,12 @@ from rig import *
 F0 = dict(footL=((.05, 0, .12), .12, 0), footR=((-.06, 0, -.12), -.45, 0))
 
 # ---- hoplite: shield up, spear thrust
-SHL = dict(shield=((.13, 1.13, .44), (.22, .05, 1.)), freeL=(.25, 1.12, .19), poleL=(.9, -.7, -.1))
+# the forearm lies across the back of the shield, the elbow under the near edge
+SHL = dict(shield=((.13, 1.15, .46), (.22, .05, 1.)), freeL=(.02, 1.15, .345), poleL=(.55, -1., -.25))
 HR = dict(F0, **SHL, hip=(0, -.05, 0), hipR=(-.15, .05, 0), chestR=(-.22, .08, 0), headR=(.0, .05, 0), hal=((-.42, 1.06, .16), (.02, 1., .16), (1., 0, .2)), rg=0., lg=0., poleR=(-.9, -.6, -.4))
 HC_ = dict(HR, chestR=(-.10, .20, 0), hipR=(0, .12, 0), hal=((-.40, 1.02, .16), (.06, .62, .78), (1., 0, 0)))
-HW = dict(HR, hip=(0, -.09, -.05), hipR=(-.4, .02, 0), chestR=(-.60, .02, 0), hal=((-.30, 1.30, .05), (.50, .04, .84), (0, 1., 0)), poleR=(-.9, .1, -.5), footL=((.05, 0, .20), .05, 0), footR=((-.08, 0, -.22), -.7, 0), shield=((.17, 1.14, .43), (.62, .05, .8)))
-HH = dict(HR, hip=(.02, -.15, .13), hipR=(.2, .10, 0), chestR=(.42, .26, 0), headR=(.05, .1, 0), hal=((-.24, 1.26, .46), (-.36, .16, .92), (0, 1., 0)), poleR=(-.9, .1, -.3), footL=((.06, 0, .30), .05, 0), footR=((-.08, .03, -.30), -.5, .3), shield=((.26, 1.10, .38), (.35, .05, 1.)), freeL=(.31, 1.10, .15))
+HW = dict(HR, hip=(0, -.09, -.05), hipR=(-.4, .02, 0), chestR=(-.60, .02, 0), hal=((-.30, 1.30, .05), (.50, .04, .84), (0, 1., 0)), poleR=(-.9, .1, -.5), footL=((.05, 0, .20), .05, 0), footR=((-.08, 0, -.22), -.7, 0), shield=((.19, 1.16, .44), (.62, .05, .8)), freeL=(.13, 1.16, .36))
+HH = dict(HR, hip=(.02, -.15, .13), hipR=(.2, .10, 0), chestR=(.42, .26, 0), headR=(.05, .1, 0), hal=((-.24, 1.28, .46), (-.42, .25, .90), (0, 1., 0)), poleR=(-.9, .1, -.3), footL=((.06, 0, .30), .05, 0), footR=((-.08, .03, -.30), -.5, .3), shield=((.30, 1.12, .38), (.35, .05, 1.)), freeL=(.20, 1.12, .28))
 def swayer(P): return lambda t: dict(P, hip=(P['hip'][0], P['hip'][1] + .012 * np.sin(t * pi), P['hip'][2]), chestR=(P['chestR'][0], P['chestR'][1] - .03 * np.sin(t * pi), 0), headR=(P['headR'][0] + .07 * np.sin(t * pi - .7), P['headR'][1], 0), plume=(.05 * np.sin(t * pi - 1), .04 * np.sin(t * pi)), Cape=(0, .06 + .02 * np.sin(t * pi - 1), 0), CapeTip=(0, .04, 0))
 def marcher(P, T, step, lift):
     def f(t): ph = t / T * 2 * pi; k = run(ph, P, step=step, lift=lift, bob=.05, tw=.15, low=.03); k['Cape'] = (.08 * np.sin(ph), .38 + .1 * np.sin(2 * ph), 0); k['CapeTip'] = (.1 * np.sin(ph), .28 + .1 * np.sin(2 * ph + 1), 0); return k
@@ -18,10 +19,10 @@ def dizzy(P): return lambda t: dict(P, hip=(.05 * np.cos(t / 1.2 * 2 * pi), P['h
 HOPLITE = dict(idle=(2., 15, swayer(HR)), walk=(.60, 24, marcher(HC_, .60, .34, .20)), attack=(.42, 30, blow(HW, HH, HR)), aim=(.18, 24, ready(HR, HW)), stun=(1.2, 12, dizzy(HR)))
 
 # ---- jackal trooper: tall shield, sickle sword swung from above
-JR = dict(HR, shield=((.17, 1.08, .43), (.25, .02, 1.)), freeL=(.27, 1.10, .18), hal=((-.40, 1.02, .24), (-.06, .80, .55), (.1, -.5, .8)))
-JC = dict(JR, chestR=(-.08, .22, 0), hipR=(0, .14, 0), hal=((-.42, .98, .10), (-.25, .55, .80), (0, -.8, .5)))
-JW = dict(JR, hip=(0, -.05, -.05), hipR=(-.4, 0, 0), chestR=(-.65, -.06, 0), hal=((-.34, 1.60, .02), (-.10, .75, -.60), (.2, .6, .8)), poleR=(-1., .1, -.2), footL=((.05, 0, .20), .05, 0), footR=((-.08, 0, -.22), -.7, 0), shield=((.20, 1.10, .41), (.70, .05, .75)))
-JH = dict(JR, hip=(.02, -.17, .12), hipR=(.25, .12, 0), chestR=(.50, .34, 0), headR=(.05, .1, 0), hal=((-.10, 1.02, .46), (.10, -.12, .95), (.35, -.9, 0)), poleR=(-.9, -.2, -.2), footL=((.06, 0, .30), .05, 0), footR=((-.08, .03, -.30), -.5, .3), shield=((.30, 1.05, .33), (.5, .05, .9)), freeL=(.33, 1.08, .11))
+JR = dict(HR, shield=((.17, 1.13, .44), (.25, .16, 1.)), freeL=(.07, 1.15, .300), hal=((-.40, 1.02, .24), (-.06, .80, .55), (.1, -.5, .8)))
+JC = dict(JR, chestR=(-.08, .22, 0), hipR=(0, .14, 0), shield=((.19, 1.20, .47), (.25, .34, 1.)), freeL=(.09, 1.22, .325), hal=((-.42, .98, .10), (-.25, .55, .80), (0, -.8, .5)))
+JW = dict(JR, hip=(0, -.05, -.05), hipR=(-.4, 0, 0), chestR=(-.65, -.06, 0), hal=((-.34, 1.60, .02), (-.10, .75, -.60), (.2, .6, .8)), poleR=(-1., .1, -.2), footL=((.05, 0, .20), .05, 0), footR=((-.08, 0, -.22), -.7, 0), shield=((.22, 1.12, .42), (.70, .05, .75)), freeL=(.16, 1.13, .295))
+JH = dict(JR, hip=(.02, -.17, .12), hipR=(.25, .12, 0), chestR=(.50, .34, 0), headR=(.05, .1, 0), hal=((-.10, 1.02, .46), (.10, -.12, .95), (.35, -.9, 0)), poleR=(-.9, -.2, -.2), footL=((.06, 0, .30), .05, 0), footR=((-.08, .03, -.30), -.5, .3), shield=((.34, 1.15, .42), (.5, .34, .9)), freeL=(.26, 1.17, .28))
 JACKAL = dict(idle=(2., 15, swayer(JR)), walk=(.64, 24, marcher(JC, .64, .42, .24)), attack=(.42, 30, blow(JW, JH, JR)), aim=(.18, 24, ready(JR, JW)), stun=(1.2, 12, dizzy(JR)))
 
 # ---- putto: hovers, draws a bow
