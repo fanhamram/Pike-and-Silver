@@ -325,6 +325,9 @@ func think(h: Unit, dt: float) -> void:
 		return
 
 	# targets, best first
+	if foe and not covered and Game.lined_up(h, foe) and fd - foe.r < Game.reach_to(h, foe):  # a headshot is there for the taking
+		_hit(h, foe)
+		return
 	var reach := h.attack_range + (120.0 if h.attack_range > 300 else 260.0)
 	if foe and not covered and (fd < reach + 250 if killable else (fd < reach + 60 and brave)):
 		_hit(h, foe)
