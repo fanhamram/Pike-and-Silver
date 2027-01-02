@@ -101,6 +101,14 @@ const OSMAN := {
 const DEAD := { range = 75.0, rate = 0.85, r = 20.0, ms = 350.0, armor = 12.0, pay = 10 }  # a raised swordsman; his health and damage come with the ability
 const BANNER := { armor = 20.0, r = 26.0 }
 
+## Swan. Distances are from his own middle.
+const SWAN := {
+	flail_time = 1.0,                          # Long Flail: how long his blows slow
+	arc = 2.1,                                 # the planted shield: how wide it covers him, in radians
+	plate = 58.0, plate_at = 52.0,             # half its width and how far in front of him it stands, for shots that were meant for someone behind it
+	wagons = 8, wagon = 44.0,                  # the wagon fort: how many stand in the ring, and half the thickness of the wall they make
+}
+
 ## Three basic abilities and an ultimate each. A passive takes the place of a basic.
 ## Three basic abilities and an ultimate each. Every ability, passives too, is learned with a point and does nothing before that.
 ## A number that grows with each further point is a list, one entry for each of its five ranks. A plain number stays the same.
@@ -108,7 +116,7 @@ const BANNER := { armor = 20.0, r = 26.0 }
 ## share: how much of the hero's attack damage is added to dmg. A passive takes the place of a basic.
 ## range 0 means centred on the hero, so it fires the moment the key is pressed.
 ## lock: follows an enemy hero. pick: cast on one hero or troop of either side, whoever is nearest the cursor.
-## aim: what it covers when that is not a line. spot: a circle of w round the cursor. cone: out to its range. wall: a line of length w across the aim.
+## aim: what it covers when that is not a line. spot: a circle of w round the cursor. cone: out to its range. wall: a line of length w across the aim. guard: what the planted shield covers.
 ##
 ## innate: a passive every hero is to have besides those four. It works from the start, has no key and no ranks, and takes no points.
 ## A number in it that is a list has one entry for each of `innate_levels`, so it grows with the hero's own level. Read them with Game.gift. Its icon is ui/<hero>_innate.svg.
@@ -234,6 +242,27 @@ const HEROES := {
 				text = "Plant a banner for 12 seconds. It slows enemies around it by {slow} and raises a skeleton every 2 seconds to fight for it. Enemy heroes can attack the banner to break it." },
 		},
 	},
+	swan = {
+		name = "Swan", role = "Support, shields allies and holds the line", support = true,
+		hp = 700.0, hp_l = 104.0, dmg = 54.0, dmg_l = 3.6, rate = 0.64, rate_l = 0.018, mana = 300.0, mana_l = 27.0, mana_regen = 3.6,
+		range = 160.0, ms = 330.0, armor = 34.0, armor_l = 4.2, mres = 30.0, regen = 3.6, r = 32.0, proj = 0.0, turn = 0.2, wind = 0.28,
+		innate = { name = "Long Flail", slow = 0.15, slow_run = 0.3, reach = [15, 40, 65],
+			text = "Swan's attacks slow enemies by 15% for 1 second, or by 30% if they are running from him. His flail reaches {reach} further than other close weapons." },
+		abilities = {
+			Q = { name = "Shield Bash", cd = [12.0, 11.25, 10.5, 9.75, 9.0], mana = 50, range = 230.0, w = 130.0, cast = 0.2,
+				dmg = [60, 95, 130, 165, 200], share = 0.35, stun = [0.8, 0.9, 1.0, 1.1, 1.2],
+				text = "Lunge behind the shield and hit everyone right in front of him, stunning them for {stun}." },
+			W = { name = "Plant the Shield", cd = [17.0, 16.0, 15.0, 14.0, 13.0], mana = 55, range = 300.0, w = 300.0, cast = 0.24, aim = "guard",
+				block = [0.55, 0.65, 0.75, 0.85, 0.95], lasts = [3.0, 3.5, 4.0, 4.5, 5.0],
+				text = "Set the shield down for up to {lasts}. It blocks {block} of the damage from the front and stops shots, so allies can shelter behind it. Swan can't move, turn or attack meanwhile. Press again to take it up." },
+			E = { name = "One Armor", passive = true, cd = 0.0, mana = 0, range = 0.0, w = 900.0, cast = 0.0,
+				lend = [0.14, 0.18, 0.22, 0.26, 0.3], friends = [1, 2, 3, 4, 5],
+				text = "Swan's armor is linked to the allied heroes nearest to him, {friends} at most. Each of them gains {lend} of it, and he keeps his own." },
+			R = { name = "Wagon Fort", cd = [110.0, 102.5, 95.0, 87.5, 80.0], mana = 110, range = 600.0, w = 330.0, cast = 0.45, aim = "spot",
+				lasts = [4.0, 4.5, 5.0, 5.5, 6.0],
+				text = "Hussite war wagons close into a ring for {lasts}. Enemies can't cross it or shoot through it, in or out. Allies can." },
+		},
+	},
 }
 
 ## How the numbers that grow are named to the player. pct shows a share as a percentage, unit follows the number.
@@ -248,6 +277,11 @@ const RANKED := {
 	dps = { label = "Damage per second" },
 	heal = { label = "Healing per second" },
 	hold = { label = "Hold", unit = " seconds" },
+	stun = { label = "Stun", unit = " seconds" },
+	lasts = { label = "Lasts", unit = " seconds" },
+	block = { label = "Damage blocked", pct = true },
+	friends = { label = "Allies" },
+	lend = { label = "Armor shared", pct = true },
 	slow = { label = "Slow", pct = true },
 	delay = { label = "Damage delayed", pct = true },
 	boost = { label = "Attack and move speed", pct = true },
@@ -271,6 +305,7 @@ const LEARN := {
 	kratt = ["Q", "E", "W"],
 	condamne = ["Q", "W", "E"],
 	osman = ["Q", "W", "E"],
+	swan = ["Q", "E", "W"],
 }
 
 static func most_rank(key: String) -> int:
@@ -491,4 +526,5 @@ const BUILD := {
 	kratt = ["dmg1", "boot1", "pen", "finish", "boot2", "over", "weaken", "boot6", "reset", "cheat"],
 	condamne = ["mana", "boot1", "ap1", "burn", "boot4", "huge", "boot8", "save", "reset"],
 	osman = ["dmg1", "boot1", "ls1", "ramp", "boot2", "over", "boot6", "crit", "save", "finish"],
+	swan = ["hp1", "boot1", "arm", "boot5", "weaken", "boot9", "ref", "reset", "save", "cheat"],
 }

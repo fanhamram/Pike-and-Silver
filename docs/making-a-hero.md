@@ -110,7 +110,9 @@ Make `sculpt/<hero>_moves.py`. It ends in `CLIPS`, which gives each animation it
 | Ability icons | `ui/<hero>_q.svg`, `_w`, `_e`, `_r` and `_innate`, all five, drawn like the others |
 | The face in a match, if the usual framing misses | `FACES` in `scripts/hud.gd`, and `LOW` in `scripts/lane_select.gd` for the lane screen |
 
-The hero and lane screens pick up a new hero from `HEROES`. A second support needs more than that: `line_up` in `scripts/game.gd` gives each side the first support it finds.
+The hero and lane screens pick up a new hero from `HEROES`. Each side gets one hero who has `support = true`, and the two sides never the same one (`line_up` in `scripts/game.gd`).
+
+Anything new that hurts or stops someone has to respect Swan's shield and wagons: say where a blow comes from with `from` in `damage`, or give it `over` when it comes from above or out of the ground, and skip its other effects when `guards` or `walled` says it was stopped.
 
 Then add the hero to both readmes, and take them off [planned-heroes.md](planned-heroes.md).
 
