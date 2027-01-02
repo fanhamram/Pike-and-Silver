@@ -1,10 +1,11 @@
 """Corvino, a guardsman of the Pope: a black helmet with a tall comb, a cloth mask he breathes through, black armor over slashed silk, and a musket with two locks.
 python corvino.py out.pkl [final]
 
-Jason's picture shows a troop of them, and every man in it wears his own mix. This one takes the crimson sleeves, the orange and yellow breeches and the purple stockings.
+Jason's picture shows a troop of them, and every man in it wears his own mix of crimson, orange, yellow and purple. In those he looked too much
+like Augustine, so he wears what his name and the cardinal in the same picture suggest (corvino: raven black): black silk slashed over cardinal red, red stockings and gloves, and silver for gold.
 From the references. The helmet is a foot soldier's burgonet of about 1580: a one-piece skull with a high comb, a peak, a flaring neck guard, and hinged cheek pieces pierced with
 five holes in a cross, as on one from the arsenal of Solothurn. The keys of Saint Peter are beaten into its sides, where the Pope's guards still wear a badge today. The breastplate is
-a peascod, drawn to a ridge and a point at the waist, its edges rolled over and filed like rope. Papal guards wore theirs blued almost black with gilt lines. Plates on the thighs (tassets) hang from
+a peascod, drawn to a ridge and a point at the waist, its edges rolled over and filed like rope. Papal guards wore theirs blued almost black with gilt lines; his lines are silver. Plates on the thighs (tassets) hang from
 it by straps. The gun follows a German one of 1581, made to fire twice: two wheel locks one behind the other, each with a brass cover over its wheel, and a walnut stock inlaid with
 stag's horn. That one puts both charges in one barrel. This one has two barrels, one over the other as on Charles V's pistol, so that you can see it has two shots.
 The mask is the picture's own: sewn linen with two small panes of glass, a gathered snout, a stopper, and a tube down to a bag on his chest that fills and empties as he breathes."""
@@ -12,10 +13,11 @@ from common import *
 from kratt import tube, turnm
 from surface import MATERIAL, FEEL
 S = dict(hand=1.10, head=1.05, leg=1.12, wide=1.02, arm=1.0, sunk=.010, ahead=.014, tris=.80)
-RAMPS['blued'] = ['040408', '0a0c13', '131722', '202636', '384156', '707c96', 'd4dcec']; RAMPS['crimson'] = ['22061c', '580c26', '981430', 'c92434', 'e64c3c', 'f88858', 'ffd0a4']; RAMPS['lining'] = ['0c0512', '1a081a', '2e0e26', '4c1830', '74283c', 'a44a50', 'dc9484']
-RAMPS['tangerine'] = ['3a1020', '7a2a1a', 'b84a16', 'e06e1c', 'f59238', 'ffbc6c', 'ffe6bc']; RAMPS['maize'] = ['3c1a1c', '784018', 'b27018', 'dc9c28', 'f3c24c', 'fce188', 'fffad0']; RAMPS['amethyst'] = ['0e0628', '20104a', '381c74', '54309c', '7850c0', 'a684de', 'dcc8f8']
-RAMPS['kid'] = ['3a2c40', '685866', '9a8a8e', 'c6b8b0', 'e3d9cc', 'f6f0e4', 'ffffff']; RAMPS['gauze'] = ['2c1e24', '5a463a', '8a724e', 'b49c6e', 'd5c492', 'eee2b8', 'fffae2']; RAMPS['shoe'] = ['280e14', '5a281a', '944c1e', 'c4742e', 'e49c4a', 'f8ca84', 'fff0cc']; RAMPS['walnut'] = ['1a0a14', '38181a', '5e2e20', '8a4a2c', 'b47044', 'dca272', 'fad8ae']
-MATERIAL.update(blued='steel', crimson='damask', lining='wool', tangerine='wool', maize='wool', amethyst='wool', kid='hide', gauze='linen', shoe='leather', walnut='wood'); FEEL.update(steel=(.40, .78))   # his armor was blacked in the fire and oiled, not polished
+RAVEN = ['040409', '0a0a15', '131424', '1e2036', '2d304c', '484d70', '8a93b6']; CARDINAL = ['1e040a', '480815', '7c0d1b', 'a81525', 'cc2a34', 'ec625c', 'ffc4b8']; SILVER = ['1a1a28', '3a3e54', '646c86', '949eb6', 'c2cadc', 'e8eef8', 'ffffff']; JET = ['08060c', '16121a', '28222c', '3e3642', '5c5260', '8c8290', 'd0c8d4']
+RAMPS.update(sleeve=RAVEN, trunk=RAVEN, piping=CARDINAL, band=CARDINAL, ribbon=CARDINAL, hose=CARDINAL, gilt=SILVER, shoe=JET, leather=JET)   # his outfit, by what each colour is for: another set of colours here dresses him anew
+RAMPS['lining'] = ['6a0716', 'a00e20', 'c8162a', 'e42a38', 'f44a4e', 'ff847c', 'ffd2ca']; RAMPS['kid'] = ['1c040a', '40070f', '6c0c18', '941622', 'b62a30', 'dc625a', 'ffc8ba']   # lit from within, because the slashes lie in shade
+RAMPS['blued'] = ['040408', '0a0c13', '131722', '202636', '384156', '707c96', 'd4dcec']; RAMPS['gauze'] = ['2c1e24', '5a463a', '8a724e', 'b49c6e', 'd5c492', 'eee2b8', 'fffae2']; RAMPS['walnut'] = ['1a0a14', '38181a', '5e2e20', '8a4a2c', 'b47044', 'dca272', 'fad8ae']
+MATERIAL.update(blued='steel', gilt='gold', sleeve='damask', lining='wool', trunk='wool', piping='wool', band='wool', ribbon='damask', hose='wool', kid='hide', gauze='linen', shoe='leather', walnut='wood'); FEEL.update(steel=(.40, .78))   # his armor was blacked in the fire and oiled, not polished
 DOG = [A([.020, y, -.047]) for y in (.196, .332)]   # where each lock's dog, the arm that holds the flint, turns. +Y runs toward the muzzle, +X is up, his right is -Z
 
 def own(J, HC):
@@ -54,14 +56,14 @@ def armor(K):
     def platep(t):
         P = t['P']; th, r, y, y1, R = pl(P); k = value(t); c = metal('blued', k0=.02)(t); a = np.abs(th); h_ = hole(P); ln = np.zeros(len(k))
         for e in (np.abs(h_ + .026) * 1., np.abs(y1 - 1.046), np.abs(np.abs(P[:, 0]) - .030) + .2 * (P[:, 2] < 0) + .2 * (y > 1.43) + .2 * (y1 < 1.046)): ln = np.maximum(ln, sst(.0036, .0022, e))
-        ed = np.maximum(sst(-.012, -.004, h_) * (np.abs(P[:, 0]) > .13), sst(1.032, 1.028, y1)); c = roped(c, k, np.where(h_ > -.02, np.arctan2(P[:, 1] - SH[1], P[:, 2] - SH[2]) * 26 + 90 * P[:, 0], th * 60 + 200 * y1), ed); c = dark(mix(c, metal('gold', k0=-.02)(t), ln), ln, .45)
+        ed = np.maximum(sst(-.012, -.004, h_) * (np.abs(P[:, 0]) > .13), sst(1.032, 1.028, y1)); c = roped(c, k, np.where(h_ > -.02, np.arctan2(P[:, 1] - SH[1], P[:, 2] - SH[2]) * 26 + 90 * P[:, 0], th * 60 + 200 * y1), ed); c = dark(mix(c, metal('gilt', k0=-.02)(t), ln), ln, .45)
         se = np.exp(-((a - 1.64) / .016) ** 2) * (y < 1.42); return mix(c, c * [.35, .35, .45], .9 * se)
     wP = Wt(Spine=lambda P: .75 * sst(1.20 + dy, 1.02 + dy, P[:, 1]), Chest=lambda P: 1 - .75 * sst(1.20 + dy, 1.02 + dy, P[:, 1]), Hips=lambda P: .35 * sst(1.07 + dy, 1.00 + dy, P[:, 1]))
     add('plate', plate, (-.32, .955 + dy, -.26), (.32, 1.61 + dy, .29), 2100, wP, platep, h=.0052, res=1.15); K.body = body
-    # a shirt of crimson under it, seen only in the armholes, and the seat of the breeches
-    add('shirt', lambda P: np.minimum(ell(P, py(0, 1.38, 0), (.245, .15, .15)), cap(np.abs(P) * [1, 1, 0] + P * [0, 0, 1], py(.12, 1.47, -.01), SH * [1, 1, 1], .075, .085)), (-.36, 1.25 + dy, -.18), (.36, 1.56 + dy, .18), 200, Wt(Chest=1), K.cloth('crimson', k0=-.10), h=.008, res=.6)
+    # a shirt under it, seen only in the armholes, and the seat of the breeches
+    add('shirt', lambda P: np.minimum(ell(P, py(0, 1.38, 0), (.245, .15, .15)), cap(np.abs(P) * [1, 1, 0] + P * [0, 0, 1], py(.12, 1.47, -.01), SH * [1, 1, 1], .075, .085)), (-.36, 1.25 + dy, -.18), (.36, 1.56 + dy, .18), 200, Wt(Chest=1), K.cloth('sleeve', k0=-.10), h=.008, res=.6)
     def seat(P): x = np.abs(P[:, 0]); th = np.arctan2(P[:, 0], P[:, 2]); d = smax(blend(.05, ell(P, J['hips'] + A([0, -.030, -.018]), (.200, .135, .172)), ell(P, J['hips'] + A([0, .04, -.006]), (.170, .09, .148))), body(P) + .014 - .10 * sst(1.000, .945, P[:, 1] - dy), .012); return d + .010 * np.exp(-(x / .012) ** 2) - .004 * np.sin(th * 26) * sst(-.04, .05, P[:, 1] - J['hips'][1])
-    def seatp(t): k = value(t) - .03; x = t['P'][:, 0]; c = tone(k, 'tangerine'); return mix(c, tone(k * .9 - .02, 'lining'), .8 * np.exp(-(x / .0055) ** 2))
+    def seatp(t): k = value(t) - .03; x = t['P'][:, 0]; c = tone(k, 'trunk'); return mix(c, tone(k * .9 - .02, 'lining'), .8 * np.exp(-(x / .0055) ** 2))
     add('seat', seat, (-.22, .80 + dy, -.215), (.22, 1.10 + dy, .19), 380, Wt(Hips=1), seatp, h=.0074, res=1.)
     # ------------------------------------------------------------ the ruff: a long strip of starched linen set in figures of eight, higher behind
     N = 21; RC = py(0, 1.577, .014)
@@ -75,12 +77,12 @@ def armor(K):
         z = np.linspace(.42, 0, 420) * (-1 if back else 1); i = int(np.argmax(body(np.stack([0 * z + x, 0 * z + y + dy, z], 1)) < out)); return A([x, y + dy, z[i]])
     strap = curve([py(-.150, 1.528, -.010)] + [onto(x, y, .008) for x, y in ((-.140, 1.475), (-.085, 1.385), (-.020, 1.290), (.060, 1.195), (.135, 1.115), (.180, 1.075))] + [py(.206, 1.055, .030), py(.206, 1.055, -.040)] + [onto(x, y, .008, True) for x, y in ((.165, 1.095), (.075, 1.215), (-.020, 1.335), (-.105, 1.450))] + [py(-.150, 1.528, -.010)], 84)
     def sl(P): T, O, D = along(P, strap); q = P - py(0, 1.25, 0); n = nrm(q * [1, 0, 1] + np.outer(sst(1.44 + dy, 1.56 + dy, P[:, 1]), [0, .25, 0])); s = np.einsum('ij,ij->i', O, nrm(np.cross(D, n))); return T, s, np.sqrt(np.maximum((O * O).sum(1) - s * s, 0))
-    def strp(t): T, s, n = sl(t['P']); k = value(t); c = tone(k, 'leather') * [.92, .84, .84]; c = mix(c, tone(k + .22, 'leather'), .7 * sst(.0026, .0014, np.abs(np.abs(s) - .0155)) * (np.sin(T * 1050) > -.1)); r = np.hypot(((T * 46) % 1 - .5) / 46 * 2.35, s); return dark(mix(c, tone(k + .18 + 6 * (.007 - r), 'gold'), sst(.0078, .0064, r)), sst(.0092, .0052, r), .4)
+    def strp(t): T, s, n = sl(t['P']); k = value(t); c = tone(k, 'leather') * [.92, .84, .84]; c = mix(c, tone(k + .22, 'leather'), .7 * sst(.0026, .0014, np.abs(np.abs(s) - .0155)) * (np.sin(T * 1050) > -.1)); r = np.hypot(((T * 46) % 1 - .5) / 46 * 2.35, s); return dark(mix(c, tone(k + .18 + 6 * (.007 - r), 'gilt'), sst(.0078, .0064, r)), sst(.0092, .0052, r), .4)
     lo, hi = around(strap, .05); add('strap', lambda P: (lambda T, s, n: smax(np.abs(s) - .0225, n - .0085 - .002 * np.exp(-((np.abs(s) - .018) / .004) ** 2), .004))(*sl(P)), lo, hi, 640, wP, strp, h=.0052)
 
 def belt(K):
     "round the waist of the armor, and what hangs there: the sword, a powder flask, and a dagger across the small of his back"
-    J, add, Wt, value, metal, dy, py, sec = K.J, K.add, K.Wt, K.value, K.metal, K.up, K.py, K.sec; gold, steel, leather = metal('gold'), metal('steel', k0=-.08), K.cloth('leather')
+    J, add, Wt, value, metal, dy, py, sec = K.J, K.add, K.Wt, K.value, K.metal, K.up, K.py, K.sec; gold, steel, leather = metal('gilt'), metal('steel', k0=-.08), K.cloth('leather')
     Y0 = 1.066
     def bl(P): th, r = sec(P); y = P[:, 1] - dy - Y0 + .030 * np.exp(-(th / .5) ** 2) - .008 * np.cos(th); return th, r, y
     def f(P): th, r, y = bl(P); return smax(np.abs((r - .196 - .034 * np.exp(-(th / .60) ** 2) - .010 * np.exp(-(th / .08) ** 2) - .15 * np.abs(y)) * .80) - .010 - .002 * np.exp(-((np.abs(y) - .019) / .004) ** 2), np.abs(y) - .0240, .004)
@@ -110,16 +112,16 @@ def belt(K):
     def flaskp(t):
         a, y, n = fl(t['P']); k = value(t); w = prof(y, [(-.085, .066), (.055, .030)]); c = tone(k + .02 + .06 * np.sin(y * 90 + 5 * noise(t['P'], 20)), 'bone') * [.92, .84, .70]; m = np.maximum(sst(-.0095, -.0075, np.maximum(np.abs(a) - w, np.abs(y + .012) - .070)), y > .049); ca = np.minimum(np.maximum(np.abs(a) - .0042, np.abs(y + .030) - .024), np.maximum(np.abs(a) - .0155, np.abs(y + .022) - .0042)); m = np.maximum(m, sst(.0010, -.0004, ca)); return dark(mix(c, gold(t), m), m, .5)   # a cross let into the horn
     add('flask', flask, fc - .13, fc + .15, 560, Wt(Flask=1), flaskp, h=.0044, res=1.1, stuff=dict(bone='bone'))
-    cd = [curve([fc + fs * s * .040 + fu * .050, fc + fs * s * .060 + fu * .10 - fn * .03, py(-.204, Y0 - .002, -.020 + .05 * s)], 12) for s in (1, -1)]; lo, hi = around(np.vstack(cd), .02); add('cord', lambda P: np.min([tube(P, c, [(0, .0048), (1, .0048)]) for c in cd], 0), lo, hi, 180, Wt(Flask=lambda P: sst(Y0 + dy, Y0 + dy - .05, P[:, 1]) + .02, Hips=lambda P: sst(Y0 + dy - .05, Y0 + dy, P[:, 1])), K.cloth('crimson', k0=.04), h=.0040, res=.8)
+    cd = [curve([fc + fs * s * .040 + fu * .050, fc + fs * s * .060 + fu * .10 - fn * .03, py(-.204, Y0 - .002, -.020 + .05 * s)], 12) for s in (1, -1)]; lo, hi = around(np.vstack(cd), .02); add('cord', lambda P: np.min([tube(P, c, [(0, .0048), (1, .0048)]) for c in cd], 0), lo, hi, 180, Wt(Flask=lambda P: sst(Y0 + dy, Y0 + dy - .05, P[:, 1]) + .02, Hips=lambda P: sst(Y0 + dy - .05, Y0 + dy, P[:, 1])), K.cloth('ribbon', k0=.04), h=.0040, res=.8)
     # ---- the dagger: a red sheath, a black grip wound with wire
     d0, d1 = py(-.185, 1.100, -.168), py(.160, 1.012, -.188); D = Limb(d1, d0, (0, 0, -1.))
     def dag(P):
         t, r, th = D(P); y = t * D.L; q = P - D.a; a, b = q @ D.x, q @ D.z; s = smax(np.hypot(a, b / .55) - prof(y, [(0, .0110), (.05, .0190), (.235, .0245)]), np.maximum(-y, y - .238), .004) * .7; g = smax(np.hypot(a, b) - prof(y, [(.245, .0115), (.29, .0145), (.335, .0115)]) - .0014 * np.sin(y * 480), np.maximum(.238 - y, y - .338), .003); cr = cap(P, D.at(.245 / D.L, -.050), D.at(.245 / D.L, .050), .0078, .0078); return np.min([s, g, cr, ell(P, D.at(.348 / D.L), (.018, .016, .016)), ell(P, D.at(.245 / D.L, -.052), (.0105,) * 3), ell(P, D.at(.245 / D.L, .052), (.0105,) * 3)], 0)
-    def dagp(t): u, r, th = D(t['P']); y = u * D.L; k = value(t); c = tone(k, 'crimson'); c = mix(c, tone(k, 'black'), (y > .252) * (y < .336)); return mix(c, gold(t), np.maximum.reduce([y < .046, (y > .214) * (y < .2525), y > .3355]) * 1.)
-    lo, hi = around([d0, d1], .065); add('dagger', dag, lo, hi, 390, Wt(Hips=.55, Spine=.45), dagp, h=.0044, stuff=dict(crimson='leather', black='leather'))
+    def dagp(t): u, r, th = D(t['P']); y = u * D.L; k = value(t); c = tone(k, 'ribbon'); c = mix(c, tone(k, 'black'), (y > .252) * (y < .336)); return mix(c, gold(t), np.maximum.reduce([y < .046, (y > .214) * (y < .2525), y > .3355]) * 1.)
+    lo, hi = around([d0, d1], .065); add('dagger', dag, lo, hi, 390, Wt(Hips=.55, Spine=.45), dagp, h=.0044, stuff=dict(ribbon='leather', black='leather'))
 
 def head(K):
-    J, HC, H, hk, add, Wt, value, metal, dy, py = K.J, K.HC, K.H, K.hk, K.add, K.Wt, K.value, K.metal, K.up, K.py; gold = metal('gold'); wH = Wt(Head=1)
+    J, HC, H, hk, add, Wt, value, metal, dy, py = K.J, K.HC, K.H, K.hk, K.add, K.Wt, K.value, K.metal, K.up, K.py; gold = metal('gilt'); wH = Wt(Head=1)
     # ------------------------------------------------------------ the mask: a linen bag cut to his head, drawn together in front into a snout. All in shares of his head, from its middle
     SN = A([0, -.064, .176])   # the end of the snout, where the tube is tied on
     def win(q): x = np.abs(q[:, 0]); return np.maximum(np.abs(x - .0455 - .04 * (q[:, 1] - .010)) - .0285, np.abs(q[:, 1] - .008 + .10 * (x - .045)) - .0165)   # the panes: below 0 inside them
@@ -162,27 +164,27 @@ def head(K):
         q = hl(P); x = np.abs(q[:, 0]); s = shellr(q); rm = rim(q); an = np.arctan2(q[:, 0], q[:, 2]); d = smax(s, rm - q[:, 1], .004); d = np.minimum(d, rope(s - .001, q[:, 1] - rm, .0062, an * 52)); e = arc(q); base = sst(-.115, 0, e); cm = smax(x - .0155 + .0105 * base, e, .003); cm = np.minimum(cm, np.where(e > -.05, rope(e, x, .0085, np.arctan2(q[:, 1] - .018, q[:, 2]) * 60), 9.)); d = blend(.016, d, np.where(q[:, 1] > rm - .006, cm, 9.)); kx = np.sign(q[:, 0]); g, s2 = keys_((q[:, 2] + .012) * -kx, q[:, 1] - .050, .92); d = d - .0042 * np.maximum(sst(.0014, -.0010, g), sst(.0014, -.0010, s2)) * (x > .06) * (s < .02); return d * hk
     def helmp(t):
         P = t['P']; q = hl(P); x = np.abs(q[:, 0]); k = value(t); c = metal('blued', k0=.03)(t); e = arc(q); rm = rim(q); s = shellr(q); top = sst(-.011, -.006, e) * (x < .02); ed = np.maximum(sst(.0100, .006, np.abs(q[:, 1] - rm)) * (s > -.012), top); c = roped(c, k, np.where(top > 0, np.arctan2(q[:, 1] - .018, q[:, 2]) * 60 + 180 * q[:, 0], np.arctan2(q[:, 0], q[:, 2]) * 52 + 200 * (q[:, 1] - rm)), ed)
-        ln = np.maximum(sst(.0030, .0018, np.abs(q[:, 1] - rm - .0165)) * (s > -.01) * (s < .006), sst(.0030, .0018, np.abs(e + .0210)) * (x < .022) * (s > .004)); g, s2 = keys_((q[:, 2] + .012) * -np.sign(q[:, 0]), q[:, 1] - .050, .92); on = (x > .06) * (s < .02); a_, b_ = sst(.0012, -.0008, g) * on, sst(.0012, -.0008, s2) * on; c = mix(c, c * [.40, .38, .50], .7 * on * np.exp(-(np.maximum(np.minimum(g, s2), 0) / .0028) ** 2)); c = mix(c, tone(k + .22, 'steel'), b_); m = np.maximum(ln, a_); return dark(mix(c, metal('gold', k0=.10)(t), m), ln, .45)
+        ln = np.maximum(sst(.0030, .0018, np.abs(q[:, 1] - rm - .0165)) * (s > -.01) * (s < .006), sst(.0030, .0018, np.abs(e + .0210)) * (x < .022) * (s > .004)); g, s2 = keys_((q[:, 2] + .012) * -np.sign(q[:, 0]), q[:, 1] - .050, .92); on = (x > .06) * (s < .02); a_, b_ = sst(.0012, -.0008, g) * on, sst(.0012, -.0008, s2) * on; c = mix(c, c * [.40, .38, .50], .7 * on * np.exp(-(np.maximum(np.minimum(g, s2), 0) / .0028) ** 2)); c = mix(c, tone(k + .22, 'steel'), b_); return dark(mix(mix(c, metal('gold', k0=.10)(t), a_), metal('gilt', k0=.10)(t), ln), ln, .45)
     add('helmet', helm, HO - A([.165, .125, .245]) * hk, HO + A([.165, .30, .225]) * hk, 2400, wH, helmp, h=.0048, res=1.7)
     def nap(P): q = hl(P); a = np.abs(np.arctan2(q[:, 0], q[:, 2])); return q, a, np.hypot(q[:, 0], q[:, 2]), q[:, 1]
     def nape(P):   # two plates that flare out over the ruff behind
         q, a, r, y = nap(P); d = np.full(len(P), 9.)
         for y0, r0, r1, h_ in ((-.060, .128, .158, .040), (-.096, .152, .190, .034)): v = (y0 - y) / h_; d = np.minimum(d, smax(np.abs((r - r0 - (r1 - r0) * np.clip(v, 0, 1) ** 1.4) * .75) - .0042 - .0030 * np.exp(-((v - .93) / .10) ** 2), np.maximum(-v, v - 1) * h_, .003))
         return smax(d, (1.62 + .3 * sst(-.09, -.13, y) - a) * .13, .005) * hk
-    def napep(t): q, a, r, y = nap(t['P']); k = value(t); c = metal('blued', k0=.02)(t); g = np.hypot((np.abs(a - 2.35) - .55) * .15, y + .086); return dark(mix(c, tone(k + .22 + 7 * (.006 - g), 'gold'), sst(.0070, .0055, g)), sst(.0085, .0045, g), .4)
+    def napep(t): q, a, r, y = nap(t['P']); k = value(t); c = metal('blued', k0=.02)(t); g = np.hypot((np.abs(a - 2.35) - .55) * .15, y + .086); return dark(mix(c, tone(k + .22 + 7 * (.006 - g), 'gilt'), sst(.0070, .0055, g)), sst(.0085, .0045, g), .4)
     add('nape', nape, HO - A([.20, .145, .205]) * hk, HO + A([.20, -.05, .04]) * hk, 620, Wt(Head=.85, Neck=.15), napep, h=.0046, res=1.1)
     def pk(P): q = hl(P); x = q[:, 0]; return q, x, q[:, 2] - .020, .064 - .95 * np.abs(x) ** 1.7 - .22 * np.maximum(q[:, 2] - .10, 0) + .9 * np.maximum(q[:, 2] - .175, 0) ** 1.5 + .010 * np.exp(-(x / .012) ** 2) * sst(.12, .16, q[:, 2])
     def edge(x, z): return (np.hypot(x / .146, np.maximum(z, 0) / (.204 + .012 * np.exp(-(x / .035) ** 2))) - 1) * .15
     def peak(P): q, x, z, y = pk(P); e = edge(x, z); d = smax(np.abs(q[:, 1] - y) * .8 - .0045, np.maximum(e, -.004 - z), .003); d = smax(d, -(shellr(q) + .012), .004); return np.minimum(d, np.where(z > .0, rope((q[:, 1] - y) * .8, e + .002, .0062, np.arctan2(x, z) * 46), 9.)) * hk
-    def peakp(t): q, x, z, y = pk(t['P']); k = value(t); e = edge(x, z); un = t['N'][:, 1] < -.2; c = metal('blued', k0=.04)(t); c = roped(c, k, np.arctan2(x, z) * 46 + 220 * e, sst(-.009, -.005, e)); ln = sst(.0030, .0018, np.abs(e + .0165)) * ~un; c = dark(mix(c, metal('gold', k0=.06)(t), ln), ln, .45); return np.where(un[:, None], c * .62, c)
+    def peakp(t): q, x, z, y = pk(t['P']); k = value(t); e = edge(x, z); un = t['N'][:, 1] < -.2; c = metal('blued', k0=.04)(t); c = roped(c, k, np.arctan2(x, z) * 46 + 220 * e, sst(-.009, -.005, e)); ln = sst(.0030, .0018, np.abs(e + .0165)) * ~un; c = dark(mix(c, metal('gilt', k0=.06)(t), ln), ln, .45); return np.where(un[:, None], c * .62, c)
     add('peak', peak, HO + A([-.165, -.02, .0]) * hk, HO + A([.165, .10, .250]) * hk, 620, wH, peakp, h=.0044, res=1.25)
     def ck(P): q = hl(P); return q, np.abs(q[:, 0]), q[:, 1] + .030, q[:, 2] - .040
     def cheek(P):   # hinged at the temple, curved to the jaw, its foot turned outward over the ruff
         q, x, y, z = ck(P); s = ell(q, (0, -.010, -.004), (.131, .170, .150)); out_ = .018 * sst(-.055, -.095, y); hw = prof(y, [(-.100, .030), (-.070, .040), (-.01, .050), (.045, .046), (.062, .036)]); zc = .012 * sst(.02, -.08, y); b = smax(np.abs(z - zc) - hw, np.maximum(-.098 - y, y - .060), .018); d = smax(np.abs((s - .006 - out_) * .9) - .0048 - .0028 * np.exp(-((b + .006) / .004) ** 2), b, .003)
         bo = np.hypot(y + .016, z - .006); d = d - .0050 * sst(.030, .024, bo) * (np.abs(s) < .03); ho = np.min([np.hypot(y + .016 - a, z - .006 - c) for a, c in ((0, 0), (.0125, 0), (-.0125, 0), (0, .0125), (0, -.0125))], 0); d = smax(d, np.where(s > -.004, .0038 - ho, -1.), .0015); return np.where(x > .03, d, 9.) * hk
     def cheekp(t):
-        q, x, y, z = ck(t['P']); k = value(t); c = metal('blued', k0=.02)(t); ho = np.min([np.hypot(y + .016 - a, z - .006 - b) for a, b in ((0, 0), (.0125, 0), (-.0125, 0), (0, .0125), (0, -.0125))], 0); c = mix(c, A([.02, .02, .04]), sst(.0046, .0036, ho)); bo = np.hypot(y + .016, z - .006); ln = sst(.0024, .0013, np.abs(bo - .0265)); c = mix(c, metal('gold', k0=.06)(t), ln)
-        for a, b in ((.046, -.020), (.046, .022), (-.072, .012)): r = np.hypot(y - a, z - b); c = dark(mix(c, tone(k + .20 + 7 * (.006 - r), 'gold'), sst(.0068, .0054, r)), sst(.0085, .0045, r), .4)
+        q, x, y, z = ck(t['P']); k = value(t); c = metal('blued', k0=.02)(t); ho = np.min([np.hypot(y + .016 - a, z - .006 - b) for a, b in ((0, 0), (.0125, 0), (-.0125, 0), (0, .0125), (0, -.0125))], 0); c = mix(c, A([.02, .02, .04]), sst(.0046, .0036, ho)); bo = np.hypot(y + .016, z - .006); ln = sst(.0024, .0013, np.abs(bo - .0265)); c = mix(c, metal('gilt', k0=.06)(t), ln)
+        for a, b in ((.046, -.020), (.046, .022), (-.072, .012)): r = np.hypot(y - a, z - b); c = dark(mix(c, tone(k + .20 + 7 * (.006 - r), 'gilt'), sst(.0068, .0054, r)), sst(.0085, .0045, r), .4)
         return c
     add('cheeks', cheek, HO - A([.165, .150, .06]) * hk, HO + A([.165, .055, .12]) * hk, 760, wH, cheekp, h=.0042, res=1.3)
     add('pivots', lambda P: np.min([ell(hl(P) * [s, 1, 1], (.1325, .046, .056), (.0100, .0125, .0125)) * hk for s in (1, -1)], 0), HO - A([.165, -.02, -.03]) * hk, HO + A([.165, .07, .08]) * hk, 160, wH, gold, h=.0036)
@@ -192,20 +194,20 @@ def slashes(th, t, n, off, t0, t1, wide=.20):
     u = (th / (2 * pi) * n + off) % 1; s = np.abs(u - .5) * 2; c, h = (t0 + t1) / 2, (t1 - t0) / 2; w = wide * np.clip(1 - ((t - c) / h) ** 2, 0, 1) ** .6; e = 1 - s - w; return sst(.035, -.035, e) * (w > .02), np.sqrt(np.clip(1 - s * s * .88, 0, 1)), np.exp(-((e - .060) / .035) ** 2) * (w > .03), np.floor(th / (2 * pi) * n + off)
 
 def arms(K):
-    J, add, Wt, value, metal = K.J, K.add, K.Wt, K.value, K.metal; gold = metal('gold')
+    J, add, Wt, value, metal = K.J, K.add, K.Wt, K.value, K.metal; gold = metal('gilt')
     for s, x in (('L', 1), ('R', -1)):
         m = A([x, 1, 1]); Sh, El, Wr = [J[k] * m for k in ('shoulder', 'elbow', 'wrist')]; U, F = Limb(Sh, El), Limb(El, Wr); ua, fa = 'UpperArm_' + s, 'Forearm_' + s
         # a short roll of loops at the shoulder, then one great sleeve, drawn in above the elbow
-        def rl(P, U=U): t, r, th = U(P); return t, r, th, slashes(th, 0 * t, 11, .2, -1, 1, .17)
+        def rl(P, U=U): t, r, th = U(P); return t, r, th, slashes(th, 0 * t, 11, .2, -1, 1, .25)
         def roll(P, rl=rl, U=U): t, r, th, (c, b, e, _) = rl(P); return (np.hypot(r - .104, (t + .055) * U.L * 1.05) - .0395 - .0110 * (b - .75) + .012 * c - .0025 * e) * .75
-        def rollp(t, rl=rl): u, r, th, (c, b, e, _) = rl(t['P']); k = value(t); q = tone(k, 'crimson'); q = mix(q, tone(k + .06, 'maize'), .75 * sst(.5, .9, e)); return dark(mix(q, tone(k * .9 - .03, 'lining'), c), c, .4)
+        def rollp(t, rl=rl): u, r, th, (c, b, e, _) = rl(t['P']); k = value(t); q = tone(k, 'sleeve'); q = mix(q, tone(k + .06, 'piping'), .75 * sst(.5, .9, e)); return dark(mix(q, tone(k * .9 - .03, 'lining'), c), c, .4)
         lo, hi = around([U.at(-.055)], .165); add('roll' + s, roll, lo, hi, 900, Wt(Chest=lambda P, U=U: .55 * sst(.10, -.25, U(P)[0]) + .1, **{ua: .6}), rollp, h=.0056)
         PR = [(-.22, .055), (-.05, .118), (.16, .150), (.42, .160), (.64, .142), (.80, .116), (.90, .104), (.97, .100), (1.04, .096), (1.10, .07)]
-        def sv(P, U=U, x=x): t, r, th = U(P); return t, r, th, slashes(th + .25 * np.sin(t * 3) * x, t, 8, .1, .06, .80, .19)
-        def sleeve(P, sv=sv, U=U): t, r, th, (c, b, e, _) = sv(P); R = prof(t, PR); g = sst(.60, .80, t) + sst(.16, .0, t); return smax((r - R * (1 + .14 * (b - .75)) + .020 * c * sst(.0, .1, t) - .0035 * e - .004 * np.sin(th * 21 + 3 * np.sin(t * 9)) * g * sst(1.06, .90, t) - .006 * (noise(P, 26) - .5)) * .66, np.maximum(-.24 - t, t - 1.07) * U.L, .016)
-        def sleevep(t, sv=sv): u, r, th, (c, b, e, _) = sv(t['P']); k = value(t); q = tone(k, 'crimson'); q = mix(q, tone(k + .06, 'maize'), .8 * sst(.5, .9, e)); q = dark(mix(q, tone(k * .9 - .02, 'lining'), c), c, .45); bd = sst(.965, .975, u); return dark(mix(q, tone(k + .03, 'maize'), bd), bd, .45)
+        def sv(P, U=U, x=x): t, r, th = U(P); return t, r, th, slashes(th + .25 * np.sin(t * 3) * x, t, 8, .1, .05, .83, .30)
+        def sleeve(P, sv=sv, U=U): t, r, th, (c, b, e, _) = sv(P); R = prof(t, PR); g = sst(.60, .80, t) + sst(.16, .0, t); return smax((r - R * (1 + .14 * (b - .75)) + .017 * c * sst(.0, .1, t) - .0035 * e - .004 * np.sin(th * 21 + 3 * np.sin(t * 9)) * g * sst(1.06, .90, t) - .006 * (noise(P, 26) - .5)) * .66, np.maximum(-.24 - t, t - 1.07) * U.L, .016)
+        def sleevep(t, sv=sv): u, r, th, (c, b, e, _) = sv(t['P']); k = value(t); q = tone(k, 'sleeve'); q = mix(q, tone(k + .06, 'piping'), .8 * sst(.5, .9, e)); q = dark(mix(q, tone(k * .9 - .02, 'lining'), c), c, .45); bd = sst(.965, .975, u); return dark(mix(q, tone(k + .03, 'band'), bd), bd, .45)
         lo, hi = around([U.at(-.25), U.at(1.08)], .20); add('sleeve' + s, sleeve, lo, hi, 1350, Wt(**{ua: lambda P, U=U: 1 - .55 * sst(.80, 1.08, U(P)[0]), fa: lambda P, U=U: .55 * sst(.80, 1.08, U(P)[0]), 'Chest': lambda P, U=U: .5 * sst(.10, -.25, U(P)[0])}), sleevep, h=.0062, res=1.1)
-        # long gloves of white kid, up over the elbow
+        # long gloves of kid, up under the sleeve
         def gl(P, F=F, x=x):
             t, r, th = F(P); w = np.sin(t * 24 + 1.6 * np.sin(th + .6 * x)) * (sst(.45, .10, t) + .7 * sst(.72, .95, t)) + .5 * np.sin(t * 13 + 2 * np.sin(th * 2)); R = prof(t, [(-.20, .066), (-.10, .072), (.02, .079), (.22, .078), (.55, .066), (.88, .0555), (1.0, .056)]); return smax((r - R - .0036 * w ) * .8, np.maximum(-.185 - t, t - 1.0) * F.L, .030)
         def glp(t, F=F, x=x): u, r, th = F(t['P']); k = value(t) + .02; c = tone(k, 'kid'); c = mix(c, c * [.80, .70, .66], .5 * sst(.5, .8, noise(t['P'], 15))); se = np.abs(((th - x * 2.2 + pi) % (2 * pi)) - pi) * r; c = mix(c, c * [.55, .48, .52], .8 * sst(.0030, .0016, se)); return mix(c, tone(k + .18, 'kid'), .7 * sst(.0026, .0014, np.abs(se - .0055)) * (np.sin(u * 260) > 0))
@@ -223,14 +225,14 @@ def arms(K):
     lo, hi = around([cc], .055); add('cross', cr, lo, hi, 150, Wt(Forearm_L=1), gold, h=.0032)
 
 def legs(K):
-    J, add, Wt, value, metal = K.J, K.add, K.Wt, K.value, K.metal; gold = metal('gold')
+    J, add, Wt, value, metal = K.J, K.add, K.Wt, K.value, K.metal; gold = metal('gilt')
     BR = [(-.30, .03), (-.16, .120), (.12, .164), (.42, .180), (.66, .166), (.82, .122), (.89, .102), (.95, .107), (1.02, .100), (1.07, .05)]
     for s, x in (('L', 1), ('R', -1)):
         m = A([x, 1, 1]); Th, Kn, An = [J[k] * m for k in ('thigh', 'knee', 'ankle')]; T, Q = Limb(Th + A([0, .02, 0]), Kn), Limb(Kn, An); th_, sh_, ft = 'Thigh_' + s, 'Shin_' + s, 'Foot_' + s
-        def bv(P, T=T): t, r, th = T(P); return t, r, th, slashes(th, t, 8, .5, -.02, .80, .15)
+        def bv(P, T=T): t, r, th = T(P); return t, r, th, slashes(th, t, 8, .5, -.02, .82, .28)
         def full(t, th, x=x): return prof(t, BR) * (1 - .16 * np.clip(-np.sin(th) * x, 0, 1) * sst(-.1, .1, t)) * (1 + .05 * np.clip(-np.cos(th), 0, 1))
-        def breech(P, bv=bv, T=T, full=full, x=x): t, r, th, (c, b, e, _) = bv(P); a = (th - .42 * x + pi) % (2 * pi) - pi; return smax((r - full(t, th) * (1 + .15 * (b - .75)) + .020 * c + .024 * sst(.78, .58, np.abs(a)) * sst(-.22, -.10, t) * sst(.58, .44, t) - .0035 * e - .0045 * np.sin(th * 19 + 3 * np.sin(t * 8)) * sst(.60, .80, t) * sst(1.02, .88, t) - .007 * (noise(P, 22) - .5)) * .66, np.maximum(-.30 - t, t - 1.05) * T.L, .012)
-        def breechp(t, bv=bv): u, r, th, (c, b, e, i) = bv(t['P']); k = value(t); q = np.where((i % 2 == 0)[:, None], tone(k, 'tangerine'), tone(k + .01, 'maize')); q = mix(q, tone(k + .04, 'crimson'), .8 * sst(.5, .9, e)); q = dark(mix(q, tone(k * .9 - .02, 'lining'), c), c, .45); bd = sst(.885, .895, u) * sst(1.01, 1.00, u); return dark(mix(q, tone(k + .02, 'maize'), bd), bd, .45)
+        def breech(P, bv=bv, T=T, full=full, x=x): t, r, th, (c, b, e, _) = bv(P); a = (th - .42 * x + pi) % (2 * pi) - pi; return smax((r - full(t, th) * (1 + .15 * (b - .75)) + .017 * c + .024 * sst(.78, .58, np.abs(a)) * sst(-.22, -.10, t) * sst(.58, .44, t) - .0035 * e - .0045 * np.sin(th * 19 + 3 * np.sin(t * 8)) * sst(.60, .80, t) * sst(1.02, .88, t) - .007 * (noise(P, 22) - .5)) * .66, np.maximum(-.30 - t, t - 1.05) * T.L, .012)
+        def breechp(t, bv=bv): u, r, th, (c, b, e, i) = bv(t['P']); k = value(t); q = tone(k, 'trunk'); q = mix(q, tone(k + .04, 'piping'), .8 * sst(.5, .9, e)); q = dark(mix(q, tone(k * .9 - .02, 'lining'), c), c, .45); bd = sst(.885, .895, u) * sst(1.01, 1.00, u); return dark(mix(q, tone(k + .02, 'band'), bd), bd, .45)
         lo, hi = around([T.at(-.3), T.at(1.07)], .215); add('breech' + s, breech, lo, hi, 1450, Wt(**{'Hips': lambda P, T=T: sst(.28, -.12, T(P)[0]), th_: lambda P, T=T: sst(-.12, .28, T(P)[0]) + .02, sh_: lambda P, T=T: .5 * sst(.84, 1.06, T(P)[0])}), breechp, h=.0066, res=1.05)
         # ---- plates over the thigh, each riveted over the next, and the straps they hang by
         AC, n = .42 * x, 4; TE = np.linspace(-.17, .60, n + 1)
@@ -243,7 +245,7 @@ def legs(K):
             return d
         def tassetp(t, tas=tas, T=T):
             u, r, a, R = tas(t['P']); k = value(t); c = metal('blued', k0=.03)(t); i = np.clip(np.searchsorted(TE, u) - 1, 0, n - 1); hw = .74 + .06 * i; c = mix(c, c * [.4, .4, .5], .7 * np.exp(-((u - TE[np.clip(i, 1, n - 1)] - .012) * T.L / .005) ** 2) * (i > 0)); g = np.hypot((np.abs(a) - hw + .085) * r, (u - TE[i] - .075) * T.L); m = sst(.0085, .0068, g)
-            en = np.maximum((u - TE[-1] + .10 * np.abs(a / .92) ** 3.5) * T.L, (np.abs(a) - .92) * .17); ln = sst(.0036, .0022, np.abs(en + .020)) * (i == n - 1); c = roped(c, k, a * 46 + 200 * en, sst(-.010, -.005, en) * (i == n - 1)); c = dark(mix(c, metal('gold')(t), ln), ln, .4); inn = (t['N'] * (t['P'] - T.at(0) - T.y * ((t['P'] - T.a) @ T.y)[:, None])).sum(1) < 0; c = dark(mix(c, tone(k + .22 + 6 * (.0075 - g), 'gold'), m), sst(.0105, .0055, g), .4); return np.where(inn[:, None], tone(k - .2, 'leather'), c)
+            en = np.maximum((u - TE[-1] + .10 * np.abs(a / .92) ** 3.5) * T.L, (np.abs(a) - .92) * .17); ln = sst(.0036, .0022, np.abs(en + .020)) * (i == n - 1); c = roped(c, k, a * 46 + 200 * en, sst(-.010, -.005, en) * (i == n - 1)); c = dark(mix(c, metal('gilt')(t), ln), ln, .4); inn = (t['N'] * (t['P'] - T.at(0) - T.y * ((t['P'] - T.a) @ T.y)[:, None])).sum(1) < 0; c = dark(mix(c, tone(k + .22 + 6 * (.0075 - g), 'gilt'), m), sst(.0105, .0055, g), .4); return np.where(inn[:, None], tone(k - .2, 'leather'), c)
         def share(P, tas=tas): i = np.clip(np.searchsorted(TE, tas(P)[0]) - 1, 0, n - 1); return A([.12, .58, .93, 1.])[i]   # as the breeches under them go
         lo, hi = around([T.at(-.22), T.at(.62)], .235); add('tasset' + s, tasset, lo, hi, 1080, Wt(**{'Hips': lambda P, f=share: 1 - f(P), th_: share}), tassetp, h=.0052, res=1.1)
         def straps(P, T=T, tas=tas, x=x):
@@ -260,11 +262,11 @@ def legs(K):
             for k in (1, -1):
                 q = P - c0 - sd * k * .040 - o * .012 + dn * .010; X = np.stack([q @ sd / 1.5, q @ dn, q @ o], 1); d = np.minimum(d, smax(np.abs(np.hypot(X[:, 0], X[:, 1]) - .0185) - .0060, np.abs(X[:, 2]) - .0135, .005)); u, O, D = along(P, TL[0 if k > 0 else 1]); w = O @ sd; d = np.minimum(d, smax(np.abs(w) - .0095 - .0100 * u - .002 * np.sin(u * 20), np.sqrt(np.maximum((O * O).sum(1) - w * w, 0)) - .0052, .003))
             return d
-        def garterp(t, c0=c0, dn=dn): k = value(t) + .03; y = (t['P'] - c0) @ dn; c = tone(k, 'crimson'); g = sst(.118, .122, y) * sst(.132, .128, y); return mix(c, tone(k + .1, 'maize'), g)
-        lo, hi = around(np.vstack([Q.at(.055)[None], c0[None]] + TL), .045); lo = np.minimum(lo, Q.at(.055) - .115); hi = np.maximum(hi, Q.at(.055) + .115); add('garter' + s, garter, lo, hi, 660, Wt(**{sh_: 1}), garterp, h=.0050, stuff=dict(crimson='damask'))
+        def garterp(t, c0=c0, dn=dn): k = value(t) + .03; y = (t['P'] - c0) @ dn; c = tone(k, 'ribbon'); g = sst(.118, .122, y) * sst(.132, .128, y); return mix(c, tone(k + .1, 'band'), g)
+        lo, hi = around(np.vstack([Q.at(.055)[None], c0[None]] + TL), .045); lo = np.minimum(lo, Q.at(.055) - .115); hi = np.maximum(hi, Q.at(.055) + .115); add('garter' + s, garter, lo, hi, 660, Wt(**{sh_: 1}), garterp, h=.0050, stuff=dict(ribbon='damask'))
         def calf(P, Q=Q, x=x):
             t, r, th = Q(P); R = prof(t, [(-.12, .07), (.02, .0790), (.14, .0800), (.32, .0880), (.55, .0730), (.80, .0560), (1.0, .0530), (1.15, .052)]); R = R * (1 + .17 * np.clip(-np.cos(th - .25 * x), 0, 1) * np.exp(-((t - .30) / .22) ** 2) - .05 * np.clip(np.cos(th), 0, 1) * np.exp(-((t - .4) / .3) ** 2)); w = np.sin(t * 34 + 1.8 * np.sin(th + x)) * (sst(.74, .96, t) + .5 * sst(.20, .08, t)); return smax((r - R - .0030 * w) * .85, np.maximum(t - 1.12, -.12 - t) * Q.L, .01)
-        def calfp(t, Q=Q, x=x): u, r, th = Q(t['P']); k = value(t) + .01; c = tone(k, 'amethyst'); a = np.abs(((th - x * 1.45 + pi) % (2 * pi)) - pi) * r; w = np.where(u > .60, np.abs(a), np.abs(np.abs(a) + (u - .565) * Q.L * .5 - .007) + .004 * (u < .50)); cl = sst(.0034, .0020, w) * (u > .50); return mix(c, tone(k + .10, 'maize'), np.clip(cl, 0, 1) * .9)   # a clock: gold thread sewn up the outside of the ankle
+        def calfp(t, Q=Q, x=x): u, r, th = Q(t['P']); k = value(t) + .01; c = tone(k, 'hose'); a = np.abs(((th - x * 1.45 + pi) % (2 * pi)) - pi) * r; w = np.where(u > .60, np.abs(a), np.abs(np.abs(a) + (u - .565) * Q.L * .5 - .007) + .004 * (u < .50)); cl = sst(.0034, .0020, w) * (u > .50); return mix(c, tone(k + .10, 'band'), np.clip(cl, 0, 1) * .9)   # a clock: gold thread sewn up the outside of the ankle
         lo, hi = around([Q.at(-.12), Q.at(1.14)], .125); add('calf' + s, calf, lo, hi, 620, Wt(**{sh_: lambda P, Q=Q: sst(1.10, .90, Q(P)[0]) + .05, ft: lambda P, Q=Q: sst(.90, 1.10, Q(P)[0])}), calfp, h=.0060)
         # ---- latchet shoes: open at the sides, two straps tied over a long tongue, a low heel
         fo = A([An[0], 0, An[2]]); tu = nrm(A([.16 * x, 0, 1.])); su = np.cross(A([0, 1., 0]), tu) * x
@@ -275,12 +277,12 @@ def legs(K):
             for k in (1, -1): d = np.minimum(d, np.minimum(ring(q, (k * .019, .117, .074), (.3 * k, .7, .6), .0135, .0048, 1.5), cap(q, (k * .004, .114, .074), (k * .030, .094, .098), .0052, .0060)))
             sole = smax(f - .0070, np.maximum(y - .006, -y - .020), .003); sole = smax(sole, -np.maximum(np.abs(z - .010) - .024, y + .004), .003); return smax(np.minimum(d, sole), -(y + .020), .003)
         def shoep(t, fl=fl):
-            a, y, z = fl(t['P']); k = value(t) + .03; y = y - .020; c = tone(k, 'shoe'); c = mix(c, c * [.78, .68, .66], .5 * sst(.05, .0, y + .04 * (noise(t['P'], 20) - .5))); side = np.hypot((y - .070) / .030, (z - .010) / .034) - 1; op = sst(.05, -.10, side) * (np.abs(a) > .02); c = dark(mix(c, tone(k - .06, 'amethyst'), op), op, .5); bow = (y > .103) * (np.abs(z - .078) < .032) * (y + .0 * a > .088 + .0 * z) * (np.hypot(a * .55, y - .12) < .05) * (z > .063); c = mix(c, tone(k + .04, 'crimson'), bow * 1.); return mix(c, tone(k - .20, 'leather'), sst(.0070, .0045, y))
+            a, y, z = fl(t['P']); k = value(t) + .03; y = y - .020; c = tone(k, 'shoe'); c = mix(c, c * [.78, .68, .66], .5 * sst(.05, .0, y + .04 * (noise(t['P'], 20) - .5))); side = np.hypot((y - .070) / .030, (z - .010) / .034) - 1; op = sst(.05, -.10, side) * (np.abs(a) > .02); c = dark(mix(c, tone(k - .06, 'hose'), op), op, .5); bow = (y > .103) * (np.abs(z - .078) < .032) * (y + .0 * a > .088 + .0 * z) * (np.hypot(a * .55, y - .12) < .05) * (z > .063); c = mix(c, tone(k + .04, 'ribbon'), bow * 1.); return mix(c, tone(k - .20, 'leather'), sst(.0070, .0045, y))
         lo, hi = around([fo - tu * .09, fo + tu * .255, fo + [0, .17, 0]], .075); lo[1] = -.0215; add('shoe' + s, shoe, lo, hi, 800, Wt(**{ft: 1}), shoep, h=.0046, res=1.05)
 
 def musket(K):
     "+Y toward the muzzles, +X up, his right is -Z. The right hand holds it at 0, the left at .50"
-    add, value, metal = K.add, K.value, K.metal; hb = K.Wt(Weapon=1); gold, steel = metal('gold'), metal('steel', k0=-.10); UPB, LOB = .0660, .0215; END = 1.220
+    add, value, metal = K.add, K.value, K.metal; hb = K.Wt(Weapon=1); gold, steel = metal('gilt'), metal('steel', k0=-.10); UPB, LOB = .0660, .0215; END = 1.220
     def stock(P):
         X, Y, Z = P.T; ax = prof(Y, [(-.44, -.082), (-.30, -.072), (-.14, -.038), (-.02, -.014), (.08, -.006), (.20, -.002), (.40, -.004), (1.0, -.006)]); hx = prof(Y, [(-.44, .086), (-.36, .078), (-.20, .050), (-.06, .029), (.01, .027), (.08, .036), (.34, .036), (.44, .030), (1., .026)]); hz = prof(Y, [(-.44, .032), (-.25, .029), (-.02, .0245), (.06, .030), (.36, .031), (.46, .0275), (1., .0250)])
         q = (np.abs((X - ax) / hx) ** 2.5 + np.abs(Z / hz) ** 2.5) ** (1 / 2.5); d = (q - 1) * np.minimum(hx, hz) * .9; d = smax(d, np.maximum(-.440 - Y + .35 * (X + .08) ** 2 * 4, Y - .985), .008); return d + .0016 * np.sin(Y * 30) * (Y < -.1)
@@ -323,7 +325,7 @@ def musket(K):
     for n_, p in zip('AB', DOG):   # a dog: a curved arm with a jaw that holds the pyrites, and a tail to cock it by. It stands up, and drops on the wheel to fire
         arm = curve([p, p + A([.020, .014, -.003]), p + A([.044, .012, -.004]), p + A([.062, -.006, -.002]), p + A([.066, -.020, 0])], 18); tail = curve([p + A([.040, .013, -.004]), p + A([.060, .021, -.004]), p + A([.078, .034, -.004]), p + A([.090, .050, -.004])], 12)
         def dog(P, p=p, arm=arm, tail=tail): d = np.minimum(tube(P, arm, [(0, .0095), (.5, .0068), (1, .0072)]), tube(P, tail, [(0, .0060), (.7, .0036), (1, .0062)])); d = np.minimum(d, smax(np.hypot(P[:, 0] - p[0], P[:, 1] - p[1]) - .0120, np.abs(P[:, 2] - p[2]) - .0065, .002)); j = p + A([.064, -.030, 0]); d = np.minimum(d, smax(rbox(P, j, (.0125, .0130, .0080), .003), -rbox(P, j - A([0, .006, 0]), (.0055, .0130, .02), .001), .001)); return np.min([d, rbox(P, j - A([0, .012, 0]), (.0068, .0110, .0068), .002), cap(P, j + A([.010, 0, 0]), j + A([.021, .0, 0]), .0038, .0048)], 0)
-        def dogp(t, p=p): j = p + A([.064, -.030, 0]); q = t['P'] - j; c = metal('steel', k0=-.04)(t); py_ = (q[:, 1] < -.0110) * (np.abs(q[:, 0]) < .0080); return mix(c, tone(value(t) - .10, 'gold'), py_ * 1.)
+        def dogp(t, p=p): j = p + A([.064, -.030, 0]); q = t['P'] - j; c = metal('steel', k0=-.04)(t); py_ = (q[:, 1] < -.0110) * (np.abs(q[:, 0]) < .0080); return mix(c, tone(value(t) - .10, 'gilt'), py_ * 1.)
         lo, hi = around([p, p + A([.090, .050, 0]), p + A([.064, -.045, 0])], .022); add('dog' + n_, dog, lo, hi, 420, K.Wt(**{'Dog' + n_: 1}), dogp, h=.0032, group=1, res=1.1)
 
 if __name__ == '__main__': finish('Corvino', build, sys.argv[1], *((3072, 2048) if 'final' in sys.argv else (1536, 1024)))
