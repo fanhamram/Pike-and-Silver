@@ -65,7 +65,7 @@ Every ability has five ranks. Q, W and E can never go past half your level, roun
 | What Kratt's wind, scythe sweep and storm look like | `scripts/winds.gd`, `shaders/storm.gdshader` |
 | What Condamne's fire looks like | `scripts/flames.gd`, `shaders/flame.gdshader` for the flames, `shaders/scorch.gdshader` for burning ground |
 | How long things burn, and how much armor melts | `CONDAMNE` in `scripts/data.gd` |
-| How near Kratt is seen, and how far he drags and pulls | `KRATT` in `scripts/data.gd` |
+| How long Kratt takes to fade, how near he is seen after that, and how far he drags and pulls | `KRATT` in `scripts/data.gd` |
 | Hero and troop models | drop `.glb` files in `models/`, see `models/README.md` |
 | Where trees, rocks and ruins stand, and their sizes | `scripts/scenery.gd` |
 | The ground's look: how rocky, how sandy | `shaders/ground.gdshader` |

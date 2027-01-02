@@ -67,7 +67,8 @@ const LESHY := {
 const KRATT := {
 	sweep_time = 0.22, sweep_arc = 2.2,         # Scythe Sweep: how long the blade takes, and how wide it swings, in radians
 	tip = 205.0, near = 0.6,                   # past this far the blade does full damage, and closer in only this much of it
-	stalk_time = 8.0, stalk_speed = 0.3,       # On the Wind: how long it lasts, and the move speed it adds
+	fade_time = 2.5,                           # On the Wind: how long he takes to fade from sight. A hit, or a blow of his own, starts it over
+	stalk_time = 8.0, stalk_speed = 0.3,       # how long he can stay unseen after that, and the move speed it adds, which grows as he fades
 	haste_time = 3.0,                          # how long he attacks faster once it ends, however it ends
 	seen_from = 420.0,                         # enemy heroes and towers this close see him all the same; troops and creatures never notice
 	drag_speed = 950.0, drag_far = 450.0, drag_stop = 235.0,   # Drawing Wind: how fast and how far it drags, and how near to him it lets go
@@ -160,7 +161,7 @@ const HEROES := {
 				text = "Sweep the scythe in a long arc, damaging every enemy it crosses. The outer end of the blade does full damage, closer in it does 60%." },
 			W = { name = "On the Wind", cd = [20.0, 18.0, 16.0, 14.0, 12.0], mana = 60, range = 0.0, w = 420.0, cast = 0.12,
 				haste = [0.3, 0.35, 0.4, 0.45, 0.5],
-				text = "For 8 seconds Kratt is 30% faster, and invisible to enemies outside the dashed ring. Attacking or being attacked ends it. Once it ends he attacks {haste} faster for 3 seconds." },
+				text = "Kratt fades away over 2.5 seconds and speeds up by 30%. Attacking or being hit before then starts the fade over. Once faded, he is invisible to enemies outside the dashed ring for up to 8 seconds. Attacking or being attacked ends it, and he then attacks {haste} faster for 3 seconds." },
 			E = { name = "Drawing Wind", cd = [15.0, 14.0, 13.0, 12.0, 11.0], mana = 60, range = 800.0, w = 120.0, cast = 0.38,
 				dmg = [45, 75, 105, 135, 165], share = 0.3,
 				text = "A gust blows back along a line and drags every enemy in it toward Kratt. They cannot act while they are dragged." },

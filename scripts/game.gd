@@ -439,7 +439,7 @@ func _boost(h: Unit) -> float:
 func damage(src: Unit, tg: Unit, amt: float, type: String, opt := {}) -> float:
 	if tg.dead or winner >= 0 or tg.immune > 0 or tg.whirl or not vulnerable(tg):
 		return 0.0
-	if not opt.has("dot"):
+	if tg.hid < 1 or not opt.has("dot"):  # burning or poisoned he cannot fade, but once he has it does not give him away
 		_unveil(tg)
 	var raw := amt
 	amt = mitigate(src, tg, amt, type)
@@ -831,6 +831,7 @@ func _hero_down(h: Unit, by: Unit) -> void:
 	h.whirl = {}
 	h.drag = {}
 	h.veil = 0
+	h.hid = 0
 	h.haste = 0
 	h.carried = null
 	h.recall = 0
@@ -1129,8 +1130,8 @@ func _release(h: Unit, c: Dictionary) -> void:
 		"krattQ":
 			h.sweep = { t = Data.KRATT.sweep_time, hit = [], dir = c.dir, cast = cast, dmg = dmg }
 		"krattW":
-			h.veil = Data.KRATT.stalk_time
-			_watch(h)
+			h.veil = Data.KRATT.fade_time + Data.KRATT.stalk_time
+			h.hid = 0
 		"krattE":
 			shot.merge({ look = "gust", vel = d * 1500, pierce = true, drag = true, dmg = dmg }, true)
 			projs.append(shot)
@@ -1166,9 +1167,9 @@ static func sight(u: Unit) -> float:
 	return 0.0
 
 ## Whether `o` can make out `u`. Brush hides whoever stands in it from everyone outside, towers included, until they strike from it.
-## Kratt on the wind is seen only by heroes and towers close to him.
+## Kratt on the wind, once he has faded, is seen only by heroes and towers close to him.
 func _spots(o: Unit, u: Unit) -> bool:
-	if u.veil > 0 and (not o.kind in ["hero", "struct"] or o.pos.distance_to(u.pos) >= Data.KRATT.seen_from):
+	if u.hid >= 1 and (not o.kind in ["hero", "struct"] or o.pos.distance_to(u.pos) >= Data.KRATT.seen_from):
 		return false
 	if o.pos.distance_to(u.pos) >= sight(o):
 		return false
@@ -1201,9 +1202,15 @@ func _stir(u: Unit) -> void:
 	if u.brush >= 0:
 		_watch(u)
 
+## Ends Kratt's time on the wind, or has him start over if he had not faded yet. The time he has left runs on meanwhile.
 func _unveil(u: Unit) -> void:
-	if u.veil > 0:
+	if u.veil > 0 and u.hid < 1:
+		if u.hid > 0.1:
+			emit("unveil", { pos = u.pos, id = u.id })
+		u.hid = 0
+	elif u.veil > 0:
 		u.veil = 0
+		u.hid = 0
 		u.haste = Data.KRATT.haste_time
 		u.haste_by = num(u, "W", "haste")
 		u.atk_cd /= 1 + u.haste_by  # the blow that ended it is followed up just as quickly
@@ -1449,7 +1456,7 @@ func speed(u: Unit) -> float:
 	var boots := 1.0
 	if u.kind == "hero":
 		boots += (u.run if u.run_t > 0 else 0.0) + (u.s.swift if u.combat <= 0 else 0.0)
-	return u.ms * boots * (1 + u.rally_by if u.rally > 0 else 1.0) * (1 - u.slow if u.slow_t > 0 else 1.0) * (1 + Data.KRATT.stalk_speed if u.veil > 0 else Data.KRATT.whirl_speed if u.whirl else 1.0)
+	return u.ms * boots * (1 + u.rally_by if u.rally > 0 else 1.0) * (1 - u.slow if u.slow_t > 0 else 1.0) * (1 + Data.KRATT.stalk_speed * u.hid if u.veil > 0 else Data.KRATT.whirl_speed if u.whirl else 1.0)
 
 func _toward(u: Unit, p: Vector2, dt: float) -> bool:
 	if u.root > 0:
@@ -1500,6 +1507,11 @@ func _tick_hero(h: Unit, dt: float) -> void:
 	h.haste -= dt
 	_tick_items(h, dt)
 	if h.veil > 0:
+		if h.hid < 1:
+			h.hid = minf(1, h.hid + dt / Data.KRATT.fade_time)
+			if h.hid >= 1:
+				_watch(h)
+				emit("veil", { pos = h.pos, id = h.id })
 		if h.veil <= dt:
 			_unveil(h)
 		h.veil -= dt

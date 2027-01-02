@@ -133,7 +133,7 @@ func glow(u: Unit, side: String, pointed: bool, dt: float, near := 0.0) -> void:
 	_fx("power", maxf(flash * flash, 0.55 if u.spin or u.dash or u.whirl else 0.0), dt, 30.0)
 	_fx("charge", clampf(1 - u.cast.t / u.cast.dur, 0.02, 1) if u.cast else 0.0, dt, 60.0 if u.cast else 9.0)
 	_fx("blessed", 1.0 if u.rally > 0 or u.immune > 0 else 0.0, dt, 6.0)
-	_veil(u.veil > 0, side, near, dt)
+	_veil(u.hid, side, near, dt)
 	_fx("hit", clampf(u.hurt / 0.12, 0, 1) * stung, dt, 60.0 if u.hurt > 0 else 14.0)
 	_fx("dazed", 1.0 if u.stun > 0 or u.carried else 0.0, dt, 12.0)
 	_fx("gone", maxf(1 - age / 0.8, 0.0), dt, 1000.0)
@@ -147,13 +147,16 @@ func glow(u: Unit, side: String, pointed: bool, dt: float, near := 0.0) -> void:
 
 ## Going unseen. Their own side sees a dark smoky ghost, clearest to whoever plays it and firmer while an enemy is close enough to see it.
 ## An enemy sees only a flat dark shade, which grows more solid the closer they are.
-func _veil(on: bool, side: String, near: float, dt: float) -> void:
+## hid: how far along that is. Until it reaches 1 an enemy can still make them out, paler and paler.
+func _veil(hid: float, side: String, near: float, dt: float) -> void:
 	var was: float = shown.get("veil", 0.0)
-	if on and was == 0:
+	var fading := hid < 1
+	if hid > 0 and was == 0:
 		_wear(UNSEEN)
-		if age < 0.1 or side == "foe" and shown.is_empty():  # walked into view already unseen
+		if not fading and (age < 0.1 or side == "foe" and shown.is_empty()):  # walked into view already unseen
 			was = 1.0
-	_fx("veil", 1.0 if on else 0.0, dt, 4.5 if on else 14.0)
+	var to := hid * 0.8 if fading and side == "foe" else hid
+	_fx("veil", to, dt, 9.0 if fading and to > was else 4.5 if to > was else 14.0)
 	var now: float = shown.get("veil", 0.0)
 	if now == 0:
 		if was > 0:
@@ -168,7 +171,7 @@ func _veil(on: bool, side: String, near: float, dt: float) -> void:
 	var c := Color("bfeee6").lerp(Color("ff8a3a"), 0.75 * minf(1, near * 6)) if side == "me" else Color("8fc4ff")
 	for m in mats:
 		m.set_shader_parameter("glint", Color(c, shown.get("rim_light", 0.0)))
-		m.next_pass.set_shader_parameter("drawn", 0.0 if side == "foe" else 1.0)
+		m.next_pass.set_shader_parameter("drawn", 0.0 if side == "foe" and not fading else 1.0)
 		if side != "foe":
 			m.next_pass.set_shader_parameter("line_colour", Color(c.darkened(0.15), 0.9 * now))
 			m.next_pass.set_shader_parameter("width", 1.5)
@@ -210,8 +213,8 @@ func _hero(u: Unit, sp: float, moving: bool, dt: float, since: float) -> void:
 	var struck: bool = since < (0.3 if moving else FOLLOW.get(who, 0.45)) and kick > since + 0.05
 	var wary: bool = (u.target != null or minf(since, kick) < WARY) and _find("ready") != ""
 	_play("stun" if u.stun > 0 else "charge" if u.dash else was_cast if u.cast or u.sweep or u.spin or after else "attack" if u.wind > 0 or struck
-		else ("stalk" if u.veil > 0 else "walk") if moving else "ready" if wary else "idle")
-	player.speed_scale = clampf(sp / STRIDE[who] / (1 + Data.KRATT.stalk_speed if clip == "stalk" else 1.0), 0.5, 2.0) if clip in ["walk", "stalk"] else 1.0
+		else ("stalk" if u.hid > 0.5 else "walk") if moving else "ready" if wary else "idle")
+	player.speed_scale = clampf(sp / STRIDE[who] / (1 + Data.KRATT.stalk_speed * u.hid if clip == "stalk" else 1.0), 0.5, 2.0) if clip in ["walk", "stalk"] else 1.0
 	if clip == "attack":
 		_strike(u, since)
 	else:
@@ -222,7 +225,7 @@ func _hero(u: Unit, sp: float, moving: bool, dt: float, since: float) -> void:
 			player.seek(t)
 	if quirks.wheel >= 0:
 		# walking turns it no faster than standing does, or it would run smoothly instead of catching on every spoke
-		quirks.spin(9.0 + sp / 55.0 if u.veil > 0 else 9.0 if clip == "E" else 5.0 if clip in ["Q", "attack", "R"] else -2.0 if clip == "stun" else 2.2, dt)
+		quirks.spin(lerpf(2.2, 9.0 + sp / 55.0, u.hid) if u.veil > 0 else 9.0 if clip == "E" else 5.0 if clip in ["Q", "attack", "R"] else -2.0 if clip == "stun" else 2.2, dt)
 
 func _wear(s: Shader) -> void:
 	for m in mats:
@@ -232,7 +235,7 @@ func _wear(s: Shader) -> void:
 
 ## The last of someone who slipped out of sight. True once there is nothing left to see.
 func slip(dt: float) -> bool:
-	_veil(true, "foe", 0.0, dt)
+	_veil(1.0, "foe", 0.0, dt)
 	for what in ["paint", "bend", "smoke", "rim_light"]:
 		_fx(what, 0.0, dt, 6.0)
 	return shown.get("veil", 0.0) > 0.97
