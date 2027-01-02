@@ -119,6 +119,26 @@ func _behind(h: Unit, ward: Unit, foe: Unit, tower: Unit, soak: int) -> Vector2:
 		p = tower.pos + (p - tower.pos).normalized() * (tower.attack_range + 110)
 	return p
 
+## Brings the golden urn to where it has to go. Hurt and with an enemy on them they leave it behind, and while too many wait on the way they hold it back, for as long as it does not lose its worth.
+func _courier(h: Unit, foe: Unit, fd: float, hpf: float, home: Vector2) -> bool:
+	var z := Urn.the(g)
+	var to: Vector2 = GameMap.altars[z.to]
+	var far := h.pos.distance_to(to)
+	h.recall = 0
+	if Data.BOT[h.bot].team and far > 700:
+		if hpf < MIND.flee and foe and fd < 800:
+			g.put_down(h)
+			return false
+		var ahead := h.pos + (to - h.pos).limit_length(1100)
+		if wits.odds(h.team, ahead, h) < 0.6 and z.left > Data.URN.fades + 20:
+			_go(h, h.pos + (home - h.pos).limit_length(500))
+			return true
+	if foe and far > 400 and fd < h.attack_range and hpf > 0.5 and wits.odds(h.team, h.pos) > 1.5:   # they win this one, so they may as well
+		_hit(h, foe)
+		return true
+	_go(h, to + (h.pos - to).normalized() * (Data.URN.solid + h.r + 14))
+	return true
+
 func think(h: Unit, dt: float) -> void:
 	var point := g.next_learn(h) if h.points() > 0 else ""
 	if point:
@@ -208,6 +228,9 @@ func think(h: Unit, dt: float) -> void:
 		if z.look == "interdict" and z.team != h.team and z.t > 0.8 and h.pos.distance_to(z.pos) < z.r + h.r and g.rng.randf() < skill.dodge * 0.5 and ["Q", "W", "E", "R"].any(func(k): return g.ready(h, k)):
 			g.move(h, z.pos + (h.pos - z.pos + (home - h.pos).normalized() * 60).normalized() * (z.r + 110))
 			return
+
+	if h.urn and h.cast.is_empty() and h.whirl.is_empty() and not h.grip and _courier(h, foe, fd, hpf, home):
+		return
 
 	# home, hurt or shopping
 	if h.pos.distance_to(home) < 340 and hpf < 0.92:

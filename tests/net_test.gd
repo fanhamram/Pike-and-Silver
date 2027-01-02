@@ -110,6 +110,7 @@ func _init() -> void:
 	for h in g.heroes:  # far enough on for everyone's ultimate
 		g.pay(h, 6000)
 	g.next_serpent = 10.0   # early, so that it is fought within this short match
+	g.next_urn = 5.0        # and the golden urn is carried
 	g.next_storm = 20.0     # and it rains
 	while g.t < minutes * 60 and g.winner < 0:
 		var a := Time.get_ticks_usec()

@@ -98,6 +98,8 @@ func prey(h: Unit, nearest: Unit) -> Unit:
 			v *= 2
 		if u == h.target:
 			v *= 0.8
+		if u.urn:   # one blow from close by and they lose it
+			v *= 0.55
 		for o in g.heroes:
 			if o != h and o.team == h.team and not o.dead and o.target == u:
 				v *= 0.85

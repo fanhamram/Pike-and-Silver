@@ -1,5 +1,5 @@
 extends SceneTree
-## Checks what changes on the map during a match: godot --headless -s tests/map_test.gd
+## Checks what changes on the map during a match: godot --headless -s tests/map_test.gd      or only a part of it: -- urn storms
 
 var failed := 0
 var g: Game
@@ -29,14 +29,10 @@ func run(s: float, f := Callable()) -> void:
 			f.call()
 
 func _init() -> void:
-	_night()
-	_paths()
-	_ship()
-	_rings()
-	_fires()
-	_storms()
-	_serpent()
-	_signals()
+	var only := OS.get_cmdline_user_args()
+	for part in ["night", "paths", "ship", "rings", "fires", "storms", "serpent", "signals", "urn", "way_round"]:
+		if only.is_empty() or part in only:
+			call("_" + part)
 	print("%d failed" % failed)
 	quit(1 if failed else 0)
 
@@ -504,3 +500,132 @@ func _night() -> void:
 	ok("unless they come closer", g.sees(0, a) and g.sees(1, j))
 	var tower: Unit = g.structs[0][1].tower1
 	ok("towers see as far as by day", g.sight(tower) == R.sight_struct)
+
+## Straight over an altar, and with the urn from one to the other while the great serpent is up in between.
+func _way_round() -> void:
+	fresh()
+	var j := g.heroes[0]
+	var at := GameMap.altars[0]
+	put(j, at - Vector2(300, 0))
+	g.move(j, at + Vector2(300, 0))
+	run(4)
+	ok("an altar in the way holds nobody up", j.pos.x > at.x + 200, j.pos - at)
+	g.next_serpent = 0.1
+	run(Data.SERPENT.warns + Data.SERPENT.rises + 1)
+	put(j, at + Vector2(80, 0))
+	g.move(j, GameMap.altars[1])
+	var near := [1e9]
+	run(27, func():
+		near[0] = minf(near[0], j.pos.distance_to(Serpent.place()))
+		j.hp = j.max_hp)
+	ok("nor does the serpent", g.serpent_up and j.pos.distance_to(GameMap.altars[1]) < 100 and near[0] > Data.SERPENT.r, [near[0], j.pos.distance_to(GameMap.altars[1])])
+
+func _say(what: String) -> Array:
+	return g.events.filter(func(e): return e.k == "urn" and e.what == what)
+
+## The golden urn: where it comes down, who gets it, how it is knocked loose, and what it pays.
+func _urn() -> void:
+	var U := Data.URN
+	var four := [{ id = "jacques", team = 0 }, { id = "leshy", team = 0 }, { id = "augustine", team = 1 }, { id = "swan", team = 1 }]
+	fresh(four)
+	var from := GameMap.altars[0]
+	ok("the altars are each other's mirror image, one on each bank", GameMap.altars[1].distance_to(GameMap.mir(from)) < 0.01 and Scenery.side(from) * Scenery.side(GameMap.altars[1]) < 0)
+	var homes := [from.distance_to(g.heroes[0].home), from.distance_to(g.heroes[2].home)]
+	ok("each is about as far from one side's home as from the other's", absf(homes[0] - homes[1]) < 400, homes)
+	for p in GameMap.altars:
+		ok("it is on dry land where nothing grows", absf(Scenery.river(p)) > 300 and GameMap.brush_near(p, 200) < 0 and Array(GameMap.trees).all(func(t): return Vector2(t.x, t.y).distance_to(p) > 200))
+	ok("it is not there from the start", Urn.the(g).is_empty() and g.next_urn == U.first)
+	var j := g.heroes[0]
+	var l := g.heroes[1]
+	var a := g.heroes[2]
+	g.next_urn = 0.1
+	run(0.2)
+	var z := Urn.the(g)
+	ok("then it starts to come down", not z.is_empty() and z.falls > 0 and _say("comes").size() == 1)
+	var far: Vector2 = GameMap.altars[z.to]
+	put(j, z.pos + Vector2(70, 0))
+	run(3)
+	ok("nobody can take it out of the air", z.host == null and z.held == 0)
+	run(U.falls - 3)
+	ok("it lands", z.falls == 0 and _say("lands").size() == 1)
+	z.held = 0.0
+	put(a, z.pos - Vector2(70, 0))
+	j.dmg = 0
+	a.dmg = 0
+	run(2)
+	ok("nobody gets it while both sides stand there", z.host == null and z.held < 0.2, z.held)
+	put(a, a.home)
+	run(U.take + 0.3)
+	ok("one who stands there alone does", z.host == j and j.urn and _say("taken").size() == 1)
+	ok("they walk faster with it", is_equal_approx(g.speed(j) / j.ms, 1 + U.quick), g.speed(j) / j.ms)
+	g.start_recall(j)
+	ok("but cannot go home by magic", j.recall <= 0)
+	put(j, j.pos + Vector2(0, 300))
+	run(0.1)
+	ok("it goes along with them", z.pos.distance_to(j.pos) < 30)
+	# knocked loose
+	put(a, j.pos + Vector2(600, 0))
+	g.damage(a, j, 10, "phys", { atk = true })
+	ok("an attack from afar does not knock it loose", j.urn)
+	put(a, j.pos + Vector2(120, 0))
+	g.damage(a, j, 10, "magic")
+	ok("nor does an ability that only hurts", j.urn)
+	g.damage(l, j, 10, "phys", { atk = true })
+	ok("nor their own side", j.urn)
+	g.damage(a, j, 10, "phys", { atk = true })
+	ok("an enemy's attack from close by does", not j.urn and z.host == null and _say("falls").size() == 1)
+	put(a, a.home)
+	put(j, z.pos)
+	run(U.rests - 0.1)
+	ok("for a moment it lies there", z.host == null and z.held < 0.05, z.held)
+	run(U.take + 0.3)
+	ok("and then anybody can take it again", z.host == j)
+	j.stun = 0.5
+	run(0.1)
+	ok("a stun makes them drop it", not j.urn and z.host == null)
+	run(3)
+	Urn.give(g, z, j)
+	g.put_down(j)
+	ok("they can put it down", not j.urn and _say("put").size() == 1)
+	run(U.shy - 0.3)
+	ok("without picking it up again at once", z.host == null)
+	Urn.give(g, z, j)
+	j.hp = 1
+	g.damage(a, j, 9999, "pure")
+	run(0.1)
+	ok("the dead let go of it", j.dead and not j.urn and z.host == null)
+	# brought home
+	z.left = U.fresh + U.fades - 1.0
+	for h in g.heroes:
+		h.earned = 1000
+	var was := [l.offerings, j.offerings, a.offerings]
+	var before := l.s.duplicate()
+	var pays := Urn.pays(g, z, 0)
+	Urn.give(g, z, l)
+	put(l, far + Vector2(60, 0))
+	run(U.gives + 0.2)
+	var home := _say("home")
+	ok("it is poured out at the other altar", home.size() == 1 and z.done and not l.urn)
+	ok("which pays the whole side", absf(l.offerings - was[0] - pays * U.courier) < 30 and j.offerings - was[1] >= pays * (1 - U.courier) - 1, [pays, l.offerings - was[0], j.offerings - was[1]])
+	ok("and not the other", a.offerings - was[2] < 30, a.offerings - was[2])
+	ok("and blesses whoever brought it", l.blest.values().reduce(func(x, y): return x + y) == U.draws and l.s != before, l.blest)
+	run(2)
+	ok("then it is gone", Urn.the(g).is_empty())
+	g.next_urn = 0.1
+	run(0.3)
+	ok("the next one comes down on the other altar", Urn.the(g).pos.distance_to(far) < 1)
+	# what it is worth
+	z = Urn.the(g)
+	z.falls = 0.0
+	var full := Urn.pays(g, z, 0)
+	g.heroes[2].earned = 9000
+	ok("a side that is far behind gets more", Urn.pays(g, z, 0) > full * 1.4 and Urn.pays(g, z, 1) == full, [full, Urn.pays(g, z, 0)])
+	z.left = U.fades / 2.0
+	ok("it is worth less the longer it takes", absf(Urn.pays(g, z, 1) - full / 2.0) <= 10, Urn.pays(g, z, 1))
+	Urn.give(g, z, a)
+	run(U.fades / 2.0 + 0.2)
+	ok("and in the end nothing is left of it", z.done and not a.urn and _say("gone").size() == 1)
+	run(2)
+	g.next_urn = 0.1
+	run(U.falls + U.waits + 1, func(): for h in g.heroes: put(h, h.home))
+	ok("nobody has to take it", _say("gone").size() == 2 and (Urn.the(g).is_empty() or Urn.the(g).done))

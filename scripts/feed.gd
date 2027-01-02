@@ -142,6 +142,8 @@ func news(team: int, first: int) -> Dictionary:
 func _secret(e: Dictionary, team: int) -> bool:
 	if e.k == "call":   # only for their own side
 		return e.team != team
+	if e.k == "urn" and e.what == "sings":   # only for those who do not have it
+		return e.team == team
 	if not e.has("id") or not e.k in ["hit", "dmg", "level", "learn", "text", "cast", "veil"]:
 		return false
 	for h in g.heroes:
