@@ -341,7 +341,7 @@ const HEROES := {
 		innate = { name = "Softened Steel", shred = 0.03, most = [0.24, 0.3, 0.36], time = 4.0,
 			text = "Everything Condamne does that hurts an enemy also softens their armor by 3% for 4 seconds, up to {most}. Each beat of her fire counts. They take more damage from everyone, and Melt Armor comes on top." },
 		abilities = {
-			Q = { name = "Firebrand", cd = [9.0, 8.5, 8.0, 7.5, 7.0], mana = 50, range = 900.0, w = 165.0, cast = 0.28, aim = "spot",
+			Q = { name = "Firebrand", cd = [9.0, 8.6, 8.2, 7.8, 7.4], mana = 50, range = 900.0, w = 165.0, cast = 0.28, aim = "spot",
 				dmg = [54, 71, 88, 105, 122], dps = [10, 13, 16, 19, 22],
 				text = "Hurl a burning bundle at a spot. It bursts where it lands and leaves the ground on fire for 3 seconds." },
 			W = { name = "Melt Armor", cd = [13.0, 12.0, 11.0, 10.0, 9.0], mana = 60, range = 520.0, w = 520.0, cast = 0.3, aim = "cone",
@@ -399,7 +399,7 @@ const HEROES := {
 	},
 	kalthoff = {
 		name = "Kalthoff", role = "Ranged builder, shoots without a pause", shot = "slug",
-		hp = 630.0, hp_l = 94.0, dmg = 45.0, dmg_l = 3.5, rate = 0.95, rate_l = 0.024, mana = 320.0, mana_l = 30.0, mana_regen = 3.6,
+		hp = 630.0, hp_l = 94.0, dmg = 47.0, dmg_l = 3.9, rate = 0.95, rate_l = 0.024, mana = 320.0, mana_l = 30.0, mana_regen = 3.6,
 		range = 525.0, ms = 325.0, armor = 25.0, armor_l = 3.5, mres = 28.0, regen = 2.2, r = 28.0, proj = 1800.0, turn = 0.17, wind = 0.14,
 		innate = { name = "Never Reloads", walking = [0.6, 0.75, 0.9],
 			text = "While Kalthoff walks he goes on shooting at whoever he attacked last, for as long as they are in range. Those shots do {walking} of the damage." },
@@ -420,7 +420,7 @@ const HEROES := {
 	},
 	swan = {
 		name = "Swan", role = "Support, shields allies and holds the line", support = true,
-		hp = 700.0, hp_l = 104.0, dmg = 54.0, dmg_l = 3.6, rate = 0.64, rate_l = 0.018, mana = 300.0, mana_l = 27.0, mana_regen = 3.6,
+		hp = 700.0, hp_l = 104.0, dmg = 58.0, dmg_l = 4.2, rate = 0.64, rate_l = 0.018, mana = 300.0, mana_l = 27.0, mana_regen = 3.6,
 		range = 160.0, ms = 330.0, armor = 34.0, armor_l = 4.2, mres = 30.0, regen = 3.6, r = 32.0, proj = 0.0, turn = 0.2, wind = 0.28,
 		innate = { name = "Long Flail", slow = 0.15, slow_run = 0.3, reach = [15, 40, 65],
 			text = "Swan's attacks slow enemies by 15% for 1 second, or by 30% if they are running from him. His flail reaches {reach} further than other close weapons." },
