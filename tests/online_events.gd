@@ -3,6 +3,8 @@ extends SceneTree
 ## xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-method gl_compatibility --resolution 1280x720 -s tests/online_events.gd -- out_folder host
 ## xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-method gl_compatibility --resolution 1280x720 -s tests/online_events.gd -- out_folder guest
 
+const ANN := Vector2(-776, -390)   ## where she stands while her signal fire is taken over, from the fire
+
 var m: Main
 var out := ""
 var who := ""
@@ -72,10 +74,21 @@ func say_where() -> void:
 func burning(seat: int) -> bool:
 	return m.g.zones.any(func(z): return z.look == "beacon" and z.team == seat)
 
-## Both must name the same side, and only that side gets to see the other player from there.
-func say_sight() -> void:
-	print("   %s at %.1f: burns for %s, sees %s" % [who, m.g.t, m.g.zones.filter(func(z): return z.look == "beacon").map(func(z): return z.team),
-		m.g.heroes.filter(func(h): return h.player != "" and m.g.sees(m.me.team, h)).map(func(h): return h.player)])
+## The guest takes the fire over. Ann stands farther from Ben than heroes see at night, so that only the fire can show her to his side.
+func taken_over() -> void:
+	var before := []
+	await until(func():
+		if burning(1):
+			return true
+		before.assign(seen())
+		return false)
+	await wait(1.0)
+	await snap("taken")
+	print("   %s at %.1f: saw %s, sees %s since the fire is Ben's" % [who, m.g.t, before, seen()])
+
+## Which of the two players their side sees.
+func seen() -> Array:
+	return m.g.heroes.filter(func(h): return h.player != "" and m.g.sees(m.me.team, h)).map(func(h): return h.player)
 
 ## It only changes when the next thing is due, so that everything happens within a tick and is told to the other.
 func host() -> void:
@@ -119,12 +132,8 @@ func host() -> void:
 	await until(func(): return burning(0))
 	await wait(1.0)
 	await snap("signal")
-	say_sight()
-	meet(fire, Vector2(-500, 260), Vector2(90, 110))
-	await until(func(): return burning(1))
-	await wait(1.0)
-	await snap("taken")
-	say_sight()
+	meet(fire, ANN, Vector2(90, 110))
+	await taken_over()
 
 	g.next_storm = 0   # the first lightning strikes while the clouds gather
 	var bolt: Dictionary = await the("bolt")
@@ -191,11 +200,7 @@ func guest() -> void:
 	await until(func(): return burning(0))
 	await wait(1.0)
 	await snap("signal")
-	say_sight()
-	await until(func(): return burning(1))
-	await wait(1.0)
-	await snap("taken")
-	say_sight()
+	await taken_over()
 	await the("bolt")
 	await wait(1.6)
 	await snap("warned")
