@@ -78,11 +78,14 @@ Osman is not on this page because he is already being added, in [pull request 17
 **Decided since**
 - The link gives allies his armor. It does not share damage.
 - Each rank shares more of his armor and lets more allies receive it.
-- His model is finished: `models/swan.glb`, made by `sculpt/swan.py`, `swan_arms.py` and `swan_moves.py`. He stands, walks, attacks (the flail lands 0.28 seconds into `attack`), is stunned and dies. What is left is his abilities with their animations, and his line in `HEROES`.
+- He bashes with his shield, which stuns.
+- He sets his shield down to block attacks from the front. He cannot turn while it is down.
+- His model is finished: `models/swan.glb`, made by `sculpt/swan.py`, `swan_arms.py` and `swan_moves.py`. He stands, walks, attacks (the flail lands 0.28 seconds into `attack`), is stunned and dies.
+- The bash and the planted shield are animated. The bash is `ability_q` and lands at 0.2 seconds. Setting the shield down is `ability_w`, and it stands at 0.24 seconds. Then `guard` repeats for as long as it is down, and `lift` takes it up again. Which key each one gets is not decided, so the names may still change. The game does not know `guard` and `lift` yet: they need a place in `CLIPS` in `scripts/figure.gd`, and `guard` has to be made to loop there. What is left is the rest of his abilities, the rules for all of them, and his line in `HEROES`.
 
 **Still open**
 - How many allies does it reach at the first rank and at the last, and does he lose the armor he shares?
-- Does the shield block from the front only?
+- Can he walk, or strike over the rim, while the shield is down? He kneels still behind it in the animation.
 - Does the flail pull, slow or hold whoever it catches?
 - What is his ultimate?
 

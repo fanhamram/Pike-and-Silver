@@ -6,7 +6,7 @@ No code needs to change. Godot imports it the next time the project is opened.
 | File | What it is |
 | --- | --- |
 | `jacques.glb`, `augustine.glb`, `leshy.glb`, `kratt.glb`, `condamne.glb`, `osman.glb` | the heroes |
-| `swan.glb` | a planned hero. It has `idle`, `ready`, `walk`, `attack`, `stun` and `die`; his abilities are still [undecided](../docs/planned-heroes.md#swan) |
+| `swan.glb` | a planned hero. It has `idle`, `ready`, `walk`, `attack`, `stun` and `die`, `ability_q` (the shield bash), `ability_w` (setting the shield down), `guard` (behind it, repeating) and `lift` (taking it up). His other abilities are still [undecided](../docs/planned-heroes.md#swan) |
 | `risen.glb`, `archer.glb`, `banner.glb` | the swordsmen Osman raises, the archers who shoot with him, and his banner |
 | `leshy_roots.glb`, `leshy_shrooms.glb` | the roots and mushrooms that Leshy's abilities grow, drawn by `scripts/growths.gd` |
 | `pike_0.glb`, `shot_0.glb`, `cannon_0.glb` | The Pantheon's troops |
