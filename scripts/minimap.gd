@@ -10,6 +10,7 @@ var world: World
 var way := -1  ## the lane to point out, or -1
 var pic := TextureRect.new()
 var marks := Control.new()
+var lid := 0.0  ## how far it is covered: a blinded player has no map
 
 func _init() -> void:
 	custom_minimum_size = Vector2(250, 250)
@@ -32,6 +33,8 @@ func _gui_input(e: InputEvent) -> void:
 	if not (e is InputEventMouse):
 		return
 	accept_event()
+	if shut():
+		return
 	var p: Vector2 = (e.position / size).clamp(Vector2.ZERO, Vector2.ONE) * GameMap.SIZE
 	if e is InputEventMouseButton:
 		if e.button_index == MOUSE_BUTTON_RIGHT and e.pressed:
@@ -44,8 +47,32 @@ func _gui_input(e: InputEvent) -> void:
 	elif e.button_mask & MOUSE_BUTTON_MASK_LEFT:
 		looked.emit(p)
 
+func shut() -> bool:
+	return world != null and world.me != null and not world.me.dead and world.me.blind_t > 0
+
+func _process(dt: float) -> void:
+	lid = move_toward(lid, 1.0 if shut() else 0.0, dt * (12.0 if shut() else 7.0))
+
+## A closed eye where the map was.
+func _lid() -> void:
+	marks.draw_rect(Rect2(Vector2.ZERO, size), Color(0.03, 0.025, 0.05, 0.98 * lid))
+	var c := Color(Sides.of(1 - world.me.team, Powder.LIGHT), lid)
+	var mid := size / 2
+	var brow := PackedVector2Array()
+	for i in 21:
+		var x := (i - 10) / 10.0
+		brow.append(mid + Vector2(x * 58, 20 * (1 - x * x) - 6))
+	marks.draw_polyline(brow, c, 6, true)
+	for i in 5:
+		var x := (i - 2) * 0.42
+		var p := mid + Vector2(x * 58, 20 * (1 - x * x) - 6)
+		marks.draw_line(p + Vector2(x * 4, 4), p + Vector2(x * 17, 23 - 5 * absf(x)), c, 6, true)
+
 func _marks() -> void:
 	if world == null or world.me == null:
+		return
+	if lid >= 1:
+		_lid()
 		return
 	var g := world.g
 	var me := world.me
@@ -77,7 +104,7 @@ func _marks() -> void:
 			marks.draw_string_outline(Look.bold, at, s, 0, -1, 13, 4, dark)
 			marks.draw_string(Look.bold, at, s, 0, -1, 13)
 	for u in g.units:
-		if u.dead or not world.shown(u):
+		if u.dead or not g.sees(me.team, u):  # what the others see is on it even while smoke hides it from you
 			continue
 		var c := own if u.team == me.team else foe
 		if u.kind == "troop":
@@ -87,7 +114,7 @@ func _marks() -> void:
 		elif u.kind == "struct":
 			square.call(u.pos, { tower1 = 2.6, tower2 = 3.2, banner = 2.6, guardian = 4.0, throne = 5.0 }[u.sub], c)
 	for h in g.heroes:
-		if not h.dead and world.shown(h):
+		if not h.dead and g.sees(me.team, h):
 			dot.call(h.pos, 5.0, Look.GOOD if h == me else own if h.team == me.team else foe)
 			marks.draw_arc(h.pos * k, 5.6, 0, TAU, 14, Color.WHITE, 1.5)
 	var v := get_viewport_rect().size
@@ -95,3 +122,5 @@ func _marks() -> void:
 	for p in [Vector2.ZERO, Vector2(v.x, 0), v, Vector2(0, v.y), Vector2.ZERO]:
 		q.append(world.ground_at(p) * k)
 	marks.draw_polyline(q, Color(1, 1, 1, 0.85), 1)
+	if lid > 0:
+		_lid()
