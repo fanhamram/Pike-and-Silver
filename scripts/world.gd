@@ -26,6 +26,7 @@ var wildfire := Wildfire.new(self)   ## brush on fire, and lightning
 var wonders := Wonders.new(self)  ## what the map itself brings: the ship of Isis
 var bases := Bases.new(self)      ## and the shrines'
 var idols := Idols.new(self)      ## and the two gods on their thrones
+var ramparts := Ramparts.new(self)  ## birds, fire bowls and flags on the walls
 var springs := Springs.new(self)  ## and the water where heroes come back
 var impacts := Impacts.new(self)  ## what a blow does to whoever it hits
 var edicts := Edicts.new(self)    ## and what Jacinto orders
@@ -92,6 +93,8 @@ func _ready() -> void:
 	add_child(idols)
 	add_child(springs)
 	springs.build()
+	add_child(ramparts)
+	ramparts.build()
 	add_child(impacts)
 	add_child(edicts)
 
@@ -402,7 +405,6 @@ func _motes() -> void:
 	m.custom_aabb = AABB(Vector3(-3000, -10, -3000), Vector3(17000, 500, 17000))
 	add_child(m)
 
-## The glowing gates between the gate posts, and the ring where each team arrives.
 ## The light that bars each gate while its guardian stands: a curtain between the posts, and what it throws on the ground on both sides.
 func _gates() -> void:
 	for team in 2:
@@ -639,6 +641,7 @@ func frame(dt: float) -> void:
 	bases.frame(dt)
 	idols.frame(dt)
 	springs.frame(dt)
+	ramparts.frame(dt)
 	impacts.frame(dt)
 	edicts.frame(dt)
 	wonders.frame(dt)
