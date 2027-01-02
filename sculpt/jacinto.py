@@ -270,10 +270,10 @@ def belt(K):
     def bookp(t):
         q = bl(t['P']); x, y, z = q.T; k = value(t) + .04; c = tone(k - .20, 'wine') * [.96, .86, .84]; pg = (np.abs(z) < BZ - .0075) * (x > BX - .0085) * (np.abs(y) < BY); br = metal('gold', k0=.02)(t); co = np.maximum(np.abs(x) > BX - .0245, 0) * (np.abs(y) > BY - .0245) * (np.abs(y) < BY + .004) * (np.abs(z) > BZ - .002); cl = (np.min([np.abs(y - yy) for yy in (-.042, .042)], 0) < .0092) * (x > BX - .0135); bs_ = np.hypot(x, y) < .0155; ln = np.exp(-((np.maximum(np.abs(x) - BX + .030, np.abs(y) - BY + .030)) / .0022) ** 2) * (np.abs(z) > BZ - .004) * (np.abs(y) < BY)
         c = mix(c, c * [.45, .40, .45], .8 * ln); c = np.where(pg[:, None], tone(k + .06 + .12 * np.sin(z * 2600), 'sack'), c); return np.where(((co + cl + bs_ * (z > 0)) > 0)[:, None], br, c)
-    Kt = bc + RB @ A([0, BY + .122, 0])
+    Kt = bc + RB @ A([0, BY + .122, 0]); on = at_(-.92, Y, -.004)   # the knot, and where its thong goes round the belt
     def knot(P):   # a plaited ball over the belt
-        q = P - Kt; r = np.linalg.norm(q, axis=1); a, b = np.arctan2(q[:, 0], q[:, 2]), np.arcsin(np.clip(q[:, 1] / np.maximum(r, 1e-6), -1, 1)); return np.minimum(r - .0235 - .0035 * np.abs(np.sin(a * 3 + b * 3)) * np.abs(np.cos(a * 3 - b * 3)) ** .5, cap(P, Kt, bc + RB @ A([0, BY + .08, 0]), .012))
-    lo, hi = around([bc], .125); hi = np.maximum(hi, Kt + .01); add('book', book, lo, hi, 1100, Wt(Book=1), bookp, h=.0042, res=1.15); lo, hi = around([Kt], .045); add('knot', knot, lo, hi, 260, Wt(Book=.4, Hips=.6), lambda t: tone(value(t) - .12 + .2 * np.clip(t['cv'], -1, 1), 'wine') * [.92, .84, .86], h=.0036, res=1.2)
+        q = P - Kt; r = np.linalg.norm(q, axis=1); a, b = np.arctan2(q[:, 0], q[:, 2]), np.arcsin(np.clip(q[:, 1] / np.maximum(r, 1e-6), -1, 1)); return np.min([r - .0235 - .0035 * np.abs(np.sin(a * 3 + b * 3)) * np.abs(np.cos(a * 3 - b * 3)) ** .5, cap(P, Kt, bc + RB @ A([0, BY + .08, 0]), .012), cap(P, Kt, on, .0135, .0120)], 0)
+    lo, hi = around([bc], .125); hi = np.maximum(hi, Kt + .01); add('book', book, lo, hi, 1100, Wt(Book=1), bookp, h=.0042, res=1.15); lo, hi = around([Kt, on], .045); add('knot', knot, lo, hi, 300, Wt(Book=lambda P: .4 * sst(.0, .045, np.linalg.norm(P - on, axis=1)), Hips=.6), lambda t: tone(value(t) - .12 + .2 * np.clip(t['cv'], -1, 1), 'wine') * [.92, .84, .86], h=.0036, res=1.2)
 
 def gunframe(J, s):
     "a pistol in his fist: where its middle is, and its directions: along the barrel, up, and outward, where the lock is"
