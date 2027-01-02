@@ -541,23 +541,24 @@ func _green_man() -> void:
 	j.hp = 100
 	s.vine = { on = a, t = K.vine_time, beat = 0.01, bite = 100.0, cast = { key = "W", paid = true }, far = 500.0 }
 	g._tick_vine(s, 0.02)
-	ok("a tenth of what he drains goes to a wounded ally", absf(j.hp - 100 - (s.hp - 300) * 0.1) < 0.01 and s.hp > 350, [s.hp, j.hp])
+	var part: float = I.lend[1]  # at level 9
+	ok("a share of what he drains goes to a wounded ally", absf(j.hp - 100 - (s.hp - 300) * part) < 0.01 and s.hp > 350, [s.hp, j.hp])
 	s.s.ls = 0.2
 	s.hp = 300
 	j.hp = 100
 	g._lifesteal(s, 50)
-	ok("and of what his attacks heal him, and he keeps all of his own", absf(j.hp - 105) < 0.01 and absf(s.hp - 350) < 0.01, [s.hp, j.hp])
+	ok("and of what his attacks heal him, and he keeps all of his own", absf(j.hp - 100 - 50 * part) < 0.01 and absf(s.hp - 350) < 0.01, [s.hp, j.hp])
 	s.hp = s.max_hp
 	g._lifesteal(s, 50)
-	ok("also when he is not hurt himself", absf(j.hp - 110) < 0.01, j.hp)
+	ok("also when he is not hurt himself", absf(j.hp - 100 - 100 * part) < 0.01, j.hp)
 	var w2 := g.add_hero("osman", 0, "", 0)
 	put(w2, s.pos - Vector2(300, 0))
 	w2.hp = w2.max_hp * 0.9
 	g._lifesteal(s, 50)
-	ok("only to the one who needs it most", absf(j.hp - 115) < 0.01 and absf(w2.hp - w2.max_hp * 0.9) < 0.01)
+	ok("only to the one who needs it most", absf(j.hp - 100 - 150 * part) < 0.01 and absf(w2.hp - w2.max_hp * 0.9) < 0.01)
 	put(j, s.pos - Vector2(I.near + 20, 0))
 	g._lifesteal(s, 50)
-	ok("and only to someone near him", absf(j.hp - 115) < 0.01 and w2.hp > w2.max_hp * 0.9)
+	ok("and only to someone near him", absf(j.hp - 100 - 150 * part) < 0.01 and w2.hp > w2.max_hp * 0.9)
 
 	# Bramble Thicket
 	s = _with_green_man(500)

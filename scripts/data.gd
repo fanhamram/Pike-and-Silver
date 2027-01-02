@@ -284,8 +284,8 @@ const HEROES := {
 		name = "The Green Man", role = "Melee brawler, drains and revives",
 		hp = 715.0, hp_l = 106.0, dmg = 58.0, dmg_l = 4.3, rate = 0.68, rate_l = 0.022, mana = 300.0, mana_l = 26.0, mana_regen = 3.2,
 		range = 140.0, ms = 340.0, armor = 30.0, armor_l = 3.6, mres = 30.0, regen = 3.6, r = 32.0, proj = 0.0, turn = 0.18, wind = 0.24,
-		innate = { name = "Out of the Greenwood", quick = [0.2, 0.25, 0.3], lend = 0.1, near = 900.0,
-			text = "For 3 seconds after leaving tall brush, the Green Man moves and attacks {quick} faster. 10% of what his vines and attacks heal him also goes to the most wounded ally hero near him." },
+		innate = { name = "Out of the Greenwood", quick = [0.2, 0.25, 0.3], lend = [0.2, 0.3, 0.4], near = 900.0,
+			text = "For 3 seconds after leaving tall brush, the Green Man moves and attacks {quick} faster. {lend} of what his vines and attacks heal him also goes to the most wounded ally hero near him." },
 		abilities = {
 			Q = { name = "Bramble Thicket", cd = [12.0, 11.25, 10.5, 9.75, 9.0], mana = 55, range = 650.0, w = [200, 220, 240, 260, 280], cast = 0.34, aim = "spot",
 				dps = [22, 36, 50, 64, 78], slow = [0.3, 0.35, 0.4, 0.45, 0.5],
@@ -311,6 +311,7 @@ const RANKED := {
 	mushroom = { label = "Mushroom's healing" },
 	last = { label = "Fights on", unit = " seconds" },
 	quick = { label = "Move and attack speed", pct = true },
+	lend = { label = "Healing shared", pct = true },
 	w = { label = "Radius" },
 	archers = { label = "Archers" },
 	men = { label = "Swordsmen" },
