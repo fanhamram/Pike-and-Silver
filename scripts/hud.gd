@@ -45,6 +45,7 @@ var faces := {}             ## close-ups of their faces, for the bottom of the s
 var pictures := {}          ## both of those for everything a hero has been seen in
 var wearing := {}           ## what each of them wears in theirs
 var front := false          ## the first screen is showing
+var closet: Wardrobe       ## while the wardrobe is open, otherwise null
 var lanes: LaneSelect             ## while you choose your lane, otherwise null
 var friends: Friends              ## while you meet others to play with, otherwise null
 var from_above: ImageTexture      ## the whole map, for choosing a lane on
@@ -892,6 +893,7 @@ func profile_screen(tab := "orders") -> void:
 func clear_start() -> void:
 	lanes = null
 	friends = null
+	closet = null
 	front = false
 	for c in start.get_children():
 		start.remove_child(c)
@@ -899,9 +901,9 @@ func clear_start() -> void:
 
 func wardrobe() -> void:
 	clear_start()
-	var w := Wardrobe.new()
-	start.add_child(w)
-	w.setup(self)
+	closet = Wardrobe.new()
+	start.add_child(closet)
+	closet.setup(self)
 
 func first_screen() -> void:
 	clear_start()

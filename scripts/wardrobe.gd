@@ -50,9 +50,16 @@ func setup(h: Hud) -> void:
 	var foot := HBoxContainer.new()
 	foot.add_theme_constant_override("separation", 16)
 	right.add_child(foot)
-	foot.add_child(Look.button("Done", hud.first_screen, true))
+	foot.add_child(Look.button("Done", _done, true))
 	foot.add_child(Look.label("Everyone in a match sees what you wear. Outfits change nothing but the look.", 16, Look.DIM))
-	show_hero(hud.main.pick)
+	var me := hud.main.net.mine()
+	show_hero(me.hero if me else hud.main.pick)
+
+func _done() -> void:
+	if hud.main.net.online():
+		hud.main.to_friends()
+	else:
+		hud.first_screen()
 
 func _stage() -> Control:
 	var box := SubViewportContainer.new()
@@ -142,6 +149,8 @@ func _fill() -> void:
 		p.gui_input.connect(func(e):
 			if _clicked(e) and id != hero:
 				hud.main.pick = id
+				if hud.main.net.online():
+					hud.main.net.choose("hero", id)
 				show_hero(id))
 		heroes.add_child(p)
 	for s in [{ id = "", name = Skins.USUAL, about = "As everybody knows them." }] + Skins.of(hero):
@@ -173,6 +182,8 @@ func _row(s: Dictionary) -> Control:
 
 func _wear(id: String) -> void:
 	Skins.wear(hero, id)
+	if hud.main.net.online():
+		hud.main.net.choose("skin", Skins.worn(hero))
 	_put_on()
 	_fill()
 	await hud.dress(hero)

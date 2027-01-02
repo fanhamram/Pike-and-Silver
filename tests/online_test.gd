@@ -57,14 +57,19 @@ func _init() -> void:
 	b.net.choose("size", 6)
 	b.net.choose("hero", "nobody")
 	b.net.choose("lane", -4)
+	a.net.choose("skin", "royal")
+	b.net.choose("skin", "royal")
 	ok("both see what each picked", await until(func(): return a.net.seats[1].hero == "augustine" and a.net.seats[1].lane == 2 and b.net.seats[0].hero == "jacques" and b.net.seats[1].lane == 2))
 	await until(func(): return false, 0.2)
 	ok("only the host decides how many play, and nonsense is ignored", a.net.size == 2 and a.net.seats[1].hero == "augustine" and a.net.seats[1].lane == 2)
+
+	ok("both see what each wears, and only what their hero has", b.net.seats[0].skin == "royal" and a.net.seats[0].skin == "royal" and a.net.seats[1].skin == "" and b.net.seats[1].skin == "")
 
 	a.net.start()
 	ok("the match begins for both", await until(func(): return b.playing and b.net.mirror != null and b.net.mirror.begun), b.net.note)
 	var h: Unit = a.g.heroes[b.net.mine().index]
 	ok("each plays their own hero", a.me.sub == "jacques" and a.me.team == 0 and b.me.sub == "augustine" and b.me.team == 1 and b.me.id == h.id and h.player == "Ben" and h.bot == "")
+	ok("everybody is dressed alike on both computers", a.me.skin == "royal" and range(4).all(func(i): return a.g.heroes[i].skin == b.g.heroes[i].skin))
 	ok("the computer fills the other places", a.g.heroes.size() == 4 and a.g.heroes.filter(func(o): return o.bot != "").size() == 2)
 	ok("the side is right for whoever looks", b.world.shown(b.me) and not b.world.shown(b.g.heroes[0]))
 
