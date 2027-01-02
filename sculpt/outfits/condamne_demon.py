@@ -84,7 +84,8 @@ def build():
     add('crownband', band, bc - [.22, .05, .23], bc + [.22, .05, .23], 760, wH, lambda t: (lambda q: (lambda a: mix(gd(t), tone(value(t) + .10, 'berry'), sst(.0155, .0135, np.hypot(((a * 9 / (2 * pi)) % 1 - .5) * 2 * pi / 9 * .16, q[:, 1])) * (np.hypot(q[:, 0] / RB[0], q[:, 2] / RB[2]) > 1.05)))(np.arctan2(q[:, 0], q[:, 2])))(t['P'] - bc), h=.0046)
     FL = []; rnd = np.random.default_rng(7)
     for i in range(15):
-        a = 2 * pi * i / 15; n = A([np.sin(a), 0, np.cos(a)]); sd = A([np.cos(a), 0, -np.sin(a)]); tall = (.190 + .165 * (.5 + .5 * np.cos(a)) ** 1.5) * (1. if i % 2 == 0 else .76) * hk; b = bc + n * RB * 1.0 + A([0, .010, 0]); z = .032 * (1 if i % 2 else -1); FL.append(([b, b + n * .018 + sd * z * .5 + A([0, tall * .32, 0]), b + n * .050 - sd * z + A([0, tall * .66, 0]), b + n * .060 + sd * z * .9 + A([0, tall, 0])], .038 if i % 2 == 0 else .030, n))
+        a = 2 * pi * i / 15; n = A([np.sin(a), 0, np.cos(a)]); sd = A([np.cos(a), 0, -np.sin(a)]); tall = (.135 + .115 * (.5 + .5 * np.cos(a)) ** 1.5) * (1. if i % 2 == 0 else .76) * hk; b = bc + n * RB * 1.0 + A([0, .010, 0]); z = .032 * (1 if i % 2 else -1); FL.append(([b, b + n * .018 + sd * z * .5 + A([0, tall * .32, 0]), b + n * .050 - sd * z + A([0, tall * .66, 0]), b + n * .060 + sd * z * .9 + A([0, tall, 0])], .038 if i % 2 == 0 else .030, n))
     fire('firecrown', FL, wH, 3000, glowing=.5, res=1.15)
     for i, (x, l, col, tp) in enumerate(((0, 1., 'flame silk', 'deep satin'), (.085, .86, 'hot silk', 'flame silk'), (-.085, .86, 'hot silk', 'flame silk'))): feather(K, 'plume%d' % i, [H(x * .8, .12, -.10), H(x * 1.1, .12 + .20 * l, -.15), H(x * 1.5, .12 + .33 * l, -.25), H(x * 1.9, .12 + .32 * l, -.38), H(x * 2.2, .12 + .18 * l, -.47), H(x * 2.4, .0, -.49)], .082, col, wH, 800, tip=tp)
+    smaller(K, ['plume?'], H(0, .10, -.10), .72)
     return K

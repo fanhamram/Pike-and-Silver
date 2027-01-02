@@ -17,7 +17,7 @@ FEEL.update(grease=(.30, 0), glass=(.16, 0), silk=(.64, 0)); MATERIAL.update(tan
 
 def build():
     K = kit(S, own); K.hero = 'kalthoff'; K.kept = set(); K.skip = (); K.S = S; K.py = lambda x, y, z: A([x, y + K.up, z]); K.sec = lambda P: (np.arctan2(P[:, 0], P[:, 2] / F), np.hypot(P[:, 0], P[:, 2] / F))
-    body(K); apron(K); belongings(K); head(K); hat(K); arms(K); legs(K); pack(K); gun(K); return K
+    body(K); apron(K); belongings(K); head(K); hat(K); smaller(K, ['plume?'], K.H(.06, .110, .030), .76); arms(K); legs(K); pack(K); gun(K); return K
 
 # ---------------------------------------------------------------- body
 TP = [(.78, .212), (.88, .214), (.96, .200), (1.03, .176), (1.10, .170), (1.20, .188), (1.33, .208), (1.42, .198), (1.49, .150), (1.545, .098), (1.60, .062)]

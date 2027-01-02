@@ -33,15 +33,16 @@ def build():
             th, r, v = at(t['P']); k = value(t); inn = r < R(th, v) - .002; c = tone(k - .05, 'royal'); c = cross(c, k, th * .215, (.545 - v) * .345, .112); c = edged(c, k, np.minimum((low(th) - v) * .345, (t['P'][:, 0] - sh[0]) * x + .125)); c[inn] = tone(k - .12, 'crimson')[inn]; return c
         out = lambda P, sh=sh, x=x: .85 * sst(-.03, .11, (P[:, 0] - sh[0]) * x); lo, hi = np.minimum(sh + A([-.20 * x, -.27, -.27]), sh + A([.44 * x, .16, .27])), np.maximum(sh + A([-.20 * x, -.27, -.27]), sh + A([.44 * x, .16, .27]))
         add('shoulder' + s, cape, lo, hi, 1250, Wt(**{'Chest': lambda P, o=out: 1 - o(P), 'UpperArm_' + s: out}), capep, h=.0062, res=1.15)
-    # ------------------------------------------------------------ the hat: his own crown and band, a wider brim, and two plumes that start under the pin
+    # ------------------------------------------------------------ the hat: his own crown and band, a black brim laced with silver, and two plumes that start under the pin
     from jacques import turnm as tm
     RH = tm(-.16, -.10, .12); HO = H(.0, .072, -.010); hl = lambda P: (P - HO) @ RH / hk
     def brim_(P):
-        q = hl(P); th, r = np.arctan2(q[:, 0], q[:, 2]), np.hypot(q[:, 0], q[:, 2]); up = np.exp(-((((th - 1.9 + pi) % (2 * pi)) - pi) / .80) ** 2); R = .322 - .085 * up + .006 * np.sin(th * 3); return q, th, r, R, .010 + .050 * sst(.13, .32, r) * (.15 + .6 * np.cos(2 * th + .3)) + up * .34 * np.maximum(r - .15, 0) ** .9 * 1.6 - .030 * sst(.15, .32, r) * np.exp(-(th / .6) ** 2)
+        q = hl(P); th, r = np.arctan2(q[:, 0], q[:, 2]), np.hypot(q[:, 0], q[:, 2]); up = np.exp(-((((th - 1.9 + pi) % (2 * pi)) - pi) / .80) ** 2); R = .274 - .066 * up + .006 * np.sin(th * 3); return q, th, r, R, .010 + .046 * sst(.13, .27, r) * (.15 + .6 * np.cos(2 * th + .3)) + up * .34 * np.maximum(r - .15, 0) ** .9 * 1.6 - .026 * sst(.15, .27, r) * np.exp(-(th / .6) ** 2)
     def brim(P): q, th, r, R, y = brim_(P); lip = .0060 * np.exp(-((r - R + .009) / .008) ** 2); return smax((np.abs(q[:, 1] - y) - .0085 - lip) * .75, np.maximum(r - R, .05 - r) * .9, .010) * hk
     def brimp(t): q, th, r, R, y = brim_(t['P']); k = value(t) - .02 + .02 * np.sin(r * 90); e = np.maximum(sst(R - .018, R - .014, r), sst(R - .032, R - .029, r) * sst(R - .024, R - .027, r)); return dark(mix(tone(k, 'jet'), tone(k + .06, 'silver'), e), e, .4)
     add('brim', brim, HO - .37, HO + .37, 1250, Wt(Head=1), brimp, h=(.0058, .005, .0058), res=1.15)
     feather(K, 'plumeA', [H(.165, .070, .080), H(.215, .190, .030), H(.190, .295, -.080), H(.105, .300, -.215), H(.020, .215, -.325), H(-.035, .080, -.385), H(-.055, -.030, -.385)], .105, 'white', Wt(Head=1), 900)
     feather(K, 'plumeB', [H(.170, .060, .040), H(.245, .130, -.020), H(.265, .145, -.130), H(.235, .080, -.245), H(.190, -.030, -.315), H(.165, -.120, -.325)], .078, 'white', Wt(Head=1), 620, tip='royal')
+    smaller(K, ['plumeA', 'plumeB'], H(.160, .066, .060), .78)
     # ------------------------------------------------------------ a rapier
     rapier(K, 'rapier', (.238, 1.005 + dy, .135), (.400, .430 + dy, -.520), Wt(Hips=.55, TailL=.45), metal='silver', tris=900); return K
