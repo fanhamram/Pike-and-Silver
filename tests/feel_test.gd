@@ -33,6 +33,30 @@ func fresh(who: String) -> void:
 	m.g.step()
 	m.g.events.clear()
 
+## Birds fly up from whoever the player sees, and give nobody else away.
+func _flocks() -> void:
+	fresh("jacques")
+	var c := m.world.critters
+	ok("flocks live off the roads, and not in brush or a base", c.flocks.size() >= 14 and c.flocks.all(func(f): return GameMap.road(f.at) > 400 and GameMap.brush_near(f.at, 100) < 0 and GameMap.in_base(f.at) < 0), c.flocks.size())
+	var f: Dictionary = c.flocks.filter(func(q): return q.kind == "dove")[0]
+	var foe: Unit = m.g.heroes[1]
+	var go := func(mine: Vector2, his: Vector2) -> void:
+		for pair in [[m.me, mine], [foe, his]]:
+			pair[0].pos = pair[1]
+			pair[0].prev = pair[1]
+		m.world.look_at_point = f.at
+		m.g.rehash()
+		m.g._look()
+		for i in 10:
+			c.frame(0.03)
+	var far: Vector2 = GameMap.HOME[0]
+	go.call(far, GameMap.HOME[1])
+	var calm: bool = f.state == "ground"
+	go.call(far, f.at + Vector2(100, 0))
+	ok("birds stay when somebody comes whom the player cannot see", calm and not m.world.shown(foe) and f.state == "ground")
+	go.call(f.at + Vector2(-120, 0), GameMap.HOME[1])
+	ok("and fly up when the player comes", f.state == "up" and f.birds.any(func(b): return b.h > 5))
+
 func key(k: Key) -> void:
 	var e := InputEventKey.new()
 	e.physical_keycode = k
@@ -156,6 +180,7 @@ func _init() -> void:
 	m.world.set_game(m.g, m.g.heroes[1])
 	ok("and the other way round for whoever plays the other side", Sides.of(1, Winds.AIR) == Winds.AIR and Sides.area(1, m.g.heroes[1].id) == Marks.YOURS and Sides.area(0, m.me.id) == Marks.THEIRS)
 	m.world.set_game(m.g, m.me)
+	_flocks()
 	fresh("jacques")
 	key(KEY_A)
 	ok("A walks toward the cursor and attacks on the way", m.me.order == "amove")
