@@ -1,11 +1,12 @@
 class_name Errands
-## What a computer player leaves its lane for. `Bots.think` asks here before it turns to the lane's fight: about the great serpent, the ship of Isis and the signal fires, and the standing stones when they are the quicker way to the ship.
+## What a computer player leaves its lane for. `Bots.think` asks here before it turns to the lane's fight: about the great serpent, the golden urn, the ship of Isis and the signal fires, and the standing stones when they are the quicker way to the ship.
 
 const FAR := 4200.0        ## nobody walks farther than this for it
 const WELL := 0.5          ## nor with less than this share of their health
 const HUNT := 4000.0       ## and from how far they come to fight the serpent
 const CAMP := 640.0        ## how far from it they wait for each other
 const STROLL := 1700.0     ## how far they walk to light a signal fire in their own half
+const CHASE := 2600.0      ## and from how far they come after an enemy who has the golden urn, or to walk with a friend who does
 const ALONE := 1300.0      ## and how far off every enemy they know of has to be
 
 ## Where h should walk to now instead of fighting in its lane, or the Unit to attack, or null. foe: the nearest enemy hero it knows of, fd: how far off they are.
@@ -18,6 +19,9 @@ static func of(g: Game, h: Unit, foe: Unit, fd: float) -> Variant:
 	var hunt: Variant = _serpent(g, h) if g.serpent_up else null
 	if hunt != null or h.hp < h.max_hp * WELL:
 		return hunt
+	var urn: Variant = _urn(g, h)
+	if urn != null:
+		return urn
 	for z in g.zones:
 		if z.look == "ship" and z.won < 0:
 			var berth: Variant = _ship(g, h, z)
@@ -79,6 +83,49 @@ static func _serpent(g: Game, h: Unit) -> Variant:
 				return s
 			return at + (GameMap.HOME[h.team] - at).normalized().rotated((h.id % 5 - 2) * 0.3) * CAMP
 	return null
+
+## The golden urn: the nearest of them fetches it, one walks with whoever carries it, and two go after an enemy who does, as long as they know where that is.
+static func _urn(g: Game, h: Unit) -> Variant:
+	var U := Data.URN
+	var z := Urn.the(g)
+	if z.is_empty() or z.done:
+		return null
+	var to: Vector2 = GameMap.altars[z.to]
+	var at: Vector2 = z.pos
+	var most := 1
+	if z.host == null:
+		var walk := h.pos.distance_to(at) / maxf(g.speed(h), 1)
+		var run := at.distance_to(to) / maxf(g.speed(h) * (1 + U.quick), 1)
+		if h.pos.distance_to(at) > FAR or walk < z.falls - 4 or z.left < walk + run + 8 or z.shy == h.id and z.shy_t > 0:   # no use being early, or late
+			return null
+		most += g.heroes.filter(func(o): return o.team != h.team and not o.dead and g.sees(h.team, o) and o.pos.distance_to(at) < 900).size()
+		if most > 3:
+			return null
+	elif not Data.BOT[h.bot].team:
+		return null
+	elif z.host.team != h.team:
+		most = 2
+		if g.sees(h.team, z.host):
+			at = z.host.pos
+		elif g.urn_song and g.urn_song.team == h.team and g.t - g.urn_song.t < U.sings:
+			at = g.urn_song.pos.lerp(to, 0.3)
+		else:
+			return null
+	if z.host and h.pos.distance_to(at) > CHASE:
+		return null
+	var nearer := 0
+	for o in g.heroes:
+		if o != h and o != z.host and o.team == h.team and not o.dead and not o.flee and o.recall <= 0 and o.hp > o.max_hp * WELL and o.pos.distance_to(at) < h.pos.distance_to(at):
+			nearer += 1
+	if nearer >= most:
+		return null
+	if z.host == null:
+		return at + (h.pos - at).normalized() * (U.solid + h.r + 14)
+	if z.host.team == h.team:
+		return at + (to - at).limit_length(160) + Vector2.from_angle(h.id * 2.4) * 60
+	if g.bots.wits.odds(h.team, at, h) < 0.9:
+		return null
+	return z.host if g.sees(h.team, z.host) else at
 
 static func _ship(g: Game, h: Unit, z: Dictionary) -> Variant:
 	var far := h.pos.distance_to(z.pos)

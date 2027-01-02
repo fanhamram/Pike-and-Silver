@@ -9,7 +9,7 @@ signal changed             ## who is here, what they picked, or how the connecti
 const PORT := 16220        ## UDP. The host's router has to let this through for players outside the house
 const MOST := 11           ## besides the host
 const WAIT := 10.0         ## seconds to wait for an answer when joining
-const ORDERS := ["move", "attack", "attack_move", "stop", "start_recall", "learn", "buy", "sell", "use", "call_out"]
+const ORDERS := ["move", "attack", "attack_move", "stop", "start_recall", "learn", "buy", "sell", "use", "call_out", "put_down"]
 const NAME := 16           ## letters in a player's name
 
 var main: Main
@@ -452,6 +452,8 @@ static func order(g: Game, press: Press, what: String, args: Array) -> void:
 			g.stop(h)
 		"start_recall":
 			g.start_recall(h)
+		"put_down":
+			g.put_down(h)
 		"learn" when a is String and h.ranks.has(a):
 			g.learn(h, a)
 		"buy" when a is String and Data.ITEMS.has(a):
