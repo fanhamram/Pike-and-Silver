@@ -88,9 +88,9 @@ func _init() -> void:
 		var l := []
 		for n in Orders.MANY:
 			l.append(Orders.draw(l))
-		if not l.all(Orders.good) or l[0].kind == l[1].kind or l[1].kind == l[2].kind or l.any(func(o): return "%" in Orders.text(o)):
+		if not l.all(Orders.good) or l[0].kind == l[1].kind or l[1].kind == l[2].kind or l[0].kind == l[2].kind or l.filter(func(o): return o.hero != "").size() > 1 or l.any(func(o): return "%" in Orders.text(o)):
 			odd += 1
-	ok("every order drawn is sound, and no two are alike", odd == 0, odd)
+	ok("every order drawn is sound, no two are alike, and one at most asks for a hero", odd == 0, odd)
 
 	ok("levels begin at 1", Accounts.level(0).level == 1 and Accounts.level(499).level == 1 and Accounts.level(500).level == 2 and Accounts.level(1099).level == 2 and Accounts.level(1100).level == 3)
 	ok("ranks and mastery", Accounts.rank(1) == "Recruit" and Accounts.rank(4) == "Pikeman" and Accounts.rank(99) == "General" and Accounts.mastery(0).level == 1 and Accounts.mastery(1e6) == { level = 10, share = 1.0 })

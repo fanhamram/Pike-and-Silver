@@ -21,11 +21,11 @@ const LANES := ["the upper outer lane", "the upper middle lane", "the lower midd
 
 ## An order unlike those already given.
 static func draw(others: Array) -> Dictionary:
-	var kinds := LIST.keys().filter(func(k): return not others.any(func(o): return o.kind == k))
+	var tied := others.filter(func(o): return o.hero != "").size() > 0  # one at a time, so that the others can be done with any hero
+	var kinds := LIST.keys().filter(func(k): return not others.any(func(o): return o.kind == k) and not (tied and LIST[k].has("hero")))
 	var k: String = kinds.pick_random()
 	var d: Dictionary = LIST[k]
-	var heroes := Data.HEROES.keys().filter(func(h): return not others.any(func(o): return o.hero == h))
-	return { kind = k, n = float(d.n.pick_random()), have = 0.0, hero = str(heroes.pick_random()) if d.has("hero") else "", lane = float(randi() % GameMap.LANES) if d.has("lane") else -1.0 }
+	return { kind = k, n = float(d.n.pick_random()), have = 0.0, hero = str(Data.HEROES.keys().pick_random()) if d.has("hero") else "", lane = float(randi() % GameMap.LANES) if d.has("lane") else -1.0 }
 
 ## Whether a saved order still makes sense: everything in it is there, and its hero is in the game.
 static func good(o) -> bool:
