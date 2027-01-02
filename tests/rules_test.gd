@@ -313,6 +313,7 @@ func _brush() -> void:
 	ok("two in the same brush see each other", g.sees(0, a) and g.sees(1, j))
 	var other := GameMap.brush_at(GameMap.brush_middle(n + 1 if n + 1 < GameMap.brush.size() else n - 1))
 	ok("each strip is its own", other != n)
+	_shop_ring()
 	# towers and troops
 	fresh(6)
 	var tw: Unit = g.structs[0][1].tower1
@@ -332,6 +333,30 @@ func _brush() -> void:
 		if (GameMap.brush_at(p) >= 0) != (GameMap.brush_at(GameMap.mir(p)) >= 0):
 			odd += 1
 	ok("both sides have the same brush", odd <= 3, str(odd))
+
+## Each jungle shop stands in the open, inside an unbroken ring of brush, and nobody can be sure that it is safe.
+func _shop_ring() -> void:
+	for s in GameMap.SHOPS:
+		var gaps := 0
+		var parts := {}
+		for i in 360:
+			var n := GameMap.brush_at(s + Vector2.from_angle(deg_to_rad(i + 0.5)) * GameMap.SHOP_RING)
+			gaps += int(n < 0)
+			parts[n] = true
+		ok("brush grows all the way round the shop", gaps == 0 and parts.size() == GameMap.RING_PARTS, "%d gaps" % gaps)
+		ok("but not at the shop itself", GameMap.brush_at(s) < 0 and GameMap.brush_at(s + Vector2(0, 200)) < 0)
+		var lurk: int = parts.keys()[0]
+		var spot := GameMap.brush_middle(lurk)
+		ok("the middle of each part is inside it", parts.keys().all(func(n): return GameMap.brush_at(GameMap.brush_middle(n)) == n))
+		fresh(6)
+		put(a, spot)
+		for at: Vector2 in [s + (s - spot) * 1.8, s + (s - spot), s]:   # coming, walking in through the far side, and shopping
+			put(j, at)
+			g.stop(a)
+			g.stop(j)
+			run(0.2)
+			ok("whoever waits in the ring goes unseen from %d away" % roundi(at.distance_to(spot)), not g.sees(0, a) and a.brush == lurk)
+		ok("and sees the shopper", g.sees(1, j) and g.at_shop(j))
 
 ## Jacques beside his own side's tower of this kind, Augustine 300 away on its far side, and one of Augustine's troops nearer to it than he is.
 func _at_tower(kind: String) -> Array:

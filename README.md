@@ -50,7 +50,7 @@ Every ability has five ranks. Q, W and E can never go past half your level, roun
 | What builds into what | `from` in `ITEMS` in `scripts/data.gd`. The shop's tiles, paths and descriptions follow from it |
 | What the computer buys, and the shop suggests | `BUILD` in `scripts/data.gd` |
 | The lanes, gates, camps, shops and trees | `scripts/map.gd` |
-| Where the brush grows | `BRUSH_LANE` and `BRUSH_WILD` in `scripts/map.gd`; each strip also grows at the mirrored spot |
+| Where the brush grows | `BRUSH_LANE` and `BRUSH_WILD` in `scripts/map.gd`; each strip also grows at the mirrored spot. `SHOP_RING` is how far from a jungle shop the ring of brush around it stands, and `RING_PARTS` how many separate hiding places it is |
 | How long attacking from brush gives you away | `brush_stir` in `scripts/data.gd` |
 | How see-through brush is with someone you can see inside | `shaders/scenery.gdshaderinc`, the parts marked `BRUSH` |
 | The rules of a match | `scripts/game.gd` |
