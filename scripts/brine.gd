@@ -206,8 +206,8 @@ func _dress(m: MeshInstance3D, shader: String) -> void:
 	add_child(m)
 
 func _figure() -> Figure:
-	for f: Figure in w.figures.values():
-		if f.sub == "serpent":
+	for f in w.figures.values():
+		if f is Figure and f.sub == "serpent":   # a fallen tower's figure is only its rubble
 			return f
 	return null
 
