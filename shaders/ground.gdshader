@@ -4,10 +4,12 @@ shader_type spatial;
 uniform sampler2D lane_map : filter_linear, repeat_disable;   // r: distance to the road / 1200, g: clearings, b: trees overhead
 uniform sampler2D noise : filter_linear_mipmap, repeat_enable;
 uniform sampler2D sight : hint_default_white, filter_linear;
-// All eight tiles in one array, because browsers allow only 16 textures at once and the engine needs most of them.
+// All tiles in one array, because browsers allow only 16 textures at once and the engine needs most of them.
 uniform sampler2DArray tiles : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float map_size = 10400.0;
 uniform float base_r = 2150.0;
+uniform vec4 gates0;   // the angles of each base's four gates, seen from its corner
+uniform vec4 gates1;
 #include "res://shaders/land.gdshaderinc"
 #include "res://shaders/hours.gdshaderinc"
 varying vec3 where;
@@ -23,6 +25,8 @@ const float CRACKED = 5.0;
 const float PATH_DESERT = 6.0;
 const float PAVING_DESERT = 7.0;
 const float RIVER_BED = 8.0;
+const float BANDS_GREEK = 9.0;
+const float BANDS_DESERT = 10.0;
 
 // g: how fast `at` changes from pixel to pixel. Handing it over lets each half of the map skip the other half's tiles.
 vec4 tile(float which, vec2 at, vec4 g) { return textureGrad(tiles, vec3(at, which), g.xy, g.zw); }
@@ -31,6 +35,91 @@ vec4 tile(float which, vec2 at, vec4 g) { return textureGrad(tiles, vec3(at, whi
 vec4 meet(vec4 a, vec4 b, float k) {
 	float t = smoothstep(-0.12, 0.12, (k - 0.5) * 1.6 + (b.a - a.a) * 0.6 * (1.0 - abs(k * 2.0 - 1.0)));
 	return mix(a, b, t);
+}
+
+// A strip of the band tiles: `row` of eight, `rows` high, laid `w` wide. across runs from 0 to 1, along is in game units. t and n: which ways those two run on the ground.
+vec4 strip(float which, float row, float rows, float across, float along, float w, float round_, vec2 t, vec2 n, vec4 dp) {
+	float long = w * 8.0 / rows;
+	if (round_ > 0.0) long = round_ / max(1.0, floor(round_ / long + 0.5));   // so that it meets itself
+	vec2 k = vec2(1.0 / long, rows / 8.0 / w);
+	return textureGrad(tiles, vec3(along * k.x, (row + clamp(across, 0.01, 0.99) * rows) / 8.0, which), vec2(dot(dp.xy, t), dot(dp.xy, n)) * k, vec2(dot(dp.zw, t), dot(dp.zw, n)) * k);
+}
+float between(float x, float a, float b, float soft) { return smoothstep(a - soft, a + soft, x) * smoothstep(b + soft, b - soft, x); }
+
+// The floor of a base. Everything is measured from its corner: an avenue links the four shrines, a way runs from each to its gate, and rings lie round the throne and the spring.
+// laid: how much of what we see is such work, which is kept better than plain paving.
+vec4 base_floor(float plain, float bands, vec2 p, vec2 corner, vec2 sgn, vec4 gates, vec2 q, vec4 g, out float laid) {
+	vec4 dp = g * 900.0;
+	float soft = max(length(dp.xy), length(dp.zw)) * 0.5;
+	vec2 d = p - corner;
+	float r = length(d);
+	vec2 n = d / r;
+	vec2 t = vec2(-n.y, n.x);
+	float a = atan(d.y, d.x);
+	vec2 w = d * sgn;   // from the two straight walls
+	bool west = plain == PAVING_GREEK;
+	vec4 c = tile(plain, q * 1.6, g * 1.6);
+	laid = 0.0;
+	float m;
+
+	// along the foot of the walls
+	float foot = min(w.x, w.y);
+	m = between(foot, 34.0, 66.0, soft);
+	if (m > 0.0) {
+		bool up = w.x < w.y;
+		vec2 along = up ? vec2(0.0, 1.0) : vec2(1.0, 0.0);
+		c = mix(c, strip(bands, 0.0, 1.0, (foot - 34.0) / 32.0, up ? p.y : p.x, 32.0, 0.0, along, along.yx, dp), m);
+		laid = m;
+	}
+	m = between(r, 2044.0, 2080.0, soft) * step(66.0, foot);
+	if (m > 0.0) { c = mix(c, strip(bands, 0.0, 1.0, (r - 2044.0) / 36.0, a * 2062.0, 36.0, 0.0, t, n, dp), m); laid = max(laid, m); }
+
+	// the avenue, its courses bent with it
+	m = between(r, 1386.0, 1574.0, soft) * step(66.0, foot);
+	if (m > 0.0) {
+		vec2 k = vec2(2.9 / 900.0);
+		vec4 v = textureGrad(tiles, vec3(a * 1480.0 * k.x, r * k.y, plain), vec2(dot(dp.xy, t), dot(dp.xy, n)) * k, vec2(dot(dp.zw, t), dot(dp.zw, n)) * k);
+		float in_ = min(r - 1386.0, 1574.0 - r);
+		if (in_ < 36.0) v = strip(bands, west ? 3.0 : 2.0, 1.0, r < 1480.0 ? 1.0 - in_ / 36.0 : in_ / 36.0, a * 1480.0, 36.0, 0.0, t, n, dp);
+		c = mix(c, v, m);
+		laid = max(laid, m);
+	}
+
+	// the ways to the gates
+	vec4 off = abs(vec4(a) - gates);
+	off = min(off, 6.2831853 - off);
+	float near = min(min(off.x, off.y), min(off.z, off.w));
+	float aside = near * r;
+	m = smoothstep(94.0 + soft, 94.0 - soft, aside) * step(1574.0, r);
+	if (m > 0.0) {
+		float mine = off.x == near ? gates.x : off.y == near ? gates.y : off.z == near ? gates.z : gates.w;
+		float s = sin(a - mine) * r;   // to which side
+		vec2 f = vec2(cos(mine), sin(mine));
+		vec2 e = vec2(-f.y, f.x);
+		vec4 v = aside < 60.0 ? strip(bands, 6.0, 2.0, s / 120.0 + 0.5, dot(d, f), 120.0, 0.0, f, e, dp) : strip(bands, west ? 2.0 : 3.0, 1.0, (94.0 - aside) / 34.0, dot(d, f), 34.0, 0.0, f, e, dp);
+		c = mix(c, v, m);
+		laid = max(laid, m);
+	}
+
+	// round the spring, and round the throne
+	vec2 h = d - sgn * 360.0;
+	float l = length(h);
+	m = between(l, 240.0, 276.0, soft);
+	if (m > 0.0) { vec2 o = h / l; c = mix(c, strip(bands, west ? 1.0 : 0.0, 1.0, (276.0 - l) / 36.0, atan(h.y, h.x) * 258.0, 36.0, 1621.06, vec2(-o.y, o.x), o, dp), m); laid = max(laid, m); }
+	h = d - sgn * 760.0;
+	l = length(h);
+	m = smoothstep(304.0 + soft, 304.0 - soft, l);
+	if (m > 0.0) {
+		vec2 o = h / l;
+		vec2 b = vec2(-o.y, o.x);
+		float turn = atan(h.y, h.x);
+		vec4 v = l > 268.0 ? strip(bands, west ? 0.0 : 1.0, 1.0, (304.0 - l) / 36.0, turn * 286.0, 36.0, 1796.99, b, o, dp)
+			: l > 180.0 ? strip(bands, 4.0, 2.0, (268.0 - l) / 88.0, turn * 224.0, 88.0, 1407.43, b, o, dp)
+			: strip(bands, 3.0, 1.0, (180.0 - l) / 42.0, turn * 159.0, 42.0, 999.03, b, o, dp);
+		c = mix(c, v, m);
+		laid = max(laid, m);
+	}
+	return c;
 }
 
 void fragment() {
@@ -100,9 +189,15 @@ void fragment() {
 	vec2 c1 = vec2(map_size, 0.0);
 	float r0 = length(p - c0);
 	float r1 = length(p - c1);
-	float walk = (1.0 - smoothstep(120.0, 160.0, road)) * 0.6;
-	if (r0 < base_r) c = meet(tile(PAVING_GREEK, q * 1.6, g * 1.6), west, max(max(walk, 1.0 - inside), smoothstep(0.62, 0.72, n2 + 0.25 * smoothstep(base_r - 350.0, base_r, r0))));
-	if (r1 < base_r) c = meet(tile(PAVING_DESERT, q * 1.6, g * 1.6), east, max(max(walk, 1.0 - inside), smoothstep(0.58, 0.72, n2 + 0.25 * smoothstep(base_r - 350.0, base_r, r1))));
+	float laid;
+	if (r0 < base_r) {
+		vec4 f = base_floor(PAVING_GREEK, BANDS_GREEK, p, c0, vec2(1.0, -1.0), gates0, q, g, laid);
+		c = meet(f, west, max(1.0 - inside, smoothstep(0.64, 0.74, n2 - 0.13 * laid + 0.16 * smoothstep(base_r - 350.0, base_r, r0))));
+	}
+	if (r1 < base_r) {
+		vec4 f = base_floor(PAVING_DESERT, BANDS_DESERT, p, c1, vec2(-1.0, 1.0), gates1, q, g, laid);
+		c = meet(f, east, max(1.0 - inside, smoothstep(0.60, 0.74, n2 - 0.13 * laid + 0.16 * smoothstep(base_r - 350.0, base_r, r1))));
+	}
 	// shade at the foot of the walls
 	c.rgb *= 1.0 - 0.32 * smoothstep(95.0, 30.0, min(abs(r0 - base_r), abs(r1 - base_r))) * step(150.0, road) * inside;
 

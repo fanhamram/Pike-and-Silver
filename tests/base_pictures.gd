@@ -1,7 +1,7 @@
 extends SceneTree
 ## Pictures of the two bases in a match, the player standing by. Each name is a place, the side (0 or 1) and what is going on there:
 ## circle0_rest, circle0_wave (troops stepping out), circle0_broken, and the same for throne, home, gate, and wide for the whole base. Add _night for the dark.
-## A god: throne0_awake, throne0_smite (as its blow lands). Add _1.5 to see that many seconds after the thing began, be it a wave, a blow or a fall.
+## home0_heal: a hurt hero in the spring. A god: throne0_awake, throne0_smite (as its blow lands). Add _1.5 to see that many seconds after the thing began, be it a wave, a blow or a fall.
 ## xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/base_pictures.gd -- out_folder [names]
 const ALL := ["circle0_rest", "circle0_wave", "circle0_broken", "circle1_rest", "circle1_wave", "circle1_broken", "throne0_rest", "throne1_rest", "home0_rest", "home1_rest", "gate0_rest", "gate1_rest", "wide0_rest", "wide1_rest"]
 
@@ -45,6 +45,12 @@ func _init() -> void:
 		for part in who.split("_").slice(2):
 			if part.is_valid_float():
 				late = float(part)
+		if what == "heal":   # somebody stands in the spring, hurt
+			for h in g.heroes:
+				if h.team == b:
+					h.pos = to + Vector2(-60, 20)
+					h.prev = h.pos
+					h.hp = h.max_hp * 0.2
 		if what in ["awake", "smite", "broken"] and place == "throne":
 			for l in 4:
 				g.kill(g.structs[b][l].circle, null)
