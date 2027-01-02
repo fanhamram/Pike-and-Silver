@@ -47,6 +47,7 @@ Make `sculpt/<hero>.py`, starting from the finished hero closest to yours:
 | `leshy.py` | layers of bone, moss, and mushrooms of two kinds |
 | `greenman.py` | vines, bark and leaves. Its tools are in `foliage.py` |
 | `kratt.py` | a body made of objects |
+| `werewolf.py` | a beast with a person's body, fur, a pose that is not upright, going on all fours |
 
 - `S` at the top holds the proportions: hands, head, leg length, shoulder width, and `tris`, which scales the triangle count.
 - `kit(S, ...)` in `common.py` gives the skeleton, the painters for cloth and metal, a head and gloved hands. Its second argument adds the hero's own bones, such as a cape.
@@ -116,6 +117,8 @@ The hero and lane screens pick up a new hero from `HEROES`. Each side gets one h
 **Red for the enemy.** An ability shows in the hero's own colours when your side used it and in red when the enemy did, whoever the hero is. So never draw it in a fixed colour. `Sides.of(team, colour)` gives the colour back for your side, and for the enemy's a red as light or dark as it, so an effect keeps its dark edge and bright heart. `Sides.mark(team, colour)` gives the plain red instead, for the rings and edges of an effect. `team` is the side of whoever used it, so an event in `scripts/game.gd` that shows an effect has to carry `team`. A model that an ability makes goes through `Figures.dye`. Earth, smoke, wood and steel keep their own colours, and so does the hero. The markers on the ground that show where an ability lands or reaches take `Sides.area(team, id of the hero)`: blue for the player's own, white for a teammate's, red for an enemy's.
 
 Anything new that hurts or stops someone has to respect Swan's shield and wagons: say where a blow comes from with `from` in `damage`, or give it `over` when it comes from above or out of the ground, and skip its other effects when `guards` or `walled` says it was stopped.
+
+**Stopping someone.** What one hero does to another is a rule for everyone in `scripts/game.gd`, with the sign that shows it already drawn: `slow`, `weaken` (they deal less damage), `silence` (they can't use abilities, and lose the one they are winding up), and `stun` on the unit. Use these before making a new one. Nothing in them belongs to one hero.
 
 Then add the hero to both readmes, and take them off [planned-heroes.md](planned-heroes.md).
 

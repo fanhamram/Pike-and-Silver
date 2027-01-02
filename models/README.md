@@ -5,10 +5,12 @@ No code needs to change. Godot imports it the next time the project is opened.
 
 | File | What it is |
 | --- | --- |
-| `jacques.glb`, `augustine.glb`, `leshy.glb`, `kratt.glb`, `condamne.glb`, `osman.glb`, `swan.glb` | the heroes |
+| `jacques.glb`, `augustine.glb`, `leshy.glb`, `kratt.glb`, `condamne.glb`, `osman.glb`, `swan.glb`, `jacinto.glb` | the heroes |
+| `wolfe.glb`, `werewolf.glb` | a [planned hero](../docs/planned-heroes.md#wolfe) and what he turns into. He cannot be played yet, and his animations are listed below |
+| `wolfe_net.glb` | the net he throws. Nothing draws it yet |
 | `greenman.glb` | a [planned hero](../docs/planned-heroes.md#the-green-man), who cannot be played yet. His animations are listed below |
-| `jacinto.glb` | a planned hero. It has `idle`, `ready`, `walk`, `attack`, `attack_left`, `stun` and `die`; his abilities are still [undecided](../docs/planned-heroes.md#jacinto) |
 | `swan_wagon.glb` | one war wagon of Swan's fort, drawn by `scripts/bulwark.gd` |
+| `jacinto_candle.glb` | one candle of the ring round Jacinto's Interdict, drawn by `scripts/edicts.gd`, which also lights it |
 | `risen.glb`, `archer.glb`, `banner.glb` | the swordsmen Osman raises, the archers who shoot with him, and his banner |
 | `leshy_roots.glb`, `leshy_shrooms.glb` | the roots and mushrooms that Leshy's abilities grow, drawn by `scripts/growths.gd` |
 | `pike_0.glb`, `shot_0.glb`, `cannon_0.glb` | The Pantheon's troops |
@@ -26,7 +28,7 @@ upright and face forward the usual glTF way (+Z). In Blender that means facing t
 A mesh whose name begins with `Weapon` is left out of that measurement, so a long weapon does not shrink its owner.
 
 **Animations.** Name them `idle`, `walk`, `attack`, `ability_q`, `ability_w`, `ability_e`, `ability_r`, `stun` and `die`.
-Jacques, Augustine, Condamne, Osman and Swan also have `ready`, how they stand while there is a fight on. Augustine has `charge`, his run with the halberd levelled. Swan has `guard`, how he kneels behind his planted shield, and `lift`, taking it up again. Kratt has `stalk`, his walk while unseen, and `whirl`, one turn of his storm.
+Jacques, Augustine, Condamne, Osman, Swan and Jacinto also have `ready`, how they stand while there is a fight on. Augustine has `charge`, his run with the halberd levelled. Swan has `guard`, how he kneels behind his planted shield, and `lift`, taking it up again. Jacinto has `attack_left`, the same shot with his other pistol: a hero who has one uses it for every second attack. Kratt has `stalk`, his walk while unseen, and `whirl`, one turn of his storm.
 Kratt's wheel is turned by the game, not by the animations, except in `whirl` and `die`. Condamne's fires are lit by the game at the `Basket` bone and in her left hand. Troops can have `aim`, played while they take aim.
 Towers and guardians have `idle`, `aim` and `attack`, and the second tower has `beam` instead of `attack`. The game turns every bone directly under `Root` to face the target, so weight whatever should stand still to `Root` itself.
 A bone called `Mirror` is also tipped down at the target, and shots leave from a bone called `Muzzle`. A bone called `Sun` is the shot itself: it vanishes when it is thrown and grows back.
@@ -46,6 +48,23 @@ The Green Man's animations are ready for abilities that are not written yet. Whi
 
 Osman's swordsmen also have `aim`, `rise` (0.6 seconds, as long as `rise` in `OSMAN` in `scripts/data.gd`) and `die`. His archers have one clip, `volley`, in which they shoot at 0.4 seconds, when Osman does. His banner has `plant`, `idle` and `die`.
 
-**Budget.** Heroes here have about 25,000 triangles (Condamne, with the most detailed face, has 28,000, Osman, with the most layers, has 28,000, Swan, with a shield and a flail to carry, has 28,600, and Jacinto, with a pistol in each hand, has 28,500) and one 2048 colour texture. That is about twice what
+Wolfe's animations are ready for abilities that are not written yet. Which key each of them sits on was a guess, so rename them if it turns out otherwise:
+
+| Model | Animation | What he does | When it lands |
+| --- | --- | --- | --- |
+| `wolfe.glb` | `attack` | puts the stock to his shoulder and shoots, and the gun kicks | 0.20 s |
+| `wolfe.glb` | `ability_q` | takes the rolled-up net from his back and throws it. At 0.27 s it leaves his hand, and `wolfe_net.glb` takes its place. Another is on his back at the end | 0.27 s |
+| `wolfe.glb` | `ability_w` | the heavy blast. The recoil lifts him off his feet: the game moves him backward from 0.20 s until he comes down at 0.46 s, and he skids on a little | 0.20 s |
+| `wolfe.glb` | `ability_e` | the swipe: the wolf's arm sweeps from his left to his right, and the claws are straight ahead at 0.20 s | 0.20 s |
+| `wolfe.glb` | `ability_r` | drops the gun, grips his wolf's arm and doubles over. At 0.55 s `werewolf.glb` takes his place | 0.55 s |
+| `werewolf.glb` | `rise` | what follows: straightens up out of the same crouch and roars. Lasts 0.75 seconds | |
+| `werewolf.glb` | `attack` | rakes with his left claws | 0.22 s |
+| `werewolf.glb` | `ability_q` | the leap. He leaves the ground at 0.14 s | 0.46 s |
+| `werewolf.glb` | `ability_w` | the maul. His jaws shut, and then he shakes what is in them | 0.24 s |
+| `werewolf.glb` | `ability_e` | the howl | 0.28 s |
+
+`wolfe_net.glb` is the open net, 2.3 metres across at the size of `wolfe.glb`, with its middle at 0 and +Z the way it flies. The game moves it. `fly` (0.40 s) opens it out of a bundle. `land` lays it flat on the ground, where it slows everyone. `caught` drops it over the head and shoulders of somebody of a hero's height instead, with `struggle` to repeat while it is on them.
+
+**Budget.** Heroes here have about 25,000 triangles (Condamne, with the most detailed face, has 28,000, Osman, with the most layers, has 28,000, Swan, with a shield and a flail to carry, has 28,600, Jacinto, with a pistol in each hand, has 28,500, and Wolfe has 29,500 as a man and 27,600 as a werewolf) and one 2048 colour texture. That is about twice what
 fan-made League of Legends skins use (around 11,000 to 13,000). Troops come in crowds, so they have about 3,400 to 5,500 triangles and one 1024 colour texture each.
 Towers have 5,500 to 9,000 triangles and guardians 12,500 to 16,600, with one 2048 colour texture each, because they stand twice as tall as a hero. Their rubble has a 1024 one.

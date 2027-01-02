@@ -9,7 +9,6 @@ Each has three parts. **From the design document** is the original text. **Decid
 | [The Green Man](#the-green-man) | Melee | slows with brambles, pulls himself in with vines and drains |
 | [Wolfe](#wolfe) | Both | blunderbuss, and a werewolf for a limited time |
 | [Kalthoff](#kalthoff) | Ranged | fast gun at shorter range, builds turrets |
-| [Jacinto](#jacinto) | Ranged | silences and weakens enemies, mages above all |
 
 ## The Green Man
 
@@ -53,21 +52,6 @@ Each has three parts. **From the design document** is the original text. **Decid
 - What are his other abilities, and his ultimate?
 
 **To plan for:** the name `Turret` is taken in the code. `scripts/turret.gd` is the part of a tower that turns toward its target.
-
-## Jacinto
-
-**From the design document:** "A Spanish inquisitor specialised in disarming mages, armed with two flintlock pistols, specialized in silencing abilities and debuffing enemies."
-
-**Decided since**
-- Whoever is silenced cannot use any ability, magic or not.
-- His model is finished: `models/jacinto.glb`, made by `sculpt/jacinto.py` and `jacinto_moves.py`. He stands, walks, shoots, is stunned and dies. The ball leaves the barrel 0.2 seconds into `attack` (his right hand) and `attack_left` (his left), so the game can let the two take turns. What is left is his abilities with their animations, and his line in `HEROES`.
-
-**Still open**
-- How long does a silence last, and does it also switch off passives or stop an ability that is already winding up?
-- Which debuffs does he give, besides silence?
-- What is his ultimate?
-
-**To plan for:** nothing in the game silences yet, so the rule has to be made, along with a sign that shows who is silenced.
 
 ## The twelfth hero
 
