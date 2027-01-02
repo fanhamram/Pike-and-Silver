@@ -248,6 +248,7 @@ All sight goes through `_spots` and `sees` in `scripts/game.gd`, so the computer
 godot --headless -s tests/rules_test.gd
 godot --headless -s tests/map_test.gd        # what changes on the map during a match
 godot --headless -s tests/feel_test.gd       # early presses count, and hits, kills and coins show
+godot --headless -s tests/match_test.gd -- 4 30   # a whole match, 4 against 4, with everything drawn: fails if any script stumbles on the way. Takes about 3 minutes
 godot --headless -s tests/net_test.gd -- 2.5    # a friend's computer shows the same match as the host's, compared field by field. The number is minutes of play
 godot --headless -s tests/online_test.gd     # two copies of the game: host, join, play, drop out, come back, finish
 godot --headless -s tests/accounts_test.gd   # accounts keep what was done, also when a file is damaged
