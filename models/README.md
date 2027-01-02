@@ -5,11 +5,11 @@ No code needs to change. Godot imports it the next time the project is opened.
 
 | File | What it is |
 | --- | --- |
-| `jacques.glb`, `augustine.glb`, `leshy.glb`, `kratt.glb`, `condamne.glb`, `osman.glb`, `corvino.glb`, `swan.glb`, `greenman.glb`, `jacinto.glb` | the heroes |
+| `jacques.glb`, `augustine.glb`, `leshy.glb`, `kratt.glb`, `condamne.glb`, `osman.glb`, `corvino.glb`, `swan.glb`, `greenman.glb`, `jacinto.glb`, `wolfe.glb` | the heroes |
 | `jacques_royal.glb` and other names made of a hero and an outfit | what a hero wears instead of the usual look, listed in `scripts/skins.gd`. These have no animations: they borrow their hero's, along with the size |
 | `greenman_bramble.glb`, `greenman_vine.glb`, `greenman_spring.glb` | what the Green Man's abilities grow, drawn by `scripts/thickets.gd`. The vine lies along X from 0 to 1, so that lengths of it join end to end |
-| `wolfe.glb`, `werewolf.glb` | a [planned hero](../docs/planned-heroes.md#wolfe) and what he turns into. He cannot be played yet, and his animations are listed below |
-| `wolfe_net.glb` | the net he throws. Nothing draws it yet |
+| `werewolf.glb` | what Wolfe turns into |
+| `wolfe_net.glb` | the net he throws, drawn by `scripts/hunt.gd` |
 | `swan_wagon.glb` | one war wagon of Swan's fort, drawn by `scripts/bulwark.gd` |
 | `jacinto_candle.glb` | one candle of the ring round Jacinto's Interdict, drawn by `scripts/edicts.gd`, which also lights it |
 | `kalthoff.glb`, `kalthoff_turret.glb` | a planned hero and the turret he builds. He has `idle`, `ready`, `walk`, `attack`, `stun` and `die`, and no abilities, because they are still [undecided](../docs/planned-heroes.md#kalthoff). The turret has `idle`, `aim`, `attack`, `plant` (being set up) and `die` |
@@ -31,7 +31,7 @@ upright and face forward the usual glTF way (+Z). In Blender that means facing t
 A mesh whose name begins with `Weapon` is left out of that measurement, so a long weapon does not shrink its owner.
 
 **Animations.** Name them `idle`, `walk`, `attack`, `ability_q`, `ability_w`, `ability_e`, `ability_r`, `stun` and `die`.
-Jacques, Augustine, Condamne, Osman, Corvino, Swan, the Green Man and Jacinto also have `ready`, how they stand while there is a fight on. Augustine has `charge`, his run with the halberd levelled. Swan has `guard`, how he kneels behind his planted shield, and `lift`, taking it up again. Jacinto has `attack_left`, the same shot with his other pistol: a hero who has one uses it for every second attack. Kratt has `stalk`, his walk while unseen, and `whirl`, one turn of his storm.
+Jacques, Augustine, Condamne, Osman, Corvino, Swan, the Green Man, Jacinto, Wolfe and the werewolf also have `ready`, how they stand while there is a fight on. Augustine has `charge`, his run with the halberd levelled. Swan has `guard`, how he kneels behind his planted shield, and `lift`, taking it up again. Jacinto has `attack_left`, the same shot with his other pistol: a hero who has one uses it for every second attack. Kratt has `stalk`, his walk while unseen, and `whirl`, one turn of his storm.
 Kratt's wheel is turned by the game, not by the animations, except in `whirl` and `die`. Condamne's fires are lit by the game at the `Basket` bone and in her left hand. Troops can have `aim`, played while they take aim.
 Towers and guardians have `idle`, `aim` and `attack`, and the second tower has `beam` instead of `attack`. The game turns every bone directly under `Root` to face the target, so weight whatever should stand still to `Root` itself.
 A bone called `Mirror` is also tipped down at the target, and shots leave from a bone called `Muzzle`. A bone called `Sun` is the shot itself: it vanishes when it is thrown and grows back.
@@ -51,7 +51,7 @@ What each of the Green Man's animations shows. The times have to match `cast` an
 
 Osman's swordsmen also have `aim`, `rise` (0.6 seconds, as long as `rise` in `OSMAN` in `scripts/data.gd`) and `die`. His archers have one clip, `volley`, in which they shoot at 0.4 seconds, when Osman does. His banner has `plant`, `idle` and `die`.
 
-Wolfe's animations are ready for abilities that are not written yet. Which key each of them sits on was a guess, so rename them if it turns out otherwise:
+What each of Wolfe's animations shows, as a man and as a werewolf. The times have to match `cast` and `wind` in `HEROES` and `FORMS` in `scripts/data.gd`, and the ones in `WOLFE` there:
 
 | Model | Animation | What he does | When it lands |
 | --- | --- | --- | --- |

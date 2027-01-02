@@ -265,24 +265,24 @@ static func creature(u: Unit) -> String:
 
 static func height_of(u: Unit) -> float:
 	var beast := creature(u)
-	return CREATURE[beast] if beast else HEIGHT[u.sub]
+	return CREATURE[beast] if beast else HEIGHT[u.shape()]
 
 static func make(u: Unit) -> Figure:
 	var f := Figure.new()
-	f.height = HEIGHT[u.sub]
-	f.sub = u.sub
+	f.height = HEIGHT[u.shape()]
+	f.sub = u.shape()
 	var beast := creature(u)
 	if beast:
 		f.height = CREATURE[beast]
 		f.stride = Figure.CREATURE_STRIDE[beast]
 		f.sculpt(_sculpted(file_for(beast, u.team), f.height))
 		return f
-	var file := file_for(u.sub, u.team)
+	var file := file_for(u.shape(), u.team)
 	if file:
 		if u.kind == "hero":
-			f.who = u.sub
-			var outfit := Skins.file(u.sub, u.skin)
-			f.sculpt(_sculpted(outfit if outfit else file, f.height, f.mats, MAGIC.get(u.sub, Color("ffd76a")), false, file if outfit else ""))
+			f.who = u.shape()
+			var outfit := Skins.file(u.shape(), u.skin)
+			f.sculpt(_sculpted(outfit if outfit else file, f.height, f.mats, MAGIC.get(u.shape(), Color("ffd76a")), false, file if outfit else ""))
 		elif u.kind == "struct" and u.dmg > 0:
 			f.sculpt(_sculpted(file, SIZE.get("%s_%d" % [u.sub, u.team], f.height), f.mats, Beams.GLOW[u.team], true))
 			f.stand()
@@ -464,6 +464,9 @@ static func shot(p: Dictionary) -> Node3D:
 		return n
 	if look == "arrow":
 		part(n, "shot_arrow", func(): return [L(Vector3(-24, 0, 0), Vector3(20, 0, 0), 1.3, 1.3, "8a5a30"), L(Vector3(18, 0, 0), Vector3(34, 0, 0), 4.6, 0.1, "ffd257"), P(box(15, 7.5, 0.8), "e23b3b", Vector3(-20, 0, 0)), P(box(15, 0.8, 7.5), "fff6e6", Vector3(-20, 0, 0))])
+		return n
+	if look == "scatter":  # a handful of lead
+		part(n, "shot_scatter", func(): return range(8).map(func(i): return P(ball(3.4, 5, 3), "3a3430", Vector3(-9 * (i % 3), 15 * sin(i * 2.4) * sqrt(i / 8.0), 17 * cos(i * 2.4) * sqrt(i / 8.0)))))
 		return n
 	if look in ["roots", "gust", "ember", "vine"]:  # drawn by Growths, Winds, Flames and Thickets
 		return n
