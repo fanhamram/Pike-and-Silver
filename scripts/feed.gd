@@ -414,7 +414,8 @@ func _shots(side: Camp, b: StreamPeerBuffer, know: Callable) -> void:
 			shot_ids = shot_ids % 65000 + 1
 			p.nr = shot_ids
 		here[p.nr] = true
-		if not side.shots.has(p.nr):
+		var at: Unit = p.get("homing", p.get("lock", p.get("hop")))
+		if not side.shots.has(p.nr) and not (at and at.dead):  # nor of one fired at somebody who fell in that very moment: it goes nowhere
 			side.shots[p.nr] = true
 			fresh.append(_clean(p))
 	Wire.put(b, fresh, know)

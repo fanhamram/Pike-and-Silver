@@ -60,6 +60,14 @@ func meet(at: Vector2, mine: Vector2, theirs: Vector2) -> void:
 		h.stun = 0
 		h.hp = h.max_hp
 
+func raining() -> bool:
+	return Weather.wet(m.g) > 0.95
+
+## Both must name the same place, for the river carries the guest's hero along.
+func say_where() -> void:
+	var ben: Unit = m.g.heroes.filter(func(h): return h.player == "Ben")[0]
+	print("   %s at %.1f: rain %.2f, clouds %.2f, Ben at %d, %d" % [who, m.g.t, Weather.wet(m.g), Weather.dull(m.g), ben.pos.x, ben.pos.y])
+
 ## It only changes when the next thing is due, so that everything happens within a tick and is told to the other.
 func host() -> void:
 	m.net.host("Ann")
@@ -95,13 +103,21 @@ func host() -> void:
 	await wait(3.6)
 	await snap("crossed")
 
-	g.next_bolt = 0
+	g.next_storm = 0   # the first lightning strikes while the clouds gather
 	var bolt: Dictionary = await the("bolt")
 	meet(bolt.pos, Vector2(-330, 150), Vector2(330, 150))
 	await wait(1.6)
 	await snap("warned")
 	await wait(2.4)
 	await snap("fire")
+	await until(func():
+		for h in [m.me, g.heroes[m.net.seats[1].index]]:   # both live to see the rain
+			h.hp = h.max_hp
+		return raining())
+	meet(GameMap.rings[0].lerp(GameMap.mir(GameMap.rings[0]), 0.3), Vector2(-90, 0), Vector2(90, 0))
+	await wait(1.5)
+	await snap("rain")
+	say_where()
 
 	g.next_serpent = 0
 	var stir: Dictionary = await the("stir")
@@ -153,6 +169,10 @@ func guest() -> void:
 	await snap("warned")
 	await wait(2.4)
 	await snap("fire")
+	await until(raining)
+	await wait(1.5)
+	await snap("rain")
+	say_where()
 	await the("stir")
 	await wait(1.5)
 	await snap("stirs")
