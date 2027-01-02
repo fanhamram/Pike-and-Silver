@@ -1,6 +1,6 @@
 # Pike and Silver
 
-A 1622 pike-and-shot MOBA prototype in Godot 4.8. Eight heroes, four lanes, six a side, one player and the computer.
+A 1622 pike-and-shot MOBA prototype in Godot 4.8. Eight heroes, four lanes, six a side, alone against the computer or with friends over the network.
 
 ## Open it
 
@@ -50,6 +50,19 @@ Matches count once they have been played to the end, unless the testing tools in
 | Space | centre the camera on your hero |
 | Arrow keys, screen edges, mouse wheel | move and zoom a free camera |
 | M | sound on or off |
+
+## Play with friends
+
+Everyone needs the same version of the game, on a computer: the browser version cannot host or join.
+
+1. One player clicks **Play with friends**, types a name and clicks **Host**. The screen shows the address to give to the others.
+2. The others click **Play with friends**, type that address and click **Join**.
+3. Everyone picks a side, a hero and a lane, and the host starts the match. The computer plays in every place that is left, up to 12 players in all.
+
+Friends in the same house use the first address. For friends outside it, the host's router has to let them in: the game asks it to (UPnP), and if it agrees a second address appears. If it does not, forward UDP port 16220 to the host's computer in the router's settings and give out your public address.
+Some internet providers share one public address between many homes, and then nobody outside can join. A private network such as Tailscale or ZeroTier, where everyone gets an address as if in the same house, works round that.
+
+The match runs on the host's computer, so it ends if the host leaves, and nobody can pause it. If anyone else leaves, the computer plays their hero until they come back. Somebody who joins late takes over a computer player.
 
 ## Change it
 
@@ -110,7 +123,10 @@ Matches count once they have been played to the end, unless the testing tools in
 | What hits, kills and coins sound like | `sculpt/sounds.py`, which makes `sounds/`. Or put your own recordings there under the same names, `coins_0.wav`, `coins_1.wav` and so on |
 | Which sound a hero's weapon makes where it lands | `LANDS` in `scripts/main.gd` |
 | How long a hero takes to turn round | `turn` of each hero in `HEROES` in `scripts/data.gd`, and `turn` in `RULES` for one who has none |
-| How much too early you can press an ability | `EARLY` in `scripts/main.gd` |
+| How much too early you can press an ability | `EARLY` in `scripts/press.gd` |
+| The screens for playing with friends | `scripts/friends.gd` |
+| Hosting, joining, the lobby, and what a friend's computer may ask for | `scripts/net.gd` |
+| What the host tells each side, and how it is rebuilt at the other end | `scripts/feed.gd` and `scripts/mirror.gd`, packed by `scripts/wire.gd`. See [docs/playing-together.md](docs/playing-together.md) |
 | The heroes' light, glow, outline and how they vanish | `shaders/hero.gdshader`, `shaders/hero_ink.gdshader`; each hero's own colour, which their marks glow in at rest, is `MAGIC` in `scripts/figures.gd` |
 | Lighting | `scripts/world.gd` |
 | Menus, bars, shop | `scripts/hud.gd` |
@@ -174,9 +190,12 @@ All sight goes through `_spots` and `sees` in `scripts/game.gd`, so the computer
 godot --headless -s tests/rules_test.gd
 godot --headless -s tests/map_test.gd        # what changes on the map during a match
 godot --headless -s tests/feel_test.gd       # early presses count, and hits, kills and coins show
+godot --headless -s tests/net_test.gd -- 2.5    # a friend's computer shows the same match as the host's, compared field by field. The number is minutes of play
+godot --headless -s tests/online_test.gd     # two copies of the game: host, join, play, drop out, come back, finish
 godot --headless -s tests/accounts_test.gd   # accounts keep what was done, also when a file is damaged
 godot --headless -s tests/skins_test.gd      # every outfit has the bones, size and moves of its hero
 godot --headless -s tests/scenery_test.gd    # the scenery blocks nothing extra and is fair to both sides
+python3 tests/bad_line.py 16221 60 25 4      # a bad connection: 60 ms late, 25 ms uneven, 4% lost. Run online_test.gd with -- 127.0.0.1:16221 through it
 xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/troop_pictures.gd -- out_folder   # pictures of the troops
 xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/neutral_pictures.gd -- out_folder   # a fight at the neutral camps of every lane
 xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/tower_pictures.gd -- out_folder game   # the towers shooting, leave out game for the models by themselves

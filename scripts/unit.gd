@@ -47,8 +47,6 @@ var going_home := false
 # conditions, in seconds left
 var stun := 0.0
 var root := 0.0
-var mute := 0.0           ## silenced: a hero can use no ability, but keeps its passives, attacks and whatever it had already started
-var mute_most := 1.0      ## how long it was silenced for
 var slow := 0.0
 var slow_t := 0.0
 var hurt := 0.0
@@ -82,7 +80,8 @@ var hidden := [false, false]  ## out of sight of each team
 var smite := 2.0
 
 # heroes only
-var bot := ""
+var bot := ""             ## how well the computer plays it, or "" for a person. Everything from here on is only told about heroes: see `feed.gd`
+var player := ""          ## the name of the person who plays it, in a match with others
 var skin := ""            ## what it wears, see Skins. Only to look at
 var offerings := 0.0
 var earned := 0.0
@@ -108,6 +107,8 @@ var burn := {}            ## what its burn does: src, n a beat, t, beat
 var soak_cd := 0.0
 var save_cd := 0.0
 var spent := { steel = 0, health = 0, magic = 0 }
+var mute := 0.0           ## silenced: a hero can use no ability, but keeps its passives, attacks and whatever it had already started
+var mute_most := 1.0      ## how long it was silenced for
 var acted := -99.0        ## when it last used an ability, for Jacinto's innate passive
 var left := false         ## Jacinto: whether his next attack comes from the left hand
 var cd := { Q = 0.0, W = 0.0, E = 0.0, R = 0.0 }

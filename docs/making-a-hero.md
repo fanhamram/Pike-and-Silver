@@ -120,6 +120,8 @@ Anything new that hurts or stops someone has to respect Swan's shield and wagons
 
 **Stopping someone.** What one hero does to another is a rule for everyone in `scripts/game.gd`, with the sign that shows it already drawn: `slow`, `weaken` (they deal less damage), `silence` (they can't use abilities, and lose the one they are winding up), and `stun` on the unit. Use these before making a new one. Nothing in them belongs to one hero.
 
+**Online.** On a friend's computer `Game` never runs: everything they see is rebuilt from the state and the events the host sends. New state is sent by itself as long as it follows the few rules in [playing-together.md](playing-together.md). Read them before writing an ability.
+
 Then add the hero to both readmes, and take them off [planned-heroes.md](planned-heroes.md).
 
 ## 6. Check
@@ -129,7 +131,8 @@ Look at pictures after every step: front, side, back, face, moving, attacking, a
 1. `tests/hero_pictures.gd` for the model, `tests/hero_film.gd` for every animation, `tests/side_pictures.gd` for their abilities from your side and from the enemy (with `own`, from you instead of a teammate), and `tests/face_pictures.gd` for the portrait.
 2. Add a scene to `tests/drive.gd` that uses each ability in the real game.
 3. Add the hero's rules to `tests/rules_test.gd` and run it. It already checks that every hero's numbers, labels and learning order are complete.
-4. `tests/sim_test.gd` plays the computer against itself. Compare the new hero with the others over several matches before calling them balanced.
+4. Run `tests/net_test.gd`. It compares what a friend's computer shows with the host's match.
+5. `tests/sim_test.gd` plays the computer against itself. Compare the new hero with the others over several matches before calling them balanced.
 
 ## Outfits
 
