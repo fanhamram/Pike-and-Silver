@@ -826,7 +826,7 @@ func _jacinto() -> void:
 		ok("and it stings", a.hp < hp and h.landed == 1)
 	for side in [-0.06, 0.06]:
 		h = _with_jacinto()
-		var at: float = K.arc / 2 + atan2(a.r, 400) + side
+		var at: float = A.E.arc / 2 + atan2(a.r, 400) + side
 		put(a, h.pos + Vector2.from_angle(at) * 400)
 		g._release(h, { key = "E", lock = null, dir = 0.0, to = h.pos + Vector2(400, 0) })
 		run(0.4)

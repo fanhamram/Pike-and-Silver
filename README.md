@@ -28,6 +28,12 @@ Every ability has five ranks. Q, W and E can never go past half your level, roun
 
 **Innate passives.** Besides those four, every hero has a passive that works from the start, takes no points and cannot be upgraded. It is in the round box left of Q.
 
+**Outfits.** Open the wardrobe from the first screen to dress a hero in something else. Drag the hero to turn them, and click to see their moves. Outfits are free, they change nothing but the look, and your account remembers what you chose. Computer players sometimes dress up too.
+
+**Accounts.** Make one from the corner of the first screen and it keeps your experience, your rank, how well you know each hero, your last 40 matches, the feats you have earned with their titles, and your settings.
+Accounts are files on your own computer (`user://accounts`), one each, with no password and nothing sent anywhere. Several people can have one on the same computer. Without one you play as a guest, and an account made before you close the game takes over what you did.
+Matches count once they have been played to the end, unless the testing tools in the menu were used. To take an account to another computer, copy its `.json` file (Accounts, Show the files).
+
 | Key | What it does |
 | --- | --- |
 | Click | move, or attack what you clicked |
@@ -54,9 +60,15 @@ Every ability has five ranks. Q, W and E can never go past half your level, roun
 | What builds into what | `from` in `ITEMS` in `scripts/data.gd`. The shop's tiles, paths and descriptions follow from it |
 | What the computer buys, and the shop suggests | `BUILD` in `scripts/data.gd` |
 | The lanes, gates, camps, shops and trees | `scripts/map.gd` |
+| The footpaths through the forest, and the glades outside the outer lanes | `TRAILS` and `GLADES` in `scripts/map.gd`; each also leads through the mirrored spot |
 | Where the brush grows | `BRUSH_LANE` and `BRUSH_WILD` in `scripts/map.gd`; each strip also grows at the mirrored spot. `SHOP_RING` is how far from a jungle shop the ring of brush around it stands, and `RING_PARTS` how many separate hiding places it is |
 | How long attacking from brush gives you away | `brush_stir` in `scripts/data.gd` |
 | How see-through brush is with someone you can see inside | `shaders/scenery.gdshaderinc`, the parts marked `BRUSH` |
+| What a match is worth, the ranks, and what it takes to master a hero | `XP`, `SKILL`, `RANKS`, `need` and `MASTERY` in `scripts/accounts.gd` |
+| The feats and their titles | `scripts/feats.gd`. Saved accounts hold their ids, so add to them but never rename one |
+| The outfits a hero can wear, and how often computer players wear one | `scripts/skins.gd`. Saved accounts hold their ids too |
+| The wardrobe | `scripts/wardrobe.gd` |
+| The profile screen, and what you see of an account elsewhere | `scripts/profile.gd` |
 | The rules of a match | `scripts/game.gd` |
 | When points come, how many ranks there are, and the levels of the ultimate | `levels`, `ranks` and `ult_levels` in `scripts/data.gd` |
 | A hero's innate passive | `innate` in `HEROES` in `scripts/data.gd`, and `innate_levels` for the levels at which some of them grow |
@@ -146,6 +158,9 @@ die, leave its reach or go unseen. Attacks and abilities count, poison that is s
 The second tower does not shoot. It burns its target with a beam that does 90 damage a second at first and climbs to 360 over 4 seconds, and starts over whenever it changes target (`BEAM` in `scripts/data.gd`).
 What stands on a tower turns to its target by itself (`scripts/turret.gd`), and the beam, the fire and the flashes are drawn by `scripts/beams.gd` with `shaders/beam.gdshader`, `flare.gdshader` and `brazier.gdshader`. `shaders/tower.gdshader` heats up what glows on them.
 
+**Trails.** Besides the four lanes there are narrow trails through the forest. One runs the length of the jungle between an outer and a middle lane, past the shop. Others cross from lane to lane, also through the thick of the forest between the two middle lanes.
+One leaves each outer lane behind its first tower, leads through the wild forest outside the map, over the river at a glade, and comes back behind the enemy's first tower, out of reach of all of them. No troops walk there.
+
 **Day and night.** A match begins by day. The first night falls at 4:00 and lasts two and a half minutes, then it is day again for four, and so on. At night heroes see 800 far instead of 1100 and troops 550 instead of 700,
 while towers and guardians have fires and see as far as ever. The sun or the moon beside the clock shows how much is left. Both follow from the match's clock alone (`scripts/hours.gd`), so every computer in a shared match agrees.
 Every shader takes the colour of the hour from `shaders/hours.gdshaderinc`. Firelight on the ground is the green of the picture that says what your team sees: `FIRES` and `lanterns` in `scripts/world.gd` list what burns.
@@ -159,6 +174,8 @@ All sight goes through `_spots` and `sees` in `scripts/game.gd`, so the computer
 godot --headless -s tests/rules_test.gd
 godot --headless -s tests/map_test.gd        # what changes on the map during a match
 godot --headless -s tests/feel_test.gd       # early presses count, and hits, kills and coins show
+godot --headless -s tests/accounts_test.gd   # accounts keep what was done, also when a file is damaged
+godot --headless -s tests/skins_test.gd      # every outfit has the bones, size and moves of its hero
 godot --headless -s tests/scenery_test.gd    # the scenery blocks nothing extra and is fair to both sides
 xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/troop_pictures.gd -- out_folder   # pictures of the troops
 xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/neutral_pictures.gd -- out_folder   # a fight at the neutral camps of every lane
@@ -167,6 +184,7 @@ xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --
 xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/side_pictures.gd -- out_folder   # every ability used by your side and by the enemy
 xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/hero_effects.gd -- out_folder   # the heroes in every state
 xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/face_pictures.gd -- out_folder kratt   # every face side by side, and Kratt's in a match
+xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/wardrobe_pictures.gd -- out_folder jacques_royal   # an outfit in the wardrobe, on the first screen and in a match
 xvfb-run -s "-screen 0 1280x720x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/hero_film.gd -- out_folder kratt side walk idle attack Q   # films how a hero moves, see the top of the file
 xvfb-run -s "-screen 0 1280x720x24" godot --rendering-method gl_compatibility --resolution 1280x720 --write-movie out.avi --fixed-fps 30 -s tests/feel_film.gd -- augustine jacques   # a short fight with its sound
 godot --headless -s tests/sim_test.gd -- 6 1 45 1    # heroes per side, matches, minutes, first seed

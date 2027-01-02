@@ -30,8 +30,43 @@ func run(s: float, f := Callable()) -> void:
 
 func _init() -> void:
 	_night()
+	_paths()
 	print("%d failed" % failed)
 	quit(1 if failed else 0)
+
+## Every trail can be walked from end to end by both teams, and is the same at the mirrored spot.
+func _paths() -> void:
+	fresh()
+	var shut := 0
+	var odd := 0
+	for line in GameMap.trails:
+		for p in line:
+			for team in 2:
+				shut += int(g.blocked(p, team))
+	ok("nothing stands in the way on any trail", shut == 0, shut)
+	for i in 3000:
+		var p := Vector2(randf(), randf()) * GameMap.SIZE
+		if absf(GameMap.trail(p) - GameMap.trail(GameMap.mir(p))) > 72 or absf(GameMap.glade(p) - GameMap.glade(GameMap.mir(p))) > 0.5:
+			odd += 1
+	ok("trails and glades have their mirror images", odd == 0, odd)
+	var walk := func(from: Vector2, to: Vector2) -> float:
+		put(g.heroes[0], from)
+		var d := 0.0
+		var at := from
+		for p in g.find_path(g.heroes[0], to):
+			d += at.distance_to(p)
+			at = p
+		return d if at.distance_to(to) < 90 else INF
+	var line := GameMap.trails[0]
+	ok("the long way round leads out of lane 1 and back into it", GameMap.road(line[0]) < GameMap.LANE_HALF and GameMap.road(line[line.size() - 1]) < GameMap.LANE_HALF and walk.call(line[line.size() / 2], line[0]) < 6000)
+	var reach := []
+	for s in [0.375, 0.235]:   # how near it comes to the towers on the way
+		for from in [s * GameMap.lengths[0], (1 - s) * GameMap.lengths[0]]:
+			var b := 1e9
+			for p in line:
+				b = minf(b, p.distance_to(GameMap.beside(0, from, -175.0)))
+			reach.append(roundi(b))
+	ok("and stays out of reach of the towers beside it", reach.min() > Data.STRUCT.tower1.range + 50, reach)
 
 func _night() -> void:
 	var R := Data.RULES

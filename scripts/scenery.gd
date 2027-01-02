@@ -82,8 +82,12 @@ static func plan() -> Dictionary:
 	for l in [0, 3]:
 		for f in [0.16, 0.3, 0.44, 0.58, 0.72, 0.86]:
 			var at: float = f * GameMap.lengths[l]
-			var p := GameMap.beside(l, at, -640.0 if l == 0 else 640.0)
-			if not GameMap.is_outside(p) or absf(river(p)) < 520:
+			var p := Vector2.ZERO
+			for off in [640.0, 560.0, 1180.0, 1400.0]:   # between the lane and the trail outside it where there is room, and beyond both where there is not
+				p = GameMap.beside(l, at, -off if l == 0 else off)
+				if GameMap.trail(p) > 330 and GameMap.glade(p) > 170:
+					break
+			if not GameMap.is_outside(p) or absf(river(p)) < 420 or GameMap.trail(p) <= 330 or GameMap.glade(p) <= 170:
 				continue
 			var a := -GameMap.dir(l, at).angle()
 			var greek := side(p) < 0
@@ -111,7 +115,7 @@ static func plan() -> Dictionary:
 	for i in 5200:
 		var p := Vector2(r.randf_range(100, SIZE - 100), r.randf_range(100, SIZE - 100))
 		var d := GameMap.road(p)
-		if d < 195 or GameMap.in_base(p) >= 0 or absf(p.distance_to(GameMap.CORNER[0 if side(p) < 0 else 1]) - GameMap.BASE_R) < 90 or (d > 520 and GameMap.is_outside(p)) or _taken(p, 70) or absf(river(p)) < RIVER_HALF + 45:
+		if d < 195 or GameMap.trail(p) < GameMap.TRAIL_HALF + 20 or GameMap.in_base(p) >= 0 or absf(p.distance_to(GameMap.CORNER[0 if side(p) < 0 else 1]) - GameMap.BASE_R) < 90 or (d > 520 and GameMap.is_outside(p) and GameMap.trail(p) > GameMap.TRAIL_OPEN + 40) or _taken(p, 70) or absf(river(p)) < RIVER_HALF + 45:
 			continue
 		var greek := side(p) < 0
 		var k := r.randf()
@@ -136,6 +140,18 @@ static func plan() -> Dictionary:
 			var p := GameMap.beside(l, s, (1 if r.randf() < 0.5 else -1) * r.randf_range(176, 206))
 			if GameMap.road(p) > 168 and GameMap.in_base(p) < 0 and GameMap.brush_near(p, 14) < 0:
 				put.call("stone_lime" if side(p) < 0 else "stone_sand", p, r.randf_range(0.45, 0.95), shade.call(0.9))
+	# And here and there beside the trails, one to a spot and its mirror image.
+	for i in range(0, GameMap.trails.size(), 2):
+		var line := GameMap.trails[i]
+		for k in range(1, line.size() - 1):
+			if r.randf() < 0.45:
+				continue
+			var p := line[k] + (line[k + 1] - line[k]).normalized().orthogonal() * (1 if r.randf() < 0.5 else -1) * r.randf_range(82, 112)
+			if GameMap.road(p) < 190 or GameMap.trail(p) < 74 or _taken(p, 60) or absf(river(p)) < RIVER_HALF + 20:
+				continue
+			var s := r.randf_range(0.4, 0.85)
+			for q: Vector2 in [p, GameMap.mir(p)]:
+				put.call("stone_lime" if side(q) < 0 else "stone_sand", q, s, shade.call(0.9))
 	# Reeds in clumps along the water, clear of the fords, and lilies where the current is slack. Each has its mirror image.
 	var along := -7000.0
 	while along < 0:
@@ -144,7 +160,7 @@ static func plan() -> Dictionary:
 			var c := river_at(along)
 			var out_ := (river_at(along + 20) - river_at(along - 20)).normalized().orthogonal() * bank
 			var p := c + out_ * (RIVER_HALF - r.randf_range(-8, 26))
-			if GameMap.road(p) < 300 or _taken(p, 80) or r.randf() < 0.35:
+			if GameMap.road(p) < 300 or GameMap.trail(p) < 150 or _taken(p, 80) or r.randf() < 0.35:
 				continue
 			for j in r.randi_range(1, 4):
 				var q := p + Vector2(r.randf_range(-60, 60), r.randf_range(-60, 60))

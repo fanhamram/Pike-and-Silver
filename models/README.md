@@ -6,6 +6,7 @@ No code needs to change. Godot imports it the next time the project is opened.
 | File | What it is |
 | --- | --- |
 | `jacques.glb`, `augustine.glb`, `leshy.glb`, `kratt.glb`, `condamne.glb`, `osman.glb`, `corvino.glb`, `swan.glb`, `greenman.glb`, `jacinto.glb` | the heroes |
+| `jacques_royal.glb` and other names made of a hero and an outfit | what a hero wears instead of the usual look, listed in `scripts/skins.gd`. These have no animations: they borrow their hero's, along with the size |
 | `greenman_bramble.glb`, `greenman_vine.glb`, `greenman_spring.glb` | what the Green Man's abilities grow, drawn by `scripts/thickets.gd`. The vine lies along X from 0 to 1, so that lengths of it join end to end |
 | `wolfe.glb`, `werewolf.glb` | a [planned hero](../docs/planned-heroes.md#wolfe) and what he turns into. He cannot be played yet, and his animations are listed below |
 | `wolfe_net.glb` | the net he throws. Nothing draws it yet |
