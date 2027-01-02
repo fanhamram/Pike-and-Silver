@@ -236,6 +236,8 @@ The rules only keep when the last storm began (`storm` of `Game`). `scripts/weat
 **Fire.** Brush burns. Condamne's fires set it alight, and so does anyone who runs into it burning. Besides, lightning strikes a strip a few times in every storm, always together with the one at the mirrored spot, and the place is marked for 2.6 seconds first. It leaves the rings round the shops alone.
 Fire runs along the whole strip and hurts whoever is in it. Then only ashes are left, which hide nobody, and after about 50 seconds the plants have grown back. A burning strip is a zone with the look `wildfire`. In the rules ask `brush_at` and `brush_near` of `Game`, which leave out what has burnt down, not those of `GameMap`.
 
+**Small life.** Doves peck in the clearings of the Pantheon's woods and sacred ibises along the other bank of the river. They fly up when a hero or a troop comes near, but only when the player can see them, so a flock never gives away somebody hidden. They leave for the night and for storms. Fish swim and leap in the river, and butterflies keep to the flowers on dry days. None of it matters to the rules, and every player's computer makes its own: `scripts/critters.gd`.
+
 Brush hides heroes and troops from every enemy outside that strip, towers included. Attacking or using an ability from it shows you for a moment, and so does anything that reveals you.
 All sight goes through `_spots` and `sees` in `scripts/game.gd`, so the computer players are fooled by brush too.
 

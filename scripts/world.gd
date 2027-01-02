@@ -57,6 +57,8 @@ var map_mat := ShaderMaterial.new()
 var water_mat := ShaderMaterial.new()
 var mote_mat := ShaderMaterial.new()
 var showers := Showers.new()     ## storms
+var critters := Critters.new(self)
+var flutter := {}                ## where birds have just flown up, until the sound is made
 var noise_tex: ImageTexture      ## what the wind and the clouds are read from
 var lane_tex: ImageTexture
 var map_tex: ImageTexture        ## the minimap's picture
@@ -384,6 +386,8 @@ func _scenery() -> void:
 	var all := Scenery.plan()
 	for piece in all:
 		_scatter(piece, all[piece])
+	critters.build(all)
+	add_child(critters)
 
 ## Petals and dust on the wind. The shader moves them, so they cost one draw and no script.
 func _motes() -> void:
@@ -551,6 +555,7 @@ func frame(dt: float) -> void:
 		m.set_shader_parameter("hero", Vector3(me.pos.x, 0, me.pos.y) if me and not me.dead else Vector3(-9999, 0, -9999))
 	mote_mat.set_shader_parameter("centre", look_at_point)
 	showers.frame(g, look_at_point, dt)
+	critters.frame(dt)
 	_brush(dt)
 	ink.begin()
 	marks.begin()
