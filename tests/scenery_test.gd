@@ -32,7 +32,7 @@ func _init() -> void:
 		var a: String = spots[Vector2i(roundi(t.x), roundi(t.y))]
 		var q := GameMap.mir(Vector2(t.x, t.y))
 		var b: String = spots[Vector2i(roundi(q.x), roundi(q.y))]
-		odd += int(Scenery.TWIN.get(a, "") != b and Scenery.TWIN.get(b, "") != a)
+		odd += int(Scenery.TWIN.get(a, "") != b and Scenery.TWIN.get(b, "") != a and not (a == "beacon" and b == a))
 	ok("both sides give the same cover", odd == 0, "%d of %d differ" % [odd, GameMap.trees.size()])
 	var bent := 0.0
 	var close := 1e9

@@ -1776,7 +1776,7 @@ func _look() -> void:
 	for u in units:
 		if not u.dead and (u.kind != "struct" or u.sub == "banner"):
 			for team in 2:
-				u.hidden[team] = team != u.team and not _spotted(u, eyes[team])
+				u.hidden[team] = team != u.team and not _spotted(u, eyes[team]) and not Beacons.shows(self, team, u)
 
 ## Whether any of them makes out `u`.
 func _spotted(u: Unit, eyes: Dictionary) -> bool:
