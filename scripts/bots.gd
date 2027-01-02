@@ -430,7 +430,7 @@ func weak_wave(h: Unit, around: Array[Unit]) -> bool:
 
 func _cast(h: Unit, foe: Unit, fd: float, brave: bool, covered: bool, skill: Dictionary) -> bool:
 	var lead := func(sp: float, delay: float) -> Vector2:
-		return foe.pos + foe.vel * (delay + fd / sp) * skill.aim + Vector2(g.rng.randf_range(-1, 1), g.rng.randf_range(-1, 1)) * skill.noise
+		return foe.pos + foe.vel * (delay + g.turn_left(h, foe.pos) + fd / sp) * skill.aim + Vector2(g.rng.randf_range(-1, 1), g.rng.randf_range(-1, 1)) * skill.noise
 	if h.sub == "jacques":
 		if fd < 900 and (brave or fd < 350) and g.ready(h, "E") and g.use(h, "E", lead.call(1900.0, 0.2)):
 			return true
