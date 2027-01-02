@@ -65,11 +65,15 @@ func hit(e: Dictionary, what: String, weight: float, level: float) -> void:
 	var r: float = f.height * 0.16 if f is Figure else 20.0
 	var p: Vector2 = e.pos - way * minf(r, 60)
 	var c: Color = EDGE[what]
+	var gleam := Color("ffd27a")
+	if e.cast:  # an ability
+		c = Sides.of(e.team, c)
+		gleam = Sides.of(e.team, gleam)
 	var s := (52 + 50 * weight) * (0.55 + 0.45 * level)
 	_spark(0, p, tall, way.angle() + randf_range(-0.2, 0.2), Vector2(s, s), c, 0.17 + 0.05 * weight, 0.55 + 0.45 * level)
 	if what == "blade" and level >= 0.5:
 		var lean := randf_range(0.5, 1.1) * (1 if randf() < 0.5 else -1)
-		_spark(1, e.pos, tall, way.angle() + PI / 2 + lean * 0.5, Vector2(s * 1.3, s * 0.6), Color("ffd27a"), 0.16, level)
+		_spark(1, e.pos, tall, way.angle() + PI / 2 + lean * 0.5, Vector2(s * 1.3, s * 0.6), gleam, 0.16, level)
 	if weight > 0.95 and level >= 0.5:
 		_spark(2, e.pos, tall * 0.6, 0, Vector2(s * 1.35, s * 1.35), c, 0.26, 0.6 * level)
 	if level >= 0.5:
