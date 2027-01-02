@@ -12,6 +12,7 @@ const TIPS := {
 	dive = "You hurt an enemy hero beside their tower. It shoots you until you leave its reach.",
 	beam = "The second tower's beam burns hotter the longer it stays on you. Step out of its reach and it starts over.",
 	brush = "You are in brush. Enemies outside it cannot see you until you attack or use an ability.",
+	night = "It is night. Heroes and troops see less far until dawn, but towers keep their fires lit. The moon by the clock shows how long it lasts.",
 	shop = "You can afford an item. Walk to a jungle shop, or press B to recall.",
 }
 const SMOKE := Color("e8e4d6")
@@ -46,6 +47,7 @@ var told := {}
 var tip_t := 0.0
 var told_mend := {}        ## health each hero has been given since it was last shown
 var mend_t := 0.0
+var was_night := false      ## so that we notice when it changes
 var mouse := Vector2.ZERO  ## the cursor, on the ground
 
 func _ready() -> void:
@@ -80,6 +82,7 @@ func _reset() -> void:
 	ended = false
 	paused = false
 	tip_t = 0
+	was_night = false
 	hud.close()
 	hud.tip.visible = false
 	hud.slot_key = ""
@@ -407,6 +410,7 @@ func _process(delta: float) -> void:
 			g.step()
 		if n == 4:
 			acc = 0
+		_hours()
 		_events()
 		if g.winner >= 0:
 			if playing and not ended:
@@ -450,6 +454,16 @@ func _camera(dt: float) -> void:
 		var to := peek if peek != Vector2.INF else world.at(me)
 		world.look_at_point = world.look_at_point.lerp(to + Vector2(0, 55), 1 - pow(0.00001, dt))
 	world.look_at_point = world.look_at_point.clamp(Vector2(200, 200), Vector2(GameMap.SIZE - 200, GameMap.SIZE - 50))
+
+## Nightfall and daybreak. They follow from the clock, so nothing in the rules has to announce them.
+func _hours() -> void:
+	var night := Hours.is_night(g.t)
+	if night == was_night:
+		return
+	was_night = night
+	if me:
+		hud.feed("Night falls. Heroes see less far until dawn" if night else "Day breaks")
+		sounds.play("dusk" if night else "dawn", 1.2)
 
 func _finish() -> void:
 	ended = true
@@ -873,6 +887,7 @@ func _tip_due(k: String) -> bool:
 		"dive": return g.structs[1 - me.team].any(func(l): return l.values().any(func(u): return not u.dead and u.target == me and u.grudge == me))
 		"beam": return g.structs[1 - me.team].any(func(l): return not l.tower2.dead and l.tower2.burning and l.tower2.target == me)
 		"brush": return me.brush >= 0
+		"night": return Hours.is_night(g.t)
 		"shop":
 			var id := g.next_buy(me)
 			return id != "" and me.offerings >= g.quote(me, id).price and g.t > 60 and not g.at_shop(me)
