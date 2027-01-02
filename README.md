@@ -20,11 +20,17 @@ Break the first tower, the second tower (which opens an item slot) and the base 
 gate, so you can enter the base and destroy its summoning circle. Once all four circles are gone, destroy the throne.
 
 You arrive on the terrace in the corner of your base, behind a low wall with one way out toward the throne. Anywhere on it you heal fast and can shop. Your shop stands there too: click it, or press P.
+
 Two more shops stand in the jungle, and a click on one takes you there and opens it.
+
+Keep off the enemy's terrace. It turns red as you come near, and the spring on it burns every enemy who stands on it: after half a second it takes 15% of their full health four times a second, whatever armor they have, so nobody lasts longer than about two seconds. The numbers are `GUARD` in `scripts/data.gd`.
 
 Items build into each other in three steps: parts for 500, upgrades for 1250 and the strongest for 3000, parts included. An upgrade keeps all its parts gave,
 takes their price off its own, and frees their slots. Boots are built the same way, from ordinary parts and upgrades, and count toward steel, health or magic. You start with four item slots and one for boots, and each second tower your side destroys opens another, up to eight.
 In the shop, click an item to see what it is made from and builds into, and double-click to buy it with any parts you lack.
+
+**The kill feed.** The top right corner lists who killed whom, with the faces of those who helped, and what a side takes: towers, the serpent, the golden urn, the gift of the ship. You are blue, your side is white and the enemy is red. A line with a gold frame is one you had a part in.
+What to destroy next in your lane stands over the minimap.
 
 **Abilities.** You start with one point, and every level up to 20 gives another. A point teaches an ability or raises it a rank, passives too, and nothing works before it is learned.
 Every ability has five ranks. Q, W and E can never go past half your level, rounded up. R goes up at levels 6, 9, 12, 15 and 18. Points can be saved, and spent while dead. This is League of Legends' system, with two more ranks for the ultimate and two more levels to pay for them.
@@ -160,6 +166,7 @@ The match runs on the host's computer, so it ends if the host leaves, and nobody
 | The heroes' light, glow, outline and how they vanish | `shaders/hero.gdshader`, `shaders/hero_ink.gdshader`; each hero's own colour, which their marks glow in at rest, is `MAGIC` in `scripts/figures.gd` |
 | Lighting | `scripts/world.gd` |
 | Menus, bars, shop | `scripts/hud.gd` |
+| The kill feed in the top right corner | `scripts/kill_feed.gd` |
 
 Jacques, Augustine, Leshy, Kratt, Condamne, Osman, Corvino, Swan, the Green Man, Jacinto, Wolfe, Kalthoff and the Golem of Prague are sculpted and painted by the scripts in `sculpt/`, in the style of League of Legends.
 So are the troops: hoplites and putti for the Pantheon, jackal-headed troopers and ba-birds for the Balance (`troops.py`, `troop_moves.py`), the towers and the rubble they leave (`towers.py`, `tower_moves.py`), and the base guardians, a brazen bull and a giant scarab (`guardians.py`, `guardian_moves.py`),
@@ -281,6 +288,7 @@ xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --
 xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/side_pictures.gd -- out_folder   # every ability used by your side and by the enemy
 xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/hero_effects.gd -- out_folder   # the heroes in every state
 xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/item_pictures.gd -- out_folder   # the items in the shop, in the item bar and on the result screen
+xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/kill_feed_pictures.gd -- out_folder   # the kill feed and the top of the screen
 xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/face_pictures.gd -- out_folder kratt   # every face side by side, and Kratt's in a match
 xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/wardrobe_pictures.gd -- out_folder jacques_royal   # an outfit in the wardrobe, on the first screen and in a match
 xvfb-run -s "-screen 0 1280x720x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/hero_film.gd -- out_folder kratt side walk idle attack Q   # films how a hero moves, see the top of the file

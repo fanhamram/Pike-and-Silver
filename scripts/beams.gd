@@ -8,7 +8,7 @@ const GLOW := [Color("ff8a1e"), Color("2f9dff")]
 const HEM := [Color("c01c08"), Color("1230c0")]
 
 var w: World
-var beams := {}        ## tower id -> what is drawn for it
+var beams := {}        ## tower id -> what is drawn for it. Those of the springs are here too, under the names Springs gives them
 var flashes := {}      ## tower id -> the light where its shots leave
 var flames := {}       ## tower id -> the fire in its bowl. The bull has two, the second under its id below zero
 var breaths := {}      ## guardian id -> when it last breathed out, and the shot that was for
@@ -89,7 +89,7 @@ func frame(dt: float) -> void:
 			continue
 		var from: Vector3 = f.turret.muzzle
 		if u.beam:
-			_beam(u, from, dt)
+			ray(u.id, u.team, from, u.target, u.heat, u.burning, dt)
 		_flash(u, from)
 		if u.sub == "tower1" and u.team == 0:
 			_flame(u.id, f, from + Vector3.DOWN * 32, Vector2(84, 118))
@@ -110,23 +110,24 @@ func _out(id: int) -> void:
 				(d[k].root if d == beams else d[k]).queue_free()
 				d.erase(k)
 
-func _beam(u: Unit, from: Vector3, dt: float) -> void:
-	if not beams.has(u.id):
-		if not u.burning:
-			return
-		beams[u.id] = _light(u.team)
-	var d: Dictionary = beams[u.id]
+## A ray of that side's light from there to `tg`, for as long as it burns, and a moment after while it goes out. key: whose it is. Returns whether there is anything to see of it.
+func ray(key: Variant, team: int, from: Vector3, tg: Unit, hot: float, burns: bool, dt: float) -> bool:
+	if not beams.has(key):
+		if not burns:
+			return false
+		beams[key] = _light(team)
+	var d: Dictionary = beams[key]
 	d.age += dt
-	d.on = move_toward(d.on, 1.0 if u.burning else 0.0, dt / (0.07 if u.burning else 0.14))
+	d.on = move_toward(d.on, 1.0 if burns else 0.0, dt / (0.07 if burns else 0.14))
 	d.root.visible = d.on > 0
-	d.sparks.emitting = u.burning
+	d.sparks.emitting = burns
 	if d.on <= 0:
-		return
+		return false
 	d.a = from
-	if u.burning and u.target:
-		var p := w.at(u.target)
-		d.b = Vector3(p.x, minf(w.height_of(u.target) * 0.45, 90.0), p.y)
-		d.heat = lerpf(d.heat, u.heat, 1 - exp(-dt * 12)) if d.on >= 1 else u.heat
+	if burns and tg:
+		var p := w.at(tg)
+		d.b = Vector3(p.x, minf(w.height_of(tg) * 0.45, 90.0), p.y)
+		d.heat = lerpf(d.heat, hot, 1 - exp(-dt * 12)) if d.on >= 1 else hot
 	var h: float = d.heat
 	var wide := lerpf(13.0, 34.0, h)
 	d.line.global_position = (d.a + d.b) / 2  # the shader works out the rest; this is so that it counts as in view
@@ -139,12 +140,18 @@ func _beam(u: Unit, from: Vector3, dt: float) -> void:
 	_tell(d.far, { near = 45.0 })
 	d.sparks.speed_scale = lerpf(0.8, 1.5, h)
 	var q := Vector2(d.b.x, d.b.z)
-	w.ink.disc(q, lerpf(26, 64, h), HEM[u.team], 0.30 * d.on)
-	w.ink.ring(q, lerpf(24, 60, h) * (1 + 0.08 * sin(d.age * 24)), lerpf(4, 9, h), GLOW[u.team], 0.75 * d.on)
+	w.ink.disc(q, lerpf(26, 64, h), HEM[team], 0.30 * d.on)
+	w.ink.ring(q, lerpf(24, 60, h) * (1 + 0.08 * sin(d.age * 24)), lerpf(4, 9, h), GLOW[team], 0.75 * d.on)
 	var near := 1 - clampf(w.look_at_point.distance_to(q) / 1300.0, 0, 1)
-	if u.burning and near > loud:
+	if burns and near > loud:
 		loud = near
 		heat = h
+	return true
+
+func douse(key: Variant) -> void:
+	if beams.has(key):
+		beams[key].root.queue_free()
+		beams.erase(key)
 
 ## A spark that grows where the shot gathers, and bursts as it leaves.
 func _flash(u: Unit, from: Vector3) -> void:

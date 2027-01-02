@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://1ek3ltss8mhy"
-path="res://.godot/imported/piper_hand_0.jpg-058308296f70f529b6be74f1de296d6a.ctex"
+path.s3tc="res://.godot/imported/piper_hand_0.jpg-058308296f70f529b6be74f1de296d6a.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "047e187a77ac19ae92da76daa83d53f9"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/piper_hand_0.jpg"
-dest_files=["res://.godot/imported/piper_hand_0.jpg-058308296f70f529b6be74f1de296d6a.ctex"]
+dest_files=["res://.godot/imported/piper_hand_0.jpg-058308296f70f529b6be74f1de296d6a.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

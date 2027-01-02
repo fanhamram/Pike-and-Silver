@@ -480,6 +480,8 @@ func next_target(team: int, l: int) -> Unit:
 # ---------------------------------------------------------------- combat
 
 func mitigate(src: Unit, tg: Unit, amt: float, type: String) -> float:
+	if type == "pure":
+		return amt
 	var a := ((tg.mres if type == "magic" else tg.armor + (tg.lent if tg.lent_t > 0 else 0.0)) + tg.crowd * gift(tg, "tough")) * (1 - tg.melt if tg.melt_t > 0 else 1.0) * (1 - tg.shred if tg.shred_t > 0 else 1.0)
 	var hero := src != null and src.kind == "hero"
 	if hero and type == "phys":
@@ -1105,7 +1107,7 @@ func kill(tg: Unit, src: Unit) -> void:
 				if tg.sub == "tower2" and h.bonus_slots < R.bonus_slots_max:
 					h.bonus_slots += 1
 			regrid()
-			emit("fall", { pos = tg.pos, sub = tg.sub, team = tg.team, lane = tg.lane })
+			emit("fall", { pos = tg.pos, sub = tg.sub, team = tg.team, lane = tg.lane, by = hero.id if hero else -1 })
 			if tg.sub == "throne":
 				winner = foe
 	emit("die", { pos = tg.pos, kind = tg.kind, sub = tg.sub, team = tg.team, id = tg.id, by = src.id if src else -1, from = src.pos if src else tg.pos })
@@ -1183,7 +1185,7 @@ func _hero_down(h: Unit, by: Unit) -> void:
 			u.carried = null
 			u.stun = 0
 	var k := by if by else (h.last_hero if t - h.last_hero_t <= R.took_part else null)
-	var helpers: Array[String] = []
+	var helpers: Array[int] = []
 	if k:
 		k.kills += 1
 		var bounty: float = R.bounty + h.level * R.bounty_per_level
@@ -1200,9 +1202,9 @@ func _hero_down(h: Unit, by: Unit) -> void:
 			emit("coin", { pos = h.pos, n = roundi(n), id = o.id, assist = o != k, own = o == k, bounty = true })
 			if o != k:
 				o.assists += 1
-				helpers.append(called(o))
+				helpers.append(o.id)
 	h.fought_by.clear()
-	emit("say", { s = "%s has slain %s%s" % [called(k), called(h), ", helped by " + ", ".join(helpers) if helpers else ""] if k else "%s has fallen" % called(h), team = 1 - h.team })
+	emit("slain", { id = h.id, team = h.team, by = k.id if k else -1, helpers = helpers })
 
 ## How news speaks of a hero: with the name of whoever plays it, in a match with others.
 static func called(h: Unit) -> String:
@@ -1383,8 +1385,12 @@ func use(h: Unit, key: String, at: Vector2) -> bool:
 		return true
 	if not can_act(h) or h.mute > 0 or h.cast or not ready(h, key):
 		return false
-	if h.root > 0 and h.shape() + key in ["augustineE", "greenmanW", "werewolfQ", "golemQ"]:  # held fast, they can't go anywhere
-		return false
+	if h.shape() + key in ["augustineE", "greenmanW", "werewolfQ", "golemQ"]:   # these take them somewhere
+		if h.root > 0:  # held fast, they can't go anywhere
+			return false
+		var ends: Vector2 = h.pos + ((at - h.pos).normalized() * a.range if h.shape() + key == "augustineE" else (at - h.pos).limit_length(a.range))
+		if h.bot and GameMap.at_home(1 - h.team, ends):  # computer players don't throw themselves into the enemy's spring
+			return false
 	if h.form and key == "R":  # the same key turns them back
 		change(h, "")
 		return true
@@ -1881,7 +1887,7 @@ func _look() -> void:
 	for u in units:
 		if not u.dead and (u.kind != "struct" or u.sub == "banner"):
 			for team in 2:
-				u.hidden[team] = team != u.team and not _spotted(u, eyes[team]) and not Beacons.shows(self, team, u)
+				u.hidden[team] = team != u.team and u.trespass <= 0 and not _spotted(u, eyes[team]) and not Beacons.shows(self, team, u)
 
 ## Whether any of them makes out `u`.
 func _spotted(u: Unit, eyes: Dictionary) -> bool:
@@ -1905,7 +1911,7 @@ func _watch(u: Unit) -> void:
 			if seen[0] and seen[1]:
 				break
 	for team in 2:
-		u.hidden[team] = not seen[team] and not Beacons.shows(self, team, u)
+		u.hidden[team] = not seen[team] and u.trespass <= 0 and not Beacons.shows(self, team, u)
 
 ## An attack or ability gives away whoever makes it from the brush, at once and for a moment after.
 func _stir(u: Unit) -> void:
@@ -2118,6 +2124,7 @@ func step() -> void:
 	Serpent.step(self, dt)
 	Urn.step(self, dt)
 	_tick_thrones(dt)
+	_tick_guard(dt)
 	var keep: Array[Unit] = []
 	for u in units:
 		if not u.dead or u.kind == "hero" or u.kind == "struct" and u.sub != "banner":
@@ -3642,7 +3649,7 @@ func _wake(h: Unit) -> void:
 	by.healed += h.hp
 	helped(by, h)
 	emit("wake", { id = h.id, pos = h.pos, team = h.team })
-	emit("say", { s = "%s rises again" % called(h) if by == h else "%s brings %s back to life" % [called(by), called(h)], team = h.team })
+	emit("raised", { id = h.id, team = h.team, by = by.id })
 
 # ---------------------------------------------------------------- Jacinto
 
@@ -3711,6 +3718,24 @@ func _tick_tune(z: Dictionary) -> void:
 		z.hit.append(u)
 		bewilder(z.src, u, z.astray, z.pos)
 		damage(z.src, u, z.dmg, "magic", { cast = z.cast, from = z.pos })
+
+## The spring of each base strikes enemies on its terrace, again and again until they leave or fall. Nobody gets the blow: a kill goes to the hero who fought them last.
+func _tick_guard(dt: float) -> void:
+	for u in units:
+		if u.dead or u.team > 1 or u.kind == "struct" and u.maker == null or not GameMap.at_home(1 - u.team, u.pos):
+			u.trespass = 0
+			continue
+		var beats := _guard_beats(u.trespass)
+		u.trespass += dt
+		if _guard_beats(u.trespass) > beats:
+			damage(null, u, u.max_hp * Data.GUARD.share, "pure", { beam = true, over = true })
+
+static func _guard_beats(time: float) -> int:
+	return maxi(0, floori((time - Data.GUARD.wait) / Data.GUARD.beat + 1.001))
+
+## Whether `u` is on its own terrace, where only those go after it who want to be struck down, and h cannot reach it from here.
+func sheltered(h: Unit, u: Unit) -> bool:
+	return GameMap.at_home(u.team, u.pos) and h.pos.distance_to(u.pos) - u.r > h.attack_range
 
 ## A god defends itself with blows you can see coming.
 func _tick_thrones(dt: float) -> void:

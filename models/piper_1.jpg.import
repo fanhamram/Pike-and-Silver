@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b4t2le6un7uda"
-path="res://.godot/imported/piper_1.jpg-261891ea0b9e6f5071575a4fd9cc9e01.ctex"
+path.s3tc="res://.godot/imported/piper_1.jpg-261891ea0b9e6f5071575a4fd9cc9e01.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "75d399045fde176112327c5848720c7b"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/piper_1.jpg"
-dest_files=["res://.godot/imported/piper_1.jpg-261891ea0b9e6f5071575a4fd9cc9e01.ctex"]
+dest_files=["res://.godot/imported/piper_1.jpg-261891ea0b9e6f5071575a4fd9cc9e01.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

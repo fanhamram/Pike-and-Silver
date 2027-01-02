@@ -101,6 +101,30 @@ func click(at: Vector2, button: MouseButton) -> void:
 		e.pressed = down
 		m._click(e)
 
+## Kills and what a side takes show as lines in the corner, and no longer as sentences at the top.
+func _kill_feed() -> void:
+	fresh("jacques")
+	var feed := m.hud.kills
+	var foe := m.g.heroes[1]
+	var names := func(i: int) -> Array: return feed.get_child(i).find_children("*", "Label", true, false).map(func(l): return l.text)
+	for l in m.hud.feed_box.get_children():
+		l.free()
+	m.g.kill(foe, m.me)
+	m._events()
+	ok("a kill shows who did it and who fell", feed.get_child_count() == 1 and names.call(0) == [m.me.name, foe.name], str(names.call(0)))
+	m.g.kill(m.g.structs[foe.team][1].tower1, m.me)
+	m.g.kill(m.me, null)
+	m._events()
+	ok("so do a tower, and a death that is nobody's doing", feed.get_child_count() == 3 and names.call(1) == [m.me.name, "First tower, lane 2"] and names.call(2) == [m.me.name], str(names.call(1) + names.call(2)))
+	m.g.emit("serpent", { what = "falls", pos = Serpent.place(), id = -1, team = foe.team, by = -1 })
+	m.g.emit("ship", { what = "taken", pos = m.me.pos, team = m.me.team, gift = "might" })
+	m.g.emit("raised", { id = m.me.id, team = m.me.team, by = m.me.id })
+	m._events()
+	ok("and what a side takes, but never more lines than fit", feed.get_child_count() == KillFeed.MOST and names.call(2)[0] == "The enemy" and names.call(3)[0] == "Your side", str(names.call(2) + names.call(3)))
+	ok("none of it is written at the top of the screen", m.hud.feed_box.get_child_count() == 0)
+	m.begin()
+	ok("a new match starts with an empty list", feed.get_child_count() == 0)
+
 func tick(n: int) -> void:
 	for i in n:
 		m._try_waiting(Game.STEP)
@@ -236,6 +260,7 @@ func _init() -> void:
 		await process_frame
 	Engine.time_scale = 1
 	ok("and goes again by itself", not is_instance_valid(news))
+	_kill_feed()
 	var midway := []
 	for who in Figure.MIDWAY:  # seen for the first time in the middle of an ability
 		fresh("wolfe" if who == "werewolf" else who)

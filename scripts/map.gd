@@ -241,6 +241,13 @@ static func in_base(p: Vector2) -> int:
 static func at_home(team: int, p: Vector2) -> bool:
 	return p.distance_to(CORNER[team]) < TERRACE
 
+## Where to go instead of `p` for someone of that side who keeps off the enemy's terrace.
+static func off_terrace(team: int, p: Vector2, gap := 130.0) -> Vector2:
+	var c := CORNER[1 - team]
+	if p.distance_to(c) >= TERRACE + gap:
+		return p
+	return c + (p - c if p.distance_to(c) > 1 else THRONE[1 - team] - c).normalized() * (TERRACE + gap)
+
 ## The wall round a terrace, as angles seen from its corner: [where each of its two halves begins, and where it ends].
 static func fences(team: int) -> Array[Vector2]:
 	var mid := -PI / 4 if team == 0 else PI * 0.75

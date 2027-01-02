@@ -31,7 +31,7 @@ func area(p: Vector2, r: float, c: Color, o := 1.0, done := 0.0, turn := 0.0) ->
 func reach(p: Vector2, r: float, c: Color, o := 1.0, dashes := 0, turn := 0.0, w := 5.0) -> void:
 	_put(_round(p, r + HEM, 3.5), c, o, Color(_kind(3), dashes, fposmod(turn, 1.0), w))
 
-## A swing from angle a0 + turn round to a0, strongest between the radii r0 and r1.
+## A swing from angle a0 + turn round to a0, strongest between the radii r0 and r1. With turn below zero it is only an area as wide as that, without arrows.
 func sweep(p: Vector2, r0: float, r1: float, a0: float, turn: float, c: Color, o := 1.0, done := 0.0) -> void:
 	_put(_round(p, r1 + HEM, 4), c, o, Color(_kind(4, done), r0 / r1, fposmod(a0 / TAU, 1.0), turn / TAU))
 

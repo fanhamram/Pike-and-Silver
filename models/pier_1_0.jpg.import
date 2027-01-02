@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dx6exraktf0ph"
-path="res://.godot/imported/pier_1_0.jpg-5b63c2657c3e97723409bd4313ab31fb.ctex"
+path.s3tc="res://.godot/imported/pier_1_0.jpg-5b63c2657c3e97723409bd4313ab31fb.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "75d3d1fb92a9d0a7b87aacea0d23aef6"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/pier_1_0.jpg"
-dest_files=["res://.godot/imported/pier_1_0.jpg-5b63c2657c3e97723409bd4313ab31fb.ctex"]
+dest_files=["res://.godot/imported/pier_1_0.jpg-5b63c2657c3e97723409bd4313ab31fb.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

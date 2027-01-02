@@ -6,7 +6,7 @@ render_mode unshaded, depth_draw_never, cull_disabled, blend_mix, shadows_disabl
 //   1 lane:  y which way the arrows run (1 away, -1 back, 0 none)
 //   2 area:  y turn of the inner dial
 //   3 reach: y how many dashes (0 unbroken), z turn, w width of the line
-//   4 sweep: y inner band / radius, z start / TAU, w angle / TAU, arrows run from its end to its start
+//   4 sweep: y inner band / radius, z start / TAU, w angle / TAU, arrows run from its end to its start (below zero: no arrows)
 //   5 sight: y turn
 const float HEM = 9.0;   // the same as Marks.HEM
 varying flat vec4 k;
@@ -99,7 +99,7 @@ void fragment() {
 		float wide = (r - inner) * 0.5;
 		float gap = (inner + wide) * span / 5.0;
 		float ends = smoothstep(0.0, 0.25, off);
-		lit = max(lit, 0.95 * ends * arrows(vec2(-a * (inner + wide), l - inner - wide), wide * 0.56, gap, 13.0, px));
+		lit = max(lit, 0.95 * ends * step(0.0, k.w) * arrows(vec2(-a * (inner + wide), l - inner - wide), wide * 0.56, gap, 13.0, px));
 		show = mix(0.2, 1.0, smoothstep(30.0, 130.0, l));
 	} else {
 		// A sight on one person: a ring with four points that close on them.

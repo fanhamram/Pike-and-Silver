@@ -508,6 +508,7 @@ func set_game(game: Game, hero: Unit) -> void:
 	clockwork.clear()
 	thickets.clear()
 	beams.clear()
+	springs.clear()
 	bases.clear()
 	idols.clear()
 	impacts.clear()

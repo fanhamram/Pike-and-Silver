@@ -91,7 +91,7 @@ func prey(h: Unit, nearest: Unit) -> Unit:
 		if u.team == h.team or u.dead or u.doomed or u.whirl or u.immune > 0 or not g.makes_out(h, u):
 			continue
 		var d := h.pos.distance_to(u.pos) - u.r
-		if d > reach or g.walled(h.team, h.pos, u.pos):
+		if d > reach or g.walled(h.team, h.pos, u.pos) or g.sheltered(h, u):
 			continue
 		var v := toughness(u) / (1 + bite(u, false) / 200.0) * (1 + maxf(0, d - h.attack_range) / 400.0)
 		if g.guards(u, h.pos):

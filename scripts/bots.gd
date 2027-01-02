@@ -39,6 +39,7 @@ func _at(team: int, l: int, s: float) -> Vector2:
 	return GameMap.at(l, GameMap.lengths[l] - s if team else s)
 
 func _go(h: Unit, p: Vector2) -> void:
+	p = GameMap.off_terrace(h.team, p)
 	if h.order == "move" and h.goal.distance_to(p) < 60:
 		return
 	if h.pos.distance_to(p) < 45:
@@ -162,10 +163,17 @@ func think(h: Unit, dt: float) -> void:
 			h.seen_foe = { pos = u.pos, t = g.t, hpf = u.hp / u.max_hp }
 			if g.walled(h.team, h.pos, u.pos):
 				continue  # nothing gets through the wagons
+			if g.sheltered(h, u):
+				continue  # their spring would strike whoever follows them in
 			var d := h.pos.distance_to(u.pos) + (400.0 if g.guards(u, h.pos) else 0.0)  # anyone else before the one behind a shield
 			if d < fd and d < 3200:
 				fd = d
 				foe = u
+	if h.trespass > 0 and h.doomed.is_empty():   # carried, thrown or blown onto the enemy's terrace
+		_go(h, GameMap.THRONE[1 - h.team])
+		return
+	if h.order == "attack" and h.target and h.target.kind == "hero" and g.sheltered(h, h.target):
+		g.stop(h)
 	if h.plan_t <= 0:
 		_plan(h)
 	var ward := _ward(h) if _supports(h) else null
