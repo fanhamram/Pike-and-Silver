@@ -664,11 +664,13 @@ func _saves(u: Unit) -> void:
 func _lifesteal(h: Unit, n: float) -> void:
 	var extra := n - (h.max_hp - h.hp)
 	heal(h, n)
+	_lend_health(h, n)
 	if h.s.over > 0 and extra > 0:
 		give_shield(h, minf(h.shield + extra, h.max_hp * h.s.over), FX.over_time)
 
 func _ability_lifesteal(h: Unit, n: float) -> void:
 	heal(h, n)
+	_lend_health(h, n)
 	if h.s.share > 0:
 		for o in heroes:
 			if o != h and o.team == h.team and o.pos.distance_to(h.pos) < FX.share_range:
@@ -849,12 +851,12 @@ func _tick_poison(u: Unit, dt: float) -> void:
 		p.t -= dt
 	u.poisons = u.poisons.filter(func(p): return p.t > 0)
 
-## The hero on h's side with the smallest share of health left, or null when nobody near is hurt.
-func most_wounded(h: Unit, rad: float) -> Unit:
+## The hero on h's side with the smallest share of health left, or null when nobody near is hurt. others: not h themselves.
+func most_wounded(h: Unit, rad: float, others := false) -> Unit:
 	var b: Unit = null
 	var low := 0.999
 	for o in heroes:
-		if o.team == h.team and not o.dead and not o.doomed and o.pos.distance_to(h.pos) < rad and o.hp / o.max_hp < low:
+		if o.team == h.team and not o.dead and not o.doomed and not (others and o == h) and o.pos.distance_to(h.pos) < rad and o.hp / o.max_hp < low:
 			low = o.hp / o.max_hp
 			b = o
 	return b
@@ -2639,6 +2641,14 @@ func _tick_vine(h: Unit, dt: float) -> void:
 	var n := minf(had, damage(h, u, v.bite, "magic", opt))
 	if n > 0:
 		mend(h, h, n, u)
+		_lend_health(h, n)
+
+## Part of what heals the Green Man goes to the hero beside him who needs it most. He loses nothing by it, and it does not matter whether he had any use for the rest.
+func _lend_health(h: Unit, n: float) -> void:
+	var part := gift(h, "lend")
+	var o := most_wounded(h, gift(h, "near"), true) if part > 0 else null
+	if o:
+		mend(h, o, n * part, h)
 
 ## Pulled along his own vines until he stands before whoever they hold.
 func _tick_haul(h: Unit, dt: float) -> void:

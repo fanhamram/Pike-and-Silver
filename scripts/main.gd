@@ -573,7 +573,8 @@ func _events() -> void:
 				if not world.shown(to):
 					continue
 				if e.from >= 0 and not to.vine:  # what the Green Man drains is seen on his vines
-					world.growths.flow(e.at, to)
+					var lent := g.heroes.any(func(h): return h.id == e.from and h.sub == "greenman" and h.team == to.team)
+					world.growths.flow(e.at, to, Thickets.SPRING if lent else Growths.MINT)
 				told_mend[e.id] = told_mend.get(e.id, 0.0) + e.n
 			"steal":
 				var thief: Unit = g.heroes.filter(func(h): return h.id == e.id)[0]
