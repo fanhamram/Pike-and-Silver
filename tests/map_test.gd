@@ -31,6 +31,7 @@ func run(s: float, f := Callable()) -> void:
 func _init() -> void:
 	_night()
 	_paths()
+	_terraces()
 	_ship()
 	_rings()
 	_fires()
@@ -466,13 +467,55 @@ func _paths() -> void:
 	var line := GameMap.trails[0]
 	ok("the long way round leads out of lane 1 and back into it", GameMap.road(line[0]) < GameMap.LANE_HALF and GameMap.road(line[line.size() - 1]) < GameMap.LANE_HALF and walk.call(line[line.size() / 2], line[0]) < 6000)
 	var reach := []
-	for s in [0.375, 0.235]:   # how near it comes to the towers on the way
+	for s in [0.3624, 0.2084]:   # how near it comes to the towers on the way
 		for from in [s * GameMap.lengths[0], (1 - s) * GameMap.lengths[0]]:
 			var b := 1e9
 			for p in line:
 				b = minf(b, p.distance_to(GameMap.beside(0, from, -175.0)))
 			reach.append(roundi(b))
 	ok("and stays out of reach of the towers beside it", reach.min() > Data.STRUCT.tower1.range + 50, reach)
+
+## The corner of each base, where its heroes arrive, heal and shop.
+func _terraces() -> void:
+	var odd := 0
+	for b in GameMap.blocks:
+		var m := GameMap.mir(Vector2(b.x, b.y))
+		odd += int(not Array(GameMap.blocks).any(func(o): return Vector2(o.x, o.y).distance_to(m) < 0.5 and is_equal_approx(o.z, b.z)))
+	ok("whatever stands on one terrace stands on the other too", odd == 0 and GameMap.blocks.size() > 40, [GameMap.blocks.size(), odd])
+	fresh()
+	for h: Unit in g.heroes:
+		var c: Vector2 = GameMap.CORNER[h.team]
+		var out_: Vector2 = (GameMap.THRONE[h.team] - c).normalized()
+		var healed := []
+		for p: Vector2 in [GameMap.HOME[h.team], GameMap.MARKET[h.team] + out_.orthogonal() * 170 * (1 if h.team == 0 else -1) * -1, c + out_ * (GameMap.TERRACE - 60), c + out_ * (GameMap.TERRACE + 60)]:
+			h.hp = h.max_hp * 0.3
+			put(h, p)
+			g.step()
+			healed.append([h.hp > h.max_hp * 0.304, g.at_shop(h)])
+		ok("%s heals and shops all over the terrace, and not a step outside" % h.sub, healed.slice(0, 3).all(func(x): return x[0] and x[1]) and not healed[3][0] and not healed[3][1], healed)
+		h.hp = h.max_hp * 0.3
+		put(h, GameMap.HOME[1 - h.team])
+		g.step()
+		ok("but not on the other side's", h.hp < h.max_hp * 0.304 and not g.at_shop(h))
+		# out through the door, and not through the wall
+		put(h, GameMap.HOME[h.team])
+		g.move(h, GameMap.THRONE[h.team] + out_ * 300)
+		var nearest := 1e9
+		for i in 300:
+			g.step()
+			for b in GameMap.blocks:
+				nearest = minf(nearest, h.pos.distance_to(Vector2(b.x, b.y)) - b.z)
+		ok("the door leads out", h.pos.distance_to(c) > GameMap.TERRACE + 300 and nearest > 0, [roundi(h.pos.distance_to(c)), roundi(nearest)])
+		var side := Vector2.from_angle(GameMap.fences(h.team)[0].x + 0.2)
+		put(h, c + side * (GameMap.TERRACE + 200))
+		g.move(h, h.pos)
+		h.path = PackedVector2Array([c + side * (GameMap.TERRACE - 200)])
+		h.path_i = 0
+		var least := 1e9
+		for i in 60:
+			g.step()
+			least = minf(least, h.pos.distance_to(c))
+		ok("and nobody walks through the wall", least > GameMap.TERRACE, roundi(least))
 
 func _night() -> void:
 	var R := Data.RULES

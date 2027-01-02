@@ -26,13 +26,13 @@ func build() -> void:
 		var c: Vector2 = GameMap.CORNER[team]
 		var turn := 1.0 if team == 0 else -1.0
 		var ends := Scenery.posts(team)
-		for i in range(2, 11, 2):   # on every other joint of the straight walls, turned so that the camera sees their faces
+		for i in range(2, Scenery.STRAIGHT, 2):   # on every other joint of the straight walls, turned so that the camera sees their faces
 			_bird(team, c + Vector2(-34, -i * 196.0) * turn, Vector2(turn, 0.9))
 			_bird(team, c + Vector2(i * 196.0, 34) * turn, Vector2.DOWN)
 		for i in range(0, ends.size(), 2):   # and on the curved one a fire between each two gates
 			_bowl(team, c + Vector2.from_angle((ends[i] + ends[i + 1]) / 2) * (GameMap.BASE_R - 1), TOP[team], 1.35, i)
 		if team == 0:   # the avenues behind the walls: fires and eagles among the cypresses. Across the map sphinxes lie in their place
-			for i in range(0, 8, 2):
+			for i in range(0, Scenery.AVENUE, 2):
 				for p: Vector2 in [c + Vector2(-150, -Scenery.avenue(i)), c + Vector2(Scenery.avenue(i), 150)]:
 					if i % 4 == 0:
 						_bowl(team, p, 0, 1.4, i + p.x)

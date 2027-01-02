@@ -20,7 +20,7 @@ const TIPS := {
 	ship = "The ship of Isis lands where the minimap shows. Stand by it, with no enemy hero near, and your whole side gets its gift.",
 	serpent = "Jörmungandr is up in the middle of the river. Fight it with others: the side that kills it gets offerings, and stronger troops for two minutes.",
 	call = "Point at a place and press G to call your side there: to attack a hero, or to take or hold a tower. It works on the minimap too.",
-	shop = "You can afford an item. Walk to a jungle shop, or press B to recall.",
+	shop = "You can afford an item. Click a shop to go there: two stand in the jungle, or press B to recall to the one at home.",
 }
 const SMOKE := Color("e8e4d6")
 const FIRE := Color("ffbe50")
@@ -47,6 +47,7 @@ var tested := false        ## the testing tools were used, so the match does not
 var armed := ""            ## the ability whose aim is showing
 var hunting := 0.0         ## seconds since A in which a left click still means "and attack on the way"
 var held := false
+var errand := false         ## on the way to a shop they clicked, which opens when they get there
 var hands: Press            ## the player's ability keys
 var waiting: Dictionary:    ## an ability asked for a moment too early: key, at, t. It goes off as soon as it can
 	get: return hands.waiting if hands else {}
@@ -104,6 +105,7 @@ func _reset() -> void:
 	hunting = 0
 	tested = false
 	held = false
+	errand = false
 	hands = null
 	peek = Vector2.INF
 	fallen = 0.0
@@ -197,6 +199,7 @@ func enter(list: Array, index: int, way: int) -> void:
 
 ## Has the player's hero do something. Every command goes through here: in somebody else's match it is the host who does it, and we see it once it is done.
 func give(what: String, args := []) -> bool:
+	errand = false
 	if net.guest():
 		net.ask(what, args)
 		return true
@@ -437,9 +440,25 @@ func _order(first: bool) -> void:
 	if u and g.vulnerable(u):
 		give("attack", [u])
 		return
-	give("move", [mouse])
-	if first:
+	var buys := first and me.combat <= 0 and _stall() != Vector2.INF
+	if buys:
+		held = false
+	if not (buys and g.at_shop(me)):   # at home they can buy from where they stand
+		give("move", [mouse])
+	errand = buys
+	if first and not buys:
 		marks.append({ p = mouse, l = 0.5, c = Look.GOOD })
+
+## The shop under the cursor, if they may buy there: the one in their own base, or one in the jungle.
+func _stall() -> Vector2:
+	var m := get_viewport().get_mouse_position()
+	for p: Vector2 in [GameMap.MARKET[me.team]] + GameMap.SHOPS:
+		if mouse.distance_to(p) < 420:
+			var foot := world.on_screen(p + Vector2(0, 75))
+			var wide := world.on_screen(p + Vector2(125, 0)).x - world.on_screen(p).x
+			if absf(m.x - foot.x) < wide and m.y < foot.y and m.y > world.on_screen(p, 205).y:
+				return p
+	return Vector2.INF
 
 ## The unit under the cursor, judged by where its body is on screen.
 func _under() -> Unit:
@@ -508,6 +527,11 @@ func _process(delta: float) -> void:
 	world.blend = clampf(acc / Game.STEP, 0, 1)
 	_camera(dt)
 	world.pointed = _under() if me and not paused and not ended else null
+	world.stall = _stall() if me and not paused and not ended and not world.pointed and hud.sheet_is == "" else Vector2.INF
+	if errand and not ended and g.at_shop(me):   # they clicked a shop, and are there
+		errand = false
+		if hud.sheet_is == "":
+			hud.shop()
 	world.frame(0.0 if still() else dt)
 	sounds.hum(world.beams.loud if me and not still() and not ended else 0.0, world.beams.heat, dt)
 	_storm()

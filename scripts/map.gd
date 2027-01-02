@@ -7,7 +7,9 @@ const SIZE := 10400.0
 const CELL := 50.0
 const CELLS := 208
 const LANES := 4
-## Lane 1, the outer lane along the left and top edges, from The Pantheon's circle to The Balance's.
+## Each was traced from deep inside one base to deep inside the other. CUT points are taken off both ends, and there the circles stand.
+const CUT := 8
+## Lane 1, the outer lane along the left and top edges, from The Pantheon's side to The Balance's.
 const OUTER: PackedVector2Array = [Vector2(358, 8964), Vector2(520, 8314), Vector2(640, 7500), Vector2(610, 6700), Vector2(660, 5500), Vector2(900, 4190), Vector2(1420, 2950), Vector2(2250, 2010), Vector2(3300, 1400), Vector2(4550, 1070), Vector2(5890, 850), Vector2(7230, 660), Vector2(8314, 520), Vector2(8964, 358)]
 ## Lane 2, the upper of the two middle lanes.
 const MIDDLE: PackedVector2Array = [Vector2(828, 9173), Vector2(1202, 8618), Vector2(1700, 7750), Vector2(2280, 6780), Vector2(2940, 5870), Vector2(3650, 5000), Vector2(4390, 4200), Vector2(5130, 3410), Vector2(5930, 2690), Vector2(6840, 2080), Vector2(7750, 1590), Vector2(8618, 1202), Vector2(9173, 828)]
@@ -18,7 +20,7 @@ const MIDDLE: PackedVector2Array = [Vector2(828, 9173), Vector2(1202, 8618), Vec
 const TRAILS: Array[PackedVector2Array] = [
 	[Vector2(780, 4600), Vector2(390, 4280), Vector2(165, 3600), Vector2(340, 2820), Vector2(800, 2200), Vector2(1333, 1713), Vector2(1950, 1000), Vector2(2720, 420), Vector2(3560, 165), Vector2(4280, 370), Vector2(4570, 1000)],
 	[Vector2(2155, 2023), Vector2(1720, 1895), Vector2(1333, 1713)],
-	[Vector2(1000, 7800), Vector2(1400, 7150), Vector2(1560, 6300), Vector2(2250, 5150), Vector2(2450, 4100), Vector2(2780, 3380), Vector2(3380, 2780), Vector2(4100, 2450), Vector2(5150, 2250), Vector2(6300, 1560), Vector2(7150, 1400), Vector2(7800, 1000)],
+	[Vector2(1130, 7590), Vector2(1400, 7150), Vector2(1560, 6300), Vector2(2250, 5150), Vector2(2450, 4100), Vector2(2780, 3380), Vector2(3380, 2780), Vector2(4100, 2450), Vector2(5150, 2250), Vector2(6300, 1560), Vector2(7150, 1400), Vector2(7590, 1130)],
 	[Vector2(950, 4050), Vector2(1600, 3350), Vector2(2700, 3150)],
 	[Vector2(3400, 3350), Vector2(3850, 3850), Vector2(4250, 4350)],
 	[Vector2(620, 6000), Vector2(1400, 5700), Vector2(2400, 5250), Vector2(2950, 5850)],
@@ -48,19 +50,32 @@ const FAIRWAY := 130.0        ## how far from the river's middle no boulder lies
 
 const LANE_HALF := 165.0      ## half the width of the road
 const SAMPLE := 75.0          ## spacing of the points a lane is stored as
-const BASE_R := 2150.0        ## the wall is a quarter circle around the corner
+const BASE_R := 2740.0        ## the wall is a quarter circle around the corner
 const WALL_HALF := 38.0
 const GATE_HALF := 190.0
 const CORNER: Array[Vector2] = [Vector2(0, SIZE), Vector2(SIZE, 0)]
-const HOME: Array[Vector2] = [Vector2(360, SIZE - 360), Vector2(SIZE - 360, 360)]
-const THRONE: Array[Vector2] = [Vector2(760, SIZE - 760), Vector2(SIZE - 760, 760)]
+## The corner of a base is a terrace of its own, with a low wall round it and one wide way in. There its heroes arrive, heal and shop. See scripts/terraces.gd.
+const TERRACE := 1040.0       ## how far from the corner that wall runs
+const TERRACE_DOOR := 15.0    ## half the way in, in degrees either side of the line to the throne
+const TERRACE_WALL := 27.0    ## half as wide as the wall is thick
+const HOME: Array[Vector2] = [Vector2(400, SIZE - 400), Vector2(SIZE - 400, 400)]
+const THRONE: Array[Vector2] = [Vector2(1185, SIZE - 1185), Vector2(SIZE - 1185, 1185)]
+## What stands in the way there besides the wall: [how far from both straight walls], and the radius.
+const WINGS := [Vector2(850, 225), Vector2(225, 850)]
+const WING_R := 112.0
+const NICHES := [Vector2(100, 440), Vector2(700, 440)]
+const NICHE_R := 48.0
+const MARKET: Array[Vector2] = [Vector2(850, SIZE - 225), Vector2(SIZE - 850, 225)]   ## the shop
+const GROVE: Array[Vector2] = [Vector2(225, SIZE - 850), Vector2(SIZE - 225, 850)]    ## an old tree
+const HEALER: Array[Vector2] = [Vector2(100, SIZE - 440), Vector2(SIZE - 100, 440)]   ## who watches over the spring
+const ALTAR: Array[Vector2] = [Vector2(700, SIZE - 440), Vector2(SIZE - 700, 440)]
 const SHOPS: Array[Vector2] = [Vector2(3050, 3050), Vector2(SIZE - 3050, SIZE - 3050)]
 ## Neutral camps for one half of the map: [lane, share of the lane, distance to the side]. Mirrored for the other half.
-const CAMP_SPOTS := [[0, 0.33, 640.0], [1, 0.31, -640.0], [2, 0.42, -720.0], [3, 0.33, -640.0]]
+const CAMP_SPOTS := [[0, 0.3145, 640.0], [1, 0.289, -640.0], [2, 0.4112, -720.0], [3, 0.3145, -640.0]]
 
 ## Brush: strips of tall plants that hide whoever stands in them. Written down for The Pantheon's half and mirrored for the other,
 ## so both teams get the same cover. Beside the lanes: [lane, share of the lane, distance to the side].
-const BRUSH_LANE := [[0, 0.43, 250.0], [0, 0.30, 250.0], [1, 0.435, 250.0], [1, 0.30, 250.0], [2, 0.435, -250.0], [2, 0.30, -250.0], [3, 0.43, -250.0], [3, 0.30, -250.0]]
+const BRUSH_LANE := [[0, 0.4236, 250.0], [0, 0.2818, 250.0], [1, 0.4278, 250.0], [1, 0.2779, 250.0], [2, 0.4278, -250.0], [2, 0.2779, -250.0], [3, 0.4236, -250.0], [3, 0.2818, -250.0]]
 ## Off the lanes: [middle, which way it runs in degrees, length]. The last stands in the river, in sight of the place where the great serpent comes up.
 const BRUSH_WILD := [[Vector2(2300, 4200), 135.0, 330.0], [Vector2(5100, 8800), 135.0, 330.0], [Vector2(4400, 5800), 135.0, 340.0], [Vector2(3655, 3060), 77.0, 330.0], [Vector2(4747, 4663), 42.0, 340.0]]
 const BRUSH_LENGTH := 400.0   ## of a strip beside a lane
@@ -79,6 +94,7 @@ static var trees: PackedVector3Array = []   ## x, y, radius
 static var rings: Array[Vector2] = []       ## the middles of the two rings of standing stones
 static var stones: Array[Dictionary] = []   ## theirs: { kind, turn }, for the last of `trees`
 static var beacons: Array[Vector2] = []     ## the towers of the signal fires, which come right before the stones in `trees`
+static var blocks: PackedVector3Array = []  ## x, y, radius: what stands in the way on the two terraces, their walls included
 static var forest: PackedVector3Array = []  ## scenery outside the playable edge
 static var lane_dist := PackedFloat32Array()
 static var trails: Array[PackedVector2Array] = []   ## the line down the middle of each
@@ -103,8 +119,8 @@ static func camp_lane(camp: int) -> int:
 static func build() -> void:
 	if not lanes.is_empty():
 		return
-	var a := _smooth(OUTER)
-	var b := _smooth(MIDDLE)
+	var a := _smooth(OUTER).slice(CUT, -CUT)
+	var b := _smooth(MIDDLE).slice(CUT, -CUT)
 	lanes = [a, b, _turned(b), _turned(a)]
 	for l in lanes:
 		lengths.append((l.size() - 1) * SAMPLE)
@@ -119,6 +135,7 @@ static func build() -> void:
 	for i in CAMP_SPOTS.size():
 		camps.append(mir(camps[i]))
 	_measure()
+	_fence()
 	_plant()
 	_sow()
 
@@ -213,6 +230,28 @@ static func in_base(p: Vector2) -> int:
 		if p.distance_to(CORNER[t]) < BASE_R:
 			return t
 	return -1
+
+## Whether `p` is on the terrace where that side's heroes arrive, heal and shop.
+static func at_home(team: int, p: Vector2) -> bool:
+	return p.distance_to(CORNER[team]) < TERRACE
+
+## The wall round a terrace, as angles seen from its corner: [where each of its two halves begins, and where it ends].
+static func fences(team: int) -> Array[Vector2]:
+	var mid := -PI / 4 if team == 0 else PI * 0.75
+	var door := deg_to_rad(TERRACE_DOOR)
+	return [Vector2(mid - PI / 4, mid - door), Vector2(mid + door, mid + PI / 4)]
+
+static func _fence() -> void:
+	for team in 2:
+		for f in fences(team):
+			var n := ceili((f.y - f.x) * TERRACE / (TERRACE_WALL * 2))
+			for i in n + 1:
+				var p := CORNER[team] + Vector2.from_angle(lerpf(f.x, f.y, float(i) / n)) * TERRACE
+				blocks.append(Vector3(p.x, p.y, TERRACE_WALL))
+		for b in [[WINGS, WING_R], [NICHES, NICHE_R]]:
+			for q: Vector2 in b[0]:
+				var p: Vector2 = CORNER[team] + Vector2(q.x, -q.y) * (1 if team == 0 else -1)
+				blocks.append(Vector3(p.x, p.y, b[1]))
 
 ## Distance along the wall from the middle of the nearest gate, and which lane that gate is on.
 static func gate_at(team: int, p: Vector2) -> Vector2:

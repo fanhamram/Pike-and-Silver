@@ -595,7 +595,7 @@ func shop() -> void:
 	right.add_child(shop_gold)
 	right.add_child(Look.button("Close", func(): main.toggle_shop()))
 	var v := _open("shop", "Shop", right)
-	v.add_child(Look.label("Click an item to look at it, double-click to buy it. Parts you own come off the price and free their slots." if g.at_shop(me) else "You can look now, but you buy at base, at a jungle shop (yellow squares on the minimap), or while waiting to respawn.", 17, Look.DIM))
+	v.add_child(Look.label("Click an item to look at it, double-click to buy it. Parts you own come off the price and free their slots." if g.at_shop(me) else "You can look now, but you buy at home, on the terrace where you start, at a jungle shop (the purses on the minimap), or while waiting to respawn.", 17, Look.DIM))
 	var both := HBoxContainer.new()
 	both.add_theme_constant_override("separation", 18)
 	v.add_child(both)

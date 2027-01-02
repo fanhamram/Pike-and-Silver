@@ -259,7 +259,7 @@ func regrid() -> void:
 	var n := GameMap.CELLS
 	var ground := GameMap.solid.duplicate()
 	var circles: Array[Vector3] = []
-	for tr in GameMap.trees:
+	for tr in GameMap.trees + GameMap.blocks:
 		circles.append(tr)
 	for u in solid_structs:
 		circles.append(Vector3(u.pos.x, u.pos.y, u.r))
@@ -400,6 +400,9 @@ func collide(u: Unit) -> void:
 	for side in 2:
 		var c: Vector2 = GameMap.CORNER[side]
 		var d := u.pos.distance_to(c)
+		if d < GameMap.TERRACE + 100:
+			for b in GameMap.blocks:
+				_push(u, Vector2(b.x, b.y), b.z + u.r * 0.7)
 		var p := GameMap.WALL_HALF + u.r * 0.8
 		if absf(d - GameMap.BASE_R) >= p:
 			continue
@@ -1830,7 +1833,7 @@ func _unveil(u: Unit) -> void:
 # ---------------------------------------------------------------- shop
 
 func at_shop(h: Unit) -> bool:
-	if h.dead or h.pos.distance_to(GameMap.HOME[h.team]) < 420:
+	if h.dead or GameMap.at_home(h.team, h.pos):
 		return true
 	for s in GameMap.SHOPS:
 		if h.pos.distance_to(s) < 290:
@@ -2224,7 +2227,7 @@ func _tick_hero(h: Unit, dt: float) -> void:
 		h.veil -= dt
 	heal(h, h.regen * dt * (1.0 if h.combat > 0 else 1.8))
 	h.mana = minf(h.max_mana, h.mana + h.mana_regen * dt)
-	if h.pos.distance_to(GameMap.HOME[h.team]) < 340:
+	if GameMap.at_home(h.team, h.pos):
 		heal(h, h.max_hp * 0.16 * dt)
 		h.mana = minf(h.max_mana, h.mana + h.max_mana * 0.16 * dt)
 	if h.owed > 0:  # the damage Augustine shrugged off catches up

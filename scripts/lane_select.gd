@@ -7,8 +7,8 @@ const MAP := 720.0
 const SIDE := 500.0
 const NAMES := ["Upper outer", "Upper middle", "Lower middle", "Lower outer"]
 const ABOUT := ["The long road, along the left and top edges.", "A shorter road, next to the other middle lane.", "A shorter road, next to the other middle lane.", "The long road, along the bottom and right edges."]
-const OURS := 0.40            ## how far up a lane your side is drawn, as a share of it
-const THEIRS := 0.62
+const OURS := 0.39            ## how far up a lane your side is drawn, as a share of it
+const THEIRS := 0.63
 const FACE_R := 27.0
 const LOW := { leshy = 0.47, osman = 0.42 }   ## how far down the portrait a hero's face is, for those with something tall on their head
 const ALLY := Color("6db8ff")
@@ -197,7 +197,7 @@ func _draw_map() -> void:
 		s += 520
 	var theirs := Game.posts(1, main.size, main.lane)
 	for l in GameMap.LANES:
-		_badge(_on_map(GameMap.at(l, GameMap.lengths[l] * 0.24)), 17, str(l + 1), Look.GOLD if l == main.lane else Look.INK, Color("241a06"))
+		_badge(_on_map(GameMap.at(l, GameMap.lengths[l] * 0.215)), 17, str(l + 1), Look.GOLD if l == main.lane else Look.INK, Color("241a06"))
 		for n in theirs.count(l):
 			_badge(_stand(l, THEIRS, n, theirs.count(l)), 17, "?", FOE, Color("2a0805"))
 	for i in range(team.size() - 1, -1, -1):  # you last, on top
