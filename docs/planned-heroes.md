@@ -6,7 +6,7 @@ Each has three parts. **From the design document** is the original text. **Decid
 
 | Hero | Fights | In short |
 | --- | --- | --- |
-| [The Green Man](#the-green-man) | Melee | slows with brambles, pulls himself in with vines and drains, revives a fallen ally |
+| [The Green Man](#the-green-man) | Melee | slows with brambles, pulls himself in with vines and drains |
 | [Wolfe](#wolfe) | Both | blunderbuss, and a werewolf for a limited time |
 | [Kalthoff](#kalthoff) | Ranged | fast gun at shorter range, builds turrets |
 | [Jacinto](#jacinto) | Ranged | silences and weakens enemies, mages above all |
@@ -16,16 +16,12 @@ Each has three parts. **From the design document** is the original text. **Decid
 **From the design document:** "A wild spirit of the forest, has interacted with humans for centuries, deploys large masses of bramble to slow his enemies down, latches onto them with his vines to pull him towards them and drain them of his health."
 
 **Decided since**
-- He is a human mass of vines, leaves and bark, in autumn colors. That sets him apart from Leshy, who is bone.
 - The vines pull him to the enemy, not the enemy to him.
-- The health he drains heals him.
-- His third ability slams the ground and stuns every enemy it hits.
-- His ultimate goes off by itself. When an ally falls within its radius, or he does, they are revived after 3 seconds with half their health. It revives one hero, then has a 90 second cooldown. Each rank widens the radius, and the last one shortens the cooldown to 80 seconds.
-- His innate passive: he moves and attacks faster for 3 seconds after leaving brush.
-- His model and animations are finished, in [pull request 33](https://github.com/fanhamram/Pike-and-Silver/pull/33): `models/greenman.glb`, made by `sculpt/greenman.py`, `foliage.py` and `greenman_moves.py`. The [models readme](../models/README.md) lists his animations and when each one lands. What is left is the rules for his abilities, his icons, and his lines in `HEROES`, `REST` and `TAKES`.
 
 **Still open**
-- Nothing about what his abilities do, only their names and the remaining numbers.
+- Does the health he drains heal him?
+- What is his ultimate?
+- How does he look different from Leshy, who is already the game's forest spirit?
 
 ## Wolfe
 
@@ -36,11 +32,13 @@ Each has three parts. **From the design document** is the original text. **Decid
 - The werewolf form is his ultimate. It lasts 12 seconds at the first rank and 22 at the last, then goes on cooldown. He can end it early.
 - While it lasts, it replaces his abilities with others.
 - As a man, his normal attack is a shotgun blast.
+- One of his three basic abilities as a man throws a net that slows.
 - He senses enemies below 25% health, and deals more damage to them.
 - As a werewolf he leaps, mauls an enemy, which silences them, and howls, which stuns for 0.2 seconds.
 
 **Still open**
-- What are his three basic abilities as a man?
+- What are his other two basic abilities as a man?
+- Does the net catch one enemy or everyone where it lands, and by how much does it slow them?
 - Is sensing the wounded his innate passive, and does it also work as a werewolf?
 
 **To plan for:** he needs two models, two sets of animations and two sets of abilities. No hero in the game changes form yet.
@@ -68,14 +66,14 @@ Each has three parts. **From the design document** is the original text. **Decid
 
 **Decided since**
 - He blends the look of a friar with Cromwell from the film.
-- Whoever is silenced cannot use any ability, magic or not. Wolfe's werewolf silences too.
+- Whoever is silenced cannot use any ability, magic or not.
 
 **Still open**
 - How long does a silence last, and does it also switch off passives or stop an ability that is already winding up?
 - Which debuffs does he give, besides silence?
 - What is his ultimate, and his innate passive?
 
-**To plan for:** nothing in the game silences yet, so the rule has to be made, along with a sign that shows who is silenced.
+**To plan for:** nothing in the game silences yet, and the werewolf's maul needs it too, so the rule has to be made, along with a sign that shows who is silenced.
 
 ## The twelfth hero
 
