@@ -35,6 +35,7 @@ var terraces := Terraces.new(self)  ## where heroes arrive, heal and shop
 var springs := Springs.new(self)  ## and the water where heroes come back
 var impacts := Impacts.new(self)  ## what a blow does to whoever it hits
 var edicts := Edicts.new(self)    ## and what Jacinto orders
+var pibroch := Pibroch.new(self)  ## and MacCrimmon's music and the fairies
 var sun := DirectionalLight3D.new()
 var look_at_point := Vector2.ONE * GameMap.SIZE / 2
 var zoom := 1.0
@@ -116,6 +117,7 @@ func _ready() -> void:
 	altars.build()
 	add_child(impacts)
 	add_child(edicts)
+	add_child(pibroch)
 
 func _light() -> void:
 	var e := Environment.new()
@@ -510,6 +512,7 @@ func set_game(game: Game, hero: Unit) -> void:
 	idols.clear()
 	impacts.clear()
 	edicts.clear()
+	pibroch.clear()
 	wonders.clear()
 	pyres.clear()
 	altars.clear()
@@ -687,6 +690,7 @@ func frame(dt: float) -> void:
 	terraces.frame(dt)
 	impacts.frame(dt)
 	edicts.frame(dt)
+	pibroch.frame(dt)
 	wonders.frame(dt)
 	pyres.frame(dt)
 	altars.frame(dt)
@@ -911,6 +915,10 @@ func _shots() -> void:
 				var from: Vector3 = figures[p.src.id].muzzle(not p.src.left)
 				p.h0 = from.y
 				p.off = Vector2(from.x, from.z) - p.pos
+			if p.look == "hand" and figures.get(p.src.id) is Figure:  # from where it hung in the air beside him
+				var from: Vector3 = figures[p.src.id].palm()
+				p.h0 = from.y
+				p.off = Vector2(from.x, from.z) - p.pos
 			add_child(p.node)
 		keep[p.node] = true
 		shots[p.node] = p.node
@@ -991,6 +999,10 @@ func _shots() -> void:
 				edicts.bullet(p, q, back, h)
 			"boulder":
 				tremors.roll(p, q)
+			"hand":
+				pibroch.hand(p, q, back, h)
+			"skirl":
+				pibroch.skirl(p, q, back, h)
 			"pact":
 				_tail(q, back, 340, 64, Sides.of(p.team, Color("9fb8e8")), 0.35, h)
 				_tail(q, back, 210, 26, Sides.of(p.team, Color("f2f6ff")), 0.8, h)

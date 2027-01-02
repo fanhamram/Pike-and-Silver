@@ -117,3 +117,14 @@ def die(t):   # the drones run down, he goes on his knees, and bows over the pip
     reel_ = dict(STAND, hip=(0, -.05, -.10), hipR=(.05, -.12, .03), chestR=(.18, -.26, .06), headR=(.15, -.30, .10), footL=((.02, .02, .20), .2, -.2), footR=((-.05, 0, -.28), -.55, 0), lips=.0, sword=((-.55, 1.60, .20), (-.3, .8, .4), (.85, -.2, .5))); knee = dict(STAND, hip=(0, -.62, -.02), hipR=(0, .10, 0), chestR=(.02, .20, 0), headR=(.05, .15, .05), footL=((.0, .0, -.26), .15, 1.30), footR=((.0, .0, -.30), -.15, 1.30), lips=0., squeeze=1., breath=-.3, kneeL=(.25, -.1, 1.), kneeR=(-.25, -.1, 1.), sword=((-.50, 1.25, .55), (.0, -1., .0), (.85, 0, .5)))
     bow = dict(knee, hip=(0, -.715, -.12), hipR=(.02, .16, 0), chestR=(.10, .46, .04), headR=(.22, .80, .12), squeeze=1.6, bag=((0, -.02, .0), (0, .05, -.05)), sword=((-.46, .955, .58), (.03, -1., .02), (.85, 0, .5))); k = keys(t, [(0, STAND), (.12, reel_, .6), (.42, knee, 1.6), (.60, dict(knee, hip=(0, -.60, -.02))), (1.25, bow, 1.5), (3, bow)]); u = go(t, (.10, .2, 1.)); add(k, 'headR', 0, puff(t, .47, .20, .05), 0); fingers(k, min(t, .8), 5., SLOW); return drape(k, puff(t, .36, .10, .08), 0, puff(t, .36, .22, .07), puff(t, .45, .5, .06), puff(t, .40, .4, .08))
 CLIPS = dict(idle=(8., 30, idle), ready=(1.2, 30, ready), walk=(RUN, 60, walk), attack=(.62, 60, attack), ability_q=(.80, 60, skirl), ability_w=(.90, 60, march), ability_e=(.72, 60, reel), ability_r=(1.30, 60, fairy), stun=(1.2, 30, stun), die=(1.6, 60, die))
+
+# ---------------------------------------------------------------- the fairies, who have a simpler skeleton: each bone turns on the one before it
+DANCE = 1.12
+def dance(t):
+    "a skip on one foot, then on the other. The free knee comes up, the arms wave over the head, and the wings never stop"
+    ph = 2 * pi * t / DANCE; s, hop = np.sin(ph), np.abs(np.sin(ph + .25)); k = dict(hip=(.05 * s, -.06 + .17 * hop, 0), Hips=(.30 * s, .06, .10 * s), Spine=(-.12 * s, .05, -.10 * s), Chest=(-.16 * s, -.04, -.14 * s), Neck=(.05 * s, -.05, .06 * s), Head=(.08 * s, -.10 + .08 * np.cos(2 * ph), .14 * s), Hair=(.2 * s, -.25 * np.cos(2 * ph), -.25 * s))
+    for n, x, a in (('L', 1, ph), ('R', -1, ph + pi)):
+        u = max(np.sin(a), 0) ** .8; b = max(-np.sin(a), 0); k['Thigh' + n] = (.25 * x * u, -1.25 * u + .22 * b, .10 * x); k['Shin' + n] = (0, 1.55 * u + .18 + .25 * (1 - hop) * b, 0); k['Foot' + n] = (0, .30 * u + .35 * hop * b, 0)
+        k['UpperArm' + n] = (-.25 * x, .1 * np.cos(a), x * (.95 + .55 * np.sin(a + .5))); k['Forearm' + n] = (-.35 * x, 0, x * (.55 + .35 * np.sin(a - .4))); k['Hand' + n] = (0, 0, x * .5 * np.sin(a - 1.1)); f = np.sin(2 * pi * 5 * t / DANCE); k['Wing' + n] = (x * (.18 + .55 * f), 0, x * .10 * f)
+    return k
+FAIRY = dict(dance=(DANCE, 24, dance))
