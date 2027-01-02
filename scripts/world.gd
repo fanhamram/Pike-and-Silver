@@ -23,6 +23,7 @@ var thickets := Thickets.new(self)  ## and what the Green Man makes grow
 var beams := Beams.new(self)      ## and the towers'
 var wonders := Wonders.new(self)  ## what the map itself brings: the ship of Isis
 var bases := Bases.new(self)      ## and the shrines'
+var idols := Idols.new(self)      ## and the two gods on their thrones
 var impacts := Impacts.new(self)  ## what a blow does to whoever it hits
 var edicts := Edicts.new(self)    ## and what Jacinto orders
 var sun := DirectionalLight3D.new()
@@ -83,6 +84,7 @@ func _ready() -> void:
 	add_child(thickets)
 	add_child(beams)
 	add_child(bases)
+	add_child(idols)
 	add_child(impacts)
 	add_child(edicts)
 
@@ -455,6 +457,7 @@ func set_game(game: Game, hero: Unit) -> void:
 	thickets.clear()
 	beams.clear()
 	bases.clear()
+	idols.clear()
 	impacts.clear()
 	edicts.clear()
 	wonders.clear()
@@ -611,6 +614,7 @@ func frame(dt: float) -> void:
 	thickets.frame(dt)
 	beams.frame(dt)
 	bases.frame(dt)
+	idols.frame(dt)
 	impacts.frame(dt)
 	edicts.frame(dt)
 	wonders.frame(dt)
@@ -654,6 +658,9 @@ func _waking(u: Unit, live: Dictionary, dt: float) -> void:
 func _struct_down(u: Unit, live: Dictionary) -> void:
 	live[u.id] = true
 	var f: Node3D = figures.get(u.id)
+	if u.sub == "throne" and f is Figure and f.player:  # a god comes apart where it sits
+		idols.down(u, f)
+		return
 	if f is Figure:
 		if u.sub == "circle":  # it lies flat already, so it breaks where it is
 			bases.broke(u)
@@ -678,6 +685,8 @@ func _struct(u: Unit, f: Figure, dt: float) -> void:
 		return
 	if u.sub == "circle" and f.player:
 		bases.shrine(u, f, dt)
+	elif u.sub == "throne" and f.player:
+		idols.throne(u, f, dt)
 	elif f.turret:
 		f.player.active = f.visible
 		if f.visible:
@@ -798,7 +807,7 @@ func _zones() -> void:
 			_trap(z.id, z.pos, 1.0)
 			if Sides.foe(z.team):
 				marks.reach(z.pos, z.r, Marks.THEIRS, 0.8, 0, 0, 4)
-		elif z.look == "smite":
+		elif z.look == "smite" and not g.thrones[z.team].dead:
 			marks.area(z.pos, z.r - 15, Sides.area(z.team, -1), 1, 1 - z.t / z.dur, clock * 0.02)
 	for h in g.heroes:
 		if not h.dead and h.root > 0 and h.root_look == "snare" and shown(h):

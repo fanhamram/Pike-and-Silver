@@ -68,7 +68,7 @@ class Rig:
 
 class Chain:
     "no arms, as in a bird, a beast or a tower: every bone turns on the one before it. hip: moves the whole body; at: bone -> how far it is moved"
-    def __init__(s, d): s.B = d['bones']; s.id = {b[0]: i for i, b in enumerate(s.B)}; s.J = {b[0]: b[2] for b in s.B}; s.legs = d['grips'].get('legs', [])
+    def __init__(s, d): s.B = d['bones']; s.id = {b[0]: i for i, b in enumerate(s.B)}; s.J = {b[0]: b[2] for b in s.B}; s.legs = d['grips'].get('legs', []); s.d = d
     def solve(s, k):
         "step: a beast's foot -> how far it stands from its place, and how it is turned. Legs bend so that the feet stay there whatever the body does"
         R, X = {}, {}; J = s.J; at = dict(k.get('at', {}), Hips=k.get('hip', (0, 0, 0)))
@@ -77,6 +77,7 @@ class Chain:
             R[n] = R[p] @ turn(*k.get(n, (0, 0, 0))); X[n] = X[p] + R[p] @ (j - J[p] + A(at.get(n, (0, 0, 0)), float))
             for up, lo, foot, pole in s.legs:
                 if n == foot: off, r = k.get('step', {}).get(foot, ((0, 0, 0), (0, 0, 0))); Rig.limb(s, R, X, (up, lo, foot), J[foot] + A(off, float), A(pole, float), A(pole, float)); R[foot] = turn(*r)
+        if 'fall' in k: f, t = k['fall']; f.place(s, R, X, t)   # pieces that have come off, see falling.py
         return R, X
 
 # ---------------------------------------------------------------- poses
