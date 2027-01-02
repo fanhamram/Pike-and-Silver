@@ -82,7 +82,7 @@ Every ability has five ranks. Q, W and E can never go past half your level, roun
 | The water's colours, foam and speed | `shaders/water.gdshader` |
 | The wind and the cloud shadows | `shaders/land.gdshaderinc` |
 | Where abilities land, range circles, the rings under heroes | `shaders/marks.gdshader` for the look, `scripts/marks.gd` for the shapes, `_aim` in `scripts/main.gd` for which ability gets which |
-| The red of the enemy's abilities | `THEIRS` in `scripts/marks.gd`. `scripts/sides.gd` turns every effect of theirs red, and leaves your own side's in the hero's colours |
+| The colours that tell whose ability it is | `scripts/marks.gd`: markers on the ground are `YOURS` (blue) for the player's own, `OURS` (white) for a teammate's and `THEIRS` (red) for an enemy's. `scripts/sides.gd` also turns every effect of the enemy's red, and leaves your side's in the hero's colours |
 | Petals and dust in the air | `shaders/motes.gdshader` |
 | What a hit looks like: the flash, the jolt, how troops fall, the coins that fly to you | `scripts/impacts.gd`, `shaders/spark.gdshader`. How hard and how loud each hit is: `_hit_seen` in `scripts/main.gd` |
 | What hits, kills and coins sound like | `sculpt/sounds.py`, which makes `sounds/`. Or put your own recordings there under the same names, `coins_0.wav`, `coins_1.wav` and so on |

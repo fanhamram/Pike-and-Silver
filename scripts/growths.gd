@@ -99,7 +99,7 @@ func frame(dt: float) -> void:
 		for i in 4:
 			var q := clampf(k * 1.25 - i * 0.08, 0, 1)
 			var p: Vector2 = t.from.lerp(w.at(t.to), q * q * (3 - 2 * q)) + t.side * sin(q * PI)
-			w.ink.disc(p, 13 - i * 2.4, Sides.of(t.to.team, MINT), (1 - k * k) * (0.95 - i * 0.17), 70 + sin(q * PI) * 60)
+			w.ink.disc(p, 13 - i * 2.4, Sides.of(t.to.team, t.c), (1 - k * k) * (0.95 - i * 0.17), 70 + sin(q * PI) * 60)
 	threads = threads.filter(func(t): return t.t < 1)
 	for k in pieces.keys():
 		if not keep.has(k):
@@ -225,5 +225,5 @@ func _sick(u: Unit) -> void:
 	if u.kind == "hero":
 		w.ink.ring(p, u.r * 1.15, 5, c, 0.7, 4)
 
-func flow(from: Vector2, to: Unit) -> void:
-	threads.append({ from = from, to = to, t = 0.0, side = (to.pos - from).orthogonal().normalized() * randf_range(-60, 60) })
+func flow(from: Vector2, to: Unit, c := MINT) -> void:
+	threads.append({ c = c, from = from, to = to, t = 0.0, side = (to.pos - from).orthogonal().normalized() * randf_range(-60, 60) })

@@ -414,7 +414,7 @@ func next_target(team: int, l: int) -> Unit:
 # ---------------------------------------------------------------- combat
 
 func mitigate(src: Unit, tg: Unit, amt: float, type: String) -> float:
-	var a := (tg.mres if type == "magic" else tg.armor + (tg.lent if tg.lent_t > 0 else 0.0)) * (1 - tg.melt if tg.melt_t > 0 else 1.0)
+	var a := (tg.mres if type == "magic" else tg.armor + (tg.lent if tg.lent_t > 0 else 0.0)) * (1 - tg.melt if tg.melt_t > 0 else 1.0) * (1 - tg.shred if tg.shred_t > 0 else 1.0)
 	var hero := src != null and src.kind == "hero"
 	if hero and type == "phys":
 		a *= 1 - src.s.pen
@@ -434,11 +434,11 @@ func mitigate(src: Unit, tg: Unit, amt: float, type: String) -> float:
 
 ## Drives the white health bars.
 func one_hit(h: Unit, tg: Unit) -> bool:
-	return (tg.maker == null or tg.team != h.team) and mitigate(h, tg, might(h) * _boost(h), "phys") >= tg.hp
+	return (tg.maker == null or tg.team != h.team) and mitigate(h, tg, might(h) * (_boost(h) + headshot(h, tg)), "phys") >= tg.hp
 
-## A hero's attack damage at this moment, with what Osman has gained by fighting.
+## A hero's attack damage at this moment, with what Osman has gained by fighting and what Kratt has stolen.
 static func might(h: Unit) -> float:
-	return h.dmg * (1 + h.fervor * _drums(h))
+	return h.dmg * (1 - h.robbed if h.robbed_t > 0 else 1.0) * (1 + h.fervor * _drums(h)) + h.loot
 
 ## What War Drums adds at its height, by its rank.
 static func _drums(h: Unit) -> float:
@@ -449,6 +449,46 @@ func _boost(h: Unit) -> float:
 	if h.kind != "hero":
 		return 1.0
 	return (1 + h.s.follow if h.follow_t > 0 else 1.0) * (1 + h.s.gallop if h.walk_t >= FX.gallop_after else 1.0)
+
+## What an attack of Jacques's on that target would gain as a headshot, as a share of his attack damage, and 0 when it is not one.
+func headshot(h: Unit, tg: Unit) -> float:
+	var every := gift(h, "every")
+	if every <= 0 or h.tally < every and not lined_up(h, tg):
+		return 0.0
+	return gift(h, "more" if tg.kind == "hero" else "more_other")
+
+## Whether `tg` has just been trapped or wounded by h, so that he can shoot them in the head without waiting for his count.
+static func lined_up(h: Unit, tg: Unit) -> bool:
+	return tg.exposed_t > 0 and tg.exposed_to == h
+
+## How far off h can attack that target.
+static func reach_to(h: Unit, tg: Unit) -> float:
+	return maxf(h.attack_range, gift(h, "far")) if lined_up(h, tg) else h.attack_range
+
+func _expose(src: Unit, tg: Unit) -> void:
+	if gift(src, "window") > 0 and tg.kind == "hero" and not tg.dead:
+		tg.exposed_to = src
+		tg.exposed_t = gift(src, "window")
+
+## Kratt's innate passive: a little more of their attack damage is his, and the time starts over.
+func _rob(h: Unit, tg: Unit) -> void:
+	var part := gift(h, "steal")
+	tg.robbed = minf((tg.robbed if tg.robbed_t > 0 and tg.robbed_by == h else 0.0) + part, part * gift(h, "times"))
+	tg.robbed_t = gift(h, "time")
+	tg.robbed_by = h
+	_count_loot(h)
+	emit("steal", { id = h.id, pos = h.pos, at = tg.pos })
+
+func _count_loot(h: Unit) -> void:
+	h.loot = 0
+	for o in heroes:
+		if o.robbed_t > 0 and o.robbed_by == h:
+			h.loot += o.dmg * o.robbed
+
+## Condamne's innate passive: each time she hurts someone, a little more of their armor goes, and the time starts over.
+func _soften(src: Unit, tg: Unit) -> void:
+	tg.shred = minf((tg.shred if tg.shred_t > 0 else 0.0) + gift(src, "shred"), gift(src, "most"))
+	tg.shred_t = gift(src, "time")
 
 ## opt: atk (an auto attack), dead (dealt by someone the hero raised), cast (which ability), crit, dot (a beat of something lasting), burn, echo (an item's own damage, which sets off nothing more), from (where the blow came from, if not from src), over (it came down from above or up from the ground, so no shield or wagon stops it)
 func damage(src: Unit, tg: Unit, amt: float, type: String, opt := {}) -> float:
@@ -467,6 +507,8 @@ func damage(src: Unit, tg: Unit, amt: float, type: String, opt := {}) -> float:
 	amt = mitigate(src, tg, amt, type) * passes
 	var by_hero := src != null and src.kind == "hero"
 	var on_hero := tg.kind == "hero"
+	if by_hero and passes >= 1 and gift(src, "shred") > 0:  # what a planted shield takes does not reach their armor
+		_soften(src, tg)
 	var by_ability: bool = by_hero and (opt.has("cast") or opt.has("burn"))
 	if src and src.weak_t > 0:
 		amt *= 1 - src.weak
@@ -517,6 +559,8 @@ func damage(src: Unit, tg: Unit, amt: float, type: String, opt := {}) -> float:
 			_lifesteal(src, amt * src.s.ls)
 		if opt.has("atk"):
 			_attack_landed(src, tg, raw)
+			if on_hero and passes >= 1 and gift(src, "steal") > 0:
+				_rob(src, tg)
 		if on_hero and cast:
 			if src.s.als > 0:
 				_ability_lifesteal(src, amt * src.s.als)
@@ -880,6 +924,12 @@ func _hero_down(h: Unit, by: Unit) -> void:
 	h.poisons.clear()
 	h.fire = {}
 	h.melt_t = 0
+	h.shred_t = 0
+	h.exposed_t = 0
+	h.loot = 0
+	for o in heroes:  # what Kratt stole goes back
+		if o.robbed_by == h:
+			o.robbed_t = 0
 	h.burn = {}
 	h.shield = 0
 	h.fervor = 0
@@ -930,6 +980,17 @@ func _strike(u: Unit, tg: Unit) -> void:
 			crit = true  # shown as a big hit
 		u.follow_t = 0
 		u.walk_t = 0
+	var head := headshot(u, tg)
+	if head > 0:
+		dmg += might(u) * head  # added after any critical hit, so it is never doubled
+		crit = true
+	if gift(u, "every") > 0:
+		if head > 0 and not lined_up(u, tg):
+			u.tally = 0
+		else:  # one that a trap or a wound allowed costs nothing of the count
+			u.tally = mini(int(gift(u, "every")), u.tally + (2 if u.brush >= 0 else 1))
+		if lined_up(u, tg):
+			tg.exposed_t = 0
 	if u.kind == "struct" and not u.beam:
 		if tg.kind == "hero":  # each shot in a row at a hero hurts more
 			dmg *= 1 + u.heat * 0.25
@@ -938,10 +999,12 @@ func _strike(u: Unit, tg: Unit) -> void:
 			u.heat = 0
 			dmg *= 1.35
 	_stir(u)
-	emit("atk", { pos = u.pos, a = u.face, kind = u.kind, sub = u.sub, id = u.id, team = u.team })
+	emit("atk", { pos = u.pos, a = u.face, kind = u.kind, sub = u.sub, id = u.id, team = u.team, head = head > 0 })
 	var sp := 950.0 if u.kind == "struct" else u.proj
 	if sp > 0:
 		var look: String = "bolt" if u.kind == "struct" else "cannonball" if u.sub == "cannon" else ["arrow", "flame"][u.team] if u.sub == "shot" else Data.HEROES[u.sub].get("shot", "ball")
+		if head > 0:
+			look = "head"
 		projs.append({ homing = tg, pos = u.pos + Vector2.from_angle(u.face) * u.r, sp = sp, dmg = dmg, crit = crit, src = u, team = u.team, r = 6.0, look = look, a = u.face, done = false,
 			splash = u.splash if u.kind == "struct" else 70.0 if u.sub == "cannon" else 0.0 })
 	elif u.maker:
@@ -1146,7 +1209,7 @@ func _release(h: Unit, c: Dictionary) -> void:
 			uid += 1
 			zones.append({ id = uid, look = "snare", pos = free_near(c.to, h.team), r = a.w, t = 70.0, arm = 0.7, hold = num(h, c.key, "hold"), src = h, team = h.team, cast = cast, dmg = dmg })
 		"jacquesE":
-			shot.merge({ look = "wound", vel = d * 1900, slow = [num(h, c.key, "slow"), 1.5], reveal = 5.0, dmg = dmg }, true)
+			shot.merge({ look = "wound", exposes = true, vel = d * 1900, slow = [num(h, c.key, "slow"), 1.5], reveal = 5.0, dmg = dmg }, true)
 			projs.append(shot)
 		"jacquesR":
 			cast.paid = true
@@ -1558,6 +1621,9 @@ func step() -> void:
 		if u.aggro > 0:
 			u.aggro -= dt
 		u.melt_t -= dt
+		u.shred_t -= dt
+		u.exposed_t -= dt
+		u.robbed_t -= dt
 		u.weak_t -= dt
 		u.lent_t -= dt
 		if u.poisons:
@@ -1731,6 +1797,8 @@ func _tick_hero(h: Unit, dt: float) -> void:
 		if h.cd[k] > 0:
 			h.cd[k] -= dt
 	h.haste -= dt
+	if h.loot > 0:
+		_count_loot(h)
 	if h.sub == "osman":  # the drums: louder while he fights, fading once he stops
 		h.fray -= dt
 		h.fervor = clampf(h.fervor + (dt / Data.OSMAN.full if h.fray > 0 else -dt / Data.OSMAN.fade), 0, 1)
@@ -1823,7 +1891,7 @@ func _tick_hero(h: Unit, dt: float) -> void:
 		_follow(h, dt)
 		return
 	if h.order == "amove":
-		if h.target == null or h.target.dead or h.pos.distance_to(h.target.pos) > h.attack_range + 350:
+		if h.target == null or h.target.dead or h.pos.distance_to(h.target.pos) > reach_to(h, h.target) + 350:
 			h.target = closest(h, h.attack_range + 200)
 			if h.target and not sees(h.team, h.target):
 				h.target = null
@@ -1845,7 +1913,7 @@ func _tick_hero(h: Unit, dt: float) -> void:
 			h.path = find_path(h, h.goal)
 			h.path_i = 0
 		return
-	if h.pos.distance_to(tg.pos) - tg.r <= h.attack_range:
+	if h.pos.distance_to(tg.pos) - tg.r <= reach_to(h, tg):
 		_swing(h, tg, dt)
 		return
 	h.wind = 0
@@ -2125,6 +2193,8 @@ func _tick_homing(p: Dictionary, dt: float) -> void:
 		return
 	p.done = true
 	damage(p.src, tg, p.dmg, "phys", { atk = true, crit = p.crit, from = p.pos })
+	if p.look == "head" and tg.kind == "hero" and not guards(tg, p.pos):
+		emit("text", { id = tg.id, pos = tg.pos + Vector2(0, 110), s = "Headshot", c = "gold" })
 	if p.splash > 0:
 		emit("boom", { pos = tg.pos, r = p.splash })
 		for u in near(tg.pos, p.splash):
@@ -2184,6 +2254,8 @@ func _tick_shot(p: Dictionary, dt: float) -> void:
 			u.dash = {}
 		if p.has("poison"):
 			poison(p.src, u, p.poison[0], p.poison[1], p.cast, true)
+		if p.has("exposes"):
+			_expose(p.src, u)
 		if p.has("reveal"):
 			u.revealed = p.reveal
 			if u.kind == "hero":
@@ -2207,6 +2279,7 @@ func _tick_zones(dt: float) -> void:
 					h.root_look = "snare"
 					h.dash = {}
 					emit("snap", { pos = z.pos, team = z.team })
+					_expose(z.src, h)
 					damage(z.src, h, z.dmg, "magic", { cast = z.cast, over = true })
 					break
 		elif z.look in ["spores", "bloom"]:
