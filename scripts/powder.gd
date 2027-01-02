@@ -129,6 +129,7 @@ func frame(dt: float) -> void:
 		call("_" + b.k, b, clampf(b.t / b.time, 0, 1))
 	bursts = bursts.filter(func(b): return b.t < b.time)
 	w.clockwork.frame(dt)  # Kalthoff's powder is painted with the same brushes
+	w.gunnery.frame(dt)    # and Griet's
 	cards.end()
 
 # ---------------------------------------------------------------- what flares and goes

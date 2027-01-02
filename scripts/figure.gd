@@ -11,7 +11,7 @@ const CLIPS := {
 	hold = ["hold", "idle"], carry = ["carry", "walk"], throw = ["throw", "ability_w"], pound = ["pound", "ability_r"],
 }
 ## The speed at which the feet in a hero's walk keep hold of the ground. It is the speed the clip was made for, see sculpt/.
-const STRIDE := { jacques = 325.0, augustine = 345.0, leshy = 330.0, kratt = 342.0, condamne = 328.0, osman = 330.0, corvino = 325.0, swan = 330.0, greenman = 340.0, golem = 340.0, jacinto = 330.0, kalthoff = 325.0, wolfe = 330.0, werewolf = 375.0 }
+const STRIDE := { jacques = 325.0, augustine = 345.0, leshy = 330.0, kratt = 342.0, condamne = 328.0, osman = 330.0, corvino = 325.0, swan = 330.0, greenman = 340.0, golem = 340.0, jacinto = 330.0, kalthoff = 325.0, griet = 322.0, wolfe = 330.0, werewolf = 375.0 }
 ## The same for Osman's dead.
 const DEAD_STRIDE := 273.0
 ## The same for the creatures of the neutral camps.
@@ -171,7 +171,7 @@ const REST := {
 	condamne = { Q = 0.42, W = 0.48, E = 0.5, R = 1.4 }, osman = { Q = 0.55, E = 0.5, R = 0.9 },
 	corvino = { Q = 0.6, W = 0.45, E = 0.5, R = 0.7 },
 	swan = { Q = 0.48, W = 0.3, R = 0.64 }, greenman = { Q = 0.64, W = 0.66, E = 0.7, R = 1.6 },
-	kalthoff = { Q = 0.25, W = 0.45, E = 0.5, R = 0.55 },
+	kalthoff = { Q = 0.25, W = 0.45, E = 0.5, R = 0.55 }, griet = { Q = 0.6, W = 1.3, E = 0.62, R = 1.1 },
 	golem = { Q = 0.74, W = 0.58, throw = 0.7, E = 0.58, R = 0.42 },
 	wolfe = { Q = 0.43, W = 0.38, E = 0.48, R = 0.0 }, werewolf = { Q = 0.39, W = 0.66, E = 0.8, R = 0.0 },
 	jacinto = { Q = 0.54, W = 0.52, E = 0.58, R = 0.72 },

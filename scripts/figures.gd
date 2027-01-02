@@ -501,7 +501,7 @@ static func shot(p: Dictionary) -> Node3D:
 	if look == "scatter":  # a handful of lead
 		part(n, "shot_scatter", func(): return range(8).map(func(i): return P(ball(3.4, 5, 3), "3a3430", Vector3(-9 * (i % 3), 15 * sin(i * 2.4) * sqrt(i / 8.0), 17 * cos(i * 2.4) * sqrt(i / 8.0)))))
 		return n
-	if look in ["roots", "gust", "ember", "vine", "boulder"]:  # drawn by Growths, Winds, Flames, Thickets and Tremors
+	if look in ["roots", "gust", "ember", "vine", "boulder", "hook"]:  # drawn by Growths, Winds, Flames, Thickets, Tremors and Gunnery
 		return n
 	var foe := Sides.foe(p.get("team", 0))
 	var dye := func(c: String) -> String: return Sides.of(p.team, Color(c)).to_html(false)
@@ -521,6 +521,9 @@ static func shot(p: Dictionary) -> Node3D:
 	if look in ["slug", "pellet"]:  # Kalthoff's and his turrets': small, hot from the barrel, one right behind the other
 		var c: String = dye.call("ffe9b0")
 		part(n, "shot_%s%s" % [look, c], func(): return [P(ball(5.6 if look == "slug" else 4.4, 8, 5), c, Vector3.ZERO, Vector3.ZERO, Vector3(1.5, 1, 1))], bright)
+		return n
+	if look == "iron":  # Griet's: heavy and dark, still glowing from the barrel
+		part(n, "shot_iron", func(): return [P(ball(9, 9, 6), "4b4e56"), P(ball(6.5, 8, 5), "ffd98a", Vector3(-4.5, 0, 0))])
 		return n
 	var col: String = { ball = "4a3c2c", head = "fff6d8", cannonball = "2b2a2a", pierce = "fff2bd", wound = "ffb0a0", pact = "f6f8ff", spore = "b6ffd6", silver = "e8eefc", penance = "ece2ff", tithe = "e2efff" }[look]
 	if look in ["head", "pierce", "wound", "pact", "spore", "penance", "tithe"]:

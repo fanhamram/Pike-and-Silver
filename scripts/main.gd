@@ -1152,6 +1152,35 @@ func _events() -> void:
 					sounds.play("burst", 1.5, 0.8)
 					sounds.play("boom", 1.3)
 					world.shake = maxf(world.shake, 9)
+			"hooked":
+				if seen:
+					world.gunnery.caught(e)
+					if not e.comes:
+						world.gunnery.back(e.by, e.pos, e.team)
+					sounds.play("clash", 1.1, 0.8)
+					sounds.play("ratchet", 1.3, 0.9)
+					if me and me.id in [e.id, e.by]:
+						world.shake = maxf(world.shake, 6)
+			"landed":
+				if seen:
+					world.gunnery.land(e)
+					sounds.play("thud", 1.3, 0.85)
+			"unhook":
+				if seen or mine:
+					world.gunnery.back(e.id, e.pos, e.team)
+					sounds.play("clink", 0.6, 0.6)
+					sounds.play("ratchet", 0.5, 1.4)
+			"barrage":
+				if seen:
+					_ring(e.pos, e.r, 0.6, Sides.mark(e.team, Gunnery.MATCH))
+					sounds.play("rumble", 0.9, 1.2)
+			"bomb":
+				if seen:
+					world.gunnery.blow(e)
+					world.puff(e.pos, 20, null, 12 if e.big else 7, Gunnery.EARTH, 380, 7, 0.7)
+					sounds.play("burst", 1.2 if e.big else 0.8, randf_range(0.9, 1.05))
+					sounds.play("boom", 1.1 if e.big else 0.7, randf_range(0.95, 1.15))
+					world.shake = maxf(world.shake, 7 if e.big else 5)
 			"die" when e.sub == "turret":
 				if seen:
 					world.puff(e.pos, 50, null, 9, Sides.of(e.team, Clockwork.BRASS), 190, 4, 0.7)
@@ -1221,7 +1250,7 @@ func _events() -> void:
 		told_mend.clear()
 
 ## What a blow sounds like where it lands, by who struck it. Anyone not named here sounds like a blade up close and like a shot from afar.
-const LANDS := { swan = "heavy", greenman = "heavy", golem = "heavy", jacinto = "shot", augustine = "blade", kratt = "blade", pike = "blade", leshy = "soft", condamne = "sear", jacques = "shot", corvino = "shot", kalthoff = "shot", sprite = "blade", stump = "blade", risen = "blade", wolfe = "shot", werewolf = "blade" }
+const LANDS := { swan = "heavy", greenman = "heavy", golem = "heavy", jacinto = "shot", augustine = "blade", kratt = "blade", pike = "blade", leshy = "soft", condamne = "sear", jacques = "shot", corvino = "shot", kalthoff = "shot", griet = "shot", sprite = "blade", stump = "blade", risen = "blade", wolfe = "shot", werewolf = "blade" }
 
 func _lands(who: String) -> String:
 	return LANDS.get(who, "blade" if Data.HEROES.has(who) and Data.HEROES[who].proj <= 0 else "shot")
@@ -1307,6 +1336,9 @@ func _attack_seen(e: Dictionary) -> void:
 		world.clockwork.fire(e)
 		sounds.play("bang", 0.65, randf_range(1.2, 1.3))
 		sounds.play("clink", 0.25, 0.7)
+	elif e.sub == "griet":
+		world.gunnery.fire(e)
+		sounds.play("bang", 0.9, randf_range(0.8, 0.88))
 	elif e.sub == "turret":
 		world.clockwork.fire(e, 0.42)
 		sounds.play("bang", 0.22, randf_range(1.7, 1.9))
@@ -1398,6 +1430,28 @@ func _ability_seen(e: Dictionary) -> void:
 			sounds.play("ratchet", 1.2, 1.3)
 			sounds.play("bell", 0.5, 1.5)
 			world.shake = maxf(world.shake, 4)
+		return
+	if e.sub == "griet":  # what the hook and the bombs do when they get there has events of its own
+		match e.key:
+			"Q":
+				world.gunnery.grape(e)
+				sounds.play("bang", 1.4, 0.7)
+				sounds.play("boom", 0.8, 1.3)
+				sounds.play("patter", 0.9, 1.2)
+				world.shake = maxf(world.shake, 6)
+			"W":
+				world.gunnery.fire(e, 0.9)
+				sounds.play("bang", 1.1, 0.95)
+				sounds.play("wind", 0.6, 1.5)
+			"E":
+				world.gunnery.lob(e)
+				sounds.play("boom", 0.9, 1.4)
+				sounds.play("thud", 0.8)
+			"R":
+				world.gunnery.lob(e, [0.0, 0.25, 0.45])
+				sounds.play("boom", 1.3, 1.1)
+				sounds.play("bell", 0.5, 0.7)
+				world.shake = maxf(world.shake, 7)
 		return
 	if e.sub == "greenman":
 		if e.key != "E":  # the slam has an event of its own

@@ -18,6 +18,8 @@ const TAKES := {
 	greenman = [["Spine", Vector3(-1, 0.4, 0), 0.10, 2.3, 7.5, 0.0], ["Head", Vector3(-0.5, 0.7, 0.3), 0.17, 2.8, 6.5, 0.04], ["Beard", Vector3.RIGHT, 0.34, 4.4, 5.0, 0.05], ["Cape", Vector3.RIGHT, 0.24, 3.6, 4.5, 0.05], ["KiltF", Vector3.RIGHT, 0.26, 3.9, 4.5, 0.05], ["UpperArm_L", Vector3(1, 0, 0.5), 0.12, 2.6, 7.0, 0.03]],
 	# a craftsman takes it with a grunt, and everything that hangs on him rattles
 	kalthoff = [["Spine", Vector3(-1, 0.4, 0), 0.09, 2.8, 8.5, 0.0], ["Head", Vector3(-0.5, 0.7, 0.3), 0.16, 3.3, 8.0, 0.03], ["Pack", Vector3(0.8, 0, 1), 0.13, 5.5, 6.0, 0.03], ["Pot", Vector3(1, 0, 0.6), 0.6, 4.2, 4.0, 0.05], ["WindingKey", Vector3(1, 0, 0.6), 0.5, 4.8, 4.0, 0.05], ["Purse", Vector3(1, 0, 0.3), 0.3, 4.0, 5.0, 0.05], ["ApronL", Vector3.RIGHT, 0.2, 3.6, 5.0, 0.05], ["ApronR", Vector3.RIGHT, 0.2, 3.4, 5.0, 0.05]],
+	# she has stood next to louder things: a short shrug, and everything on her belt goes on swinging
+	griet = [["Spine", Vector3(-1, 0.5, 0), 0.10, 3.0, 8.5, 0.0], ["Head", Vector3(-0.5, 0.8, 0.3), 0.18, 3.4, 8.0, 0.03], ["Plume", Vector3(1, 0, 0.5), 0.4, 3.0, 4.5, 0.05], ["Sash", Vector3(1, 0, 0.4), 0.35, 3.4, 4.5, 0.05], ["Bombs", Vector3(1, 0, 0.6), 0.4, 4.0, 4.5, 0.05], ["Coil", Vector3(1, 0, 0.5), 0.35, 3.6, 4.5, 0.05]],
 	# some tons of clay: it is the blow that stops, and only his head says that he noticed
 	golem = [["Spine", Vector3(-1, 0.4, 0), 0.045, 1.9, 8.0, 0.0], ["Head", Vector3(-0.4, 0.8, 0.2), 0.11, 2.2, 6.0, 0.05]],
 	# he does not give an inch: his back takes it, and only his head turns with the blow
