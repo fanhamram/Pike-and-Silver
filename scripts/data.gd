@@ -238,7 +238,6 @@ const JACINTO := {
 	linger = 0.25,                             # Interdict: how long the silence stays once you step out
 }
 
-## Three basic abilities and an ultimate each. A passive takes the place of a basic.
 ## Three basic abilities and an ultimate each. Every ability, passives too, is learned with a point and does nothing before that.
 ## A number that grows with each further point is a list, one entry for each of its five ranks. A plain number stays the same.
 ## Any number can be a list but range and cast. Read w with Game.wide if it may be one. RANKED below names those the player is shown, and {name} in the text is where it goes.
@@ -508,11 +507,11 @@ const HEROES := {
 		name = "Jacinto", role = "Ranged, silences and drains mana", shot = "silver",
 		hp = 620.0, hp_l = 94.0, dmg = 56.0, dmg_l = 5.0, rate = 0.7, rate_l = 0.024, mana = 320.0, mana_l = 30.0, mana_regen = 3.6,
 		range = 540.0, ms = 330.0, armor = 24.0, armor_l = 3.2, mres = 30.0, regen = 2.0, r = 28.0, proj = 1900.0, turn = 0.17, wind = 0.2,
-		innate = { name = "Caught in the Act", caught = [0.12, 0.16, 0.2], window = 3.0,
+		innate = { name = "Caught in the Act", caught = [0.15, 0.2, 0.25], window = 3.0,
 			text = "Jacinto's attacks and abilities deal {caught} more damage to an enemy hero who has used an ability in the last 3 seconds." },
 		abilities = {
 			Q = { name = "Penance", cd = [9.0, 8.5, 8.0, 7.5, 7.0], mana = 45, range = 950.0, w = 52.0, cast = 0.28,
-				dmg = [65, 105, 145, 185, 225], share = 0.55, weaken = [0.15, 0.2, 0.25, 0.3, 0.35],
+				dmg = [75, 120, 165, 210, 255], share = 0.55, weaken = [0.15, 0.2, 0.25, 0.3, 0.35],
 				text = "Shoot the first enemy in a line. For 3 seconds they deal {weaken} less damage, whatever they do." },
 			W = { name = "Tithe", cd = [12.0, 11.0, 10.0, 9.0, 8.0], mana = 40, range = 900.0, w = 52.0, cast = 0.28,
 				dmg = [55, 85, 115, 145, 175], share = 0.35, tithe = [50, 75, 100, 125, 150],

@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c56tj7xpjcpqw"
-path="res://.godot/imported/beacon_1_0.jpg-940a7806584a67738e3915815a82e71f.ctex"
+path.s3tc="res://.godot/imported/beacon_1_0.jpg-940a7806584a67738e3915815a82e71f.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "6a7e238abfaba27278acfe45c56febb9"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://models/beacon_1_0.jpg"
-dest_files=["res://.godot/imported/beacon_1_0.jpg-940a7806584a67738e3915815a82e71f.ctex"]
+dest_files=["res://.godot/imported/beacon_1_0.jpg-940a7806584a67738e3915815a82e71f.s3tc.ctex"]
 
 [params]
 
