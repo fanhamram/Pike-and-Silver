@@ -38,4 +38,4 @@ The designer asked for "an artillerist who can fire a hook shot that drags an en
 
 ## How many there are
 
-The design document names eleven heroes. Corvino, the Golem of Prague and Griet, whom the designer added later, make fourteen, and a match of six on each side has room for twelve. So everybody in it is somebody else, and two heroes sit out.
+The design document names eleven heroes. Corvino, Golem and Griet, whom the designer added later, make fourteen, and a match of six on each side has room for twelve. So everybody in it is somebody else, and two heroes sit out.
