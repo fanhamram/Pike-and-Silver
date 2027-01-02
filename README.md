@@ -247,6 +247,7 @@ godot --headless -s tests/accounts_test.gd   # accounts keep what was done, also
 godot --headless -s tests/skins_test.gd      # every outfit has the bones, size and moves of its hero
 godot --headless -s tests/scenery_test.gd    # the scenery blocks nothing extra and is fair to both sides
 python3 tests/bad_line.py 16221 60 25 4      # a bad connection: 60 ms late, 25 ms uneven, 4% lost. Run online_test.gd with -- 127.0.0.1:16221 through it
+xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-method gl_compatibility -s tests/online_events.gd -- out_folder host   # with a second one at once that says guest: what the map does by itself, as two players see it
 xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/troop_pictures.gd -- out_folder   # pictures of the troops
 xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/neutral_pictures.gd -- out_folder   # a fight at the neutral camps of every lane
 xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/tower_pictures.gd -- out_folder game   # the towers shooting, leave out game for the models by themselves

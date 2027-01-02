@@ -272,6 +272,8 @@ func _hero(u: Unit, sp: float, moving: bool, dt: float, since: float) -> void:
 	if casts:
 		was_cast = "throw" if u.grip else u.cast.key
 		unasked = false
+	elif u.spin or was_cast == "":  # they came into view when it had already begun
+		was_cast = "Q"
 	if casts or u.spin or u.dash:
 		kick = 0.0
 	lifted = 0.0 if u.brace else lifted + dt
@@ -323,7 +325,7 @@ func _hero(u: Unit, sp: float, moving: bool, dt: float, since: float) -> void:
 		winding = false
 	if u.spin:  # keep the halberd on the sweep the rules are drawing
 		var t: float = Data.HEROES[who].abilities.Q.cast + Data.SPIN_TIME - u.spin.t
-		if absf(player.current_animation_position - t) > 0.05:
+		if player.is_playing() and absf(player.current_animation_position - t) > 0.05:
 			player.seek(t)
 	if quirks.wheel >= 0:
 		# walking turns it no faster than standing does, or it would run smoothly instead of catching on every spoke
