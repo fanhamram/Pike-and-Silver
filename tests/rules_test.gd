@@ -2089,6 +2089,8 @@ func _items() -> void:
 				bad.append([id, "unknown", k])
 		if Data.tier(id) < 3 and Data.made_into(id).is_empty():
 			bad.append([id, "leads nowhere"])
+		if not ItemIcon.of(id):
+			bad.append([id, "has no picture"])
 	for hero in Data.HEROES:
 		for id in Data.BUILD[hero]:
 			if not Data.ITEMS.has(id):
