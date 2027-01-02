@@ -952,13 +952,16 @@ func account() -> void:
 	await snap("account_new")
 	Accounts.choose(Accounts.all().filter(func(a): return a.name == "Zizka")[0].id)
 	Accounts.set_title("won1")
-	for t in ["Accounts", "Heroes", "Feats", "Matches"]:
+	for t in ["Accounts", "Orders", "Heroes", "Feats", "Matches"]:
 		await press(t)
 		await snap("account_" + t.to_lower())
+	var given := Accounts.orders().duplicate(true)
 	key(KEY_ESCAPE)
 	await frames(3)
 	print("  Escape goes back: ", m.hud.start.find_children("*", "Profile", true, false).is_empty())
 	await snap("account_start")
+	print("  the orders stay as they were: ", Accounts.orders() == given)
+	Accounts._change(func(a): a.orders[0] = { kind = "kill", n = 8.0, have = 3.0, hero = "", lane = -1.0 })
 	await new_match("jacques", 6)
 	_win()
 	await frames(200)

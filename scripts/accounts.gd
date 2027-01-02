@@ -9,7 +9,7 @@ const VERSION := 1
 const NAME := 16              ## letters in a name
 const KEPT := 40              ## matches remembered one by one. The totals count all of them
 ## A new account, and what anything missing from a saved one becomes.
-const NEW := { version = VERSION, id = "", name = "", crest = "", title = "", made = 0.0, xp = 0.0, heroes = {}, feats = {}, lanes = {}, matches = [], likes = {}, skins = {} }
+const NEW := { version = VERSION, id = "", name = "", crest = "", title = "", made = 0.0, xp = 0.0, heroes = {}, feats = {}, lanes = {}, matches = [], orders = [], likes = {}, skins = {} }
 const HERO := { xp = 0.0, played = 0.0, won = 0.0, kills = 0.0, deaths = 0.0, assists = 0.0, denies = 0.0, healed = 0.0, landed = 0.0, thrown = 0.0, earned = 0.0, time = 0.0, most_kills = 0.0 }
 const MATCH := { id = "", at = 0.0, hero = "", won = false, time = 0.0, level = 1.0, kills = 0.0, deaths = 0.0, assists = 0.0, denies = 0.0, healed = 0.0, landed = 0.0, thrown = 0.0, earned = 0.0, size = 6.0, skill = "normal", lane = 0.0, friends = false, xp = 0.0 }
 
@@ -168,7 +168,8 @@ static func record(m: Dictionary) -> Dictionary:
 	var parts := worth(it)
 	for p in parts:
 		it.xp += p[1]
-	var out := { parts = parts, xp = it.xp, feats = [], hero = it.hero }
+	var out := { parts = parts, xp = it.xp, feats = [], orders = [], hero = it.hero }
+	orders()  # so that there are some to count toward
 	_change(func(a):
 		out.before = a.xp
 		if not a.heroes.has(it.hero):
@@ -188,6 +189,11 @@ static func record(m: Dictionary) -> Dictionary:
 		a.matches.push_front(it)
 		a.matches = a.matches.slice(0, KEPT)
 		a.xp += it.xp
+		for o in a.orders.duplicate():
+			if Orders.count(o, it):
+				out.orders.append(o)
+				a.orders[a.orders.find(o)] = Orders.draw(a.orders)
+				a.xp += Orders.XP
 		for id in Feats.LIST:
 			if not a.feats.has(id) and Feats.done(id, a, it):
 				a.feats[id] = it.at
@@ -195,6 +201,21 @@ static func record(m: Dictionary) -> Dictionary:
 				out.feats.append(id)
 		out.now = a.xp)
 	return out
+
+## The orders they have now, filled up to three.
+static func orders() -> Array:
+	if now().orders.size() != Orders.MANY or not now().orders.all(Orders.good):
+		_change(func(a):
+			a.orders = a.orders.filter(Orders.good).slice(0, Orders.MANY)
+			while a.orders.size() < Orders.MANY:
+				a.orders.append(Orders.draw(a.orders)))
+	return now().orders
+
+## Gives another order in place of one they do not care for.
+static func swap_order(i: int) -> void:
+	_change(func(a):
+		if i < a.orders.size():
+			a.orders[i] = Orders.draw(a.orders))
 
 ## What a match is worth, part by part: [what for, how much].
 static func worth(m: Dictionary) -> Array:

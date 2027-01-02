@@ -31,6 +31,7 @@ Every ability has five ranks. Q, W and E can never go past half your level, roun
 **Outfits.** Open the wardrobe from the first screen to dress a hero in something else. Drag the hero to turn them, and click to see their moves. Outfits are free, they change nothing but the look, and your account remembers what you chose. Computer players sometimes dress up too.
 
 **Accounts.** Make one from the corner of the first screen and it keeps your experience, your rank, how well you know each hero, your last 40 matches, the feats you have earned with their titles, and your settings.
+It also gives you three orders at a time: small goals such as winning as a certain hero, which pay experience and are replaced when done.
 Accounts are files on your own computer (`user://accounts`), one each, with no password and nothing sent anywhere. Several people can have one on the same computer. Without one you play as a guest, and an account made before you close the game takes over what you did.
 Matches count once they have been played to the end, unless the testing tools in the menu were used. To take an account to another computer, copy its `.json` file (Accounts, Show the files).
 
@@ -71,6 +72,7 @@ The match runs on the host's computer, so it ends if the host leaves, and nobody
 | Any number: heroes, abilities, items, towers, troops, offerings | `scripts/data.gd` |
 | How many item slots there are | `slots` and `bonus_slots_max` in `scripts/data.gd` |
 | What builds into what | `from` in `ITEMS` in `scripts/data.gd`. The shop's tiles, paths and descriptions follow from it |
+| What an item looks like | `sculpt/icons/<id>.glsl`, one small file for each. See "The items' pictures" below |
 | What the computer buys, and the shop suggests | `BUILD` in `scripts/data.gd` |
 | The lanes, gates, camps, shops and trees | `scripts/map.gd` |
 | The footpaths through the forest, and the glades outside the outer lanes | `TRAILS` and `GLADES` in `scripts/map.gd`; each also leads through the mirrored spot |
@@ -79,6 +81,7 @@ The match runs on the host's computer, so it ends if the host leaves, and nobody
 | How see-through brush is with someone you can see inside | `shaders/scenery.gdshaderinc`, the parts marked `BRUSH` |
 | What a match is worth, the ranks, and what it takes to master a hero | `XP`, `SKILL`, `RANKS`, `need` and `MASTERY` in `scripts/accounts.gd` |
 | The feats and their titles | `scripts/feats.gd`. Saved accounts hold their ids, so add to them but never rename one |
+| The orders | `scripts/orders.gd` |
 | The outfits a hero can wear, and how often computer players wear one | `scripts/skins.gd`. Saved accounts hold their ids too |
 | The wardrobe | `scripts/wardrobe.gd` |
 | The profile screen, and what you see of an account elsewhere | `scripts/profile.gd` |
@@ -137,6 +140,10 @@ Jacques, Augustine, Leshy, Kratt, Condamne, Osman, Corvino, Swan and the Green M
 To rebuild one, inside `sculpt/`: `python jacques.py out.pkl final`, then `python rig.py out.pkl ../models/jacques.glb`. For a troop: `python troops.py hoplite out.pkl`, then `python rig.py out.pkl ../models/pike_0.glb`. For a tower: `python towers.py mirror out.pkl`, then `python rig.py out.pkl ../models/tower2_0.glb`. For a guardian: `python guardians.py bull out.pkl`, then `python rig.py out.pkl ../models/guardian_0.glb`
 (needs numpy, scipy, scikit-image, fast_simplification, trimesh, embreex, xatlas and Pillow, and pymeshlab for the troops, towers, guardians and Swan's wagon, which on Linux also needs the packages `libopengl0` and `libglu1-mesa`).
 To change only how a hero moves, edit their `_moves.py` and run `python move.py ../models/jacques.glb`, which leaves the shape and the paint alone and takes seconds.
+
+**The items' pictures.** Each of the 46 is a small sculpture in `sculpt/icons/<id>.glsl`, written as distance formulas like the heroes. `sculpt/icons.gd` lights it, draws a dark line round it, turns it into brush strokes and saves it as `ui/items/<id>.png`. It needs only Godot, and all 46 take about a minute without a graphics card:
+`xvfb-run -s "-screen 0 640x480x24" godot --rendering-method gl_compatibility -s sculpt/icons.gd` (on a computer with a screen, leave out `xvfb-run` and what belongs to it). Put ids behind a `--` to make only those, and `size=512 out=folder` there to look at them large. After adding one, turn on `mipmaps/generate` in its `.import` file, or it flickers when drawn small.
+`kit.glsl` explains at its top what an item's file may hold, and has the shapes, the materials, the light and the background. The background has the category's colour: amber to red for steel, green to teal for health, violet to blue or pink for magic. It glows more with each step, and the strongest have rays. Shared pieces are in `hourglass.glsl`, `cuirass.glsl`, `skull.glsl`, `heater.glsl`, `leaf.glsl`, `drops.glsl` and `boots.glsl`, so that an upgrade looks like what it is made from. An item without a picture shows its first letters instead (`scripts/item_icon.gd`).
 
 **New heroes.** [docs/making-a-hero.md](docs/making-a-hero.md) goes through making one, from references to testing, and [docs/planned-heroes.md](docs/planned-heroes.md) lists who is still to come and what is undecided about them.
 
@@ -201,6 +208,7 @@ xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --
 xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/marks_pictures.gd -- out_folder   # every ability's marker on grass, sand and river
 xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/side_pictures.gd -- out_folder   # every ability used by your side and by the enemy
 xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/hero_effects.gd -- out_folder   # the heroes in every state
+xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/item_pictures.gd -- out_folder   # the items in the shop, in the item bar and on the result screen
 xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/face_pictures.gd -- out_folder kratt   # every face side by side, and Kratt's in a match
 xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/wardrobe_pictures.gd -- out_folder jacques_royal   # an outfit in the wardrobe, on the first screen and in a match
 xvfb-run -s "-screen 0 1280x720x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/hero_film.gd -- out_folder kratt side walk idle attack Q   # films how a hero moves, see the top of the file
