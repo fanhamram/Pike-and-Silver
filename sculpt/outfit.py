@@ -8,7 +8,8 @@ An outfit's file has build(), which starts with dress() and ends by giving back 
     dye(K, ['breech*'], black='azure')                   what was black on these pieces is now painted in azure
     K.add(...)                                           new pieces, as in the hero's own file. Use only the bones the hero has
 What a hero throws or builds can match an outfit too: outfits/golem_boulder_stove.py is what the Golem bowls when he wears the stove.
-The new pieces must not change how tall or wide the hero is where it matters: the game gives the outfit the size of the usual look, hat or no hat."""
+The new pieces must not change how tall or wide the hero is where it matters: the game gives the outfit the size of the usual look, hat or no hat.
+Keep hats modest: a brim about twice as wide as the head, and nothing much higher than one more head on top. smaller() shrinks what came out too big."""
 import fnmatch, importlib, multiprocessing as mp
 import common
 from common import *
@@ -52,6 +53,13 @@ def slim(K, names, by):
 def clip(K, names, f, soft=.006):
     "these pieces only where f is below 0, so that hair stays inside a hood"
     for p in pick(K, names): p['f'] = lambda P, old=p['f']: smax(old(P), f(P), soft); K.kept = K.kept and K.kept - {p['name']}
+def smaller(K, names, at, by):
+    "these pieces shrunk toward a place, for a hat that came out too big. by: a share of what it was, or one each for across, up and along"
+    at, by = A(at, float), np.ones(3) * by; back = lambda P: at + (P - at) / by; much = by.min()
+    for p in pick(K, names):
+        p['f'] = lambda P, old=p['f']: old(back(P)) * much; p['paint'] = lambda t, old=p['paint']: old({**t, 'P': back(t['P'])}); p['w'] = lambda P, old=p['w']: old(back(P)); K.kept = K.kept and K.kept - {p['name']}
+        p['lo'], p['hi'] = [at + (A(e, float) - at) * by for e in (p['lo'], p['hi'])]
+        if p['high']: p['high'] = p['low'] = (p['f'], p['lo'], p['hi']) + tuple(p['high'][3:])
 def knees(K, names, much=.45):
     "lets the front of a skirt ride on the knee behind it, so that no knee comes through on a long step"
     J = K.J; L, R = K.Wt(Thigh_L=1), K.Wt(Thigh_R=1)

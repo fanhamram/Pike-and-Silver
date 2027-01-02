@@ -110,7 +110,7 @@ def build():
     def key(P):
         q = (P - KO) @ ro; x, y, z = np.abs(q[:, 0]), q[:, 1], -q[:, 2]; d = cap(q, (0, 0, .04), (0, 0, -.150), .0175); d = np.minimum(d, smax(np.hypot(q[:, 0], y) - .052, np.abs(z - .020) - .012, .005)); bow = np.hypot(x - .088, (z - .190) * 1.08); w = smax(np.minimum(bow - .074, smax(x - .05, np.abs(z - .170) - .032, .01)), -(bow - .036), .008); d = blend(.008, d, smax(w, np.abs(y) - .0125, .007)); return d
     lo, hi = around([KO, KO - [0, 0, .20]], .20); add('jack_key', key, lo, hi, 1000, Wt(Pack=1), lambda t: smut(brass(t), K.value(t), t['P'], 0 * t['ao'], .8 * sst(.66, .72, noise(t['P'] + 9, 26))), h=.0054, res=1.1)
-    face(K, H, hk, wH, brass); bell(K, H, hk, wH); K.S['tris'] = was; return K
+    face(K, H, hk, wH, brass); bell(K, H, hk, wH); smaller(K, ['jack_bell', 'jack_hammer'], H(0, .040, -.006), A([.81, .76, .81])); K.S['tris'] = was; return K
 
 def face(K, H, hk, wH, brass):
     "a painted wooden face, cut with few strokes, to be seen from the street"
