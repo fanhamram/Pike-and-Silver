@@ -63,7 +63,6 @@ Osman is not on this page because he is already being added, in [pull request 17
 
 **Decided since**
 - Whoever is silenced cannot use any ability, magic or not.
-- He blends the look of a friar with that of Cromwell in the 1970 film.
 - His model is finished: `models/jacinto.glb`, made by `sculpt/jacinto.py` and `jacinto_moves.py`. He stands, walks, shoots, is stunned and dies. The ball leaves the barrel 0.2 seconds into `attack` (his right hand) and `attack_left` (his left), so the game can let the two take turns. What is left is his abilities with their animations, and his line in `HEROES`.
 
 **Still open**

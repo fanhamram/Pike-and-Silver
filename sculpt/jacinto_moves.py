@@ -8,7 +8,7 @@ from rig import *
 from jacinto import S, own, hold, gunframe, BUTT
 from common import joints, kit
 import human
-MAN = human.Body(S); TALL = 2.05; PACE = 330 / (165 / TALL)   # metres a second he walks: his speed in the game over the size he is drawn at
+MAN = human.Body(S); TALL = 2.05; PACE = 330 / (152 / TALL)   # metres a second he walks: his speed in the game over the size he is drawn at
 J = joints(S); UP = J['hips'][1] - .98; RIG = Rig(dict(bones=kit(S, own).bones, grips={s: hold(J, s) for s in 'LR'})); REST = {s: gunframe(J, s)[1] for s in 'LR'}
 FORE = {s: nrm((J['wrist'] - J['elbow']) * A([x, 1, 1])) for s, x in (('L', 1), ('R', -1))}; DROP = {s: nrm(A([0, -1., 0]) + FORE[s] * FORE[s][1]) for s in 'LR'}   # along the forearm, and where the wide sleeve hangs from it
 def chest(k):
@@ -31,7 +31,7 @@ def wear(k, R, X, want):
     flat = sst(.5, 1.2, np.float64(lean)); low = np.clip((-k['hip'][1] - .15) / .4, 0, 1) * (1 - flat); put('Scap', 0, (-.66 * up - .5 * lean * (up < .3)) * (1 - flat) + .26 * flat, .10 * np.clip(fw['R'] - fw['L'], -1, 1) * (1 - flat) + sway * .4); put('ScapTip', 0, .54 * up + .30 * back, sway * .5); put('SkirtB', 0, .45 * rear + .35 * back - .7 * flat * max(min(fw['L'], fw['R']), 0), sway * .4)
     for s, x in (('L', 1), ('R', -1)): put('Skirt' + s, 0, -(.42 + .58 * flat) * max(fw[s], 0) + .5 * max(-fw[s], 0) + .2 * back, (.04 + .16 * max(fw[s], 0) - .06 * flat) * x + sway * .3)
     put('Beads', 0, -.62 * max(fw['L'], 0) + .30 * max(-fw['L'], 0) + .3 * back + .25 * flat, sway); put('Book', 0, -.45 * max(fw['R'], 0) + .30 * max(-fw['R'], 0) + .3 * back + .25 * flat, sway)
-    b = k['chestR'][1]; lie = np.clip(b, 0, .4) * sst(1.2, .5, np.float64(b)); put('Cloak', -.3 * sway, .5 * back - .55 * lie + max(-b, 0) + .10 * sst(.9, 1.5, np.float64(b)), .5 * sway); over = sst(.9, 1.5, np.float64(b)); put('CloakMid', 0, .52 * back - .30 * lie + .25 * low - .15 * over, .5 * sway); put('CloakTip', 0, .35 * back + .9 * low - .20 * over, .6 * sway); return k
+    b = k['chestR'][1]; lie = np.clip(b, 0, .4) * sst(1.2, .5, np.float64(b)); put('Cloak', -.3 * sway, .5 * back - .55 * lie + max(-b, 0) + .09 * sst(.9, 1.5, np.float64(b)), .5 * sway); over = sst(.9, 1.5, np.float64(b)); put('CloakMid', 0, .52 * back - .30 * lie + .25 * low - .15 * over, .5 * sway); put('CloakTip', 0, .35 * back + .9 * low - .20 * over, .6 * sway); return k
 
 # ---------------------------------------------------------------- poses
 def pose(**k): return dict(dict(hip=(0, 0, 0), hipR=(0, 0, 0), chestR=(0, 0, 0), headR=(0, 0, 0), poleL=(.9, -.6, -.5), poleR=(-.9, -.6, -.5), back=.10), **k)
@@ -74,9 +74,9 @@ def shoot(t):   # the ball leaves at FIRE
 def attack(t): return fit(shoot(t))
 def attack_left(t): return fit(mirror(shoot(t)))
 def stun(t):
-    a = t / 1.2 * 2 * pi; s, c = np.sin(a), np.cos(a); k = dict(READY, hip=(.08 * c, -.15, .05 * s), hipR=(-.15, .10, .08 * c), chestR=(-.05 + .18 * s, .32, .17 * c), headR=(.38 * np.sin(a + .5), .46, .30 * np.cos(a + .5)), gunL=((.440 + .05 * c, 1.02 + .02 * s, .30), (.15, -.75, .6 + .1 * s), (0, .6, 1.)), gunR=((-.430 + .05 * c, 1.04 - .02 * s, .30), (-.15, -.70, .6 - .1 * s), (0, .6, 1.)), back=.12, sway=.10 * c); return fit(k)
+    a = t / 1.2 * 2 * pi; s, c = np.sin(a), np.cos(a); k = dict(READY, hip=(.08 * c, -.15, .05 * s), hipR=(-.15, .10, .08 * c), chestR=(-.05 + .18 * s, .32, .17 * c), headR=(.38 * np.sin(a + .5), .46, .30 * np.cos(a + .5)), gunL=((.440 + .05 * c, 1.02 + .02 * s, .30), (.15, -.75, .6 + .1 * s), (0, .6, 1.)), gunR=((-.430 + .05 * c, 1.04 - .02 * s, .30), (-.15, -.70, .6 - .1 * s), (0, .6, 1.)), back=.34, sway=.07 * c, SkirtL=(0, 0, .09), SkirtR=(0, 0, -.19)); return fit(k)
 def die(t):   # struck, he goes down on both knees, his arms open and the pistols drop out of them, and he falls forward onto his face
-    k = keys(t, [(0, READY), (.11, REEL, .6), (.36, KNEES, 1.5), (.58, WIDE), (.72, WIDE), (1.04, PRONE, 2.1), (3, PRONE)]); add(k, 'hip', 0, .03 * abs(np.sin((t - 1.04) * 20)) * np.exp(-(t - 1.04) * 12) * (t > 1.04) - puff(t, .38, .02, .04), 0); k['back'] = k['back'] + puff(t, .38, .35, .10) + puff(t, .95, .45, .10) ; k = fit(k); fall = lambda t0, T: np.clip((t - t0) / T, 0, 1) ** 1.6
+    k = keys(t, [(0, READY), (.11, REEL, .6), (.36, KNEES, 1.5), (.58, WIDE), (.72, WIDE), (1.04, PRONE, 2.1), (3, PRONE)]); add(k, 'hip', 0, .03 * abs(np.sin((t - 1.04) * 20)) * np.exp(-(t - 1.04) * 12) * (t > 1.04) - puff(t, .38, .02, .04), 0); k['back'] = k['back'] + puff(t, .38, .20, .10) + puff(t, .95, .45, .10) ; k = fit(k); fall = lambda t0, T: np.clip((t - t0) / T, 0, 1) ** 1.6
     if t > .56:
         for s, x in (('L', 1), ('R', -1)): f = fall(.56, .36); b = abs(np.sin((t - .92) * 22)) * np.exp(-(t - .92) * 11) * .05 * (t > .92); k.setdefault('loose', {})['Pistol' + s] = (A([x * 1.02, .050 + b, .22 if s == 'L' else .02]), turn(x * 1.1 + (x < 0) * .5) @ turn(0, pi / 2, 0) @ np.diag([1, 1, -x]) @ REST[s].T, f, A([0, 0, 0.]))
     return k

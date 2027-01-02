@@ -5,7 +5,7 @@ From the references. The friar is a Dominican, the order that gave Spain most of
 behind), a leather belt with the rosary on the left, where a knight has his sword, and out of doors a black cloak with a black hood whose round cape ends in a point at the small of the
 back. The crown of the head is shaved and a ring of hair left round it. The cross of the Spanish Inquisition is green and made of two rough logs with the branches lopped off.
 From his belt hangs a girdle book, whose leather runs on past the covers into a tail with a plaited knot, so that it hangs upside down and is the right way up when he lifts it.
-The soldier is Cromwell as the film of 1970 dresses him, and as his cavalry was armed: a broad plain linen collar without lace, a blackened breast and back with nothing on it but its ridge and
+The soldier is after Cromwell in the film of 1970 (from memory: no picture of it was at hand), filled in from what his cavalry wore: a broad plain linen collar without lace, a blackened breast and back with nothing on it but its ridge and
 its rivets, a buff leather coat (here only its sleeves show, with silver lace along them), long gauntlets, and riding boots with wide bucket tops, spur leathers and spurs.
 The pistols are Spanish, with the patilla lock: its big spring and its cock are on the outside. Barrels are eight-sided at the breech, then round after three rings, with a muzzle like a cannon's;
 the butt is rounded with a ring of brass let into it, and a hook on the inner side holds them on the belt. Real ones are about 32 cm long. His are half as big again, so that they show.
