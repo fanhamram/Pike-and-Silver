@@ -123,11 +123,11 @@ func do_attack(_a) -> void:
 
 func cast(key: String) -> void:
 	var r: float = Data.HEROES[m.me.sub].abilities[key].range
-	put(foe, spot - way * (minf(r, 460.0) * 0.75 if r else 240.0))
+	put(foe, spot - way * (minf(r, 900.0 if m.me.sub + key == "grietW" else 460.0) * 0.75 if r else 240.0))
 	for i in 12:
 		await process_frame
 	m.g.use(m.me, key, foe.pos)
-	await film((3.4 if key == "R" else 1.7) if m.me.sub == "condamne" else 2.3 if m.me.sub == "osman" else 2.2 if m.me.sub == "swan" else 0.9 if key != "R" else 1.4)
+	await film((3.4 if key == "R" else 1.7) if m.me.sub == "condamne" else 2.3 if m.me.sub == "osman" else 2.2 if m.me.sub == "swan" else { Q = 1.2, W = 2.4, E = 2.3, R = 5.0 }[key] if m.me.sub == "griet" else 0.9 if key != "R" else 1.4)
 	if key == "W" and m.me.veil > 0:
 		m.g.move(m.me, spot + way * 500)
 		await film(1.6)
