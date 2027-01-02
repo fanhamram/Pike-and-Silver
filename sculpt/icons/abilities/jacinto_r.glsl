@@ -1,0 +1,14 @@
+// The green cross of the Holy Office, and the ground it forbids.
+#define VIEW vec3(-.20, .24, .0)
+#define SHIFT vec2(.0, -.04)
+#define ZOOM .90
+float bough(vec3 p, vec3 a, vec3 b, float r) { vec3 f = normalize(b - a), q = p - a; float l = length(b - a), t = dot(q, f); vec3 o = q - f * t; float w = r * (1. + .10 * sin(t * 24.) + .10 * sin(atan(o.x + o.y, o.z) * 3. + t * 7.)); return max(length(o) - w, abs(t - l * .5) - l * .5) * .8; }
+Hit map(vec3 p) {
+	Hit h = none(); float d = bough(p, vec3(0, -1.0, 0), vec3(0, 1.06, 0), .115); d = smin(d, bough(p, vec3(-.66, .34, 0), vec3(.66, .34, 0), .105), .05); vec3 q = vec3(abs(p.x), p.yz);      // rough wood, its branches lopped
+	d = smin(d, cap(q, vec3(.05, -.35, 0), vec3(.25, -.17, .02), .070, .062), .04); d = smin(d, cap(q, vec3(.05, .62, 0), vec3(.22, .78, .0), .062, .055), .04); d = smin(d, cap(q, vec3(.40, .36, 0), vec3(.50, .56, .0), .060, .052), .04); d = smin(d, cap(q, vec3(.34, .32, 0), vec3(.44, .14, .0), .060, .052), .04); d = smin(d, cap(q, vec3(.05, -.02, 0), vec3(.21, .08, .0), .060, .05), .04); add(h, d * .8, HERB, p);
+	float e = 1e3; vec3 c = vec3(.25, -.17, .02); e = min(e, length(q - vec3(.275, -.150, .02)) - .052); e = min(e, length(q - vec3(.235, .80, .0)) - .046); e = min(e, length(q - vec3(.512, .585, .0)) - .043); e = min(e, length(q - vec3(.452, .115, .0)) - .043); add(h, e, LINEN, p); add(h, max(length(q.yz - vec2(.34, 0)) - .085, abs(q.x - .655) - .018), LINEN, p); add(h, cyl(p - vec3(0, 1.055, 0), .095, .018, .01), LINEN, p);
+	add(h, (p.y + .82 - .22 * exp(-length(p.xz) * 3.2) - .05 * (fbm(p * 5.) - .5)) * .6, STONE, p * 1.4); for (int i = 0; i < 1; i++) { vec3 f = fan(p, 9.); add(h, box(f - vec3(0, -.76, .34), vec3(.10, .07, .07), .04), STONE, f * 2.); } return h;
+}
+void paint(float m, vec3 q, vec3 p, vec3 n, inout Mat a) { if (m == HERB) { float v = abs(fract(fbm(q * vec3(5., 1.4, 5.)) * 5.) - .5) * 2.; a.c = mix(vec3(.02, .13, .07), vec3(.10, .42, .22), v); a.rough = .6; a.glow = vec3(.0, .03, .015); } if (m == LINEN) { a.c = vec3(.72, .60, .40); } if (m == STONE) { float r = length(p.xz); a.c *= vec3(.55, .5, .62); a.glow = (HUE * 1.5 + .25) * sst(.085, .02, abs(r - 1.02)) + HUE * .9 * sst(.045, .01, abs(r - .74)) + HUE * .30 * sst(1.02, .2, r); float an = atan(p.x, p.z), k = abs(fract(an * 12. / 6.2832) - .5) * 2.; a.glow += (HUE * 1.3 + .1) * sst(.10, .03, abs(k - .5)) * step(abs(r - .88), .085); } }
+void behind(vec2 u, inout vec3 c) { vec2 k = u - vec2(0, .25); float r = length(k); c += HUE * .45 * exp(-r * r * 2.2); for (int i = 0; i < 2; i++) { float s = float(i) * 2. - 1.; c += HUE * .30 * sst(.10, .0, abs(u.x - s * .92)) * sst(-.75, -.5, u.y) * sst(1.1, -.4, u.y); } }
+void before(vec2 u, inout vec3 c) { for (int i = 0; i < 14; i++) { float f = float(i); vec2 o = vec2(1.9 * (hash(vec3(f, 1., 2.)) - .5), -.6 + 1.2 * hash(vec3(f, 2., 2.))); c += (HUE * 1.2 + .2) * sst(.020, .004, length((u - o) * vec2(1., .35))); } }
