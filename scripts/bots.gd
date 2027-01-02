@@ -206,6 +206,9 @@ func think(h: Unit, dt: float) -> void:
 			friends += 1
 		elif u.team == 1 - h.team and u.dmg > 0 and u.kind != "hero":
 			threat += 1
+	if h.grip:
+		_with_catch(h, home)
+		return
 	if h.flee:
 		if foe and fd < 450 and h.sub in ["jacques", "leshy", "osman", "jacinto"] and g.rng.randf() < skill.abil:
 			g.use(h, "E", foe.pos)
@@ -229,6 +232,9 @@ func think(h: Unit, dt: float) -> void:
 				return
 		if h.sub == "wolfe" and foe and fd < 700 and h.cast.is_empty() and g.rng.randf() < skill.abil and _break_away(h, foe, fd, home):
 			return
+		if h.sub == "golem" and foe and fd < 700 and h.cast.is_empty() and g.rng.randf() < skill.abil:  # away in one leap, or else a stone in their way
+			if g.use(h, "Q", h.pos + (home - h.pos).normalized() * Data.of(h).abilities.Q.range) or fd > 250 and g.use(h, "E", foe.pos):
+				return
 		if fd > 1150 and threat == 0:
 			_slip_home(h)
 		else:
@@ -310,6 +316,8 @@ func think(h: Unit, dt: float) -> void:
 		if g.use(h, "E", around.filter(func(u): return u.kind == "troop" and u.team != h.team)[0].pos):
 			return
 	if h.sub in ["condamne", "osman", "greenman"] and g.ready(h, "Q") and h.mana > h.max_mana * 0.55 and g.rng.randf() < skill.abil and _burn_wave(h):
+		return
+	if h.sub == "golem" and g.ready(h, "E") and h.mana > h.max_mana * 0.6 and g.rng.randf() < skill.abil and _bowl(h, around):
 		return
 	if h.sub == "wolfe" and not h.form and g.ready(h, "W") and h.mana > h.max_mana * 0.6 and g.rng.randf() < skill.abil and _blow_wave(h, around):
 		return
@@ -519,6 +527,39 @@ func _burn_wave(h: Unit) -> bool:
 			at = u.pos + u.vel * (a.cast + ({ osman = Data.OSMAN.rain, condamne = Data.CONDAMNE.flight }.get(h.sub, 0.5)))
 	return most > 2 and g.use(h, "Q", at)
 
+## The Golem's boulder along a line that takes three or more enemy troops with it.
+func _bowl(h: Unit, around: Array[Unit]) -> bool:
+	var a: Dictionary = Data.of(h).abilities.E
+	var them := around.filter(func(u): return u.kind == "troop" and u.team != h.team and u.pos.distance_to(h.pos) < a.range and g.sees(h.team, u))
+	for u in them:
+		var end: Vector2 = h.pos + (u.pos - h.pos).normalized() * a.range
+		if them.filter(func(o): return Geometry2D.get_closest_point_to_segment(o.pos, h.pos, end).distance_to(o.pos) < o.r + a.w / 2).size() > 2:
+			return g.use(h, "E", u.pos)
+	return false
+
+## The Golem has somebody in his hand. He throws them at their friends if there are any close enough, else he takes them along toward his own side and throws them
+## farther that way, and whoever he is running from he throws as far from his way home as he can.
+func _with_catch(h: Unit, home: Vector2) -> void:
+	if h.cast or h.stun > 0:
+		return
+	var far: float = Data.of(h).abilities.W.range
+	var u: Unit = h.grip.on
+	if h.flee or u.kind != "hero":
+		g.use(h, "W", h.pos + (h.pos - home).normalized() * far)
+		return
+	for o in g.heroes:
+		if o != u and o.team != h.team and not o.dead and g.sees(h.team, o) and o.pos.distance_to(h.pos) < far:
+			g.use(h, "W", o.pos)
+			return
+	var to := home
+	for o in g.solid_structs:  # the nearest tower of his own on the way
+		if o.team == h.team and o.dmg > 0 and o.pos.distance_to(h.pos) < minf(1800, to.distance_to(h.pos)):
+			to = o.pos
+	if h.grip.t < Data.GOLEM.hold - 2.2 or h.pos.distance_to(to) < far:
+		g.use(h, "W", h.pos + (to - h.pos).limit_length(far))
+	else:
+		_go(h, to)
+
 ## Wolfe's blast into three or more enemy troops at once.
 func _blow_wave(h: Unit, around: Array[Unit]) -> bool:
 	for u in around:
@@ -610,6 +651,16 @@ func _cast(h: Unit, foe: Unit, fd: float, brave: bool, covered: bool, skill: Dic
 		if not covered and fd < A.W.range and (fd > 260 and (brave or foe.hp < foe.max_hp * 0.35) or h.hp < h.max_hp * 0.6 and (brave or fd < 260)) and g.ready(h, "W") and not _in_the_way(h, foe, A.W.w / 2) and g.use(h, "W", lead.call(Data.GREENMAN.vine_speed, A.W.cast)):
 			return true
 		return fd < A.Q.range + 80 and h.mana > h.max_mana * 0.2 and foe.slow_t < 0.5 and g.ready(h, "Q") and g.use(h, "Q", lead.call(1e6, A.Q.cast + 0.15))
+	if h.sub == "golem":
+		var A: Dictionary = Data.of(h).abilities
+		var many := g.near(h.pos, A.R.w).filter(func(u): return u.kind == "hero" and u.team != h.team and g.sees(h.team, u)).size()
+		if not covered and fd < A.R.w - 60 and brave and (many > 1 or foe.hp < foe.max_hp * 0.7 and foe.hp > foe.max_hp * 0.12) and g.ready(h, "R") and g.use(h, "R", h.pos):
+			return true
+		if not covered and fd < A.W.range + foe.r - 20 and foe.stun < 0.3 and g.ready(h, "W") and g.use(h, "W", lead.call(1e6, A.W.cast)):
+			return true
+		if fd < A.E.range and h.mana > h.max_mana * 0.2 and foe.stun < 0.6 and g.ready(h, "E") and g.use(h, "E", lead.call(Data.GOLEM.roll, A.E.cast)):
+			return true
+		return not covered and fd > 230 and fd < A.Q.range + 80 and (brave or foe.hp < foe.max_hp * 0.35) and g.ready(h, "Q") and g.use(h, "Q", lead.call(1e6, (A.Q.cast + Data.GOLEM.leap_time) * 0.8))
 	if h.sub == "wolfe":
 		var A: Dictionary = Data.of(h).abilities
 		var many := g.near(h.pos, 500).filter(func(u): return u.kind == "hero" and u.team != h.team and g.sees(h.team, u)).size()

@@ -18,6 +18,7 @@ var flames := Flames.new(self)    ## and Condamne's fire
 var risen := Risen.new(self)      ## and Osman's dead
 var bulwark := Bulwark.new(self)  ## and Swan's shield and wagons
 var hunt := Hunt.new(self)        ## and what Wolfe does in both his shapes
+var tremors := Tremors.new(self)  ## and what the Golem does to the ground and to whoever he catches
 var powder := Powder.new(self)    ## and Corvino's musket and smoke
 var thickets := Thickets.new(self)  ## and what the Green Man makes grow
 var beams := Beams.new(self)      ## and the towers'
@@ -84,6 +85,7 @@ func _ready() -> void:
 	add_child(risen)
 	add_child(bulwark)
 	add_child(hunt)
+	add_child(tremors)
 	add_child(powder)
 	add_child(thickets)
 	add_child(beams)
@@ -470,6 +472,7 @@ func set_game(game: Game, hero: Unit) -> void:
 	risen.clear()
 	bulwark.clear()
 	hunt.clear()
+	tremors.clear()
 	powder.clear()
 	thickets.clear()
 	beams.clear()
@@ -631,6 +634,7 @@ func frame(dt: float) -> void:
 	risen.frame(dt)
 	bulwark.frame(dt)
 	hunt.frame(dt)
+	tremors.frame(dt)
 	powder.frame(dt)
 	thickets.frame(dt)
 	beams.frame(dt)
@@ -932,6 +936,8 @@ func _shots() -> void:
 				_tail(q, back, 90, 13, Sides.of(p.team, Color("ff9a86")), 0.9, h)
 			"silver", "penance", "tithe":
 				edicts.bullet(p, q, back, h)
+			"boulder":
+				tremors.roll(p, q)
 			"pact":
 				_tail(q, back, 340, 64, Sides.of(p.team, Color("9fb8e8")), 0.35, h)
 				_tail(q, back, 210, 26, Sides.of(p.team, Color("f2f6ff")), 0.8, h)

@@ -185,6 +185,10 @@ func _rings() -> void:
 	g.t = Data.RULES.day + 1
 	run(1.5)
 	ok("by night they begin once somebody stands still", crossings.call() == 1)
+	j.held = a
+	ok("not while somebody is holding them", not Wilds._waits(g, j))
+	j.held = null
+	ok("and again once they are let go", Wilds._waits(g, j))
 	g.move(j, w + Vector2(-60, 0))
 	run(0.2)
 	ok("moving breaks it", crossings.call() == 0)
