@@ -119,6 +119,17 @@ const SWAN := {
 	wagons = 8, wagon = 44.0,                  # the wagon fort: how many stand in the ring, and half the thickness of the wall they make
 }
 
+## The Green Man.
+const GREENMAN := {
+	quick_time = 3.0,                          # Out of the Greenwood: how long he stays quick after leaving brush
+	bramble_time = 4.0, bramble_beat = 0.5,    # the brambles: how long they stand, and how often their thorns hurt whoever is among them
+	bramble_linger = 0.4,                      # how long they still slow someone who got out
+	vine_speed = 1700.0, haul = 1150.0,        # the vines: how fast they fly, and how fast they pull him along
+	vine_time = 3.0, vine_beat = 0.5,          # how long they drain, and how often
+	leash = 480.0,                             # how far away someone must get to tear loose, once he has been pulled in
+	wake_time = 3.0, wake_health = 0.5,        # Second Spring: how long until the fallen stand up again, and with how much of their health
+}
+
 ## Three basic abilities and an ultimate each. A passive takes the place of a basic.
 ## Three basic abilities and an ultimate each. Every ability, passives too, is learned with a point and does nothing before that.
 ## A number that grows with each further point is a list, one entry for each of its five ranks. A plain number stays the same.
@@ -300,6 +311,26 @@ const HEROES := {
 				text = "Hussite war wagons close into a ring for {lasts}. Enemies can't cross it or shoot through it, in or out. Allies can." },
 		},
 	},
+	greenman = {
+		name = "The Green Man", role = "Melee brawler, drains and revives",
+		hp = 715.0, hp_l = 106.0, dmg = 58.0, dmg_l = 4.3, rate = 0.68, rate_l = 0.022, mana = 300.0, mana_l = 26.0, mana_regen = 3.2,
+		range = 140.0, ms = 340.0, armor = 30.0, armor_l = 3.6, mres = 30.0, regen = 3.6, r = 32.0, proj = 0.0, turn = 0.18, wind = 0.24,
+		innate = { name = "Out of the Greenwood", quick = [0.2, 0.25, 0.3], gives = [0.2, 0.3, 0.4], near = 900.0,
+			text = "For 3 seconds after leaving tall brush, the Green Man moves and attacks {quick} faster. {gives} of what his vines and attacks heal him also goes to the most wounded ally near him." },
+		abilities = {
+			Q = { name = "Bramble Thicket", cd = [12.0, 11.25, 10.5, 9.75, 9.0], mana = 55, range = 650.0, w = [200, 220, 240, 260, 280], cast = 0.34, aim = "spot",
+				dps = [22, 36, 50, 64, 78], slow = [0.3, 0.35, 0.4, 0.45, 0.5],
+				text = "A mass of brambles bursts from the ground and stands for 4 seconds. Enemies among the thorns are slowed by {slow} and take {dps} damage per second." },
+			W = { name = "Hungry Vines", cd = [15.0, 14.0, 13.0, 12.0, 11.0], mana = 60, range = 750.0, w = 80.0, cast = 0.25,
+				dps = [30, 48, 66, 84, 102],
+				text = "Throw out vines that latch onto the first enemy in the way and pull the Green Man to them. For 3 seconds they drain {dps} health per second and give it to him, unless the victim gets far enough away to tear loose." },
+			E = { name = "Ground Slam", cd = [16.0, 15.0, 14.0, 13.0, 12.0], mana = 70, range = 0.0, w = 270.0, cast = 0.4,
+				dmg = [60, 100, 140, 180, 220], share = 0.5, stun = [0.8, 0.9, 1.0, 1.1, 1.2],
+				text = "Bring both fists down on the ground. Every enemy around the Green Man is hurt and stunned for {stun}." },
+			R = { name = "Second Spring", passive = true, cd = [90.0, 90.0, 90.0, 90.0, 80.0], mana = 0, range = 0.0, w = [500, 600, 700, 800, 900], cast = 0.0,
+				text = "When an allied hero falls within {w} of the Green Man, or he falls himself, they stand up again after 3 seconds with half their health. It happens by itself, for one hero, and then has to recharge." },
+		},
+	},
 }
 
 ## How the numbers that grow are named to the player. pct shows a share as a percentage, unit follows the number.
@@ -313,6 +344,8 @@ const RANKED := {
 	last = { label = "Fights on", unit = " seconds" },
 	chance = { label = "Chance to bounce", pct = true },
 	rebound = { label = "Damage after the bounce", pct = true },
+	quick = { label = "Move and attack speed", pct = true },
+	gives = { label = "Healing shared", pct = true },
 	w = { label = "Radius" },
 	archers = { label = "Archers" },
 	men = { label = "Swordsmen" },
@@ -350,6 +383,7 @@ const LEARN := {
 	osman = ["Q", "W", "E"],
 	corvino = ["Q", "E", "W"],
 	swan = ["Q", "E", "W"],
+	greenman = ["W", "Q", "E"],
 }
 
 static func most_rank(key: String) -> int:
@@ -572,4 +606,5 @@ const BUILD := {
 	osman = ["dmg1", "boot1", "ls1", "ramp", "boot2", "over", "boot6", "crit", "save", "finish"],
 	corvino = ["dmg1", "boot1", "ls1", "finish", "boot2", "over", "boot6", "crit", "save", "reset"],
 	swan = ["hp1", "boot1", "arm", "boot5", "weaken", "boot9", "ref", "reset", "save", "cheat"],
+	greenman = ["hp1", "boot1", "arm", "als", "boot5", "share", "weaken", "boot9", "save", "burn"],
 }

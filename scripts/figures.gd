@@ -427,7 +427,7 @@ static func shot(p: Dictionary) -> Node3D:
 	if look == "arrow":
 		part(n, "shot_arrow", func(): return [L(Vector3(-24, 0, 0), Vector3(20, 0, 0), 1.3, 1.3, "8a5a30"), L(Vector3(18, 0, 0), Vector3(34, 0, 0), 4.6, 0.1, "ffd257"), P(box(15, 7.5, 0.8), "e23b3b", Vector3(-20, 0, 0)), P(box(15, 0.8, 7.5), "fff6e6", Vector3(-20, 0, 0))])
 		return n
-	if look in ["roots", "gust", "ember"]:  # drawn by Growths, Winds and Flames
+	if look in ["roots", "gust", "ember", "vine"]:  # drawn by Growths, Winds, Flames and Thickets
 		return n
 	var foe := Sides.foe(p.get("team", 0))
 	var dye := func(c: String) -> String: return Sides.of(p.team, Color(c)).to_html(false)
