@@ -23,7 +23,7 @@ class Rig:
         for n, p, _ in s.B:   # a hero's own hanging pieces, such as a cape
             if n not in R and p in ('Hips', 'Chest', 'Head', 'Cape', 'WingL', 'WingR'): kid(n, p, R[p] @ turn(*k.get(n, (0, 0, 0))))
         for sd, x in (('L', 1), ('R', -1)):
-            n = [b + '.' + sd for b in ('Thigh', 'Shin', 'Foot')]; fp, yaw, pitch = k['foot' + sd]; X[n[0]] = X['Hips'] + R['Hips'] @ (J[n[0]] - J['Hips']); s.limb(R, X, n, A([fp[0], fp[1], fp[2]], float) + J[n[2]], A([.12 * x, 0, 1.]), A([0, 0, 1.])); R[n[2]] = turn(yaw, pitch)
+            n = [b + '.' + sd for b in ('Thigh', 'Shin', 'Foot')]; fp, yaw, pitch = k['foot' + sd]; X[n[0]] = X['Hips'] + R['Hips'] @ (J[n[0]] - J['Hips']); s.limb(R, X, n, A([fp[0], fp[1], fp[2]], float) + J[n[2]], A(k.get('knee' + sd, (.12 * x, 0, 1.)), float), A([0, 0, 1.])); R[n[2]] = turn(yaw, pitch)   # knee: which way it points, if not ahead
         # the weapon, placed against the chest, and both hands on it
         g, dr, bl = [A(v, float) for v in k['hal']]; at = X['Chest'] + c @ (g + up - J['Chest']); y = nrm(c @ dr); b = c @ bl; xx = nrm(b - y * (y @ b)); R['Weapon'] = np.stack([xx, y, np.cross(xx, y)], 1); X['Weapon'] = at - y * k['rg']
         if 'pavise' in k: q, r = k['pavise']; R['Shield'], X['Shield'] = turn(*r), A(q, float)   # a shield that is placed by itself, wherever he stands, so that it can rest on the ground
@@ -31,6 +31,8 @@ class Rig:
             n = [b + '.' + sd for b in ('UpperArm', 'Forearm', 'Hand')]; X[n[0]] = X['Chest'] + c @ (J[n[0]] - J['Chest']); G, a, gx, p = s.G[sd]; off = np.linalg.norm(G - J[n[2]]); free = k.get('free' + sd); grip = X['Weapon'] + y * k['rg' if sd == 'R' else 'lg'] if free is None else X['Chest'] + c @ (A(free, float) + up - J['Chest'])
             ax = y if free is None else c @ nrm(A(k.get('ax' + sd, (0, .3, 1.)), float))
             if 'on' + sd in k: grip, ax = X['Shield'] + R['Shield'] @ A(k['on' + sd][0], float), R['Shield'] @ nrm(A(k['on' + sd][1], float))   # a hand on the shield: where, and along what it closes
+            if 'plant' + sd in k:   # a hand set down by itself, flat on the ground for instance: where the wrist is, which way the fingers and the palm face, and where the elbow points, all in the figure's own space
+                q, f, pl, el = [A(v, float) for v in k['plant' + sd]]; f = nrm(f); g_ = np.cross(nrm(pl - f * (f @ pl)), f) * x; s.limb(R, X, n, q, el, A([x * .3, -.5, -.8])); R[n[2]] = np.stack([f, g_, np.cross(f, g_)], 1) @ np.stack([a, gx, np.cross(a, gx)], 1).T; continue
             fd = nrm(grip - X[n[0]])
             for _ in range(5): fa = nrm(fd - ax * (ax @ fd)); s.limb(R, X, n, grip - fa * off, c @ A(k.get('pole' + sd, (x * .7, -.8, -.5)), float), A([x * .3, -.5, -.8])); fd = X[n[2]] - X[n[1]]
             H0 = np.stack([a, gx, np.cross(a, gx)], 1); H1 = np.stack([fa, ax, np.cross(fa, ax)], 1); R[n[2]] = H1 @ H0.T

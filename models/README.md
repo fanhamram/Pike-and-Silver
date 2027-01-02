@@ -6,6 +6,8 @@ No code needs to change. Godot imports it the next time the project is opened.
 | File | What it is |
 | --- | --- |
 | `jacques.glb`, `augustine.glb`, `leshy.glb`, `kratt.glb`, `condamne.glb`, `osman.glb`, `swan.glb` | the heroes |
+| `wolfe.glb`, `werewolf.glb` | a [planned hero](../docs/planned-heroes.md#wolfe) and what he turns into. He cannot be played yet, and his animations are listed below |
+| `wolfe_net.glb` | the net he throws. Nothing draws it yet |
 | `greenman.glb` | a [planned hero](../docs/planned-heroes.md#the-green-man), who cannot be played yet. His animations are listed below |
 | `swan_wagon.glb` | one war wagon of Swan's fort, drawn by `scripts/bulwark.gd` |
 | `risen.glb`, `archer.glb`, `banner.glb` | the swordsmen Osman raises, the archers who shoot with him, and his banner |
@@ -45,6 +47,23 @@ The Green Man's animations are ready for abilities that are not written yet. Whi
 
 Osman's swordsmen also have `aim`, `rise` (0.6 seconds, as long as `rise` in `OSMAN` in `scripts/data.gd`) and `die`. His archers have one clip, `volley`, in which they shoot at 0.4 seconds, when Osman does. His banner has `plant`, `idle` and `die`.
 
-**Budget.** Heroes here have about 25,000 triangles (Condamne, with the most detailed face, has 28,000, Osman, with the most layers, has 28,000, and Swan, with a shield and a flail to carry, has 28,600) and one 2048 colour texture. That is about twice what
+Wolfe's animations are ready for abilities that are not written yet. Which key each of them sits on was a guess, so rename them if it turns out otherwise:
+
+| Model | Animation | What he does | When it lands |
+| --- | --- | --- | --- |
+| `wolfe.glb` | `attack` | puts the stock to his shoulder and shoots, and the gun kicks | 0.20 s |
+| `wolfe.glb` | `ability_q` | takes the rolled-up net from his back and throws it. At 0.27 s it leaves his hand, and `wolfe_net.glb` takes its place. Another is on his back at the end | 0.27 s |
+| `wolfe.glb` | `ability_w` | the heavy blast. The recoil lifts him off his feet: the game moves him backward from 0.20 s until he comes down at 0.46 s, and he skids on a little | 0.20 s |
+| `wolfe.glb` | `ability_e` | the swipe: the wolf's arm sweeps from his left to his right, and the claws are straight ahead at 0.20 s | 0.20 s |
+| `wolfe.glb` | `ability_r` | drops the gun, grips his wolf's arm and doubles over. At 0.55 s `werewolf.glb` takes his place | 0.55 s |
+| `werewolf.glb` | `rise` | what follows: straightens up out of the same crouch and roars. Lasts 0.75 seconds | |
+| `werewolf.glb` | `attack` | rakes with his left claws | 0.22 s |
+| `werewolf.glb` | `ability_q` | the leap. He leaves the ground at 0.14 s | 0.46 s |
+| `werewolf.glb` | `ability_w` | the maul. His jaws shut, and then he shakes what is in them | 0.24 s |
+| `werewolf.glb` | `ability_e` | the howl | 0.28 s |
+
+`wolfe_net.glb` is the open net, 2.3 metres across at the size of `wolfe.glb`, with its middle at 0 and +Z the way it flies. The game moves it. `fly` (0.40 s) opens it out of a bundle. `land` lays it flat on the ground, where it slows everyone. `caught` drops it over the head and shoulders of somebody of a hero's height instead, with `struggle` to repeat while it is on them.
+
+**Budget.** Heroes here have about 25,000 triangles (Condamne, with the most detailed face, has 28,000, Osman, with the most layers, has 28,000, Swan, with a shield and a flail to carry, has 28,600, and Wolfe has 29,500 as a man and 27,600 as a werewolf) and one 2048 colour texture. That is about twice what
 fan-made League of Legends skins use (around 11,000 to 13,000). Troops come in crowds, so they have about 3,400 to 5,500 triangles and one 1024 colour texture each.
 Towers have 5,500 to 9,000 triangles and guardians 12,500 to 16,600, with one 2048 colour texture each, because they stand twice as tall as a hero. Their rubble has a 1024 one.
