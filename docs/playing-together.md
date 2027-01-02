@@ -16,7 +16,7 @@ It uses Godot's own multiplayer: `@rpc` functions over ENet, UDP port 16220.
 
 ## Rules for new abilities and effects
 
-Nothing has to be registered. State is sent by itself if it follows these:
+State is sent by itself if it follows these:
 
 - Keep all state in the fields of `Unit`, in `g.projs`, in `g.zones`, or in an event sent with `g.emit`. Only numbers, text, true or false, `Vector2`, lists, dictionaries and units may be in there, never nodes or functions.
 - Fields only heroes have go below `bot` in `scripts/unit.gd`.

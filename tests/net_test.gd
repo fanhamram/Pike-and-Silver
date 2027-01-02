@@ -55,6 +55,9 @@ func differs(g: Game, m: Mirror, team: int) -> Array[String]:
 	if g.projs.size() != c.projs.size():
 		out.append("%d shots, not %d" % [c.projs.size(), g.projs.size()])
 	for p in g.projs:
+		var tg: Unit = p.get("homing", p.get("lock", p.get("hop")))
+		if tg and not g.sees(team, tg):
+			continue  # flying after someone this side has lost sight of
 		if m.shots.has(p.nr) and m.shots[p.nr].pos.distance_to(p.pos) > 40:
 			out.append("shot %s is %.1f off" % [p.look, m.shots[p.nr].pos.distance_to(p.pos)])
 	if g.winner != c.winner:

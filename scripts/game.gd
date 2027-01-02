@@ -1540,13 +1540,13 @@ func makes_out(o: Unit, u: Unit) -> bool:
 static func dimmed(o: Unit, p: Vector2, r := 0.0) -> bool:
 	if o.blind_t > 0 and o.pos.distance_to(p) >= Data.CORVINO.blind_sight + r:
 		return true
-	return o.smoke_t > 0 and o.smoke.pos.distance_to(p) >= o.smoke.r + r
+	return o.smoke_t > 0 and o.smoke and o.smoke.pos.distance_to(p) >= o.smoke.r + r
 
 ## What one unit sees for its side: the middle of it, and how far from there. Small while it is blinded or stands in an enemy's smoke.
 func view(u: Unit) -> Array:
 	if u.blind_t > 0:
 		return [u.pos, Data.CORVINO.blind_sight]
-	if u.smoke_t > 0:
+	if u.smoke_t > 0 and u.smoke:
 		return [u.smoke.pos, u.smoke.r]
 	return [u.pos, sight(u)]
 

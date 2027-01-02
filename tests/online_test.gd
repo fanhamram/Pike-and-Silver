@@ -122,11 +122,14 @@ func _init() -> void:
 		for k in Data.STRUCT_ORDER:
 			a.g.kill(l[k], h)
 	ok("what falls for one falls for all", await until(func(): return b.g.structs[0].all(func(l): return l.circle.dead)))
+	var played := Accounts.total(Accounts.now(), "played")
 	a.g.kill(a.g.thrones[0], h)
 	ok("both see how it ended", await until(func(): return a.ended and b.ended) and b.g.winner == 1)
 	var kept := ["level", "kills", "deaths", "assists", "denies", "healed", "landed", "thrown", "earned"].filter(func(k): return absf(h.get(k) - b.me.get(k)) > 0.01)
 	ok("with the same final score", kept.is_empty(), kept)
 	a.net.to_lobby()
+	var noted: Array = Accounts.now().matches
+	ok("and each has it on their account once", Accounts.total(Accounts.now(), "played") == played + 2 and noted.size() >= 2 and noted.all(func(m): return m.friends and m.size == 2), noted.map(func(m): return [m.hero, m.won, m.friends, m.size]))
 	ok("and meet in the lobby again", await until(func(): return b.hud.friends != null and b.net.stage == "lobby" and not b.playing and a.hud.friends != null))
 	a.net.start()
 	ok("another match", await until(func(): return b.playing and b.net.mirror != null and b.g.tick > 5), b.net.note)
