@@ -15,6 +15,31 @@ def side(names, f):
     "the same weight for the left and the right one of a pair"
     return {n + s: (lambda P, x=x: f(P) * (P[:, 0] * x > 0)) for s, x in (('L', 1), ('R', -1)) for n in names}
 
+# ---------------------------------------------------------------- stone
+def laurel(u, v, n):
+    "a garland along u, which runs 0 to 1: leaves in pairs along a stem"
+    q = (u * n) % 1; return np.maximum(near(v, .05, .04), sst(1.1, .9, np.hypot((q - .5 - .35 * (np.abs(v) - .5)) / .30, (np.abs(v) - .48) / .40)))
+def faint(c, k, m): return c * (1 - k * m)[:, None]
+def inlay(t, c, k, m, col, edge=.30): return dark(mix(c, tone(k, col), m), m, edge)
+def leafy(t, k, c, y, col='lichen', h=.30, a=.8):
+    "moss creeping up from the ground, thickest in the shade and on ledges"
+    m = sst(.50, .66, noise(t['P'], 13) + .25 * (1 - t['ao']) + .16 * t['N'][:, 1] - .9 * np.maximum(y, 0) / h * .4) * sst(h, h * .3, y); return mix(c, tone(k + .02, col), a * m)
+def sandy(t, k, c, y, h=.24): m = sst(.42, .60, noise(t['P'], 9) * .7 + .42 * np.clip(t['N'][:, 1], 0, 1) + .22 * (1 - t['ao']) - .7 * np.maximum(y, 0) / h * .5) * sst(h, h * .2, y); return mix(c, tone(np.clip(k * .8 + .22, 0, .86), 'sand'), .85 * m)
+def pylon(K, w0, w1, y0, y1, flare, look, tris=900):
+    "a battered sandstone block with rolled corners, a flaring cornice and painted walls"
+    add, Wt, value, metal = K.add, K.Wt, K.value, K.metal; gold = metal('gold'); Wd = lambda y: w0 + (w1 - w0) * np.clip((y - y0) / (y1 - y0), 0, 1); yc = y1 + .17
+    def steps(P): return np.minimum(slab(P, w0 + .12, 0, .10, .016), slab(P, w0 + .055, .09, y0 + .01, .014))
+    def stepp(t): P = t['P']; y = P[:, 1]; u, w, f = face(P); k = value(t); c = tone(k, 'sand'); j = np.maximum(near(((u / .155 + .5 * (y > .095)) % 1) - .5, .012, .02), near(y - .096, .003)); c = faint(c, .40, j * (t['N'][:, 1] < .6)); g = band(y, y0 - .040, y0 - .012) * (w > w0 + .04) * (w < w0 + .07); c = np.where((g > .5)[:, None], gold(t), dark(c, g * 1.)); return sandy(t, k, c, y)
+    add('steps', steps, (-w0 - .14, -.01, -w0 - .14), (w0 + .14, y0 + .03, w0 + .14), 620, Wt(Root=1), stepp, h=.010, flat=True)
+    def wall(P):
+        u, w, f = face(P); y = P[:, 1]; W_ = Wd(y); d = smax(w - W_, np.maximum(y0 - y, y - y1 - .02), .012); X = np.abs(P); d = np.minimum(d, np.maximum(np.hypot(X[:, 0] - W_, X[:, 2] - W_) - .032, np.maximum(y0 - y, y - y1))); q = (y - y1) / .17; fl = smax((w - w1 - .010 - flare * np.clip(q, 0, 1) ** 2.2) * .8, np.maximum(y1 - y, y - yc), .008); d = np.minimum(d, fl); d = np.minimum(d, slab(P, w1 + flare + .020, yc - .01, yc + .05, .012))
+        pn = np.maximum(np.abs(u) - W_ + .060, np.maximum(y0 + .05 - y, y - y1 + .05)); d = np.where(pn < 0, d + .010 * sst(0, -.012, pn), d); return np.minimum(d, np.maximum(np.hypot(w - w1 - .006, y - y1) - .026, 0 * y - 1))
+    def wallp(t):
+        P = t['P']; u, w, f = face(P); y = P[:, 1]; W_ = Wd(y); k = value(t); c = tone(k, 'sand'); pn = (np.abs(u) < W_ - .066) * (y > y0 + .055) * (y < y1 - .055); c = look(t, c, k, u / np.maximum(W_ - .066, .01), (y - y0 - .055) / (y1 - y0 - .11), u, y, f, pn * 1.)
+        q = (y - y1) / .17; lv = (q > .17) * (q < .93) * (w > w1) * (y < yc - .012); s = np.floor((u / (w1 + flare * np.clip(q, 0, 1) ** 2.2)) * 5.5 + 50) % 3; stripe = np.where((s == 0)[:, None], tone(k, 'blue'), np.where((s == 1)[:, None], tone(k + .02, 'teal'), tone(k, 'red'))); c = mix(c, stripe, lv * .92); e = near(((u / (w1 + flare * np.clip(q, 0, 1) ** 2.2)) * 5.5) % 1 - .5, .5, .0) * 0 + (np.abs(((u / (w1 + flare * np.clip(q, 0, 1) ** 2.2)) * 5.5) % 1 - .5) > .43)
+        g = np.maximum(lv * e, np.maximum(near(y - y1, .028) * (w > w1 - .01), (y > yc - .012) * (w > w1 + flare))); c = np.where((g > .5)[:, None], gold(t), dark(c, g * 1.)); return sandy(t, k, c, y - y0 + .10)
+    R_ = w1 + flare + .05; R_ = max(R_, w0 + .05); add('wall', wall, (-R_, y0 - .02, -R_), (R_, yc + .07, R_), tris, Wt(Root=1), wallp, h=.0095, res=1.15, stuff=dict(blue='marble', teal='marble', red='marble')); return yc + .05
+
 # ---------------------------------------------------------------- the Pantheon's brazen bull
 BY = 1.02                                         # the top of the furnace, where it stands
 HB = A([0, BY + 1.00, .74]); HR = turn3(0, .62, 0)   # its head, looking down its nose

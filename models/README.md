@@ -33,3 +33,4 @@ Osman's swordsmen also have `aim`, `rise` (0.6 seconds, as long as `rise` in `OS
 
 **Budget.** Heroes here have about 25,000 triangles (Condamne, with the most detailed face, has 28,000, and Osman, with the most layers, has 28,000) and one 2048 colour texture. That is about twice what
 fan-made League of Legends skins use (around 11,000 to 13,000). Troops come in crowds, so they have about 3,400 to 5,500 triangles and one 1024 colour texture each.
+Towers have 5,500 to 9,000 triangles and one 2048 colour texture, because they stand twice as tall as a hero. Their rubble has a 1024 one.
