@@ -1068,6 +1068,7 @@ const FACE := { up = 7.5, side = 3.5, tall = 39.0, turn = 22.0 }
 const FACES := {
 	leshy = { up = 9.0, side = 8.0, tall = 56.0 },  # a stag's skull is long
 	kratt = { up = 5.0, side = 3.0, tall = 78.0 },  # he has no face, only the blade of a spade
+	golem = { up = 8.0, side = 2.0, tall = 88.0 },  # the word on his brow belongs to it
 	werewolf = { up = 3.5, side = 10.0, tall = 72.0, turn = 35.0 },  # a muzzle needs room too
 }
 
