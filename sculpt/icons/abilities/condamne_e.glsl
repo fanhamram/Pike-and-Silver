@@ -1,0 +1,8 @@
+// A wall of it, from one side of the road to the other.
+#define VIEW vec3(.0, .14, .0)
+#define SHIFT vec2(.0, .0)
+Hit map(vec3 p) { Hit h = none(); float g = p.y + .98 - .10 * fbm(vec3(p.x * 3., 1., p.z * 3.)) + .05 * sin(p.x * 2.); add(h, g * .7, EMBER, p * 1.1); vec3 q = vec3(mod(p.x + .3, .6) - .3, p.y + .86 - .03 * sin(floor((p.x + .3) / .6) * 5.), p.z - .18); q.xz = rot(.35 * sin(floor((p.x + .3) / .6) * 2.)) * q.xz; add(h, max(ell(q, vec3(.25, .15, .2)) + .04 * (fbm(p * 7.) - .5), abs(p.x) - 1.5) * .7, STONE, p); return h; }
+void paint(float m, vec3 q, vec3 p, vec3 n, inout Mat a) { if (m == EMBER) { float k = sst(.55, .75, fbm(p * vec3(4., 4., 6.))); a.c = vec3(.05, .025, .02); a.glow = vec3(1.1, .22, .02) * k; } if (m == STONE) { a.c *= .55; a.glow = vec3(.9, .2, .02) * clamp(-n.z * .6 + n.y * .5, 0., 1.); } }
+vec2 wall(vec2 u, float w, float h, float seed) { vec2 a = vec2(0); for (int i = 0; i < 4; i++) { float f = float(i) - 1.5; vec2 b = fire(u - vec2(f * .62, 0), w, h * (.90 + .2 * sin(f * 3. + seed)), seed + f); a = max(a, b); } return a; }
+void behind(vec2 u, inout vec3 c) { c *= .8; vec2 f = wall(u + vec2(0, .86), .74, 2.05, 3.), g = wall(u + vec2(.2, .86), .70, 1.50, 11.); c = mix(c, flame(f.x * .46), f.y); c = mix(c, flame(.12 + .75 * g.x), g.y * .92); }
+void before(vec2 u, inout vec3 c) { vec2 f = wall(u + vec2(-.1, .84), .46, .66, 21.); c = mix(c, flame(.25 + .75 * f.x), f.y * .9); for (int i = 0; i < 12; i++) { float g = float(i); vec2 o = vec2(1.9 * (hash(vec3(g, 1., 3.)) - .5), .1 + .9 * hash(vec3(g, 2., 3.))); c += vec3(1.6, .6, .1) * sst(.020, .005, length(u - o)); } }
