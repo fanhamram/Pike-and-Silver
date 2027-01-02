@@ -131,6 +131,12 @@ const BEAM := {
 	beat = 0.2,                                # how often it burns
 }
 
+## What the spring of a base does to enemies on the terrace round it, hero or troop, for as long as they stay.
+const GUARD := {
+	wait = 0.5,                                # how long they are there before it strikes
+	beat = 0.25, share = 0.15,                 # then it takes this share of their full health at every beat, whatever armor they have
+}
+
 const TROOP := {
 	pike = { hp = 440.0, dmg = 15.0, range = 70.0, rate = 0.8, r = 20.0, ms = 260.0, armor = 8.0, pay = 38, proj = 0.0 },
 	shot = { hp = 280.0, dmg = 24.0, range = 430.0, rate = 0.6, r = 18.0, ms = 260.0, armor = 0.0, pay = 42, proj = 900.0 },
