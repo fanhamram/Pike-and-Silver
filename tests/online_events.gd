@@ -42,7 +42,7 @@ func _init() -> void:
 	Engine.max_fps = 30
 	m = load("res://scenes/main.tscn").instantiate()
 	root.add_child.call_deferred(m)
-	await until(func(): return m.is_inside_tree() and m.hud.from_above != null)
+	await until(func(): return m.is_inside_tree() and m.hud.from_above != null, 90.0)   # every hero has their picture taken first, which is slow without a graphics card
 	for i in 4:
 		await process_frame
 	m.to_friends()
@@ -68,6 +68,15 @@ func say_where() -> void:
 	var ben: Unit = m.g.heroes.filter(func(h): return h.player == "Ben")[0]
 	print("   %s at %.1f: rain %.2f, clouds %.2f, Ben at %d, %d" % [who, m.g.t, Weather.wet(m.g), Weather.dull(m.g), ben.pos.x, ben.pos.y])
 
+## Whether the signal fire they meet at burns for the side of the host (0) or of the guest (1).
+func burning(seat: int) -> bool:
+	return m.g.zones.any(func(z): return z.look == "beacon" and z.team == seat)
+
+## Both must name the same side, and only that side gets to see the other player from there.
+func say_sight() -> void:
+	print("   %s at %.1f: burns for %s, sees %s" % [who, m.g.t, m.g.zones.filter(func(z): return z.look == "beacon").map(func(z): return z.team),
+		m.g.heroes.filter(func(h): return h.player != "" and m.g.sees(m.me.team, h)).map(func(h): return h.player)])
+
 ## It only changes when the next thing is due, so that everything happens within a tick and is told to the other.
 func host() -> void:
 	m.net.host("Ann")
@@ -84,6 +93,8 @@ func host() -> void:
 		g.recalc(h)
 		h.hp = h.max_hp
 		h.mana = h.max_mana
+		if h.bot:
+			h.stun = 600   # the computer players stay at home and don't interfere
 	await wait(2.0)
 
 	g.next_ship = 0
@@ -102,6 +113,18 @@ func host() -> void:
 	meet(GameMap.rings[0], Vector2(-60, 30), GameMap.mir(GameMap.rings[0]) - GameMap.rings[0] + Vector2(260, 60))
 	await wait(3.6)
 	await snap("crossed")
+
+	var fire := GameMap.beacons[0]
+	meet(fire, Vector2(-90, 110), Vector2(700, 300))
+	await until(func(): return burning(0))
+	await wait(1.0)
+	await snap("signal")
+	say_sight()
+	meet(fire, Vector2(-500, 260), Vector2(90, 110))
+	await until(func(): return burning(1))
+	await wait(1.0)
+	await snap("taken")
+	say_sight()
 
 	g.next_storm = 0   # the first lightning strikes while the clouds gather
 	var bolt: Dictionary = await the("bolt")
@@ -138,6 +161,7 @@ func host() -> void:
 	await snap("wave")
 	await wait(1.5)
 	meet(s.pos, near[0], near[1])
+	g.coil.merge({ calm = 0.0, spit = 0.0 }, true)   # its next attack is the venom
 	await the("venom")
 	await wait(1.5)
 	await snap("venom")
@@ -164,6 +188,14 @@ func guest() -> void:
 	await snap("stones")
 	await wait(3.6)
 	await snap("crossed")
+	await until(func(): return burning(0))
+	await wait(1.0)
+	await snap("signal")
+	say_sight()
+	await until(func(): return burning(1))
+	await wait(1.0)
+	await snap("taken")
+	say_sight()
 	await the("bolt")
 	await wait(1.6)
 	await snap("warned")
