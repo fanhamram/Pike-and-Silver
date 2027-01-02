@@ -62,7 +62,7 @@ func _init(hero_list: Array, seed_value := 0) -> void:
 		nav.append(AStarGrid2D.new())
 	regrid()
 	for h in hero_list:
-		add_hero(h.id, h.team, h.get("bot", ""), h.get("post", 0))
+		add_hero(h.id, h.team, h.get("bot", ""), h.get("post", 0), h.get("skin", ""))
 	rehash()
 
 ## Who plays when you pick a hero: [your side, the other side]. Each side has one support as soon as there is an ally to help, a different one on each side,
@@ -154,7 +154,7 @@ func _add_struct(k: String, team: int, l: int, p: Vector2) -> Unit:
 	u.home = p + Vector2.from_angle(u.face) * 300  # what it looks at when there is no one to shoot
 	return u
 
-func add_hero(id: String, team: int, bot: String, post: int) -> Unit:
+func add_hero(id: String, team: int, bot: String, post: int, skin := "") -> Unit:
 	var d: Dictionary = Data.HEROES[id]
 	var h := Unit.new()
 	h.kind = "hero"
@@ -164,6 +164,7 @@ func add_hero(id: String, team: int, bot: String, post: int) -> Unit:
 	h.r = d.r
 	h.bot = bot
 	h.post = post
+	h.skin = Skins.ok(id, skin)
 	var n := heroes.filter(func(o): return o.team == team).size()
 	h.home = GameMap.HOME[team] + Vector2.from_angle(n * 1.9) * (40 + 24 * n)  # a spiral, the same for both sides
 	h.pos = h.home
