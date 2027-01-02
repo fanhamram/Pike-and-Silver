@@ -1218,7 +1218,7 @@ func use(h: Unit, key: String, at: Vector2) -> bool:
 	if h.brace and key == "W" and h.stun <= 0 and h.brace.dur - h.brace.t > 0.25:  # the same key takes the shield up again
 		lift(h)
 		return true
-	if not can_act(h) or h.cast or h.mute > 0 or not ready(h, key):
+	if not can_act(h) or h.cast or not ready(h, key):
 		return false
 	if h.root > 0 and h.shape() + key in ["augustineE", "greenmanW", "werewolfQ"]:  # held fast, they can't go anywhere
 		return false
@@ -1803,7 +1803,6 @@ func step() -> void:
 		u.weak_t -= dt
 		u.lent_t -= dt
 		u.tangled -= dt
-		u.mute -= dt
 		if u.poisons:
 			_tick_poison(u, dt)
 		if u.burn:
@@ -3079,12 +3078,3 @@ func _tick_thrones(dt: float) -> void:
 			s.smite = 3.2
 			uid += 1
 			zones.append({ id = uid, look = "smite", pos = tg.pos, r = 165.0, t = 1.05, dur = 1.05, team = s.team })
-
-# STUB until PR 35 is in
-func silence(src: Unit, u: Unit, time: float, from := Vector2.INF) -> bool:
-	if u.kind != "hero" or u.dead or u.immune > 0 or u.whirl or from != Vector2.INF and guards(u, from):
-		return false
-	fought(src, u)
-	u.cast = {}
-	u.mute = maxf(u.mute, time)
-	return true

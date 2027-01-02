@@ -146,7 +146,6 @@ var lent_by: Unit = null
 var drag := {}            ## a wind is pulling it: by, left
 var shove := {}           ## a blow is throwing it: v, t, dur
 var tangled := 0.0        ## seconds left under Wolfe's net
-var mute := 0.0
 var form := ""            ## what a hero has turned into, one of Data.FORMS, or "" in their own shape
 var form_t := 0.0         ## seconds left of that
 var form_dur := 1.0
