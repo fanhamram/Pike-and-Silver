@@ -7,6 +7,7 @@ uniform sampler2D noise : filter_linear_mipmap, repeat_enable;
 uniform sampler2D marks : filter_linear_mipmap, repeat_enable;   // r: web of light, g: foam, b: ripples along the current
 uniform sampler2D sight : hint_default_white, filter_linear;
 #include "res://shaders/land.gdshaderinc"
+#include "res://shaders/hours.gdshaderinc"
 varying vec3 where;
 
 void vertex() { where = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
@@ -52,7 +53,8 @@ void fragment() {
 	a = max(a, foam * 0.85 * smoothstep(RIVER_HALF + 20.0, RIVER_HALF, edge));
 
 	c *= shade(noise, p, TIME, -300.0);
-	c *= mix(vec3(0.36, 0.42, 0.50), vec3(1.0), texture(sight, uv).r);
+	vec4 s = texture(sight, uv);
+	c *= hour(s) * (1.0 + 0.5 * lamps * glint) * mix(vec3(0.36, 0.42, 0.50), vec3(1.0), s.r);   // the moon catches on the ripples
 	ALBEDO = c * 0.42;
 	EMISSION = c * 0.42;
 	ALPHA = a;

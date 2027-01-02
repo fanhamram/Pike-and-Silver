@@ -10,7 +10,7 @@ const CLIPS := {
 	guard = ["guard", "ability_w"], lift = ["lift", "idle"],
 }
 ## The speed at which the feet in a hero's walk keep hold of the ground. It is the speed the clip was made for, see sculpt/.
-const STRIDE := { jacques = 325.0, augustine = 345.0, leshy = 330.0, kratt = 342.0, condamne = 328.0, osman = 330.0, swan = 330.0, greenman = 340.0, jacinto = 330.0, wolfe = 330.0, werewolf = 375.0 }
+const STRIDE := { jacques = 325.0, augustine = 345.0, leshy = 330.0, kratt = 342.0, condamne = 328.0, osman = 330.0, corvino = 325.0, swan = 330.0, greenman = 340.0, jacinto = 330.0, wolfe = 330.0, werewolf = 375.0 }
 ## The same for Osman's dead.
 const DEAD_STRIDE := 273.0
 ## The same for the creatures of the neutral camps.
@@ -127,6 +127,7 @@ const REST := {
 	leshy = { Q = 0.6, W = 0.5, E = 0.7, R = 0.94 }, kratt = { Q = 0.54, W = 0.36, E = 0.62, R = 0.0 },
 	augustine = { Q = 0.3, R = 0.85 }, jacques = { Q = 0.45, W = 0.35, E = 0.36, R = 0.7 },
 	condamne = { Q = 0.42, W = 0.48, E = 0.5, R = 1.4 }, osman = { Q = 0.55, E = 0.5, R = 0.9 },
+	corvino = { Q = 0.6, W = 0.45, E = 0.5, R = 0.7 },
 	swan = { Q = 0.48, W = 0.3, R = 0.64 }, greenman = { Q = 0.64, W = 0.66, E = 0.7, R = 1.6 },
 	jacinto = { Q = 0.54, W = 0.52, E = 0.58, R = 0.72 },
 }

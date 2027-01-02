@@ -20,6 +20,7 @@ var boot_slot := CenterContainer.new()
 var gold := Look.label("", 22, Look.INK, Look.bold)
 var shop_button := Button.new()
 var clock := Look.shadowed(Look.label("", 26, Look.INK, Look.bold))
+var dial := Dial.new()
 var goal := Look.shadowed(Look.label("", 19, Look.INK))
 var feed_box := VBoxContainer.new()
 var tip := PanelContainer.new()
@@ -96,7 +97,12 @@ func _top() -> void:
 	p.add_theme_stylebox_override("panel", Look.flat(Color(Look.PANEL, 0.88), 10, Look.LINE, 1, 22))
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_pin(p, Control.PRESET_CENTER_TOP, Vector2(0, 6))
-	p.add_child(v)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(dial)
+	row.add_child(v)
+	p.add_child(row)
 	play.add_child(p)
 	_pin(feed_box, Control.PRESET_CENTER_TOP, Vector2(0, 92))
 	feed_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -258,7 +264,7 @@ func _refresh_innate(me: Unit) -> void:
 	full = full or me.quick > 0  # its frame is gold while it lasts
 	innate.pic.modulate = Look.GOLD if full and not innate.n.text else Color(1, 1, 1, 0.45) if innate.n.text else Color.WHITE
 	if Game.gift(me, "caught") > 0:  # Jacinto: someone in sight has just used an ability
-		full = main.g.heroes.any(func(o): return not o.dead and main.g.caught_out(me, o) and main.g.sees(me.team, o) and o.pos.distance_to(me.pos) < 1100)
+		full = main.g.heroes.any(func(o): return not o.dead and main.g.caught_out(me, o) and main.g.makes_out(me, o) and o.pos.distance_to(me.pos) < 1100)
 	innate.box.get_theme_stylebox("panel").border_color = Look.GOLD if full else Look.LINE
 	innate.box.modulate = Color(0.55, 0.55, 0.55) if me.dead else Color.WHITE
 
@@ -446,6 +452,7 @@ func refresh() -> void:
 	for h in g.heroes:
 		k[0 if h.team == me.team else 1] += h.kills
 	clock.text = "%d    %d:%02d    %d" % [k[0], int(g.t / 60), int(g.t) % 60, k[1]]
+	dial.t = g.t
 	var l := main.lane if main.bound else GameMap.nearest_lane(me.pos)
 	var nt := g.next_target(me.team, l)
 	var left := 0
@@ -962,7 +969,7 @@ func take_portraits() -> void:
 		vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 		var env := Environment.new()
 		env.background_mode = Environment.BG_COLOR
-		env.background_color = { jacques = Color("35604a"), leshy = Color("4a4060"), kratt = Color("5e4a34"), condamne = Color("3a3148"), osman = Color("4b3a36"), swan = Color("3d4a66"), greenman = Color("33483a"), jacinto = Color("453a5e") }.get(id, Color("44566a"))
+		env.background_color = { jacques = Color("35604a"), leshy = Color("4a4060"), kratt = Color("5e4a34"), condamne = Color("3a3148"), osman = Color("4b3a36"), corvino = Color("6e4247"), swan = Color("3d4a66"), greenman = Color("33483a"), jacinto = Color("453a5e") }.get(id, Color("44566a"))
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 		env.ambient_light_color = Color("c8d6f0")
 		env.ambient_light_energy = 0.95

@@ -6,6 +6,7 @@ uniform sampler2D noise : filter_linear_mipmap, repeat_enable;
 uniform sampler2D sight : hint_default_white, filter_linear;
 uniform vec2 centre = vec2(5200.0);
 #include "res://shaders/land.gdshaderinc"
+#include "res://shaders/hours.gdshaderinc"
 varying flat vec4 tint;
 
 void vertex() {
@@ -26,7 +27,9 @@ void vertex() {
 	vec2 edge = abs(at - centre) / (area * 0.5);
 	on *= smoothstep(1.0, 0.85, max(edge.x, edge.y)) * textureLod(sight, at / MAP, 0.0).r;
 	vec3 petal = k.z < 0.45 ? vec3(1.0, 0.93, 0.86) : k.z < 0.75 ? vec3(1.0, 0.66, 0.68) : vec3(0.95, 0.86, 0.45);
-	tint = vec4(dust ? vec3(1.0, 0.89, 0.68) : petal * 0.92, on);
+	// At night the petals are fireflies, each with its own slow blink, and the dust is only a breath of grey.
+	float blink = smoothstep(0.35, 0.95, sin(t * 1.7 + k.x * 40.0)) * (0.3 + 0.7 * step(0.35, k.y));
+	tint = dust ? vec4(vec3(1.0, 0.89, 0.68) * daylight, on * (1.0 - 0.6 * lamps)) : vec4(mix(petal * 0.92, vec3(0.86, 1.0, 0.42), lamps), on * mix(1.0, blink, lamps));
 }
 
 void fragment() {

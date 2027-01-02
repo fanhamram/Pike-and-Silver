@@ -13,6 +13,7 @@ instance uniform float hit = 0.0; // a blow flashes white
 uniform vec3 theirs : source_color = vec3(1.0, 0.24, 0.13); // the enemy's red, from Marks
 instance uniform float foe = 0.0; // 1 for what an enemy's ability makes: whatever glows on it is red
 instance uniform float dyed = 0.0; // and how much of all the rest
+#include "res://shaders/hours.gdshaderinc"
 varying vec3 where;
 
 void vertex() {
@@ -21,8 +22,9 @@ void vertex() {
 
 void fragment() {
 	vec4 c = texture(albedo_tex, UV) * tint * vec4(pow(COLOR.rgb, vec3(2.2)), 1.0);
-	float seen = texture(sight, where.xz / map_size).r;
-	c.rgb *= mix(vec3(0.34, 0.4, 0.46), vec3(1.0), seen);
+	vec4 s = texture(sight, where.xz / map_size);
+	float seen = s.r;
+	c.rgb *= mix(vec3(1.0), hour(s), 0.8 - 0.8 * glow) * mix(vec3(0.34, 0.4, 0.46), vec3(1.0), seen);
 	vec3 f = texture(feel_tex, UV).rgb;
 	if (foe > 0.0) {
 		float light = dot(c.rgb, vec3(0.3, 0.59, 0.11));

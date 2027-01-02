@@ -103,7 +103,7 @@ func burnt(p: Vector2, n: float, team: int) -> void:
 
 ## His voice: curved waves that run out in front of him, one behind the other, and fall still where they end.
 func _cry(c: Dictionary) -> void:
-	var wide: float = Data.JACINTO.arc
+	var wide: float = Data.HEROES.jacinto.abilities.E.arc
 	var front: float = c.t * Data.JACINTO.voice
 	var fade := clampf((0.62 - c.t) / 0.3, 0, 1)
 	var edge := Sides.mark(c.team, VIOLET)

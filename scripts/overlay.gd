@@ -9,6 +9,12 @@ var hid := 0.0
 var spotted := 0.0
 var sting := 0.0                 # the red at the edges when you are hit, fading
 var red := ColorRect.new()
+var murk := ColorRect.new()       # what blindness and enemy smoke hide
+var blind := 0.0
+var glare := 0.0                 # the white of the flash that blinded you, fading
+var fog := 0.0
+var fog_at := Vector2.ZERO
+var fog_r := 1.0
 var lag := {}                    # unit id -> { hp, wait }: the health a blow took stays pale for a moment, so you see how much it was
 
 func _init() -> void:
@@ -26,6 +32,13 @@ func _init() -> void:
 	red.material = ShaderMaterial.new()
 	red.material.shader = preload("res://shaders/sting.gdshader")
 	add_child(red)
+	murk.set_anchors_preset(PRESET_FULL_RECT)
+	murk.mouse_filter = MOUSE_FILTER_IGNORE
+	murk.show_behind_parent = true
+	murk.visible = false
+	murk.material = ShaderMaterial.new()
+	murk.material.shader = preload("res://shaders/blind.gdshader")
+	add_child(murk)
 
 ## The number of a blow: it jumps out large and settles, then drifts up.
 func blow(p: Vector2, s: String, c: Color, size: int, jumps: bool) -> void:
@@ -50,6 +63,7 @@ func tick(dt: float) -> void:
 		mist.material.set_shader_parameter("noise", world.noise_tex)
 		mist.material.set_shader_parameter("strength", hid)
 		mist.material.set_shader_parameter("spotted", spotted)
+	_murk(me, dt)
 	sting = move_toward(sting, 0.0, dt * 2.2)
 	var low := 0.0
 	if me and not me.dead and me.hp < me.max_hp * 0.25:
@@ -59,6 +73,27 @@ func tick(dt: float) -> void:
 		red.material.set_shader_parameter("strength", maxf(sting, low))
 	_lag(dt)
 	queue_redraw()
+
+func _murk(me: Unit, dt: float) -> void:
+	var up := me != null and not me.dead
+	blind = move_toward(blind, 1.0 if up and me.blind_t > 0.12 else 0.0, dt * (14.0 if up and me.blind_t > 0.12 else 7.0))
+	glare = move_toward(glare, 0.0, dt * (1.6 + 6.0 * glare))
+	fog = move_toward(fog, 1.0 if up and me.smoke_t > 0 else 0.0, dt * 6)
+	murk.visible = up and maxf(maxf(blind, glare), fog) > 0
+	if not murk.visible:
+		return
+	if me.smoke_t > 0:
+		fog_at = me.smoke.pos
+		fog_r = me.smoke.r
+	var m: ShaderMaterial = murk.material
+	m.set_shader_parameter("noise", world.noise_tex)
+	for s in [["", world.at(me), Data.CORVINO.blind_sight + me.r, 50.0], ["2", fog_at, fog_r, 30.0]]:  # both are circles on the ground
+		var mid := world.on_screen(s[1], s[3])
+		m.set_shader_parameter("eye" + s[0], mid / size)
+		m.set_shader_parameter("reach" + s[0], Vector2(world.on_screen(s[1] + Vector2(s[2], 0), s[3]).x - mid.x, mid.y - world.on_screen(s[1] - Vector2(0, s[2]), s[3]).y) / size)
+	m.set_shader_parameter("dark", blind)
+	m.set_shader_parameter("white", minf(glare, 1) * 0.8)
+	m.set_shader_parameter("fog", fog)
 
 func _lag(dt: float) -> void:
 	var keep := {}
@@ -87,7 +122,7 @@ func _draw() -> void:
 	if world == null or world.g == null:
 		return
 	for u in world.g.units:
-		if not u.dead and world.shown(u) and world.in_view(u.pos, 150):
+		if not u.dead and world.shown(u) and world.in_view(u.pos, 150) and not (world.me and Game.dimmed(world.me, u.pos, u.r)):
 			_bar(u)
 	for t in texts:
 		var p := world.on_screen(t.p, 90 + (1.1 - t.l) * 70)

@@ -17,6 +17,7 @@ var winds := Winds.new(self)      ## and what Kratt's do
 var flames := Flames.new(self)    ## and Condamne's fire
 var risen := Risen.new(self)      ## and Osman's dead
 var bulwark := Bulwark.new(self)  ## and Swan's shield and wagons
+var powder := Powder.new(self)    ## and Corvino's musket and smoke
 var thickets := Thickets.new(self)  ## and what the Green Man makes grow
 var beams := Beams.new(self)      ## and the towers'
 var impacts := Impacts.new(self)  ## what a blow does to whoever it hits
@@ -72,6 +73,7 @@ func _ready() -> void:
 	add_child(flames)
 	add_child(risen)
 	add_child(bulwark)
+	add_child(powder)
 	add_child(thickets)
 	add_child(beams)
 	add_child(impacts)
@@ -127,15 +129,49 @@ func _make_sight() -> void:
 	tex.fill = GradientTexture2D.FILL_RADIAL
 	tex.fill_from = Vector2(0.5, 0.5)
 	tex.fill_to = Vector2(1, 0.5)
+	var glow := Gradient.new()   # lamplight has no edge
+	glow.set_color(0, Color.WHITE)
+	glow.add_point(0.45, Color(1, 1, 1, 0.45))
+	glow.set_color(glow.get_point_count() - 1, Color(1, 1, 1, 0))
+	var soft := tex.duplicate()
+	soft.gradient = glow
+	for p in GameMap.SHOPS:
+		lanterns.append({ p = p, r = 560.0, k = 0.9 })
+	for p in GameMap.HOME:
+		lanterns.append({ p = p, r = 700.0, k = 0.7 })
 	sight_pen.draw.connect(func():
 		var k := 208 / GameMap.SIZE
 		if me == null:
-			sight_pen.draw_rect(Rect2(0, 0, 208, 208), Color.WHITE)
+			sight_pen.draw_rect(Rect2(0, 0, 208, 208), Color.RED)
+			_lanterns(soft, k)
 			return
-		for u in g.units:
-			var r := Game.sight(u) if u.team == me.team else 260.0 if u.revealed > 0 and u.kind == "hero" else 0.0
-			if r > 0 and not u.dead:
-				sight_pen.draw_texture_rect(tex, Rect2((u.pos - Vector2.ONE * r) * k, Vector2.ONE * 2 * r * k), false))
+		for u in [me] if dim() else g.units:
+			if u.dead or u.team != me.team and (u.revealed <= 0 or u.kind != "hero"):
+				continue
+			var v := g.view(u) if u.team == me.team else [u.pos, 260.0]
+			sight_pen.draw_texture_rect(tex, Rect2((v[0] - Vector2.ONE * v[1]) * k, Vector2.ONE * 2 * v[1] * k), false, Color.RED)
+		_lanterns(soft, k))
+
+## Firelight on the ground at night, in the green of the same picture: [how far it reaches, how bright] for whatever burns.
+const FIRES := { tower1 = [520.0, 0.85], tower2 = [520.0, 0.85], guardian = [600.0, 0.9], circle = [420.0, 0.6], throne = [800.0, 0.9] }
+
+## Places with a fire of their own: { p, r, k }. Add to it for a lamp that always stands.
+var lanterns: Array[Dictionary] = []
+
+func _lanterns(tex: Texture2D, k: float) -> void:
+	if g == null or g.gloom <= 0:
+		return
+	var lamp := func(p: Vector2, r: float, a: float) -> void:
+		sight_pen.draw_texture_rect(tex, Rect2((p - Vector2.ONE * r) * k, Vector2.ONE * 2 * r * k), false, Color(0, a, 0))
+	for l in lanterns:
+		lamp.call(l.p, l.r, l.k)
+	for u in g.units:
+		if u.dead:
+			continue
+		if FIRES.has(u.sub):
+			lamp.call(u.pos, FIRES[u.sub][0], FIRES[u.sub][1])
+		elif u.kind == "hero" and shown(u) and u.hid < 1:
+			lamp.call(u.pos, 330.0, 0.42)
 
 # ---------------------------------------------------------------- scenery
 
@@ -396,6 +432,7 @@ func set_game(game: Game, hero: Unit) -> void:
 	flames.clear()
 	risen.clear()
 	bulwark.clear()
+	powder.clear()
 	thickets.clear()
 	beams.clear()
 	impacts.clear()
@@ -416,7 +453,11 @@ func at(u: Unit) -> Vector2:
 	return u.prev.lerp(u.pos, blend)
 
 func shown(u: Unit) -> bool:
-	return me == null or g.sees(me.team, u)
+	return me == null or (g.sees(me.team, u) if u.kind == "struct" else g.makes_out(me, u))
+
+## Whether the player sees only a small place round their hero: they are blinded, or in an enemy's smoke.
+func dim() -> bool:
+	return me != null and not me.dead and (me.blind_t > 0 or me.smoke_t > 0)
 
 func ground_at(screen: Vector2) -> Vector2:
 	var o := cam.project_ray_origin(screen)
@@ -435,6 +476,13 @@ func in_view(p: Vector2, margin := 300.0) -> bool:
 func height_of(u: Unit) -> float:
 	return Figures.height_of(u) * (1.2 if u.kind == "hero" else 1.12 if u.kind != "struct" else 1.0)
 
+## The colour of this hour, for every shader that asks.
+func _hour() -> void:
+	var c := Hours.light(g.t)
+	RenderingServer.global_shader_parameter_set("daylight", Vector3(c.r, c.g, c.b))
+	RenderingServer.global_shader_parameter_set("lamps", g.gloom)
+	sun.shadow_opacity = lerpf(0.7, 0.45, g.gloom)   # the moon throws softer shadows
+
 func _place_camera() -> void:
 	var dist := VIEW_HEIGHT / zoom / 2 / tan(deg_to_rad(FOV / 2))
 	var j := Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake
@@ -446,6 +494,7 @@ func _place_camera() -> void:
 func frame(dt: float) -> void:
 	clock += dt
 	shake = maxf(0, shake - dt * 30)
+	_hour()
 	_place_camera()
 	if g.tick % 2 == 0:
 		sight_pen.queue_redraw()
@@ -464,6 +513,9 @@ func frame(dt: float) -> void:
 				_waking(u, live, dt)
 			continue
 		if not shown(u):
+			if figures.has(u.id) and g.sees(me.team, u):  # only the player cannot see them, and not for long
+				live[u.id] = true
+				figures[u.id].visible = false
 			continue
 		live[u.id] = true
 		var p := at(u)
@@ -528,6 +580,7 @@ func frame(dt: float) -> void:
 	flames.frame(dt)
 	risen.frame(dt)
 	bulwark.frame(dt)
+	powder.frame(dt)
 	thickets.frame(dt)
 	beams.frame(dt)
 	impacts.frame(dt)
@@ -762,6 +815,9 @@ func _shots() -> void:
 			if p.look == "cannonball":
 				h += sin(f * PI) * 90
 		p.node.position = Vector3(q.x, h, q.y)
+		p.node.visible = me == null or not Game.dimmed(me, q, 30)
+		if not p.node.visible:
+			continue
 		var back := -Vector2.from_angle(p.a)
 		match p.look:
 			"arrow":
@@ -783,6 +839,9 @@ func _shots() -> void:
 				p.node.rotation = Vector3(clock * 7, -p.a, clock * 5)
 				_tail(q, back, 170, 40, Sides.of(p.team, Color("9a3fc0")), 0.5, h)
 				_tail(q, back, 95, 17, Sides.of(p.team, Color("7df0b0")), 0.75, h)
+			"lead", "stray", "pair", "blessed":
+				p.node.rotation.y = -p.a
+				powder.ball(p, q, h, back)
 			"ball": _tail(q, back, 40, 6, Color("fff0c8"), 0.7, h)
 			"head":
 				_tail(q, back, 150, 22, Sides.of(p.team, Color("ffb52e")), 0.5, h)
