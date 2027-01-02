@@ -3,7 +3,7 @@ extends CanvasLayer
 ## Panels: the hero's bar at the bottom, the shop, the pause menu, the first screen and the last.
 
 const KEYS := [["Click", "Move, or attack what you click. Right-click works too"], ["Q W E R", "Show where an ability will land, then left-click to cast or right-click to cancel. Abilities centred on you fire at once"], ["Ctrl or Shift + Q W E R", "Spend a point on that ability. So does the + above it. You get a point with each level"], ["A", "Move toward the cursor and attack on the way. So does a left click right after it"], ["G", "Call your side to the cursor, or to that spot on the minimap: to attack a hero, to take or hold a tower, or just to come. Up to three computer players come"], ["S", "Stop"], ["D", "Put the golden urn down"], ["Minimap", "Hold to look somewhere else, right-click to move there"], ["Y", "Lock the camera to your hero, or free it"], ["Space", "Hold to centre on your hero"], ["Edges, arrows", "Move the free camera"], ["Wheel", "Zoom in and out"], ["B", "Recall to base, 10 seconds"], ["P", "Shop"], ["M", "Sound on or off"], ["Esc", "Pause"]]
-const GOALS := { tower1 = "destroy the first tower", tower2 = "destroy the second tower to unlock an item slot", guardian = "destroy the base guardian to open the gate", circle = "flood the base and destroy the summoning circle", throne = "destroy the god's throne to win" }
+const GOALS := { tower1 = "destroy the first tower", tower2 = "destroy the second tower", guardian = "destroy the guardian", circle = "destroy the circle", throne = "destroy the throne" }
 
 var main: Main
 var root := Control.new()
@@ -21,8 +21,9 @@ var gold := Look.label("", 22, Look.INK, Look.bold)
 var shop_button := Button.new()
 var clock := Look.shadowed(Look.label("", 26, Look.INK, Look.bold))
 var dial := Dial.new()
-var goal := Look.shadowed(Look.label("", 19, Look.INK))
-var feed_box := VBoxContainer.new()
+var goal := Look.shadowed(Look.label("", 16, Look.INK))   ## what to destroy next, over the minimap
+var feed_box := VBoxContainer.new()   ## the few words of news under the clock
+var kills := KillFeed.new(self)
 var tip := PanelContainer.new()
 var tip_text := Look.label("", 19, Color("14231b"), Look.bold)
 var info := PanelContainer.new()
@@ -76,8 +77,16 @@ func setup(m: Main) -> void:
 	frame.add_theme_stylebox_override("panel", Look.flat(Look.DEEP, 6, Look.LINE, 2, 4))
 	frame.get_theme_stylebox("panel").set_content_margin_all(4)
 	frame.add_child(minimap)
-	_pin(frame, Control.PRESET_BOTTOM_RIGHT, Vector2(-12, -12))
-	play.add_child(frame)
+	var corner := VBoxContainer.new()
+	corner.add_theme_constant_override("separation", 2)
+	corner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	goal.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	corner.add_child(goal)
+	corner.add_child(frame)
+	_pin(corner, Control.PRESET_BOTTOM_RIGHT, Vector2(-12, -12))
+	play.add_child(corner)
+	_pin(kills, Control.PRESET_TOP_RIGHT, Vector2(-12, 12))
+	play.add_child(kills)
 	sheet.visible = false
 	_pin(sheet, Control.PRESET_CENTER)
 	root.add_child(sheet)
@@ -98,11 +107,6 @@ func _pin(c: Control, where: Control.LayoutPreset, off := Vector2.ZERO) -> void:
 # ---------------------------------------------------------------- during the match
 
 func _top() -> void:
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 0)
-	for l in [clock, goal]:
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		v.add_child(l)
 	var p := PanelContainer.new()
 	p.add_theme_stylebox_override("panel", Look.flat(Color(Look.PANEL, 0.88), 10, Look.LINE, 1, 22))
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -111,10 +115,10 @@ func _top() -> void:
 	row.add_theme_constant_override("separation", 14)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(dial)
-	row.add_child(v)
+	row.add_child(clock)
 	p.add_child(row)
 	play.add_child(p)
-	_pin(feed_box, Control.PRESET_CENTER_TOP, Vector2(0, 92))
+	_pin(feed_box, Control.PRESET_CENTER_TOP, Vector2(0, 70))
 	feed_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	play.add_child(feed_box)
 
@@ -411,13 +415,14 @@ static func gift_says(id: String) -> String:
 	var d: Dictionary = Data.GIFTS[id]
 	return d.text % roundi(d.n * 100) if "%d" in d.text else d.text
 
+## A few words under the clock. Only for what you would want to act on and cannot see elsewhere: kills and whatever a side takes go to `kills`.
 func feed(s: String) -> void:
-	var l := Look.shadowed(Look.label(s, 23, Look.INK, Look.bold))
+	var l := Look.shadowed(Look.label(s, 20, Look.INK, Look.bold))
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	feed_box.add_child(l)
-	if feed_box.get_child_count() > 3:
+	if feed_box.get_child_count() > 2:
 		feed_box.get_child(0).free()
-	get_tree().create_timer(4.5).timeout.connect(l.queue_free)
+	get_tree().create_timer(4.0).timeout.connect(l.queue_free)
 
 func _fill(b: Dictionary, v: float, most: float) -> void:
 	b.fill.anchor_right = clampf(v / most, 0, 1)
@@ -523,7 +528,7 @@ func refresh() -> void:
 	var left := 0
 	for o in g.structs[1 - me.team]:
 		left += 0 if o.circle.dead else 1
-	goal.text = ("Lane %d: %s" % [l + 1, GOALS[nt.sub]] if nt else "This lane is won. %d summoning circle%s left before the throne can fall" % [left, "" if left == 1 else "s"])
+	goal.text = ("Lane %d: %s" % [l + 1, GOALS[nt.sub]] if nt else "%d summoning circle%s left" % [left, "" if left == 1 else "s"])
 	minimap.marks.queue_redraw()
 	var key := "%s|%s|%d" % [me.items, me.boots, me.bonus_slots]
 	if key != slot_key:
@@ -942,12 +947,14 @@ func first_screen() -> void:
 	for l in [Look.label("Pike and Silver", 76, Look.INK, Look.title), Look.label("Four lanes. Break three towers and the summoning circle in each, then the god's throne.", 20)]:
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		v.add_child(Look.shadowed(l))
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 16)
-	v.add_child(row)
+	var rows := GridContainer.new()
+	rows.columns = across()
+	rows.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	rows.add_theme_constant_override("h_separation", GAP)
+	rows.add_theme_constant_override("v_separation", GAP)
+	v.add_child(rows)
 	for id in Data.HEROES:
-		row.add_child(_card(id))
+		rows.add_child(_card(id))
 	v.add_child(_abilities(main.pick))
 	var opts := HBoxContainer.new()
 	opts.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -982,8 +989,14 @@ func _choice(row: Control, title: String, picks: Dictionary, field: String) -> v
 				b.add_theme_color_override(c, Color("14231b"))
 		row.add_child(b)
 
-## How wide the row of heroes is. Their cards share it out, so there is room for more of them.
+## How wide the two rows of heroes are. Their cards share it out, so there is room for more of them.
 const ROW := 1400.0
+const GAP := 10
+const PIC := 58.0     ## how wide the picture on a card is
+
+## How many of them stand side by side.
+static func across() -> int:
+	return ceili(Data.HEROES.size() / 2.0)
 
 static func _long(words: String) -> float:
 	return Look.title.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x
@@ -992,32 +1005,38 @@ func _card(id: String) -> Control:
 	var d: Dictionary = Data.HEROES[id]
 	var p := PanelContainer.new()
 	var on := main.pick == id
-	var wide := minf(ROW / Data.HEROES.size() - 16 - 24, 250)
-	p.add_theme_stylebox_override("panel", Look.flat(Look.PANEL, 14, Look.GOLD if on else Look.LINE, 4 if on else 2, 12))
+	var wide := (ROW - 16) / across() - GAP - 16 - PIC - 8   # of the words beside the picture
+	p.add_theme_stylebox_override("panel", Look.flat(Look.PANEL, 12, Look.GOLD if on else Look.LINE, 4 if on else 2, 8))
 	p.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	var v := VBoxContainer.new()
-	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	v.add_theme_constant_override("separation", 2)
-	p.add_child(v)
+	var h := HBoxContainer.new()
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_theme_constant_override("separation", 8)
+	p.add_child(h)
 	var pic := TextureRect.new()
-	pic.texture = portraits.get(id)
-	pic.custom_minimum_size = Vector2(wide, wide * 0.8)
+	pic.texture = faces.get(id)
+	pic.custom_minimum_size = Vector2(PIC, 88)
 	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	Profile.mark(pic, id)
-	v.add_child(pic)
+	h.add_child(pic)
+	var v := VBoxContainer.new()
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_theme_constant_override("separation", 0)
+	h.add_child(v)
 	var lines: Array = [d.name]  # a name too long for one line of readable letters goes on two
 	if _long(d.name) > wide * 1.8 and " " in d.name:
 		var words: PackedStringArray = d.name.split(" ")
 		var splits := range(1, words.size()).map(func(i): return [" ".join(words.slice(0, i)), " ".join(words.slice(i))])
 		lines = splits.reduce(func(a, b): return a if maxf(_long(a[0]), _long(a[1])) <= maxf(_long(b[0]), _long(b[1])) else b)
-	var named := Look.label("\n".join(lines), mini(30 if lines.size() == 1 else 17, floori(30 * wide / lines.map(_long).max())), Look.GOLD if on else Look.INK, Look.title)  # a long name gets smaller letters, so that every card is as wide as the next
+	var named := Look.label("\n".join(lines), mini(24 if lines.size() == 1 else 16, floori(30 * wide / lines.map(_long).max())), Look.GOLD if on else Look.INK, Look.title)  # a long name gets smaller letters, so that every card is as wide as the next
 	named.add_theme_constant_override("line_spacing", -4)
-	named.custom_minimum_size.y = Look.title.get_height(30)
+	named.custom_minimum_size.y = Look.title.get_height(22)
 	named.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	v.add_child(named)
-	v.add_child(Look.wrap(Look.label(d.role, 15, Look.DIM), wide))
+	var role := Look.wrap(Look.label(d.role, 14, Look.DIM), wide)
+	role.add_theme_constant_override("line_spacing", -2)
+	v.add_child(role)
 	p.gui_input.connect(func(e):
 		if e is InputEventMouseButton and e.pressed:
 			main.pick = id

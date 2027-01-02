@@ -196,7 +196,7 @@ static func mark(pic: Control, hero: String) -> void:
 	back.mouse_filter = MOUSE_FILTER_IGNORE
 	back.set_anchors_preset(PRESET_BOTTOM_WIDE)
 	back.offset_top = -19
-	var l := Look.label("Mastery %d" % Accounts.mastery(Accounts.hero_xp(hero)).level, 13, Look.GOLD, Look.bold)
+	var l := Look.label("Mastery %d" % Accounts.mastery(Accounts.hero_xp(hero)).level, 11, Look.GOLD, Look.bold)
 	l.set_anchors_preset(PRESET_FULL_RECT)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER

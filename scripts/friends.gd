@@ -123,12 +123,14 @@ func _lobby(v: Control) -> void:
 	v.add_child(both)
 	for team in 2:
 		_team(both, team, me)
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 8)
-	v.add_child(row)
+	var rows := GridContainer.new()
+	rows.columns = Hud.across()
+	rows.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	rows.add_theme_constant_override("h_separation", 8)
+	rows.add_theme_constant_override("v_separation", 8)
+	v.add_child(rows)
 	for id in Data.HEROES:
-		row.add_child(_hero(id, me.hero == id))
+		rows.add_child(_hero(id, me.hero == id))
 	var opts := HBoxContainer.new()
 	opts.alignment = BoxContainer.ALIGNMENT_CENTER
 	opts.add_theme_constant_override("separation", 8)
@@ -222,14 +224,15 @@ func _hero(id: String, on: bool) -> Control:
 	var p := PanelContainer.new()
 	p.add_theme_stylebox_override("panel", Look.flat(Look.PANEL, 10, Look.GOLD if on else Look.LINE, 4 if on else 2, 8))
 	p.mouse_default_cursor_shape = CURSOR_POINTING_HAND
-	var v := VBoxContainer.new()
-	v.mouse_filter = MOUSE_FILTER_IGNORE
-	p.add_child(v)
-	var wide := minf(Hud.ROW / Data.HEROES.size() - 30, 130)
-	v.add_child(_pic(id, Vector2(wide, wide * 0.72)))
-	var l := Look.label(Data.HEROES[id].name, 19, Look.GOLD if on else Look.INK, Look.title)
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(l)
+	var h := HBoxContainer.new()
+	h.mouse_filter = MOUSE_FILTER_IGNORE
+	h.add_theme_constant_override("separation", 8)
+	p.add_child(h)
+	h.add_child(_pic(id, Vector2(56, 52)))
+	var l := Look.wrap(Look.label(Data.HEROES[id].name, 19, Look.GOLD if on else Look.INK, Look.title), (Hud.ROW - 16) / Hud.across() - 8 - 16 - 56 - 8)
+	l.add_theme_constant_override("line_spacing", -4)
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	h.add_child(l)
 	p.gui_input.connect(func(e):
 		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 			main.net.choose("hero", id))

@@ -126,6 +126,7 @@ func _reset() -> void:
 	hud.slot_key = ""
 	for l in hud.feed_box.get_children():
 		l.free()
+	hud.kills.clear()
 
 ## `quietly` only changes the match behind the menus, and leaves the screen in front of it alone.
 func to_start(quietly := false) -> void:
@@ -197,7 +198,7 @@ func enter(list: Array, index: int, way: int) -> void:
 	hud.start.visible = false
 	hud.play.visible = true
 	hud.overlay.visible = true
-	hud.feed(("You fight for %s" % Data.TEAMS[me.team].name if net.online() else "The Pantheon against The Balance") + ". Troops march in %d seconds" % Data.RULES.first_wave)
+	hud.feed(("You fight for %s. " % Data.TEAMS[me.team].name if net.online() else "") + "Troops march in %d seconds" % Data.RULES.first_wave)
 
 ## Has the player's hero do something. Every command goes through here: in somebody else's match it is the host who does it, and we see it once it is done.
 func give(what: String, args := []) -> bool:
@@ -365,7 +366,7 @@ func _key(e: InputEventKey) -> void:
 
 func _lock(on: bool) -> void:
 	locked = on
-	hud.feed("Camera follows your hero" if on else "Free camera. Space returns to your hero")
+	hud.feed("Camera locked" if on else "Camera free")
 
 ## Show where an ability will land; a left click then casts it.
 func press(k: String) -> void:
@@ -577,7 +578,6 @@ func _hours() -> void:
 		return
 	was_night = night
 	if me:
-		hud.feed("Night falls. Heroes see less far, and the stone rings open" if night else "Day breaks")
 		sounds.play("dusk" if night else "dawn", 1.2)
 
 ## A storm follows from when it began, and so do the flashes behind its clouds.
@@ -597,7 +597,7 @@ func _ship(e: Dictionary, seen: bool) -> void:
 		"comes":
 			sounds.play("sistrum", 1.1)
 			if me:
-				hud.feed("The ship of Isis is on its way with %s" % gift.name.to_lower())
+				hud.feed("The ship of Isis is coming")
 		"lands":
 			if seen:
 				sounds.play("sistrum", 0.7)
@@ -606,7 +606,7 @@ func _ship(e: Dictionary, seen: bool) -> void:
 			sounds.play("sistrum", 1.0)
 			if me:
 				sounds.play("dawn" if e.team == me.team else "bad", 1.0)
-				hud.feed("%s the ship of Isis: %s" % ["Your side claimed" if e.team == me.team else "The enemy claimed", gift.name.to_lower()])
+				hud.kills.taken(e.team, -1, "ship", gift.name, gift.c)
 			if seen:
 				_ring(e.pos, 260, 0.9, gift.c)
 				world.puff(e.pos, 60, null, 34, gift.c, 380, 8, 1.1)
@@ -625,7 +625,7 @@ func _beacon(e: Dictionary, seen: bool) -> void:
 				_ring(e.pos, 320, 0.9, Pyres.colour(e.team))
 			if me and e.was == me.team:
 				sounds.play("bad", 0.7)
-				hud.feed("The enemy took over one of your signal fires")
+				hud.feed("The enemy took your signal fire")
 		"drowned":
 			if seen:
 				sounds.play("hiss", 0.9, 0.7)
@@ -636,26 +636,25 @@ func _beacon(e: Dictionary, seen: bool) -> void:
 func _urn(e: Dictionary, seen: bool) -> void:
 	world.altars.event(e, seen)
 	var own: bool = me != null and e.team == me.team
-	var who := "You" if me and e.who == me.id else _name_of(e.who)
 	match e.what:
 		"comes":
 			sounds.play("urn", 1.0)
 			if me:
-				hud.feed("The golden urn is coming down by the river")
+				hud.feed("The golden urn is coming down")
 		"lands":
 			if seen:
 				sounds.play("bell", 0.8, 1.5)
 				_ring(e.pos, 260, 0.9, Data.URN.c)
 		"taken":
 			sounds.play("urn", 0.9 if seen or own else 0.5, 1.12)
-			if me:
-				hud.feed("You have the golden urn. Carry it to the other altar" if e.who == me.id else "%s has the golden urn" % who if own else "The enemy has the golden urn")
+			if me and not own:
+				hud.feed("The enemy has the golden urn")
 		"falls", "put":
 			if seen:
 				sounds.play("clink", 1.0)
 				_ring(e.pos, 200, 0.6, Data.URN.c)
-			if me:
-				hud.feed(("%s dropped the urn" if e.what == "falls" else "%s put the urn down") % who if own else "The enemy dropped the urn" if e.what == "falls" else "The enemy put the urn down")
+			if me and not own:
+				hud.feed("The enemy dropped the urn")
 		"sings":   # only the other side hears where
 			if me and not own:
 				var far := me.pos.distance_to(e.pos)
@@ -664,14 +663,12 @@ func _urn(e: Dictionary, seen: bool) -> void:
 		"gone":
 			if seen:
 				sounds.play("hush", 0.6)
-			if me:
-				hud.feed("The golden urn is gone")
 		"home":
 			if me:
 				sounds.play("dawn" if own else "bad", 1.0)
 				if e.who == me.id:
-					hud.feed("You brought the urn home: %s, for good" % ", ".join(e.got.keys().map(func(k): return Urn.says(k, e.got[k]))))
-				hud.feed(("Your side brought the golden urn home: %d offerings" if own else "The enemy brought the golden urn home: %d offerings") % e.n)
+					hud.feed("%s, for good" % ", ".join(e.got.keys().map(func(k): return Urn.says(k, e.got[k]))))
+				hud.kills.taken(e.team, e.who, "urn", "Golden urn", Data.URN.c)
 			if seen:
 				sounds.play("splash", 0.6, 1.4)
 				_ring(e.pos, 300, 0.9, Data.URN.c)
@@ -691,35 +688,25 @@ func _called(e: Dictionary) -> void:
 		if h.id in e.who:
 			hud.overlay.word(h.pos + Vector2(0, -75), "On my way", Marks.OURS, 22)
 	if e.by == me.id:
-		hud.feed("Nobody is near and well enough to come" if e.who.is_empty() else "%s will come" % _all(e.who.map(_name_of)))
+		if e.who.is_empty():
+			hud.feed("Nobody can come")
 	else:
 		for h in g.heroes:
 			if h.id == e.by:
-				hud.feed("%s calls for help: %s" % [Game.called(h), Calls.SAYS[e.what]])
-
-func _name_of(id: int) -> String:
-	for h in g.heroes:
-		if h.id == id:
-			return h.name
-	return ""
-
-static func _all(names: Array) -> String:
-	return names[0] if names.size() < 2 else ", ".join(names.slice(0, -1)) + " and " + names[-1]
+				hud.feed("%s: %s" % [Game.called(h), Calls.SAYS[e.what]])
 
 func _serpent(e: Dictionary, seen: bool) -> void:
 	match e.what:
 		"stirs":
 			sounds.play("deep", 1.2)
-			if me:
-				hud.feed("The river stirs in the middle of the map")
 		"comes":
 			sounds.play("roar", 1.2 if seen else 0.7)
 			if me:
-				hud.feed("%s has come up. The side that kills it gets stronger troops" % Data.SERPENT.name)
+				hud.feed("%s has come up" % Data.SERPENT.name)
 		"wakes":
 			sounds.play("roar", 1.1 if seen else 0.5, 1.12)
 			if me and e.team == 1 - me.team:
-				hud.feed("%s roars: the enemy is fighting it" % Data.SERPENT.name)
+				hud.feed("The enemy is fighting %s" % Data.SERPENT.name)
 		"attack", "spit", "wave":
 			world.brine.acts[e.id] = [e.what, world.clock]
 			if seen:
@@ -738,7 +725,7 @@ func _serpent(e: Dictionary, seen: bool) -> void:
 			sounds.play("roar", 1.0 if seen else 0.5, 0.8)
 			if me:
 				sounds.play("horn" if e.team == me.team else "bad")
-				hud.feed(("Your side killed %s. Your new troops are stronger for %d minutes" if e.team == me.team else "The enemy killed %s. Their new troops are stronger for %d minutes") % [Data.SERPENT.name, roundi(Data.SERPENT.time / 60)])
+				hud.kills.taken(e.team, e.by, "kill", Data.SERPENT.name, Data.SERPENT.c)
 
 ## The match is decided, but first everyone sees the god come down.
 func _last_look(dt: float) -> bool:
@@ -935,7 +922,6 @@ func _events() -> void:
 				world.puff(e.pos, 40, null, 18, Color("ffd65a"), 230, 6, 0.8)
 				if mine:
 					sounds.play("level")
-					hud.feed("Level %d. You can %s %s" % [e.level, "upgrade" if me.ranks.R else "learn", Data.HEROES[me.sub].abilities.R.name] if e.level in Data.RULES.ult_levels and g.can_learn(me, "R") else "Level %d" % e.level)
 			"learn":
 				if mine:
 					sounds.play("land", 1.0)
@@ -1225,19 +1211,25 @@ func _events() -> void:
 					sounds.play("boom", 1.3)
 				if me and e.sub != "throne":
 					sounds.play("horn")
-					hud.feed(_fall_text(e))
+					hud.kills.taken(1 - e.team, e.by, "kill", _fallen(e))
 					if e.sub == "circle" and g.vulnerable(g.thrones[e.team]):
-						hud.feed(("%s wakes. Now he can be killed, and he strikes at heroes who come near" if e.team != me.team else "%s wakes to defend his throne. Now he can be killed") % Idols.NAMES[e.team])
+						hud.feed(("%s wakes. Destroy his throne" if e.team != me.team else "%s wakes. Defend his throne") % Idols.NAMES[e.team])
 			"call":
 				if me and e.team == me.team:
 					_called(e)
+			"slain":
+				if me:
+					hud.kills.slain(e)
+			"raised":
+				if me:
+					hud.kills.raised(e)
 			"say":
 				if me:
 					hud.feed(e.s)
 			"storm":
 				sounds.play("rumble", 0.8)
 				if me:
-					hud.feed("A storm gathers. Lightning strikes brush, and the rain will make the river run fast")
+					hud.feed("A storm gathers")
 			"ship":
 				_ship(e, seen)
 			"serpent":
@@ -1518,14 +1510,10 @@ func _ability_seen(e: Dictionary) -> void:
 	elif e.sub == "augustine" and e.key == "Q":
 		sounds.play("clash", 1.6)
 
-func _fall_text(e: Dictionary) -> String:
-	var us: bool = e.team != me.team
-	var lane := "" if e.lane < 0 else " in lane %d" % (e.lane + 1)
-	match e.sub:
-		"tower2": return ("Second tower destroyed%s. You unlocked an item slot" if us else "Your second tower fell%s. The enemy unlocked an item slot") % lane
-		"guardian": return ("Base guardian destroyed%s. That gate is open" if us else "Your base guardian fell%s. That gate is open") % lane
-		"circle": return ("Summoning circle destroyed. No more enemy troops%s" if us else "Your summoning circle is gone. No more of your troops%s") % lane
-	return ("First tower destroyed%s" if us else "Your first tower was destroyed%s") % lane
+## What a building is called in the kill feed.
+func _fallen(e: Dictionary) -> String:
+	var what: String = { tower1 = "First tower", tower2 = "Second tower", guardian = "Guardian", circle = "Circle" }[e.sub]
+	return "%s, lane %d" % [what, e.lane + 1]
 
 func _tip_due(k: String) -> bool:
 	match k:

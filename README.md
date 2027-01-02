@@ -29,6 +29,9 @@ Items build into each other in three steps: parts for 500, upgrades for 1250 and
 takes their price off its own, and frees their slots. Boots are built the same way, from ordinary parts and upgrades, and count toward steel, health or magic. You start with four item slots and one for boots, and each second tower your side destroys opens another, up to eight.
 In the shop, click an item to see what it is made from and builds into, and double-click to buy it with any parts you lack.
 
+**The kill feed.** The top right corner lists who killed whom, with the faces of those who helped, and what a side takes: towers, the serpent, the golden urn, the gift of the ship. You are blue, your side is white and the enemy is red. A line with a gold frame is one you had a part in.
+What to destroy next in your lane stands over the minimap.
+
 **Abilities.** You start with one point, and every level up to 20 gives another. A point teaches an ability or raises it a rank, passives too, and nothing works before it is learned.
 Every ability has five ranks. Q, W and E can never go past half your level, rounded up. R goes up at levels 6, 9, 12, 15 and 18. Points can be saved, and spent while dead. This is League of Legends' system, with two more ranks for the ultimate and two more levels to pay for them.
 
@@ -45,10 +48,10 @@ Matches count once they have been played to the end, unless the testing tools in
 | --- | --- |
 | Click | move, or attack what you clicked |
 | Q, W, E, R | show where the ability lands, then left-click casts it. Right-click or Escape cancels |
-| | Augustine's spin (Q) and rallying cry (R), Leshy's bloom (R), Kratt's wind walk (W) and storm (R), the Green Man's slam (E), Wolfe's change (R), the werewolf's howl (E) and the Golem's pounding (R) fire straight away |
+| | Augustine's spin (Q) and rallying cry (R), Leshy's bloom (R), Kratt's wind walk (W) and storm (R), the Green Man's slam (E), Wolfe's change (R), the werewolf's howl (E) and Golem's pounding (R) fire straight away |
 | | The Green Man's ultimate (R) goes off by itself when he or an ally near him falls |
 | W again, as Swan | takes the planted shield up before its time is over |
-| W again, as the Golem | throws whoever he is holding where you click. He holds them for 5 seconds, and then lets go |
+| W again, as Golem | throws whoever he is holding where you click. He holds them for 5 seconds, and then lets go |
 | R again, as the werewolf | turns back into Wolfe before the time is over |
 | Ctrl or Shift + Q, W, E, R | spend a point on that ability, or click the + above it. Use Shift in a browser, where Ctrl+W closes the tab |
 | A | walk toward the cursor and attack anything on the way. A left click right after it does the same where you click |
@@ -166,8 +169,9 @@ The match runs on the host's computer, so it ends if the host leaves, and nobody
 | The heroes' light, glow, outline and how they vanish | `shaders/hero.gdshader`, `shaders/hero_ink.gdshader`; each hero's own colour, which their marks glow in at rest, is `MAGIC` in `scripts/figures.gd` |
 | Lighting | `scripts/world.gd` |
 | Menus, bars, shop | `scripts/hud.gd` |
+| The kill feed in the top right corner | `scripts/kill_feed.gd` |
 
-Jacques, Augustine, Leshy, Kratt, Condamne, Osman, Corvino, Swan, the Green Man, Jacinto, Wolfe, Kalthoff, the Golem of Prague and Ruthven are sculpted and painted by the scripts in `sculpt/`, in the style of League of Legends.
+Jacques, Augustine, Leshy, Kratt, Condamne, Osman, Corvino, Swan, the Green Man, Jacinto, Wolfe, Kalthoff, Golem and Ruthven are sculpted and painted by the scripts in `sculpt/`, in the style of League of Legends.
 So are the troops: hoplites and putti for the Pantheon, jackal-headed troopers and ba-birds for the Balance (`troops.py`, `troop_moves.py`), the towers and the rubble they leave (`towers.py`, `tower_moves.py`), and the base guardians, a brazen bull and a giant scarab (`guardians.py`, `guardian_moves.py`),
 and the summoning circles with the ruins they leave, an altar of the twelve gods and the star ceiling of an Egyptian temple (`shrines.py`, `shrine_moves.py`),
 and the two gods on their thrones, Zeus after the lost statue at Olympia and Osiris with the scales that weigh hearts (`gods.py`, `gods_moves.py`, and `falling.py`, which works out how they come down), and the kerbs and lamps of the springs heroes return to (`springs.py`). Cannons are still plain stand-ins.
@@ -199,7 +203,7 @@ Kalthoff makes guns that kings buy, and dresses as the well-off townsman he is: 
 
 Wolfe is an old soldier turned huntsman, in a green coat, a leather shoulder cape and a tall felt hat, with a short gun whose mouth opens like a bell, and his left arm is turning into a wolf's: it is still his own at the shoulder, in a torn sleeve, then the skin darkens and the first grey hair comes through, and from the elbow on it is all wolf. At rest that arm rises by itself until he notices and shakes it down. In his moves the gun is placed first, and both hands follow it (`gun` and `held` in `wolfe_moves.py`), so that they never leave it unless a pose says so. The werewolf has burst out of the same clothes, and what is left of them still hangs on him, his hunting horn and red neckcloth included. He stands like a man and runs on all fours the way a person would: hips high, palms flat on the ground, knees outside his arms. His hands and feet are set down where they belong, not swung (`plantL`, `plantR`, `kneeL` and `kneeR` in `rig.py`).
 
-The Golem of Prague is what Rabbi Loew is said to have shaped from the clay of the Vltava, and after him an older tale is told here too: that of Elijah of Chełm, whose golem went on growing until he was afraid of it. He is river clay that has dried and split over a fire, which shows in the cracks. On his back and shoulders are roof tiles, because he is said to lie in the attic of the Old-New Synagogue, and his knuckles are cobbles. "Emet", truth, is written on his brow, and a slip of parchment with a name on it is in his mouth, blank, because that name is not for a game to write. When he dies the first letter goes out, which leaves "met", dead, and he falls back into a heap of clay. He grows with every level, and the game does that: the model stays one size. His hands are placed by themselves (`plantL` and `plantR` in `rig.py`), so that his fists stop at the ground and do not go through it (`up` in `golem_moves.py`).
+Golem is the Golem of Prague, whom Rabbi Loew is said to have shaped from the clay of the Vltava, and after him an older tale is told here too: that of Elijah of Chełm, whose golem went on growing until he was afraid of it. He is river clay that has dried and split over a fire, which shows in the cracks. On his back and shoulders are roof tiles, because he is said to lie in the attic of the Old-New Synagogue, and his knuckles are cobbles. "Emet", truth, is written on his brow, and a slip of parchment with a name on it is in his mouth, blank, because that name is not for a game to write. When he dies the first letter goes out, which leaves "met", dead, and he falls back into a heap of clay. He grows with every level, and the game does that: the model stays one size. His hands are placed by themselves (`plantL` and `plantR` in `rig.py`), so that his fists stop at the ground and do not go through it (`up` in `golem_moves.py`).
 
 Ruthven is a captain in King James's navy who was bitten on Santorini while his ship lay there with the fleet of 1620, and he is named after the first vampire of English novels. There was no uniform yet, so he wears what an officer of means paid for: a long sea coat in dark blue with rows of gold braid, lace at the cuffs, a captain's whistle on a chain and the Lord Admiral's fouled anchor, after two portraits in Greenwich. Two things come from nowhere but the tale: the collar that stands up red behind his head, and his bare left hand with its claws, because he has thrown that glove at so many people. He stands like somebody on a deck, his head level while the rest of him gives a little, with that hand behind his back. Nothing leads up to his blows: he is still, and then it has happened. When he falls he goes stiff first, and over backward like a plank with his arms crossed. His coat is never posed by hand: it is a piece of stiff cloth that hangs from his hips and drags in the wind (`hang` in `ruthven_moves.py`).
 
@@ -289,6 +293,7 @@ xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --
 xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/side_pictures.gd -- out_folder   # every ability used by your side and by the enemy
 xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/hero_effects.gd -- out_folder   # the heroes in every state
 xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/item_pictures.gd -- out_folder   # the items in the shop, in the item bar and on the result screen
+xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/kill_feed_pictures.gd -- out_folder   # the kill feed and the top of the screen
 xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/face_pictures.gd -- out_folder kratt   # every face side by side, and Kratt's in a match
 xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/wardrobe_pictures.gd -- out_folder jacques_royal   # an outfit in the wardrobe, on the first screen and in a match
 xvfb-run -s "-screen 0 1280x720x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/hero_film.gd -- out_folder kratt side walk idle attack Q   # films how a hero moves, see the top of the file
