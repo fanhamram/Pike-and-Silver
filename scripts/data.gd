@@ -49,13 +49,22 @@ const RING := {
 	c = Color("b9a4ff"),
 }
 
-## Brush burns when fire touches it, and hides nobody until it has grown back. Lightning starts a fire now and then, at two mirrored spots at once. See scripts/wilds.gd.
+## Storms come and go. See scripts/weather.gd.
+const STORM := {
+	first = 140.0, every = 130.0, more = 60.0,   # when the first clouds gather, and the least and the most added dry time between two storms
+	gathers = 14.0, rains = 46.0,                # how long the clouds gather before it rains, and how long it rains
+	passes = 9.0, dries = 24.0,                  # how long afterwards the sky takes to clear, and the ground to dry
+	bolt = 5.0, bolts = 16.0, bolts_more = 10.0, # when the first lightning strikes brush, and the least and the most added time until the next, as long as the storm lasts
+	flow = 80.0,                                 # how fast the river carries a hero who wades in it while it rains
+}
+
+## Brush burns when fire touches it, and hides nobody until it has grown back. Lightning starts fires in a storm, at two mirrored spots at once. See scripts/wilds.gd.
 const WILDFIRE := {
-	first = 165.0, every = 105.0, more = 45.0,   # when the first lightning falls, and the least and the most added time until the next
 	warns = 2.6, r = 150.0, hits = 140.0,        # how long the spot is marked before it strikes, how wide it is, and what it does to anyone there
 	pace = 230.0, burns = 4.5, hurts = 45.0,     # how fast the fire runs along a strip, how long each plant burns, and the damage a second to whoever is in it
 	gone = 1.6,                                  # how soon after catching fire a strip hides nobody
 	bare = 38.0, grows = 7.0,                    # how long only ashes are left, and how long the plants take to come back. They hide again a second before that is over
+	rained = 2.2,                                # how many times as fast all that goes while it rains
 }
 
 ## Jormungandr, the great serpent in the middle of the river. What grows does so with every minute of the match. See scripts/serpent.gd.

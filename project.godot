@@ -35,3 +35,19 @@ lamps={
 "type": "float",
 "value": 0.0
 }
+overcast={
+"type": "float",
+"value": 0.0
+}
+rain={
+"type": "float",
+"value": 0.0
+}
+damp={
+"type": "float",
+"value": 0.0
+}
+stream={
+"type": "float",
+"value": 0.0
+}

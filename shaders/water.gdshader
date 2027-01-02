@@ -27,7 +27,7 @@ void fragment() {
 	float ford = 1.0 - smoothstep(90.0, 260.0, road);
 	float deep = smoothstep(RIVER_HALF + 10.0, 40.0, edge) * (1.0 - 0.72 * ford);
 	vec2 flow = vec2(rv.y, rv.x);                      // along the current, then across it
-	float run = TIME * 46.0;
+	float run = stream;
 	float rip = texture(marks, (flow - vec2(run * 1.5, 0.0)) / vec2(760.0, 520.0)).b;
 	float rip2 = texture(marks, (flow - vec2(run * 0.9, 90.0)) / vec2(430.0, 310.0)).b;
 	vec2 bend = (vec2(rip, rip2) - 0.5) * 34.0;
@@ -41,6 +41,10 @@ void fragment() {
 	float glint = smoothstep(0.78, 0.96, rip * 0.55 + rip2 * 0.55);
 	c = mix(c, vec3(0.90, 1.0, 0.98), 0.42 * glint * (1.0 - 0.6 * ford));
 	a = max(a, 0.4 * glint * (1.0 - 0.6 * ford) * step(edge, RIVER_HALF - 10.0));
+
+	c = mix(c, vec3(0.30, 0.47, 0.47), 0.42 * rain * deep);   // the rain stirs up mud
+	a = mix(a, max(a, 0.86 * smoothstep(RIVER_HALF + 12.0, RIVER_HALF - 14.0, edge) * (1.0 - 0.5 * ford)), 0.5 * rain);
+	if (rain > 0.0) c += vec3(0.42, 0.50, 0.50) * rain * drops(p, TIME) * smoothstep(RIVER_HALF + 5.0, RIVER_HALF - 20.0, edge);
 
 	// Foam where the water meets the bank and the boulders, breathing in and out.
 	float lace = texture(marks, (flow + bend * 0.6 - vec2(run * 0.35, 0.0)) / 330.0).g;

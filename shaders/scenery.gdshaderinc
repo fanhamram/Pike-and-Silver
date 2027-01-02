@@ -38,7 +38,7 @@ void vertex() {
 	vec4 w = MODEL_MATRIX * vec4(VERTEX, 1.0);
 	if (wind > 0.0) {
 		float t = TIME * 1.3 + at.x * 0.004 + at.y * 0.003;
-		float blow = smoothstep(0.42, 0.72, textureLod(noise, at / vec2(2600.0, 1500.0) - TIME * vec2(0.055, 0.075), 0.0).r);
+		float blow = gust(noise, at, TIME) + 0.35 * overcast;
 		float k = wind * UV2.x;
 		w.x += (sin(t) * (0.7 + blow) + 0.4 * sin(t * 2.7 + w.y * 0.05) + 1.5 * blow) * k;
 		w.z += (0.5 * sin(t * 1.4 + 1.0) + 1.3 * blow) * k * 0.6;

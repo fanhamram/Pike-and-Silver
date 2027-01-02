@@ -56,6 +56,9 @@ var opened := PackedFloat32Array()        ## how far each strip of brush has ope
 var map_mat := ShaderMaterial.new()
 var water_mat := ShaderMaterial.new()
 var mote_mat := ShaderMaterial.new()
+var showers := Showers.new()     ## storms
+var critters := Critters.new(self)
+var flutter := {}                ## where birds have just flown up, until the sound is made
 var noise_tex: ImageTexture      ## what the wind and the clouds are read from
 var lane_tex: ImageTexture
 var map_tex: ImageTexture        ## the minimap's picture
@@ -72,6 +75,7 @@ func _ready() -> void:
 	_gates()
 	_scenery()
 	_motes()
+	add_child(showers)
 	cam.fov = FOV
 	cam.near = 80
 	cam.far = 7000
@@ -382,6 +386,8 @@ func _scenery() -> void:
 	var all := Scenery.plan()
 	for piece in all:
 		_scatter(piece, all[piece])
+	critters.build(all)
+	add_child(critters)
 
 ## Petals and dust on the wind. The shader moves them, so they cost one draw and no script.
 func _motes() -> void:
@@ -525,10 +531,10 @@ func height_of(u: Unit) -> float:
 
 ## The colour of this hour, for every shader that asks.
 func _hour() -> void:
-	var c := Hours.light(g.t)
+	var c := Showers.light(g, Hours.light(g.t))
 	RenderingServer.global_shader_parameter_set("daylight", Vector3(c.r, c.g, c.b))
 	RenderingServer.global_shader_parameter_set("lamps", g.gloom)
-	sun.shadow_opacity = lerpf(0.7, 0.45, g.gloom)   # the moon throws softer shadows
+	sun.shadow_opacity = lerpf(lerpf(0.7, 0.45, g.gloom), 0.2, Weather.dull(g))   # the moon throws softer shadows, and clouds hardly any
 
 func _place_camera() -> void:
 	var dist := VIEW_HEIGHT / zoom / 2 / tan(deg_to_rad(FOV / 2))
@@ -548,6 +554,8 @@ func frame(dt: float) -> void:
 	for m in sinking:
 		m.set_shader_parameter("hero", Vector3(me.pos.x, 0, me.pos.y) if me and not me.dead else Vector3(-9999, 0, -9999))
 	mote_mat.set_shader_parameter("centre", look_at_point)
+	showers.frame(g, look_at_point, dt)
+	critters.frame(dt)
 	_brush(dt)
 	ink.begin()
 	marks.begin()

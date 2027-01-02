@@ -31,7 +31,9 @@ var structs := [[], []]           ## [team][lane] -> { tower1, tower2, guardian,
 var thrones: Array[Unit] = []
 var solid_structs: Array[Unit] = []
 var next_ship: float = Data.SHIP.first   ## seconds until the ship of Isis comes again
-var next_bolt: float = Data.WILDFIRE.first   ## seconds until lightning strikes brush
+var next_storm: float = Data.STORM.first   ## seconds until clouds gather again
+var storm := Weather.NEVER        ## when those of the last storm began to
+var next_bolt := INF              ## seconds until lightning strikes brush
 var ash := PackedByteArray()      ## 1 for each strip of brush that has burnt down and hides nobody
 var ships := 0                    ## how many have come
 var next_serpent: float = Data.SERPENT.first   ## seconds until the river stirs again
@@ -1923,6 +1925,7 @@ func step() -> void:
 	_separate()
 	_tick_projs(dt)
 	_tick_zones(dt)
+	Weather.step(self, dt)
 	Wilds.step(self, dt)
 	Serpent.step(self, dt)
 	_tick_thrones(dt)
@@ -2032,6 +2035,8 @@ func _toward(u: Unit, p: Vector2, dt: float) -> bool:
 		u.turning = true
 		return false
 	u.pos += (p - u.pos) / d * s
+	if u.kind == "hero":
+		Weather.carry(self, u, dt)
 	return false
 
 ## In range: wind up, then strike.
