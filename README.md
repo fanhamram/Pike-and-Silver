@@ -101,6 +101,9 @@ Condamne survived her own hanging: she carries her head a little crooked and now
 Her skirt follows her legs (`dress` in `condamne_moves.py`), and the fire basket on her staff always hangs straight down (the `Basket` bone in `rig.py`).
 Her face starts from a measured average face (`sculpt/face.json`). `face.py` bends it to the places listed under `MOVE` in `condamne.py` and adds the skull behind it, so a later human hero can start from the same face.
 What people do is taken from real people: `sculpt/human.py` measures runs, walks and stances in motion capture, keeps them in `human.json`, and fits them to a hero's build. The `_moves.py` files then make them bigger.
+
+The creatures of the neutral camps come from four of Europe's old religions, one to a lane: Norse (a draugr and two dwarfs), Celtic (the boar king Twrch Trwyth and two of the cauldron's reborn), Slavic (a walking idol and two domovoi) and Basque (a basajaun and two lamiak). Both camps beside a lane hold the same ones, and they all fight alike. They are in `neutrals.py` and `neutral_moves.py`: `python neutrals.py draugr out.pkl final`, then `python rig.py out.pkl ../models/draugr.glb`.
+
 What has to carry on from one animation to the next, such as Kratt's wheel, and how each hero takes a hit, is in `scripts/quirks.gd`. Which animation plays when is in `scripts/figure.gd`.
 A walk is made for the hero's speed in `scripts/data.gd` (`PACE` in the `_moves.py` file, `STRIDE` in `figure.gd`), and a blow lands at the hero's `wind`, so change them together.
 
@@ -124,6 +127,7 @@ godot --headless -s tests/rules_test.gd
 godot --headless -s tests/feel_test.gd       # early presses count, and hits, kills and coins show
 godot --headless -s tests/scenery_test.gd    # the scenery blocks nothing extra and is fair to both sides
 xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/troop_pictures.gd -- out_folder   # pictures of the troops
+xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/neutral_pictures.gd -- out_folder   # a fight at the neutral camps of every lane
 xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/tower_pictures.gd -- out_folder game   # the towers shooting, leave out game for the models by themselves
 xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/marks_pictures.gd -- out_folder   # every ability's marker on grass, sand and river
 xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/hero_effects.gd -- out_folder   # the heroes in every state

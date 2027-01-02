@@ -422,7 +422,7 @@ func in_view(p: Vector2, margin := 300.0) -> bool:
 	return absf(p.x - look_at_point.x) < w + margin and p.y > look_at_point.y - h * 0.85 - margin and p.y < look_at_point.y + h * 0.6 + margin
 
 func height_of(u: Unit) -> float:
-	return Figures.HEIGHT[u.sub] * (1.2 if u.kind == "hero" else 1.12 if u.kind != "struct" else 1.0)
+	return Figures.height_of(u) * (1.2 if u.kind == "hero" else 1.12 if u.kind != "struct" else 1.0)
 
 func _place_camera() -> void:
 	var dist := VIEW_HEIGHT / zoom / 2 / tan(deg_to_rad(FOV / 2))

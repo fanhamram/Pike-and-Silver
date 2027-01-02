@@ -12,6 +12,8 @@ const CLIPS := {
 const STRIDE := { jacques = 325.0, augustine = 345.0, leshy = 330.0, kratt = 342.0, condamne = 328.0, osman = 330.0 }
 ## The same for Osman's dead.
 const DEAD_STRIDE := 273.0
+## The same for the creatures of the neutral camps.
+const CREATURE_STRIDE := { draugr = 210.0, boar = 228.0, idol = 204.0, basajaun = 219.0, dwarf = 162.0, reborn = 180.0, domovoi = 130.0, lamia = 211.0 }
 ## How long a clip takes to take over from the last. Kratt jerks from one to the next.
 const EASE := { kratt = 0.05 }
 
@@ -24,6 +26,7 @@ var height := 100.0
 var float_by := 0.0
 var walk := 0.0
 var player: AnimationPlayer
+var stride := 345.0  # the walking speed at which a troop's feet keep hold of the ground
 var clip := ""
 var was_cast := ""  # the last ability they used
 var mats: Array[ShaderMaterial] = []  # a hero's own materials, see shaders/hero.gdshader
@@ -326,8 +329,8 @@ func pose(u: Unit, at: Vector2, clock: float, dt: float, since: float) -> void:
 		if u.sub == "banner":
 			_play("plant" if Data.OSMAN.banner_time - u.life < 0.85 else "idle")
 			return
-		_play("rise" if u.rise > 0 else "stun" if u.stun > 0 else "attack" if since < 0.4 else "aim" if u.sub in ["pike", "shot", "risen"] and u.wind > 0 and not moving else "walk" if moving else "idle")
-		player.speed_scale = clampf(sp / (DEAD_STRIDE if u.sub == "risen" else 345.0), 0.6, 1.6) if clip == "walk" else 1.0
+		_play("rise" if u.rise > 0 else "stun" if u.stun > 0 else "attack" if since < 0.4 else "aim" if u.sub in ["pike", "shot", "risen", "stump", "sprite"] and u.wind > 0 and not moving else "walk" if moving else "idle")
+		player.speed_scale = clampf(sp / (DEAD_STRIDE if u.sub == "risen" else stride), 0.6, 2.0 if u.kind == "neutral" else 1.6) if clip == "walk" else 1.0
 		if held > 0:
 			player.speed_scale = 0.03
 		return
