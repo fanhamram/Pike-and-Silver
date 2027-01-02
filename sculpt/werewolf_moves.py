@@ -1,14 +1,14 @@
 """How the werewolf moves: a man's body doing a beast's work.
-It runs on all fours, but as a person does who tries it, which has been filmed and measured (human quadrupedal running, 2016): the hips stay higher than the shoulders, the back hardly bends, the knees come up
-outside the arms, the palms are set down flat, and the head has to be held up to see. The feet land one after the other, right and then left, and then the hands in the same order, with all four off the
-ground before it starts again: a gallop. Standing, it is a man again. It looks at its own hand, just as Wolfe looks at his.
+It runs on all fours, but as a person does who tries it, because a man's legs are longer than his arms: the hips stay higher than the shoulders, the back hardly bends, the knees come up outside the arms, the
+palms are set down flat, and the head has to be held up to see. The feet land one after the other, right and then left, and then the hands in the same order, with all four off the ground before it starts
+again: a gallop. Standing, it is a man again. It looks at its own hand, just as Wolfe looks at his.
 Everything here is given in the figure's own space, in metres, with the ground at 0. ball: where the ball of a foot stands, how far the heel is raised from there, and how far it is turned out.
 handL, handR: where the wrist is, which way the fingers and the palm face, and where the elbow points."""
 from rig import *
 from werewolf import S, BALL, HAND, own, kit
 from wolfe import frame_of
 from wolfe_moves import curl, puff, add, shift
-TALL = 2.20; PACE = 375 / (190 / TALL)   # metres a second it runs: its speed in the game over the size it is drawn at
+TALL = 2.055; PACE = 375 / (190 / TALL)   # metres a second it runs: its speed in the game over the size it is drawn at
 K_ = kit(S, own); J = {b[0]: b[2] for b in K_.bones}
 def _rig():
     G = {}
@@ -92,6 +92,10 @@ TALLEST = puts(STAND, hip=(0, .030, .03), hipR=(0, -.28, 0), chestR=(0, -.46, 0)
 GASP = puts(STAND, hip=(0, -.16, -.02), hipR=(0, .25, 0), chestR=(0, .42, 0), headR=(0, .50, 0), handL=((.500, .780, .360), (-.2, -.90, .3), (-1., 0, -.2), (1., .1, -.8)), handR=((-.500, .780, .360), (.2, -.90, .3), (1., 0, -.2), (-1., .1, -.8)), clawL=(.9, .9), clawR=(.9, .9), ballL=((.280, .06, .140), .10, .35, 0), ballR=((-.290, .06, -.060), .20, .40, 0), jaw=.05, ears=.6, hang=(-.3, .05, 0, .05, .05))
 def howl(t):   # it doubles over, draws breath, and throws its head back. The howl begins at .28
     k = keys(t, [(0, READY), (.14, GASP, .8), (.28, TALLEST, .8), (.86, TALLEST), (1.15, READY)]); g = sst(.26, .32, t) * sst(.95, .80, t); v = g * np.sin(t * 2 * pi * 13); add(k, 'headR', .05 * g * np.sin(t * 9), .025 * v - .08 * g * sst(.3, .8, t), .0); add(k, 'chestR', 0, .012 * v - .05 * g * sst(.3, .8, t), 0); add(k, 'hip', 0, .02 * g * sst(.3, .8, t), 0); k['jaw'] += .05 * v; k['clawL'] = tuple(c + .06 * v for c in k['clawL']); k['clawR'] = tuple(c - .06 * v for c in k['clawR']); k['tail'] = (k['tail'][0], .12 * np.sin(t * 9), k['tail'][2]); return k
+HUNCH = puts(GASP, hip=(0, -.34, -.04), hipR=(0, .50, 0), chestR=(0, .88, 0), headR=(0, 1.05, 0), handL=((.540, .560, .440), (.05, -.80, .6), (-.6, -.5, -.5), (1., .4, -.5)), handR=((-.540, .560, .440), (-.05, -.80, .6), (.6, -.5, -.5), (-1., .4, -.5)), clawL=(.1, .5), clawR=(.1, .5))
+BROAD = puts(TALLEST, hip=(0, -.05, .0), hipR=(0, -.10, 0), chestR=(0, -.22, 0), headR=(0, -.30, 0), handL=((.900, 1.420, .220), (.55, .60, .45), (-.2, -.2, 1.), (.5, -.5, -1.)), handR=((-.900, 1.420, .220), (-.55, .60, .45), (.2, -.2, 1.), (-.5, -.5, -1.)))
+def rise(t):   # what Wolfe's ability_r ends in: it straightens, bursting out of his clothes, and roars
+    k = keys(t, [(0, HUNCH), (.06, HUNCH), (.22, BROAD, .7), (.44, BROAD), (.75, READY)]); g = sst(.18, .24, t) * sst(.52, .42, t); v = g * np.sin(t * 2 * pi * 16); add(k, 'headR', .03 * v, .02 * v, .02 * v); add(k, 'chestR', 0, .012 * v, 0); shift(k, 'handL', (.008 * v, .01 * v, 0)); shift(k, 'handR', (.008 * v, -.01 * v, 0)); k['jaw'] += .05 * v; k['hang'] = (k['hang'][0], .05 + .4 * puff(t, .20, 1., .07), 0, .2 * puff(t, .22, 1., .1), .05 + .6 * puff(t, .22, 1., .08)); return k
 def stun(t):
     a = t / 1.2 * 2 * pi; s, c = np.sin(a), np.cos(a); k = puts(STAND, hip=(.08 * c, -.17, .05 * s), hipR=(0, .18, .08 * c), chestR=(.06 * s, .34 + .14 * s, .17 * c), headR=(.34 * np.sin(a + .5), .55, .30 * np.cos(a + .5)), ballL=((.300, .06, .150), .05, .35, 0), ballR=((-.300, .06, -.090), .15, .45, 0), jaw=.34 + .06 * s, ears=.8, tail=(-.10, .25 * s, 0), hang=(-.2 + .08 * s, .05, .12 * c, .05, .05)); h = lambda x: ((x * .56 + .09 * c, .70 + .03 * s * x, .38 + .07 * s), (.10 * s, -1., .25 + .2 * s), (-x, 0, -.1), (x, .1, -.8)); k['handL'], k['handR'] = h(1), h(-1); k['clawL'] = k['clawR'] = (.35, .45); return k
 REAR = puts(READY, hip=(.02, -.10, -.24), hipR=(.10, .05, .05), chestR=(.25, -.05, .10), headR=(.20, -.50, .15), handL=((.720, 1.180, .260), (.45, .55, .6), (-.3, -.3, 1.), (1., -.5, -.5)), handR=((-.660, 1.050, .280), (-.45, .35, .8), (.3, -.3, 1.), (-1., -.4, -.5)), clawL=(-.1, .5), clawR=(-.1, .5), jaw=.65, ballL=((.290, .06, .060), .05, .35, 0), ballR=((-.300, .06, -.300), .10, .40, 0), ears=1.)
@@ -104,7 +108,7 @@ def die(t):   # it rears back, comes down on its hands, one arm gives way, and i
     k = keys(t, [(0, READY), (.11, REAR, .6), (.30, SLUMP, 1.6), (.40, SLUMP), (.55, GIVES, 1.5), (.76, PRONE, 1.7), (1.0, PRONE), (1.32, CRAWL), (1.62, CRAWL), (1.95, REST_), (3, REST_)])
     b = t - .76; add(k, 'hip', 0, .03 * abs(np.sin(b * 17)) * np.exp(-b * 10) * (b > 0), 0); g = sst(1.34, 1.55, t) * sst(1.90, 1.68, t); f, u = k['clawL']; k['clawL'] = (f + .55 * g, u + .60 * g); return k
 def clip(f): return lambda t: fit(f(t))
-CLIPS = dict(idle=(7., 30, clip(idle)), ready=(1.2, 30, clip(ready)), walk=(RUN, 60, clip(walk)), attack=(.70, 60, clip(attack)), ability_q=(.85, 60, clip(leap)), ability_w=(1.0, 60, clip(maul)), ability_e=(1.15, 60, clip(howl)), stun=(1.2, 30, clip(stun)), die=(2.0, 60, clip(die)))
+CLIPS = dict(idle=(7., 30, clip(idle)), ready=(1.2, 30, clip(ready)), walk=(RUN, 60, clip(walk)), attack=(.70, 60, clip(attack)), ability_q=(.85, 60, clip(leap)), ability_w=(1.0, 60, clip(maul)), ability_e=(1.15, 60, clip(howl)), rise=(.75, 60, clip(rise)), stun=(1.2, 30, clip(stun)), die=(2.0, 60, clip(die)))
 if __name__ == '__main__':   # do hands and feet reach the ground they should be on, and how high are hips and shoulders?
     for i in range(20):
         t = i / 20 * RUN; k = walk(t); R, X = RIG.solve(fit(k)); print('%.2f hip %.2f shoulder %.2f' % (i / 20, X['Hips'][1], X['UpperArm.L'][1]), ' '.join('%s %.2f,%.2f miss %.3f' % (s, X['Hand.' + s][2], X['Hand.' + s][1], np.linalg.norm(X['Hand.' + s] - A(k['hand' + s][0]))) for s in 'LR'), ' '.join('foot %s %.2f,%.2f miss %.3f' % (s, X['Toe' + s][2], X['Toe' + s][1], np.linalg.norm(X['Toe' + s] - A(k['ball' + s][0]))) for s in 'LR'))

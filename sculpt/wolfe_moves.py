@@ -4,7 +4,7 @@ Everything here is given in the figure's own space, in metres, with the ground a
 from rig import *
 from wolfe import S, HOLD, frame_kit, frame_of
 import human
-MAN = human.Body(S); TALL = 2.178; PACE = 330 / (165 / TALL)   # metres a second he runs: his speed in the game over the size he is drawn at
+MAN = human.Body(S); TALL = 2.233; PACE = 330 / (165 / TALL)   # metres a second he runs: his speed in the game over the size he is drawn at
 K_ = frame_kit(); J = {b[0]: b[2] for b in K_.bones}; UP = K_.up
 def _rig():
     G = {}
@@ -66,5 +66,9 @@ LAST = dict(BACK, headR=(.42, -1.34, .05), plantL=((.86, .110, -.60), (.92, -.05
 def die(t):   # thrown back off his feet; the gun falls; he lies still, and only the arm still reaches up, claws at the air and drops
     k = keys(t, [(0, held(READY)), (.10, HIT, .6), (.24, dict(HIT, hip=(.02, -.22, -.34))), (.50, SIT, 1.7), (.74, BACK, 1.5), (1.20, BACK), (1.52, LAST, 2.2), (3, LAST)]); b = t - .74; c = t - 1.52; add(k, 'hip', 0, .045 * abs(np.sin(b * 16)) * np.exp(-b * 9) * (b > 0), 0); add(k, 'headR', 0, puff(t, .80, .20, .05), 0)
     reach = sst(.70, .86, t) * sst(1.30, 1.15, t); k['claw'] = tuple(v + d * reach * np.sin((t - .8) * 17) for v, d in zip(k['claw'], (.45, .45))); shift(k, 'plantL', (.02 * reach * np.sin(t * 20), .05 * abs(np.sin(c * 14)) * np.exp(-c * 10) * (c > 0), 0)); k['plume'] = (.3 * puff(t, .78, 1., .07), 0); return drape(k, .10 * sst(.1, .5, t), 0, .25 * puff(t, .5, 1., .12), .4 * puff(t, .45, 1., .12))
+GRASP = dict(READY, hip=(-.02, -.20, -.02), hipR=(-.10, .22, .03), chestR=(-.05, .52, -.06), headR=(.25, .62, .10), footL=((.06, 0, .16), .25, 0), footR=((-.06, 0, -.16), -.45, 0), pole=((-.62, .60, .30), (-.10, -.85, .50)), plantL=((.300, 1.020, .480), (-.55, -.25, .80), (-.40, -.80, -.45), (1., .1, -.3)), plantR=((.060, 1.180, .400), (.85, -.10, .50), (.30, -.60, -.75), (-1., -.3, .1)), claw=(.95, 1.0))
+BURST = dict(GRASP, hip=(.0, -.34, -.08), hipR=(.0, .55, .0), chestR=(.0, .98, .0), headR=(.0, 1.15, .0), footL=((.10, 0, .16), .35, 0), footR=((-.10, 0, -.10), -.35, 0), plantL=((.560, .740, .420), (.10, -.80, .60), (-.60, -.50, -.5), (1., .5, -.5)), plantR=((-.540, .760, .400), (-.10, -.80, .60), (.60, -.50, -.5), (-1., .5, -.5)), claw=(-.10, .55), **DROP)
+def change(t):   # it takes him: he grips the arm, doubles over, and at .55 it has to be the werewolf that stands there (rise, in werewolf_moves.py, begins where this ends)
+    k = keys(t, [(0, held(READY)), (.20, GRASP, .7), (.34, GRASP), (.55, BURST, 1.3), (1, BURST)]); s = np.sin(t * 2 * pi * 15) * sst(.10, .45, t); add(k, 'chestR', .03 * s, .02 * s, 0); add(k, 'headR', -.04 * s, .03 * s, 0); shift(k, 'plantL', (.008 * s, .010 * s, 0)); k['claw'] = tuple(v + .12 * s for v in k['claw']); k['plume'] = (.10 * s, 0); return drape(k, .05 + .15 * sst(.3, .55, t), .03 * s, -.5 * sst(.1, .5, t), .1 * sst(.1, .5, t))
 def clip(f): return lambda t: fit(f(t))
-CLIPS = dict(idle=(7.2, 30, clip(idle)), ready=(1.3, 30, clip(ready)), walk=(RUN, 60, clip(walk)), attack=(.66, 60, clip(attack)), stun=(1.2, 30, clip(stun)), die=(1.7, 60, clip(die)))
+CLIPS = dict(idle=(7.2, 30, clip(idle)), ready=(1.3, 30, clip(ready)), walk=(RUN, 60, clip(walk)), attack=(.66, 60, clip(attack)), ability_r=(.60, 60, clip(change)), stun=(1.2, 30, clip(stun)), die=(1.7, 60, clip(die)))

@@ -46,6 +46,7 @@ Make `sculpt/<hero>.py`, starting from the finished hero closest to yours:
 | `condamne.py` | a person whose face matters, a long skirt, something hanging from a weapon |
 | `leshy.py` | bone, bark and fungus |
 | `kratt.py` | a body made of objects |
+| `werewolf.py` | a beast with a person's body, fur, a pose that is not upright, going on all fours |
 
 - `S` at the top holds the proportions: hands, head, leg length, shoulder width, and `tris`, which scales the triangle count.
 - `kit(S, ...)` in `common.py` gives the skeleton, the painters for cloth and metal, a head and gloved hands. Its second argument adds the hero's own bones, such as a cape.

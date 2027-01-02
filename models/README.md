@@ -6,6 +6,7 @@ No code needs to change. Godot imports it the next time the project is opened.
 | File | What it is |
 | --- | --- |
 | `jacques.glb`, `augustine.glb`, `leshy.glb`, `kratt.glb`, `condamne.glb`, `osman.glb`, `swan.glb` | the heroes |
+| `wolfe.glb`, `werewolf.glb` | a [planned hero](../docs/planned-heroes.md#wolfe) and what he turns into. He cannot be played yet, and his animations are listed below |
 | `swan_wagon.glb` | one war wagon of Swan's fort, drawn by `scripts/bulwark.gd` |
 | `risen.glb`, `archer.glb`, `banner.glb` | the swordsmen Osman raises, the archers who shoot with him, and his banner |
 | `leshy_roots.glb`, `leshy_shrooms.glb` | the roots and mushrooms that Leshy's abilities grow, drawn by `scripts/growths.gd` |
@@ -31,6 +32,18 @@ A bone called `Mirror` is also tipped down at the target, and shots leave from a
 Any that are missing fall back to `attack` or `idle`, and a model with no animations simply stands still.
 
 Osman's swordsmen also have `aim`, `rise` (0.6 seconds, as long as `rise` in `OSMAN` in `scripts/data.gd`) and `die`. His archers have one clip, `volley`, in which they shoot at 0.4 seconds, when Osman does. His banner has `plant`, `idle` and `die`.
+
+Wolfe's animations are ready for abilities that are not written yet. Which key each of the werewolf's sits on was a guess, so rename them if it turns out otherwise. As a man he has none for Q, W and E, because those abilities are not decided:
+
+| Model | Animation | What he does | When it lands |
+| --- | --- | --- | --- |
+| `wolfe.glb` | `attack` | shoots from the hip, and the gun kicks | 0.20 s |
+| `wolfe.glb` | `ability_r` | drops the gun, grips his wolf's arm and doubles over. At 0.55 s `werewolf.glb` takes his place | 0.55 s |
+| `werewolf.glb` | `rise` | what follows: straightens up out of the same crouch and roars. Lasts 0.75 seconds | |
+| `werewolf.glb` | `attack` | rakes with his left claws | 0.22 s |
+| `werewolf.glb` | `ability_q` | the leap. He leaves the ground at 0.14 s | 0.46 s |
+| `werewolf.glb` | `ability_w` | the maul. His jaws shut, and then he shakes what is in them | 0.24 s |
+| `werewolf.glb` | `ability_e` | the howl | 0.28 s |
 
 **Budget.** Heroes here have about 25,000 triangles (Condamne, with the most detailed face, has 28,000, Osman, with the most layers, has 28,000, and Swan, with a shield and a flail to carry, has 28,600) and one 2048 colour texture. That is about twice what
 fan-made League of Legends skins use (around 11,000 to 13,000). Troops come in crowds, so they have about 3,400 to 5,500 triangles and one 1024 colour texture each.
