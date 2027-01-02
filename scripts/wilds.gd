@@ -1,19 +1,33 @@
 class_name Wilds
-## What the map does by itself during a match: the ship of Isis on the river. Only the host's computer runs this.
-## All there is to know about it is in its zone, so that every player's computer draws the same. Numbers are in `SHIP` and `GIFTS` in scripts/data.gd.
+## What the map does by itself during a match: the ship of Isis on the river, the standing stones that carry heroes at night, and brush that burns and grows back. Only the host's computer runs this.
+## All there is to know about it is in its zone, so that every player's computer draws the same. Numbers are in `SHIP`, `GIFTS`, `RING` and `WILDFIRE` in scripts/data.gd.
 
 const S := Data.SHIP
-const LOOKS := ["ship"]   ## zones that are looked after here
+const F := Data.WILDFIRE
+const LOOKS := ["ship", "crossing", "bolt", "wildfire"]   ## zones that are looked after here
 
 static func step(g: Game, dt: float) -> void:
 	g.next_ship -= dt
 	if g.next_ship <= 0:
 		g.next_ship = INF
 		launch(g)
+	if Hours.is_night(g.t):
+		_gather(g)
+	g.next_bolt -= dt
+	if g.next_bolt <= 0:
+		g.next_bolt = F.every + g.rng.randf() * F.more
+		storm(g)
+	if g.tick % 6 == 0:
+		for h in g.heroes:   # whoever is on fire sets it alight
+			if h.fire and h.brush >= 0 and not h.dead:
+				kindle(g, h.brush, h.pos)
 
 static func tick(g: Game, z: Dictionary, dt: float) -> void:
 	match z.look:
 		"ship": _ship(g, z, dt)
+		"crossing": _crossing(g, z)
+		"bolt": _bolt(g, z)
+		"wildfire": _wildfire(g, z)
 
 # ---------------------------------------------------------------- the ship of Isis
 
@@ -122,3 +136,94 @@ static func tick_boon(g: Game, h: Unit, dt: float) -> void:
 		var k: float = Data.GIFTS.health.n / Data.GIFTS.health.time * dt
 		g.heal(h, h.max_hp * k)
 		h.mana = minf(h.max_mana, h.mana + h.max_mana * k)
+
+# ---------------------------------------------------------------- the rings of standing stones
+
+## Whether the stones would carry this hero now if they went on standing there.
+static func _waits(g: Game, h: Unit) -> bool:
+	return Hours.is_night(g.t) and g.can_act(h) and h.order == "" and h.cast.is_empty() and h.vel.length() < 12 and GameMap.ring_at(h.pos, Data.RING.r) >= 0
+
+## By night a hero who stands still in one ring for a moment is carried to the other. Whoever is on the way is a zone of their own, so both rings can show it to everyone.
+static func _gather(g: Game) -> void:
+	for h in g.heroes:
+		if h.crossed <= 0 and _waits(g, h) and not crossing(g, h):
+			g.uid += 1
+			g.zones.append({ id = g.uid, look = "crossing", pos = h.pos, to = GameMap.mir(h.pos), r = Data.RING.r, t = Data.RING.takes, dur = Data.RING.takes, team = h.team, who = h.id, calm = h.combat })
+
+## Their crossing, or nothing.
+static func crossing(g: Game, h: Unit) -> Dictionary:
+	for z in g.zones:
+		if z.look == "crossing" and z.who == h.id:
+			return z
+	return {}
+
+static func _crossing(g: Game, z: Dictionary) -> void:
+	for h in g.heroes:
+		if h.id != z.who:
+			continue
+		if not _waits(g, h) or h.combat > z.calm:   # they moved, or were hit
+			z.t = 0
+		elif z.t <= 0:
+			h.crossed = Data.RING.rests
+			g.emit("cross", { pos = h.pos, team = h.team, id = h.id })
+			g._teleport(h, GameMap.mir(h.pos))
+			g.emit("cross", { pos = h.pos, team = h.team, id = h.id })
+			g.emit("spawn", { pos = h.pos, id = h.id })
+		z.calm = h.combat
+
+# ---------------------------------------------------------------- lightning, and brush on fire
+
+## Lightning gathers over a strip of brush and, to be fair, over the one at the mirrored spot. It leaves the rings round the shops alone.
+static func storm(g: Game) -> void:
+	var can := []
+	for n in GameMap.brush.size():
+		if not GameMap.brush[n].has("r") and not burning(g, n):
+			can.append(n)
+	if can.is_empty():
+		return
+	var n: int = can[g.rng.randi() % can.size()]
+	var b: Dictionary = GameMap.brush[n]
+	var p: Vector2 = b.a.lerp(b.b, g.rng.randf())
+	var twin := GameMap.brush_at(GameMap.mir(GameMap.brush_middle(n)))
+	for i in 1 if twin == n else 2:
+		g.uid += 1
+		g.zones.append({ id = g.uid, look = "bolt", strip = twin if i else n, pos = GameMap.mir(p) if i else p, r = F.r, t = F.warns, dur = F.warns, team = -1 })
+
+static func _bolt(g: Game, z: Dictionary) -> void:
+	if z.t > 0:
+		return
+	g.emit("bolt", { pos = z.pos, r = z.r })
+	for u in g.near(z.pos, z.r):
+		if u.kind != "struct" and not u.dead:
+			g.damage(null, u, F.hits, "magic")
+	kindle(g, z.strip, z.pos)
+
+static func burning(g: Game, n: int) -> bool:
+	return g.zones.any(func(z): return z.look == "wildfire" and z.strip == n)
+
+## Whatever brush a fire at `p` touches catches fire.
+static func catch_fire(g: Game, p: Vector2, r: float) -> void:
+	var n := GameMap.brush_near(p, r)
+	if n >= 0:
+		kindle(g, n, p)
+
+static func kindle(g: Game, n: int, from: Vector2) -> void:
+	if burning(g, n):
+		return
+	g.uid += 1
+	var time: float = F.burns + F.bare + F.grows
+	g.zones.append({ id = g.uid, look = "wildfire", strip = n, pos = GameMap.brush_middle(n), r = 260.0, from = from, t = time, dur = time, team = -1 })
+	g.emit("kindled", { pos = from })
+
+static func _wildfire(g: Game, z: Dictionary) -> void:
+	if g.ash.is_empty():
+		g.ash.resize(GameMap.brush.size())
+	var age: float = z.dur - z.t
+	g.ash[z.strip] = int(age > F.gone and z.t > 1)
+	if g.tick % 15 == 0:
+		for u in g.near(z.pos, 420):
+			if u.kind == "struct" or u.dead or GameMap.brush_at(u.pos) != z.strip:
+				continue
+			var since: float = age - u.pos.distance_to(z.from) / F.pace
+			if since > 0 and since < F.burns:
+				g.damage(null, u, F.hurts / 2, "magic", { dot = true })

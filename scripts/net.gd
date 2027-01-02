@@ -18,7 +18,7 @@ var stage := ""            ## joining, lobby or match
 var note := ""             ## what went wrong last, for the screen
 var size := 6
 var skill := "normal"
-var seats: Array[Dictionary] = []  ## everybody here: peer, name, team, hero, lane, index (their place among the heroes)
+var seats: Array[Dictionary] = []  ## everybody here: peer, name, team, hero, lane, index (their place among the heroes), skin (what their hero wears)
 var feed: Feed
 var mirror: Mirror
 var hands := {}            ## the host's: peer -> { press, looks, asks }
@@ -86,7 +86,7 @@ func host(player: String) -> bool:
 	stage = "lobby"
 	size = main.size
 	skill = main.skill
-	seats = [_seat(1, player, 0, main.pick, main.lane)]
+	seats = [_seat(1, player, 0, main.pick, main.lane, Skins.worn(main.pick))]
 	_ask_router()
 	changed.emit()
 	return true
@@ -138,8 +138,8 @@ func _fail(why: String) -> void:
 		main.to_friends()
 	changed.emit()
 
-func _seat(peer: int, player: String, team: int, hero: String, lane: int) -> Dictionary:
-	return { peer = peer, name = _name(player), team = team, hero = hero, lane = lane, index = -1 }
+func _seat(peer: int, player: String, team: int, hero: String, lane: int, skin: String) -> Dictionary:
+	return { peer = peer, name = _name(player), team = team, hero = hero, lane = lane, index = -1, skin = Skins.ok(hero, skin) }
 
 ## What a player calls themselves, made fit to show.
 func _name(s: String) -> String:
@@ -151,7 +151,7 @@ func _name(s: String) -> String:
 
 func _hello() -> void:
 	_patient(1)
-	hello.rpc_id(1, Wire.version(), me.name, me.token, main.pick, main.lane)
+	hello.rpc_id(1, Wire.version(), me.name, me.token, main.pick, main.lane, Skins.worn(main.pick))
 
 ## Loading a match can keep a computer busy for a while. That is no reason to drop it.
 func _patient(peer: int) -> void:
@@ -160,7 +160,7 @@ func _patient(peer: int) -> void:
 		p.set_timeout(32, 15000, 30000)
 
 @rpc("any_peer", "call_remote", "reliable", 1)
-func hello(version: int, player: String, token: String, hero: String, lane: int) -> void:
+func hello(version: int, player: String, token: String, hero: String, lane: int, skin: String) -> void:
 	var peer := multiplayer.get_remote_sender_id()
 	if not hosting() or seat_of(peer):
 		return
@@ -170,7 +170,7 @@ func hello(version: int, player: String, token: String, hero: String, lane: int)
 		return
 	if not Data.HEROES.has(hero):
 		hero = Data.HEROES.keys()[0]
-	var s := _seat(peer, player, 0, hero, clampi(lane, 0, GameMap.LANES - 1))
+	var s := _seat(peer, player, 0, hero, clampi(lane, 0, GameMap.LANES - 1), skin)
 	if stage == "match":
 		_come_in(s, token)
 		return
@@ -214,7 +214,7 @@ func on_side(team: int) -> Array:
 
 ## Everyone hears who is here and what they picked.
 func _tell_all() -> void:
-	var out := seats.map(func(s): return [s.peer, s.name, s.team, s.hero, s.lane, s.index])
+	var out := seats.map(func(s): return [s.peer, s.name, s.team, s.hero, s.lane, s.index, s.skin])
 	for s in seats:
 		if s.peer != 1:
 			room.rpc_id(s.peer, stage, size, skill, out)
@@ -225,7 +225,7 @@ func room(now: String, n: int, how: String, who: Array) -> void:
 	var back := stage == "match" and now == "lobby"
 	size = n
 	skill = how
-	seats.assign(who.map(func(s): return { peer = s[0], name = s[1], team = s[2], hero = s[3], lane = s[4], index = s[5] }))
+	seats.assign(who.map(func(s): return { peer = s[0], name = s[1], team = s[2], hero = s[3], lane = s[4], index = s[5], skin = Skins.ok(s[3], s[6]) }))
 	if stage == "joining":
 		remember()
 	if stage != "match" or back:
@@ -233,16 +233,18 @@ func room(now: String, n: int, how: String, who: Array) -> void:
 	if back:
 		mirror = null
 		main.to_start()
-	if stage == "lobby" and not main.hud.friends:
+	if stage == "lobby" and not main.hud.friends and not main.hud.closet:
 		main.to_friends()
 	changed.emit()
 
-## Picks a side, hero or lane. For the host also how many play and how well the computer does.
+## Picks a side, hero, outfit or lane. For the host also how many play and how well the computer does.
 func choose(what: String, value: Variant) -> void:
 	if hosting():
 		_chosen(1, what, value)
 	else:
 		chosen.rpc_id(1, what, value)
+	if what == "hero":
+		choose("skin", Skins.worn(value))
 
 @rpc("any_peer", "call_remote", "reliable", 1)
 func chosen(what: String, value: Variant) -> void:
@@ -259,6 +261,9 @@ func _chosen(peer: int, what: String, value: Variant) -> void:
 				s.team = value
 		"hero" when value is String and Data.HEROES.has(value):
 			s.hero = value
+			s.skin = ""
+		"skin" when value is String:
+			s.skin = Skins.ok(s.hero, value)
 		"lane" when value is int and value >= 0 and value < GameMap.LANES:
 			s.lane = value
 		"size" when peer == 1 and value is int and value in [1, 2, 4, 6]:
@@ -284,7 +289,7 @@ static func roster(seats_: Array, size_: int, skill_: String, roll: int) -> Arra
 						at = i
 			lanes.remove_at(at)
 			s.index = out.size()
-			out.append({ id = s.hero, team = team, bot = "", post = s.lane, player = s.name })
+			out.append({ id = s.hero, team = team, bot = "", post = s.lane, player = s.name, skin = s.get("skin", "") })
 		var taken := people.map(func(s): return s.hero)
 		var others := seats_.filter(func(s): return s.team != team).map(func(s): return s.hero)
 		var pool := Data.HEROES.keys()
@@ -300,7 +305,7 @@ static func roster(seats_: Array, size_: int, skill_: String, roll: int) -> Arra
 				var fewest: int = fits.map(func(k): return taken.count(k)).min()
 				fits = fits.filter(func(k): return taken.count(k) == fewest)
 			taken.append(fits[0])
-			out.append({ id = fits[0], team = team, bot = skill_, post = l, player = "" })
+			out.append({ id = fits[0], team = team, bot = skill_, post = l, player = "", skin = Skins.drawn(fits[0]) })
 	return out
 
 func start() -> void:
@@ -351,7 +356,7 @@ func _come_in(s: Dictionary, token: String) -> void:
 	tokens[at] = token
 	seats.append(s)
 	_tell_all()
-	begin.rpc_id(s.peer, g.heroes.map(func(o): return { id = o.sub, team = o.team, bot = o.bot, post = o.post, player = o.player }), at)
+	begin.rpc_id(s.peer, g.heroes.map(func(o): return { id = o.sub, team = o.team, bot = o.bot, post = o.post, player = o.player, skin = o.skin }), at)
 	feed.start_over(h.team)
 	_hand(s)
 	g.emit("say", { s = "%s plays %s now" % [s.name, h.name], team = h.team })

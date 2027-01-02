@@ -3,8 +3,6 @@ What made a musketeer was the casaque: a short cloak of blue cloth in four piece
 cross on every piece whose arms end in lilies and whose corners are full of flames. Under it each man wore what he liked. Here that is crimson, with gauntlets, riding boots,
 a rapier at the left hip, and a black felt hat pinned up at one side under white ostrich plumes."""
 from outfit import *
-RAMPS['royal'] = ['0a0d38', '131c6a', '1a34a0', '2450cc', '3f78e6', '86b2f6', 'd8e8ff']; RAMPS['silver'] = ['23233f', '5a6284', '95a0ba', 'c4ccd8', 'e6eaee', 'f8fafa', 'ffffff']; RAMPS['crimson'] = ['22061a', '520a26', '8c1430', 'be2636', 'de4a44', 'f48a70', 'ffd0b4']; RAMPS['jet'] = ['06050c', '100e18', '1c1a26', '302c3a', '4c4858', '7c788a', 'c0bccc']
-MATERIAL.update(royal='wool', silver='gold', crimson='wool', jet='felt')
 
 def build():
     K = dress('jacques', ['coat', 'sash', 'knot', 'trap', 'roll', 'shouldercape', 'cape', 'brim', 'lockbow', 'buttons']); J, HC, H, hk, add, Wt, value, dy = K.J, K.HC, K.H, K.hk, K.add, K.Wt, K.value, K.up
