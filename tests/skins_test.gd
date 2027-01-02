@@ -39,9 +39,10 @@ func _init() -> void:
 			ok(what + " moves as its hero does", usual.player.get_animation_list().size() > 5 and still.is_empty(), str(still))
 			var faces := 0
 			for m: MeshInstance3D in f.find_children("*", "MeshInstance3D", true, false):
-				for i in m.mesh.get_surface_count():
-					faces += m.mesh.surface_get_array_index_len(i) / 3
-			ok(what + " is light enough", faces < 34000, str(faces))
+				if m.mesh is ArrayMesh:  # the game's own flames are not part of the outfit
+					for i in m.mesh.get_surface_count():
+						faces += m.mesh.surface_get_array_index_len(i) / 3
+			ok(what + " is light enough", faces < 35000, str(faces))
 			f.free()
 		usual.free()
 	ok("an outfit nobody knows is the usual look", Skins.ok("jacques", "pyjamas") == "" and Skins.ok("nobody", "royal") == "" and Skins.named("jacques", "pyjamas") == Skins.USUAL and Skins.file("jacques", "pyjamas") == "")

@@ -187,17 +187,21 @@ static func orders_line() -> Control:
 		row.add_child(Look.shadowed(Look.label(Orders.text(o) + (": %s of %s" % [num(o.have), num(o.n)] if o.n > 1 else ""), 17)))
 	return row
 
-## How well a hero is known, in the corner of their picture. Nothing for one never played.
+## How well a hero is known, along the bottom of their picture, where it hides no face. Nothing for one never played.
 static func mark(pic: Control, hero: String) -> void:
 	if Accounts.hero_xp(hero) <= 0:
 		return
-	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", Look.flat(Color(Look.DEEP, 0.8), 5, Color.TRANSPARENT, 0, 6))
-	p.get_theme_stylebox("panel").set_content_margin_all(5)
-	p.mouse_filter = MOUSE_FILTER_IGNORE
-	p.add_child(Look.label("Mastery %d" % Accounts.mastery(Accounts.hero_xp(hero)).level, 13, Look.GOLD, Look.bold))
-	p.position = Vector2(4, 4)
-	pic.add_child(p)
+	var back := ColorRect.new()
+	back.color = Color(Look.DEEP, 0.78)
+	back.mouse_filter = MOUSE_FILTER_IGNORE
+	back.set_anchors_preset(PRESET_BOTTOM_WIDE)
+	back.offset_top = -19
+	var l := Look.label("Mastery %d" % Accounts.mastery(Accounts.hero_xp(hero)).level, 13, Look.GOLD, Look.bold)
+	l.set_anchors_preset(PRESET_FULL_RECT)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	back.add_child(l)
+	pic.add_child(back)
 
 ## What a match brought, under its result. `got` is what `Accounts.record` returned, or empty if the match did not count.
 static func gains(h: Hud, got: Dictionary) -> Control:

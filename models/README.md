@@ -21,6 +21,7 @@ No code needs to change. Godot imports it the next time the project is opened.
 | `tower1_0.glb`, `tower2_0.glb`, `guardian_0.glb`, `circle_0.glb`, `throne_0.glb` | The Pantheon's structures (`_1` for The Balance) |
 | `rubble_0.glb`, `rubble_1.glb` | what is left of a fallen tower or guardian |
 | `circle_ruin_0.glb`, `circle_ruin_1.glb` | what is left of a broken summoning circle. Any structure can have a ruin of its own this way: one unit of the model is 100 in the game |
+| `spring_0.glb`, `spring_1.glb` | the kerb and lamps of each side's healing spring, at 100 game units to one unit of the model. The water is drawn by `scripts/springs.gd`, which also lights the lamps |
 | `draugr.glb`, `dwarf.glb` | the neutral camps beside the first lane, Norse: one big, two small |
 | `boar.glb`, `reborn.glb` | beside the second lane, Celtic |
 | `idol.glb`, `domovoi.glb` | beside the third lane, Slavic |
@@ -35,6 +36,7 @@ A mesh whose name begins with `Weapon` is left out of that measurement, so a lon
 Jacques, Augustine, Condamne, Osman, Corvino, Swan, the Green Man, Jacinto, Wolfe and the werewolf also have `ready`, how they stand while there is a fight on. Augustine has `charge`, his run with the halberd levelled. Swan has `guard`, how he kneels behind his planted shield, and `lift`, taking it up again. Jacinto has `attack_left`, the same shot with his other pistol: a hero who has one uses it for every second attack. Kratt has `stalk`, his walk while unseen, and `whirl`, one turn of his storm.
 Kratt's wheel is turned by the game, not by the animations, except in `whirl` and `die`. Condamne's fires are lit by the game at the `Basket` bone and in her left hand. Troops can have `aim`, played while they take aim.
 Towers and guardians have `idle`, `aim` and `attack`, and the second tower has `beam` instead of `attack`. The game turns every bone directly under `Root` to face the target, so weight whatever should stand still to `Root` itself.
+Thrones have `idle` (a statue), `wake` (1.7 seconds), `ready` (alive), `attack` (1.9 seconds, the blow lands at 1.05) and `die`, whose last pose is what stays lying there. The game turns `Chest` and `Head` toward whom the god looks at, and lightning leaves from `Muzzle`, which shrinks away with whatever hangs on it while the hand is empty. This is in `scripts/idols.gd`.
 A bone called `Mirror` is also tipped down at the target, and shots leave from a bone called `Muzzle`. A bone called `Sun` is the shot itself: it vanishes when it is thrown and grows back.
 Any that are missing fall back to `attack` or `idle`, and a model with no animations simply stands still.
 

@@ -22,8 +22,11 @@ var tremors := Tremors.new(self)  ## and what the Golem does to the ground and t
 var powder := Powder.new(self)    ## and Corvino's musket and smoke
 var thickets := Thickets.new(self)  ## and what the Green Man makes grow
 var beams := Beams.new(self)      ## and the towers'
+var wildfire := Wildfire.new(self)   ## brush on fire, and lightning
 var wonders := Wonders.new(self)  ## what the map itself brings: the ship of Isis
 var bases := Bases.new(self)      ## and the shrines'
+var idols := Idols.new(self)      ## and the two gods on their thrones
+var springs := Springs.new(self)  ## and the water where heroes come back
 var impacts := Impacts.new(self)  ## what a blow does to whoever it hits
 var edicts := Edicts.new(self)    ## and what Jacinto orders
 var sun := DirectionalLight3D.new()
@@ -45,6 +48,7 @@ var traps := {}
 var wards: Array[Dictionary] = []
 var falling: Array[Dictionary] = []
 var sinking: Array[ShaderMaterial] = []   ## scenery that ducks when it would hide your hero
+var menhirs: Array[ShaderMaterial] = []   ## the standing stones
 var brushes: Array[ShaderMaterial] = []   ## the plants heroes hide in
 var opened := PackedFloat32Array()        ## how far each strip of brush has opened up, counted from 1
 var map_mat := ShaderMaterial.new()
@@ -76,6 +80,7 @@ func _ready() -> void:
 	add_child(wonders)
 	add_child(winds)
 	add_child(flames)
+	add_child(wildfire)
 	add_child(risen)
 	add_child(bulwark)
 	add_child(hunt)
@@ -84,6 +89,9 @@ func _ready() -> void:
 	add_child(thickets)
 	add_child(beams)
 	add_child(bases)
+	add_child(idols)
+	add_child(springs)
+	springs.build()
 	add_child(impacts)
 	add_child(edicts)
 
@@ -234,6 +242,8 @@ func _ground() -> void:
 			var base := GameMap.in_base(p)
 			if base >= 0:
 				c = Color("c9bfae") if base == 0 else Color("cf9f55")
+				if p.distance_to(GameMap.HOME[base]) < Springs.WIDE:
+					c = Color("4fb6b4")
 			if GameMap.is_outside(p):
 				c = Color("33482c") if greek else Color("a87a48")
 			c = c.lerp(Color("34532c") if greek else Color("8a7a3e"), clampf(shade[j * n + i], 0, 1) * 0.75)
@@ -255,11 +265,14 @@ func _ground() -> void:
 	map_mat.set_shader_parameter("noise", noise_tex)
 	map_mat.set_shader_parameter("sight", sight.get_texture())
 	var tiles: Array[Image] = []   # in the order the shader numbers them
-	for t in ["grass", "limestone", "path_greek", "paving_greek", "sand", "cracked", "path_desert", "paving_desert", "river_bed"]:
+	for t in ["grass", "limestone", "path_greek", "paving_greek", "sand", "cracked", "path_desert", "paving_desert", "river_bed", "bands_greek", "bands_desert"]:
 		tiles.append(load("res://scenery/ground_%s.webp" % t).get_image())
 	var stack := Texture2DArray.new()
 	stack.create_from_images(tiles)
 	map_mat.set_shader_parameter("tiles", stack)
+	for team in 2:
+		var a := GameMap.gates[team]
+		map_mat.set_shader_parameter("gates%d" % team, Vector4(a[0], a[1], a[2], a[3]))
 	var p := PlaneMesh.new()
 	p.size = Vector2.ONE * (GameMap.SIZE + 5000)
 	var m := MeshInstance3D.new()
@@ -316,6 +329,10 @@ func _scatter(piece: String, list: Array) -> void:
 	if piece.begins_with("brush"):
 		mat.shader = preload("res://shaders/brush.gdshader")
 		brushes.append(mat)
+	elif piece.begins_with("menhir"):
+		mat.shader = preload("res://shaders/menhir.gdshader")
+		mat.set_shader_parameter("feel_tex", from.get_active_material(0).roughness_texture)
+		menhirs.append(mat)
 	mat.set_shader_parameter("albedo_tex", from.get_active_material(0).albedo_texture)
 	mat.set_shader_parameter("sight", sight.get_texture())
 	mat.set_shader_parameter("noise", noise_tex)
@@ -386,38 +403,42 @@ func _motes() -> void:
 	add_child(m)
 
 ## The glowing gates between the gate posts, and the ring where each team arrives.
+## The light that bars each gate while its guardian stands: a curtain between the posts, and what it throws on the ground on both sides.
 func _gates() -> void:
-	var F := Figures
 	for team in 2:
-		var T: Dictionary = Data.TEAMS[team]
-		var c: Vector2 = GameMap.CORNER[team]
 		for l in GameMap.LANES:
-			var arc := ArrayMesh.new()
-			var v := PackedVector3Array()
-			var uv := PackedVector2Array()
-			for i in 13:
-				var p := Vector2.from_angle(GameMap.gates[team][l] + (i / 6.0 - 1) * GameMap.GATE_HALF / GameMap.BASE_R) * GameMap.BASE_R
-				v.append_array([Vector3(p.x, 0, p.y), Vector3(p.x, 150, p.y)])
-				uv.append_array([Vector2(i / 12.0, 1), Vector2(i / 12.0, 0)])
-			var arr := []
-			arr.resize(Mesh.ARRAY_MAX)
-			arr[Mesh.ARRAY_VERTEX] = v
-			arr[Mesh.ARRAY_TEX_UV] = uv
-			arc.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLE_STRIP, arr)
-			var w := MeshInstance3D.new()
-			w.mesh = arc
-			w.material_override = ShaderMaterial.new()
-			w.material_override.shader = preload("res://shaders/ward.gdshader")
-			w.material_override.set_shader_parameter("tint", T.glow)
-			w.position = Vector3(c.x, 0, c.y)
+			var w := Node3D.new()
+			w.position = Vector3(GameMap.CORNER[team].x, 0, GameMap.CORNER[team].y)
 			add_child(w)
-			wards.append({ node = w, team = team, lane = l })
-		var h: Vector2 = GameMap.HOME[team]
-		var m := MeshInstance3D.new()
-		m.mesh = F.join([F.P(F.ring(230, 14, 28), T.stone.to_html(false), Vector3(0, 8, 0)), F.P(F.ring(180, 5, 28), T.main.to_html(false), Vector3(0, 4, 0))], 0.3)
-		m.material_override = F.plain
-		m.position = Vector3(h.x, 0, h.y)
-		add_child(m)
+			var mats: Array[ShaderMaterial] = []
+			for lying in 2:
+				var v := PackedVector3Array()
+				var uv := PackedVector2Array()
+				for i in 13:
+					var d := Vector2.from_angle(GameMap.gates[team][l] + (i / 6.0 - 1) * GameMap.GATE_HALF / GameMap.BASE_R)
+					for side in 2:
+						var p: Vector2 = d * (GameMap.BASE_R + (WARD_GLOW * (2 * side - 1) if lying else 0.0))
+						v.append(Vector3(p.x, 2.5 if lying else WARD_TALL * side, p.y))
+						uv.append(Vector2(i / 12.0, 1 - side))
+				var arr := []
+				arr.resize(Mesh.ARRAY_MAX)
+				arr[Mesh.ARRAY_VERTEX] = v
+				arr[Mesh.ARRAY_TEX_UV] = uv
+				var m := MeshInstance3D.new()
+				m.mesh = ArrayMesh.new()
+				m.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLE_STRIP, arr)
+				var mat := ShaderMaterial.new()
+				mat.shader = preload("res://shaders/ward.gdshader")
+				var set_to := { glow = Bases.GLOW[team], core = Bases.CORE[team], noise = noise_tex, sight = sight.get_texture(), long = 2 * GameMap.GATE_HALF, tall = WARD_GLOW if lying else WARD_TALL, team = float(team), lying = float(lying) }
+				for k in set_to:
+					mat.set_shader_parameter(k, set_to[k])
+				m.material_override = mat
+				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				w.add_child(m)
+				mats.append(mat)
+			wards.append({ node = w, mats = mats, team = team, lane = l, k = 1.0 })
+const WARD_TALL := 190.0
+const WARD_GLOW := 120.0
 
 # ---------------------------------------------------------------- per match and per frame
 
@@ -445,6 +466,7 @@ func set_game(game: Game, hero: Unit) -> void:
 	growths.clear()
 	winds.clear()
 	flames.clear()
+	wildfire.clear()
 	risen.clear()
 	bulwark.clear()
 	hunt.clear()
@@ -453,6 +475,7 @@ func set_game(game: Game, hero: Unit) -> void:
 	thickets.clear()
 	beams.clear()
 	bases.clear()
+	idols.clear()
 	impacts.clear()
 	edicts.clear()
 	wonders.clear()
@@ -596,12 +619,16 @@ func frame(dt: float) -> void:
 			f.node.queue_free()
 	falling = falling.filter(func(f): return f.t < 1)
 	for w in wards:
-		w.node.visible = g.ward_up(w.team, w.lane)
+		w.k = move_toward(w.k, 1.0 if g.ward_up(w.team, w.lane) else 0.0, dt / 0.9)
+		w.node.visible = w.k > 0
+		for m in w.mats:
+			m.set_shader_parameter("fade", w.k)
 	_zones()
 	_shots()
 	growths.frame(dt)
 	winds.frame(dt)
 	flames.frame(dt)
+	wildfire.frame(dt)
 	risen.frame(dt)
 	bulwark.frame(dt)
 	hunt.frame(dt)
@@ -610,6 +637,8 @@ func frame(dt: float) -> void:
 	thickets.frame(dt)
 	beams.frame(dt)
 	bases.frame(dt)
+	idols.frame(dt)
+	springs.frame(dt)
 	impacts.frame(dt)
 	edicts.frame(dt)
 	wonders.frame(dt)
@@ -653,6 +682,9 @@ func _waking(u: Unit, live: Dictionary, dt: float) -> void:
 func _struct_down(u: Unit, live: Dictionary) -> void:
 	live[u.id] = true
 	var f: Node3D = figures.get(u.id)
+	if u.sub == "throne" and f is Figure and f.player:  # a god comes apart where it sits
+		idols.down(u, f)
+		return
 	if f is Figure:
 		if u.sub == "circle":  # it lies flat already, so it breaks where it is
 			bases.broke(u)
@@ -677,6 +709,8 @@ func _struct(u: Unit, f: Figure, dt: float) -> void:
 		return
 	if u.sub == "circle" and f.player:
 		bases.shrine(u, f, dt)
+	elif u.sub == "throne" and f.player:
+		idols.throne(u, f, dt)
 	elif f.turret:
 		f.player.active = f.visible
 		if f.visible:
@@ -696,7 +730,7 @@ func _struct(u: Unit, f: Figure, dt: float) -> void:
 
 ## Rings on the water round the legs of whoever is wading, quicker while they walk.
 func _ripples(u: Unit, p: Vector2) -> void:
-	if absf(Scenery.river(p)) > Scenery.RIVER_HALF - 25:
+	if absf(Scenery.river(p)) > Scenery.RIVER_HALF - 25 and not Springs.wet(p):
 		return
 	var walks := u.prev.distance_squared_to(u.pos) > 0.5
 	var k := fmod(clock * (1.5 if walks else 0.6) + u.id * 0.37, 1.0)
@@ -797,7 +831,7 @@ func _zones() -> void:
 			_trap(z.id, z.pos, 1.0)
 			if Sides.foe(z.team):
 				marks.reach(z.pos, z.r, Marks.THEIRS, 0.8, 0, 0, 4)
-		elif z.look == "smite":
+		elif z.look == "smite" and not g.thrones[z.team].dead:
 			marks.area(z.pos, z.r - 15, Sides.area(z.team, -1), 1, 1 - z.t / z.dur, clock * 0.02)
 	for h in g.heroes:
 		if not h.dead and h.root > 0 and h.root_look == "snare" and shown(h):

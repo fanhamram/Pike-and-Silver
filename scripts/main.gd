@@ -13,6 +13,8 @@ const TIPS := {
 	beam = "The second tower's beam burns hotter the longer it stays on you. Step out of its reach and it starts over.",
 	brush = "You are in brush. Enemies outside it cannot see you until you attack or use an ability.",
 	night = "It is night. Heroes and troops see less far until dawn, but towers keep their fires lit. The moon by the clock shows how long it lasts.",
+	fire = "Brush burns when fire touches it, and sometimes lightning strikes it. Burnt brush hides nobody until it has grown back.",
+	ring = "At night the two stone rings on the river are open. Stand still inside one and it carries you to the other, across the map.",
 	ship = "The ship of Isis lands where the minimap shows. Stand by it, with no enemy hero near, and your whole side gets its gift.",
 	shop = "You can afford an item. Walk to a jungle shop, or press B to recall.",
 }
@@ -53,6 +55,7 @@ var told := {}
 var tip_t := 0.0
 var told_mend := {}        ## health each hero has been given since it was last shown
 var mend_t := 0.0
+var fallen := 0.0          ## how long ago a god died and the match was over
 var was_night := false      ## so that we notice when it changes
 var mouse := Vector2.ZERO  ## the cursor, on the ground
 
@@ -94,6 +97,7 @@ func _reset() -> void:
 	held = false
 	hands = null
 	peek = Vector2.INF
+	fallen = 0.0
 	pan = Vector2.ZERO
 	marks.clear()
 	rings.clear()
@@ -173,7 +177,7 @@ func enter(list: Array, index: int, way: int) -> void:
 	told = {}
 	hud.show_shape()
 	hud.show_innate(who)
-	hud.skills.B.b.icon = load("res://ui/recall.svg")
+	AbilityIcon.put(hud.skills.B.b, "", "recall")
 	hud.clear_start()
 	hud.start.visible = false
 	hud.play.visible = true
@@ -460,7 +464,8 @@ func _process(delta: float) -> void:
 		_events()
 		if g.winner >= 0:
 			if playing and not ended:
-				_finish()
+				if not _last_look(dt):
+					_finish()
 			elif not playing:  # the match behind the menus is over, so start another
 				to_start(true)
 	world.blend = clampf(acc / Game.STEP, 0, 1)
@@ -495,7 +500,7 @@ func _camera(dt: float) -> void:
 		world.look_at_point += d * 2600 * dt / world.zoom
 	if peek != Vector2.INF or follow:
 		var to := peek if peek != Vector2.INF else world.at(me)
-		world.look_at_point = world.look_at_point.lerp(to + Vector2(0, 55), 1 - pow(0.00001, dt))
+		world.look_at_point = world.look_at_point.lerp(to + Vector2(0, 55), 1 - pow(0.00001 if fallen == 0 else 0.02, dt))
 	world.look_at_point = world.look_at_point.clamp(Vector2(200, 200), Vector2(GameMap.SIZE - 200, GameMap.SIZE - 50))
 
 ## Nightfall and daybreak. They follow from the clock, so nothing in the rules has to announce them.
@@ -505,7 +510,7 @@ func _hours() -> void:
 		return
 	was_night = night
 	if me:
-		hud.feed("Night falls. Heroes see less far until dawn" if night else "Day breaks")
+		hud.feed("Night falls. Heroes see less far, and the stone rings open" if night else "Day breaks")
 		sounds.play("dusk" if night else "dawn", 1.2)
 
 func _ship(e: Dictionary, seen: bool) -> void:
@@ -531,6 +536,16 @@ func _ship(e: Dictionary, seen: bool) -> void:
 					if h.team == e.team and not h.dead and world.shown(h) and h.pos.distance_to(e.pos) < 1400:
 						for i in 3:
 							world.growths.flow(e.pos, h, gift.c)
+
+## The match is decided, but first everyone sees the god come down.
+func _last_look(dt: float) -> bool:
+	for s in g.thrones:
+		if s.dead:
+			fallen += dt
+			peek = s.pos + Vector2(0, -60)
+			armed = ""
+			return fallen < Idols.FALLS + 0.3
+	return false
 
 func _finish() -> void:
 	ended = true
@@ -923,11 +938,29 @@ func _events() -> void:
 				if me and e.sub != "throne":
 					sounds.play("horn")
 					hud.feed(_fall_text(e))
+					if e.sub == "circle" and g.vulnerable(g.thrones[e.team]):
+						hud.feed(("%s wakes. Now he can be killed, and he strikes at heroes who come near" if e.team != me.team else "%s wakes to defend his throne. Now he can be killed") % Idols.NAMES[e.team])
 			"say":
 				if me:
 					hud.feed(e.s)
 			"ship":
 				_ship(e, seen)
+			"bolt":
+				world.wildfire.strike(e.pos)
+				if seen:
+					_ring(e.pos, e.r, 0.4, Color("fff2c8"))
+					world.shake = maxf(world.shake, 9)
+				if me == null or me.pos.distance_to(e.pos) < 2600:
+					sounds.play("thunder", 1.3 if seen else 0.5)
+			"kindled":
+				if seen:
+					sounds.play("flare", 1.0, 0.8)
+			"cross":
+				if seen:
+					world.wonders.cross(e.pos)
+					_ring(e.pos, 190, 0.8, Data.RING.c)
+				if seen or mine:
+					sounds.play("stones", 0.9)
 	g.events.clear()
 	if world.clock >= mend_t and told_mend:  # several heals land together, so they show as one number
 		mend_t = world.clock + Data.LESHY.beat
@@ -1183,6 +1216,8 @@ func _tip_due(k: String) -> bool:
 		"beam": return g.structs[1 - me.team].any(func(l): return not l.tower2.dead and l.tower2.burning and l.tower2.target == me)
 		"brush": return me.brush >= 0
 		"night": return Hours.is_night(g.t)
+		"fire": return g.zones.any(func(z): return z.look in ["bolt", "wildfire"] and z.pos.distance_to(me.pos) < 1100)
+		"ring": return Hours.is_night(g.t) and GameMap.ring_at(me.pos, 1500) >= 0
 		"ship": return g.zones.any(func(z): return z.look == "ship" and z.won < 0)
 		"shop":
 			var id := g.next_buy(me)

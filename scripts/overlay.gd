@@ -127,6 +127,7 @@ func _draw() -> void:
 	for z in world.g.zones:
 		if z.look == "ship" and z.won < 0 and world.in_view(z.pos, 200):
 			_gift(z)
+	_stones()
 	for t in texts:
 		var p := world.on_screen(t.p, 90 + (1.1 - t.l) * 70)
 		if t.get("jump"):
@@ -154,6 +155,23 @@ func _gift(z: Dictionary) -> void:
 	var c := Wonders.colour(z.gift)
 	_say(p, Data.GIFTS[z.gift].name, 24, c)
 	_say(p + Vector2(0, 21), "Lands in %d" % ceili(z.sail) if z.sail > 0 else "Stand by it to claim it", 17, Look.INK, 0.9)
+
+## What the standing stones do, for whoever walks in among them.
+func _stones() -> void:
+	var me := world.me
+	if me == null or me.dead:
+		return
+	var n := GameMap.ring_at(me.pos, GameMap.RING_R + 40)
+	if n < 0 or Wilds.crossing(world.g, me):
+		return
+	var p := world.on_screen(GameMap.rings[n] - Vector2(0, GameMap.RING_R), 190)
+	var c: Color = Data.RING.c
+	if not Hours.is_night(world.g.t):
+		_say(p, "The stones sleep until night", 19, Look.INK, 0.85)
+	elif me.crossed > 0:
+		_say(p, "They carry you again in %d" % ceili(me.crossed), 19, c, 0.9)
+	else:
+		_say(p, "Stand still inside to cross the map", 21, c)
 
 func _cracked(p: Vector2, k: float, c: Color) -> void:
 	var half := [Vector2(-9, -9), Vector2(-1, -10), Vector2(2, -4), Vector2(-3, 0), Vector2(1, 5), Vector2(-1, 11), Vector2(-7, 5), Vector2(-9, 0)]
