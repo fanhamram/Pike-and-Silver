@@ -79,6 +79,8 @@ HEFT = pose(hip=(-.02, -.05, -.04), hipR=(-.34, .02, 0), chestR=(-.30, -.06, .04
 SET_ = (.090, .628, .750), (.0, -.15, 0)   # where the shield stands when it is set down, its top leaning back to him
 GUARD = pose(hip=(.00, -.44, .07), hipR=(-.34, .16, .02), chestR=(-.50, .34, .03), headR=(-.02, .06, 0), footL=((.03, 0, .30), .12, 0), footR=((-.11, .03, -.42), -.55, .85), pole=((-.380, .960, .120), (-.34, .74, -.58)), rg=-.10, pavise=SET_, poleL=(1., -.5, -.2), poleR=(-1., -.6, -.2))
 
+CALL_ = pose(hip=(.02, -.03, -.03), hipR=(-.30, -.03, .02), chestR=(-.34, -.22, .07), headR=(-.02, -.20, .03), footL=((.00, 0, .28), .10, 0), footR=((-.10, 0, -.28), -.80, 0), pole=((-.400, 2.060, .140), (.0, 1., 0)), rg=.02, pavise=((.400, 1.040, .470), (.48, -.08, -.06)), poleL=(1., -.5, -.3), poleR=(-1., -.1, -.2))
+
 def puff(t, at, a, w): return a * np.exp(-((t - at) / w) ** 2)
 def add(k, n, *d): k[n] = tuple(x + y for x, y in zip(k.get(n, (0, 0, 0)), d))
 def go(t, *ks): return sum(a * sst(s, s + d, np.float64(t)) for s, d, a in ks)
@@ -111,8 +113,13 @@ def guard(t):   # the shield does not move, and neither do his feet. He breathes
     w = t / 2.4 * 2 * pi; b = np.sin(w); c = np.cos(2 * w); k = dict(GUARD); add(k, 'hip', .010 * b, -.008 + .008 * c, .008 * c - .008); add(k, 'chestR', .03 * b, .016 - .016 * c, .012 * b); add(k, 'headR', .20 * b, .02 - .02 * c, 0); shift(k, 'pole', (.006 * b, -.006 + .006 * c, 0), (0, 0, .02 * b)); return hang(k, .05, .05, .02 * b, .02 * b)
 def lift(t):   # he rocks it loose and comes up with it
     k = keys(t, [(0, GUARD), (.12, dict(GUARD, hip=(.00, -.38, .05), chestR=(-.46, .26, 0), pavise=((.090, .650, .700), (.0, -.27, 0)))), (.45, READY)]); return hang(k, .05 + puff(t, .25, .15, .08), .05 + puff(t, .22, .2, .08), 0, puff(t, .28, .3, .08))
+CALL = .45   # when his foot comes down and the wagons are there
+def rally(t):   # he whirls the flail over his head, round and round, which means the same to every man of his: close the ring. On the call he stamps his foot down
+    k = keys(t, [(0, READY), (.16, CALL_, .8), (.74, CALL_), (1.10, READY)]); up = sst(.02, .18, np.float64(t)) * sst(1.0, .70, np.float64(t)); w = 2 * pi * (t / .36); c, s = np.cos(w), np.sin(w); shift(k, 'pole', (.05 * s * up, .03 * up, .05 * c * up), (.52 * s * up, 0, .52 * c * up)); j = puff(t, CALL + .035, 1, .035)
+    add(k, 'hip', .012 * s * up, -.07 * j, .012 * c * up); add(k, 'chestR', .05 * c * up, .07 * j, .03 * s * up); add(k, 'headR', .10 * np.sin(t * 7) * up, .10 * j, 0); p, *a = k['footL']; k['footL'] = ((p[0], p[1] + puff(t, .36, .16, .05) * (t < CALL + .02), p[2] + .10 * sst(.34, CALL, np.float64(t)) * sst(1.05, .8, np.float64(t))), *a)
+    return hang(k, .05 + puff(t, .36, .30, .06), .05 + puff(t, .24, .18, .08) + puff(t, CALL, .25, .07), .04 * s * up, puff(t, CALL + .05, .5, .07))
 CLIPS = dict(idle=(7., 30, whole(idle, 7., True, air=2.)), ready=(1.3, 30, whole(ready, 1.3, True)), walk=(RUN, 60, whole(walk, RUN, True, air=2.5)), attack=(.80, 60, whole(attack, .80, air=SPENT)), stun=(1.2, 30, whole(stun, 1.2, True)), die=(1.5, 60, whole(die, 1.5)),
-    ability_q=(.70, 60, whole(bash, .70)), ability_w=(.55, 60, whole(set_down, .55)), guard=(2.4, 30, whole(guard, 2.4, True, air=2.)), lift=(.45, 60, whole(lift, .45, start=(-.2, -1., -.1))))
+    ability_q=(.70, 60, whole(bash, .70)), ability_w=(.55, 60, whole(set_down, .55)), guard=(2.4, 30, whole(guard, 2.4, True, air=2.)), ability_r=(1.10, 60, whole(rally, 1.10)), lift=(.45, 60, whole(lift, .45, start=(-.2, -1., -.1))))
 if __name__ == '__main__':   # where the beater is through a blow
     f = attack; g = swing(f, .80, air=SPENT)
     for t in np.arange(0, .81, .02): R, X = RIG.solve(fit(f(t))); a, b = g(t); q = X['Weapon'] + R['Weapon'] @ A([0, LINK, 0]); print('%.2f' % t, 'tip', q.round(2), 'end', (q + A(a) * L1 + A(b) * L2).round(2), 'pole', R['Weapon'][:, 1].round(2), 'beater', A(b).round(2))
