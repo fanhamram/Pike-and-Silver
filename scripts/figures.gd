@@ -20,6 +20,7 @@ const MAGIC := { jacques = Color("a8bcf0"), augustine = Color("ffb938"), leshy =
 static var sight_mats: Array[ShaderMaterial] = []
 static var cache := {}
 static var scenes := {}  # the sculpted models, kept so that a new wave never waits for a file
+static var wearers := {}
 static var plain: ShaderMaterial
 static var steel: ShaderMaterial
 static var bright: ShaderMaterial
@@ -53,24 +54,52 @@ static func file_for(key: String, team: int) -> String:
 			return f
 	return ""
 
-## Loads a model, stands it on the ground, scales it to the right height and turns it to face the way the game expects.
-## mats: given for a hero or a tower, which get materials of their own to show what is happening to them. They are added to it.
-static func _sculpted(path: String, height: float, mats = null, magic := Color.WHITE, tower := false) -> Node3D:
+static func _open(path: String) -> Node3D:
 	if not scenes.has(path):
 		scenes[path] = load(path)
-	var inner: Node3D = scenes[path].instantiate()
+	return scenes[path].instantiate()
+
+## What an outfit takes from the hero who wears it: how tall they are, where they stand, and how they move.
+static func _wearer(path: String) -> Dictionary:
+	if not wearers.has(path):
+		var n := _open(path)
+		var w := { box = _bounds(n), moves = {} }
+		for p: AnimationPlayer in n.find_children("*", "AnimationPlayer", true, false):
+			for l in p.get_animation_library_list():
+				w.moves[l] = p.get_animation_library(l)
+		n.free()
+		wearers[path] = w
+	return wearers[path]
+
+static func _bounds(inner: Node3D) -> AABB:
 	var box := AABB()
 	var first := true
 	for m: MeshInstance3D in inner.find_children("*", "MeshInstance3D", true, false):
-		var t := Transform3D.IDENTITY
-		var n: Node = m
-		while n != inner:
-			t = n.transform * t
-			n = n.get_parent()
-		var b := t * m.get_aabb()
 		if not m.name.begins_with("Weapon"):  # a long weapon should not shrink its owner
-			box = b if first else box.merge(b)
+			var t := Transform3D.IDENTITY
+			var n: Node = m
+			while n != inner:
+				t = n.transform * t
+				n = n.get_parent()
+			box = t * m.get_aabb() if first else box.merge(t * m.get_aabb())
 			first = false
+	return box
+
+## Loads a model, stands it on the ground, scales it to the right height and turns it to face the way the game expects.
+## mats: given for a hero or a tower, which get materials of their own to show what is happening to them. They are added to it.
+## wearer: the hero's own model, when this one is an outfit.
+static func _sculpted(path: String, height: float, mats = null, magic := Color.WHITE, tower := false, wearer := "") -> Node3D:
+	var inner := _open(path)
+	var box := _bounds(inner)
+	if wearer:
+		var w := _wearer(wearer)
+		box = w.box
+		if inner.find_children("*", "AnimationPlayer", true, false).is_empty():
+			var p := AnimationPlayer.new()
+			for l in w.moves:
+				p.add_animation_library(l, w.moves[l])
+			inner.add_child(p)
+	for m: MeshInstance3D in inner.find_children("*", "MeshInstance3D", true, false):
 		for i in m.mesh.get_surface_count():
 			var from := m.get_active_material(i)
 			m.set_surface_override_material(i, _sighted(from) if mats == null or not from is BaseMaterial3D else _towering(from, mats, magic) if tower else _heroic(from, mats, magic))
@@ -252,7 +281,8 @@ static func make(u: Unit) -> Figure:
 	if file:
 		if u.kind == "hero":
 			f.who = u.sub
-			f.sculpt(_sculpted(file, f.height, f.mats, MAGIC.get(u.sub, Color("ffd76a"))))
+			var outfit := Skins.file(u.sub, u.skin)
+			f.sculpt(_sculpted(outfit if outfit else file, f.height, f.mats, MAGIC.get(u.sub, Color("ffd76a")), false, file if outfit else ""))
 		elif u.kind == "struct" and u.dmg > 0:
 			f.sculpt(_sculpted(file, SIZE.get("%s_%d" % [u.sub, u.team], f.height), f.mats, Beams.GLOW[u.team], true))
 			f.stand()

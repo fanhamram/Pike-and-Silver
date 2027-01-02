@@ -81,6 +81,7 @@ var smite := 2.0
 
 # heroes only
 var bot := ""
+var skin := ""            ## what it wears, see Skins. Only to look at
 var offerings := 0.0
 var earned := 0.0
 var level := 1

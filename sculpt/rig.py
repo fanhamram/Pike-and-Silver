@@ -99,6 +99,7 @@ def run(ph, k, step=.46, lift=.30, bob=.045, tw=.20, low=.06):
 # ---------------------------------------------------------------- the file
 def clips_of(d):
     "a hero's moves are in <name>_moves.py; a troop names its own"
+    if d.get('moves', '') is None: return {}   # an outfit moves as its hero does
     f, _, n = d.get('moves', d['hero'].lower() + '_moves:CLIPS').partition(':'); return getattr(importlib.import_module(f), n)
 def moves(rig, clips, put):
     "every clip, frame by frame, as the file wants it. put: adds numbers to the file and gives back where they are"
@@ -143,5 +144,6 @@ def write(d, path):
     while len(buf) % 4: buf.append(0)
     G = dict(asset=dict(version='2.0', generator='Pike and Silver sculpt'), scene=0, scenes=[dict(nodes=[0] + list(range(len(B), len(nodes))))], nodes=nodes, meshes=meshes, skins=[dict(joints=list(range(len(B))), inverseBindMatrices=ibm, skeleton=0)], animations=anims,
              materials=[dict(name='painted_light', pbrMetallicRoughness=dict(baseColorTexture=dict(index=0), metallicRoughnessTexture=dict(index=1), metallicFactor=1, roughnessFactor=1))], textures=[dict(source=0, sampler=0), dict(source=1, sampler=0)], samplers=[dict(magFilter=9729, minFilter=9987)], images=[dict(bufferView=v, mimeType='image/jpeg') for v in vi], buffers=[dict(byteLength=len(buf))], bufferViews=views, accessors=acc)
+    if not anims: del G['animations']
     js = json.dumps(G, separators=(',', ':')).encode(); js += b' ' * (-len(js) % 4); open(path, 'wb').write(struct.pack('<III', 0x46546C67, 2, 28 + len(js) + len(buf)) + struct.pack('<II', len(js), 0x4E4F534A) + js + struct.pack('<II', len(buf), 0x004E4942) + buf); print(path, len(R['I']), 'triangles', (28 + len(js) + len(buf)) // 1024, 'KB')
 if __name__ == '__main__': write(pickle.load(open(sys.argv[1], 'rb')), sys.argv[2])

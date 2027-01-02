@@ -32,6 +32,7 @@ var roll := -1              ## who else plays: drawn once for each match, so the
 var playing := false
 var paused := false
 var ended := false
+var tested := false        ## the testing tools were used, so the match does not count toward anyone's progress
 var armed := ""            ## the ability whose aim is showing
 var held := false
 var waiting := {}          ## an ability asked for a moment too early: key, at, t. It goes off as soon as it can
@@ -54,6 +55,7 @@ func _ready() -> void:
 	add_child(world)
 	add_child(sounds)
 	add_child(hud)
+	take_likes()
 	hud.setup(self)
 	hud.minimap.looked.connect(func(p): peek = p)
 	hud.minimap.let_go.connect(func(): peek = Vector2.INF)
@@ -69,8 +71,18 @@ func _ready() -> void:
 	await get_tree().process_frame
 	hud.start.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_INHERITED
 
+## Everything the way whoever is playing last had it.
+func take_likes() -> void:
+	var hero: String = Accounts.like("hero", pick)
+	pick = hero if Data.HEROES.has(hero) else pick
+	size = clampi(Accounts.like("size", size), 1, 6)
+	skill = Accounts.like("skill", skill)
+	lane = clampi(Accounts.like("lane", lane), 0, GameMap.LANES - 1)
+	sounds.mute = Accounts.like("mute", sounds.mute)
+
 func _reset() -> void:
 	armed = ""
+	tested = false
 	held = false
 	waiting = {}
 	peek = Vector2.INF
@@ -89,7 +101,8 @@ func _reset() -> void:
 	for l in hud.feed_box.get_children():
 		l.free()
 
-func to_start() -> void:
+## `quietly` only changes the match behind the menus, and leaves the screen in front of it alone.
+func to_start(quietly := false) -> void:
 	_reset()
 	playing = false
 	me = null
@@ -101,7 +114,8 @@ func to_start() -> void:
 	world.look_at_point = GameMap.at(1, GameMap.lengths[1] / 2)
 	hud.play.visible = false
 	hud.start.visible = true
-	hud.first_screen()
+	if not quietly:
+		hud.first_screen()
 
 func sides() -> Array:
 	if roll < 0:
@@ -119,12 +133,13 @@ func to_lanes() -> void:
 
 func begin() -> void:
 	_reset()
+	Accounts.set_likes({ hero = pick, size = size, skill = skill, lane = lane, mute = sounds.mute })
 	var both := sides()
 	roll = -1
 	var list := []
 	for team in 2:
 		for i in size:
-			list.append({ id = both[team][i], team = team, bot = "" if team == 0 and i == 0 else skill, post = Game.posts(team, size, lane)[i] })
+			list.append({ id = both[team][i], team = team, bot = "" if team == 0 and i == 0 else skill, skin = Skins.worn(pick) if team == 0 and i == 0 else Skins.drawn(both[team][i]), post = Game.posts(team, size, lane)[i] })
 	g = Game.new(list, randi() | 1)
 	me = g.heroes[0]
 	world.set_game(g, me)
@@ -174,6 +189,7 @@ func sell(id: String) -> void:
 	hud.shop()
 
 func cheat(what: String) -> void:
+	tested = true
 	match what:
 		"gold": g.pay(me, 2000)
 		"cd":
@@ -416,10 +432,7 @@ func _process(delta: float) -> void:
 			if playing and not ended:
 				_finish()
 			elif not playing:  # the match behind the menus is over, so start another
-				var choosing := hud.lanes != null
-				to_start()
-				if choosing:
-					hud.lane_screen()
+				to_start(true)
 	world.blend = clampf(acc / Game.STEP, 0, 1)
 	_camera(dt)
 	world.pointed = _under() if me and not paused and not ended else null
@@ -469,7 +482,16 @@ func _finish() -> void:
 	ended = true
 	armed = ""
 	sounds.play("horn", 1.4)
-	hud.finish()
+	hud.finish(_record())
+
+## Adds the match to the progress of whoever is playing, unless the testing tools were used.
+func _record() -> Dictionary:
+	if tested:
+		return {}
+	var m := { hero = me.sub, won = g.winner == me.team, time = g.t, size = size, skill = skill, lane = lane }
+	for k in ["level", "kills", "deaths", "assists", "denies", "healed", "landed", "thrown", "earned"]:
+		m[k] = float(me.get(k))
+	return Accounts.record(m)
 
 func _draw_ground(dt: float) -> void:
 	var ink := world.ink
