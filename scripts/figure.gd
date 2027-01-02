@@ -10,7 +10,7 @@ const CLIPS := {
 	guard = ["guard", "ability_w"], lift = ["lift", "idle"],
 }
 ## The speed at which the feet in a hero's walk keep hold of the ground. It is the speed the clip was made for, see sculpt/.
-const STRIDE := { jacques = 325.0, augustine = 345.0, leshy = 330.0, kratt = 342.0, condamne = 328.0, osman = 330.0, swan = 330.0 }
+const STRIDE := { jacques = 325.0, augustine = 345.0, leshy = 330.0, kratt = 342.0, condamne = 328.0, osman = 330.0, swan = 330.0, greenman = 340.0 }
 ## The same for Osman's dead.
 const DEAD_STRIDE := 273.0
 ## The same for the creatures of the neutral camps.
@@ -157,8 +157,11 @@ func glow(u: Unit, side: String, pointed: bool, dt: float, near := 0.0) -> void:
 	if shown.get("side") != side or shown.get("pointed") != pointed:
 		shown.side = side
 		shown.pointed = pointed
+		Flames.colour(self, u.team)
 		for m in mats:
 			m.set_shader_parameter("rim", SIDES[side])
+			m.set_shader_parameter("force", Sides.mark(u.team, Figures.MAGIC.get(u.sub, Color("ffd76a"))))
+			m.set_shader_parameter("aura", Sides.mark(u.team, Color(1.0, 0.8, 0.25)))
 			m.next_pass.set_shader_parameter("line_colour", Color(Color("ff3b28") if side == "foe" else Color("bfe6ff"), 1.0 if pointed else 0.0))
 			m.next_pass.set_shader_parameter("width", 2.6 if pointed else 1.1)
 

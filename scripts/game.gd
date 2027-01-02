@@ -627,7 +627,7 @@ func damage(src: Unit, tg: Unit, amt: float, type: String, opt := {}) -> float:
 				_landed(src, cast)
 		if on_hero or src == heroes[0]:
 			emit("dmg", { pos = tg.pos, r = tg.r, n = roundi(amt), crit = opt.get("crit", false), dot = opt.has("dot"), fire = opt.has("fire"), src = src.id, id = tg.id })
-	emit("hit", { id = tg.id, pos = tg.pos, kind = tg.kind, sub = tg.sub, dot = opt.has("dot"), burn = opt.has("burn"), fire = opt.has("fire"), beam = opt.has("beam"),
+	emit("hit", { id = tg.id, team = src.team if src else 2, pos = tg.pos, kind = tg.kind, sub = tg.sub, dot = opt.has("dot"), burn = opt.has("burn"), fire = opt.has("fire"), beam = opt.has("beam"),
 		by = src.id if src else -1, with = src.sub if src else "", from = src.pos if src else tg.pos, n = amt, share = amt / tg.max_hp,
 		crit = opt.get("crit", false), cast = opt.has("cast"), echo = opt.has("echo") })
 	if tg.hp <= 0:
@@ -1256,7 +1256,7 @@ func _release(h: Unit, c: Dictionary) -> void:
 	var d := Vector2.from_angle(c.dir)
 	var cast := { key = c.key, paid = false }
 	var shot := { pos = h.pos + d * MUZZLE, left = a.range, r = wide(h, c.key) / 2, src = h, team = h.team, hit = [], cast = cast, a = c.dir, done = false, pierce = false, fall = 1.0 }
-	emit("use", { id = h.id, sub = h.sub, key = c.key, pos = h.pos, a = c.dir, to = c.to })
+	emit("use", { id = h.id, team = h.team, sub = h.sub, key = c.key, pos = h.pos, a = c.dir, to = c.to })
 	match h.sub + c.key:
 		"jacquesQ":
 			shot.merge({ look = "pierce", vel = d * 2100, pierce = true, fall = 0.65, dmg = dmg }, true)
@@ -1280,7 +1280,7 @@ func _release(h: Unit, c: Dictionary) -> void:
 		"augustineE":
 			h.dash = { dir = c.dir, t = a.range / Data.CHARGE_SPEED, hit = [], cast = cast, dmg = dmg }
 		"augustineR":
-			emit("cry", { pos = h.pos, r = a.w })
+			emit("cry", { pos = h.pos, r = a.w, team = h.team })
 			for u in heroes:
 				if u.team == h.team and not u.dead and u.pos.distance_to(h.pos) < a.w:
 					u.rally_by = maxf(num(h, c.key, "boost"), u.rally_by if u.rally > 0 else 0.0)
@@ -1537,7 +1537,7 @@ func _unveil(u: Unit) -> void:
 		u.veil = 0
 		u.hid = 0
 		_watch(u)
-		emit("unveil", { pos = u.pos, id = u.id })
+		emit("unveil", { pos = u.pos, id = u.id, team = u.team })
 
 # ---------------------------------------------------------------- shop
 
@@ -1875,7 +1875,7 @@ func _tick_hero(h: Unit, dt: float) -> void:
 			h.hid = minf(1, h.hid + dt / Data.KRATT.fade_time)
 			if h.hid >= 1:
 				_watch(h)
-				emit("veil", { pos = h.pos, id = h.id })
+				emit("veil", { pos = h.pos, id = h.id, team = h.team })
 		if h.veil <= dt:
 			_unveil(h)
 		h.veil -= dt
@@ -2052,7 +2052,7 @@ func _tick_dash(h: Unit, dt: float) -> void:
 				u.carried = null
 				u.stun = 0
 				collide(u)
-		emit("slam", { pos = h.pos, r = 90.0, god = false })
+		emit("slam", { pos = h.pos, r = 90.0, god = false, team = h.team })
 
 ## The blade travels once around him and hits each enemy as it passes.
 func _tick_spin(h: Unit, dt: float) -> void:
@@ -2344,7 +2344,7 @@ func _tick_zones(dt: float) -> void:
 					h.root = z.hold
 					h.root_look = "snare"
 					h.dash = {}
-					emit("snap", { pos = z.pos })
+					emit("snap", { pos = z.pos, team = z.team })
 					_expose(z.src, h)
 					damage(z.src, h, z.dmg, "magic", { cast = z.cast, over = true })
 					break
@@ -2356,13 +2356,13 @@ func _tick_zones(dt: float) -> void:
 			_tick_blaze(z)
 		elif z.look == "rain":
 			if z.t <= 0:
-				emit("rain", { pos = z.pos, r = z.r })
+				emit("rain", { pos = z.pos, r = z.r, team = z.team })
 				for u in _caught(z.pos, z.r, z.team):
 					damage(z.src, u, z.dmg, "phys", { cast = z.cast, over = true })
 		elif z.look == "fort":
 			pass  # it only stands there
 		elif z.t <= 0:
-			emit("slam", { pos = z.pos, r = z.r, god = true })
+			emit("slam", { pos = z.pos, r = z.r, god = true, team = z.team })
 			for u in near(z.pos, z.r - 15):
 				if u.team == 1 - z.team and u.kind != "struct":
 					damage(null, u, 210, "magic")
@@ -2398,7 +2398,7 @@ func _tick_blaze(z: Dictionary) -> void:
 		"brand", "omen":
 			if z.t > 0:
 				return
-			emit("blast", { pos = z.pos, r = z.r, big = z.look == "omen" })
+			emit("blast", { pos = z.pos, r = z.r, big = z.look == "omen", team = z.team })
 			for u in _caught(z.pos, z.r, z.team):
 				ignite(z.src, u, z.dps, K.linger, z.cast)
 				damage(z.src, u, z.dmg, "magic", { cast = z.cast, crit = z.look == "omen", over = true })
