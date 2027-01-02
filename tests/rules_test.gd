@@ -1876,7 +1876,7 @@ func _condamne() -> void:
 	var struck := full - a.hp
 	ok("then it erupts for heavy damage", struck > 100 and g.zones[0].look == "pyre", struck)
 	run(K.pyre_time)
-	ok("and burns out after 4 seconds", g.zones.is_empty())
+	ok("and burns out after 4 seconds", not g.zones.any(func(z): return z.look == "pyre"))
 
 	c = _with_condamne()
 	var k := g.add_hero("kratt", 1, "", 0)

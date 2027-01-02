@@ -17,6 +17,8 @@ uniform float tall = 2.0;          // how high it stands
 uniform float open_up[40];
 uniform vec3 walkers[8];           // whoever pushes through it: x, z and how hard
 varying flat float opened;
+uniform vec4 fire[40];             // where a strip caught fire, how many seconds ago (below zero: it did not), and how many until it has all grown back
+varying flat vec2 burns;           // how hot this plant is, and how charred
 #endif
 #ifdef MENHIR
 // The signs carved on the standing stones light up. The red of the second texture is dark where they are.
@@ -44,6 +46,17 @@ void vertex() {
 	}
 #ifdef BRUSH
 	opened = open_up[int(COLOR.a * 64.0 + 0.5)];
+	vec4 f = fire[int(COLOR.a * 64.0 + 0.5)];
+	burns = vec2(0.0);
+	if (f.z >= 0.0) {
+		float own = fract(sin(dot(at, vec2(12.9898, 78.233))) * 43758.5453);
+		float since = f.z - distance(at, f.xy) / 230.0;
+		float back = smoothstep(6.5 - 2.5 * own, 0.6, f.w);
+		float down = smoothstep(0.5, 3.2 + own, since) * (1.0 - back);
+		w.y *= 1.0 - (0.74 + 0.14 * own) * down;
+		w.xz = mix(w.xz, at, 0.30 * down);
+		burns = vec2(smoothstep(0.0, 0.6, since) * smoothstep(4.6 + own, 2.2, since), smoothstep(0.3, 2.2, since) * (1.0 - back));
+	}
 	for (int i = 0; i < 8; i++) {
 		vec2 from = w.xz - walkers[i].xy;
 		float near = (1.0 - smoothstep(20.0, 85.0, length(from))) * walkers[i].z * clamp(w.y / tall, 0.0, 1.0);
@@ -72,10 +85,16 @@ void fragment() {
 	vec4 s = texture(sight, where.xz / map_size);
 	c *= hour(s) * mix(vec3(0.34, 0.4, 0.46), vec3(1.0), s.r);
 #ifdef BRUSH
+	float pale = smoothstep(0.42, 0.62, texture(noise, where.xz / 210.0).r) * smoothstep(0.1, 0.6, up);   // ash lies on what is charred
+	c = mix(c, mix(vec3(0.060, 0.050, 0.046), vec3(0.34, 0.32, 0.31), pale) * (0.6 + up) * mix(vec3(0.5, 0.6, 0.8), vec3(1.0), s.r), 0.95 * burns.y);
 	c *= mix(0.88, 1.12, opened);   // a strip nobody of yours stands in keeps its secret, and looks it
 #endif
 	ALBEDO = c * (1.0 - painted) * 0.75;
 	EMISSION = c * painted * 0.92;
+#ifdef BRUSH
+	float lick = texture(noise, where.xz / 90.0 + vec2(0.0, -TIME * 0.6) + where.y / 160.0).r;
+	EMISSION += vec3(1.0, 0.34, 0.06) * burns.x * smoothstep(0.35, 0.75, lick + 0.25 * up) * 1.5;
+#endif
 #ifdef MENHIR
 	float sign_ = smoothstep(0.25, 0.85, 1.0 - texture(feel_tex, UV).r);
 	EMISSION += vec3(0.62, 0.50, 1.0) * sign_ * (where.x + where.z < map_size ? lit.x : lit.y);

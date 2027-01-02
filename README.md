@@ -125,6 +125,7 @@ The match runs on the host's computer, so it ends if the host leaves, and nobody
 | The colours of dusk and moonlight | `GLOW` and `MOON` in `scripts/hours.gd` |
 | When the ship of Isis comes, how fast it sails, and what it gives | `SHIP` and `GIFTS` in `scripts/data.gd`. Its rules are in `scripts/wilds.gd` and its looks in `scripts/wonders.gd` |
 | How long the standing stones take to carry a hero across the map, and how long they rest | `RING` in `scripts/data.gd`. Where they stand is `RING_AT` and `RING_STONES` in `scripts/map.gd` |
+| How often lightning strikes brush, how long it burns and when it has grown back | `WILDFIRE` in `scripts/data.gd` |
 | When the computer players leave their lane for either | `scripts/errands.gd` |
 | The wind and the cloud shadows | `shaders/land.gdshaderinc` |
 | Where abilities land, range circles, the rings under heroes | `shaders/marks.gdshader` for the look, `scripts/marks.gd` for the shapes, `_aim` in `scripts/main.gd` for which ability gets which |
@@ -207,6 +208,9 @@ Nobody claims it for 50 seconds, and it sinks. Greek and Egyptian ports really l
 
 **The standing stones.** Two rings of stones stand in the river, where the outermost trails cross it in the north-west and the south-east. By day they sleep. At night the signs on them glow, and a hero who stands still in one for three seconds is carried to the same spot in the other.
 Moving, acting or being hit breaks it. Both rings show that somebody is on the way, so nobody arrives unannounced, and the stones carry the same hero only once in 20 seconds. Whoever is on the way is a zone with the look `crossing`. The stones are sculpted by `sculpt/standing_stones.py`.
+
+**Fire.** Brush burns. Condamne's fires set it alight, and so does anyone who runs into it burning. Besides, lightning strikes a strip every two minutes or so, always together with the one at the mirrored spot, and the place is marked for 2.6 seconds first. It leaves the rings round the shops alone.
+Fire runs along the whole strip and hurts whoever is in it. Then only ashes are left, which hide nobody, and after about 50 seconds the plants have grown back. A burning strip is a zone with the look `wildfire`. In the rules ask `brush_at` and `brush_near` of `Game`, which leave out what has burnt down, not those of `GameMap`.
 
 Brush hides heroes and troops from every enemy outside that strip, towers included. Attacking or using an ability from it shows you for a moment, and so does anything that reveals you.
 All sight goes through `_spots` and `sees` in `scripts/game.gd`, so the computer players are fooled by brush too.
