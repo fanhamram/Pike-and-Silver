@@ -1,6 +1,6 @@
 class_name Turret
 extends SkeletonModifier3D
-## Turns what stands on a tower toward whoever it is shooting at, on top of the clip that is playing. Its base stays where it was built.
+## Turns what stands on a tower, or on the legs of Kalthoff's turret, toward whoever it is shooting at, on top of the clip that is playing. Its base stays where it was built.
 ## It also keeps track of where the shots and the beam leave from.
 
 var tops: Array[int] = []          ## every bone that stands on the base
@@ -17,7 +17,7 @@ var fitted := false
 func fit(s: Skeleton3D) -> void:
 	var base := s.find_bone("Root")
 	for b in s.get_bone_count():
-		if s.get_bone_parent(b) == base:
+		if s.get_bone_parent(b) == base and s.get_bone_name(b) != "Stand":  # the turret's legs
 			tops.append(b)
 	var stem := s.find_bone("Neck0")
 	if stem >= 0:   # the great serpent: only its neck turns

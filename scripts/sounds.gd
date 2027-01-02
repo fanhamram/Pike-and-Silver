@@ -36,6 +36,7 @@ func _ready() -> void:
 	clips.pyre = _fire(2.4, 0.035, 0.95, 260)
 	clips.volley = _mix([_notes([330, 247], 0.09), _notes([294, 220], 0.09), _noise(0.4, 0.5, 0.22)], 0.018)
 	clips.patter = _mix(range(14).map(func(i): return _noise(0.09, 0.05 + 0.2 * (i % 3), 0.34)), 0.019)
+	clips.ratchet = _mix(range(9).map(func(i): return _noise(0.035, 0.85 if i % 2 else 0.6, 0.4)), 0.042)   # a pawl on a cogwheel
 	clips.bones = _knocks(0.5, 13)
 	clips.drum = _drum(0.9)
 	clips.coin = _notes([1150, 1550], 0.22)
