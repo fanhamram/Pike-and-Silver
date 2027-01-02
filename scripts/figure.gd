@@ -46,6 +46,14 @@ var lit := 0.0  # how white a troop flashes
 var stung := 1.0  # how hard the last blow was: a tap hardly flashes
 var skins: Array[GeometryInstance3D] = []
 
+## Where their head is now: the model's `Head` bone, or near the top of one that has none.
+func head() -> Vector3:
+	for s: Skeleton3D in find_children("*", "Skeleton3D", true, false):
+		var b := s.find_bone("Head")
+		if b >= 0:
+			return s.global_transform * s.get_bone_global_pose(b).origin
+	return global_transform * Vector3(0, height * 0.85, 0)
+
 func sculpt(model: Node3D) -> void:
 	body = model
 	add_child(model)
