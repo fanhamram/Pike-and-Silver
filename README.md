@@ -90,8 +90,6 @@ Jacques, Augustine, Leshy, Kratt, Condamne and Osman are sculpted and painted by
 `common.py` holds what every hero shares, `jacques.py`, `augustine.py`, `leshy.py`, `kratt.py`, `condamne.py` and `osman.py` are the heroes, `dead.py` is the dead Osman raises and his banner, `ornament.py` draws the Ottoman vines and medallions on their clothes, `leshy_growths.py` is the roots and mushrooms Leshy makes grow, and the `_moves.py` files are their animations.
 To rebuild one, inside `sculpt/`: `python jacques.py out.pkl final`, then `python rig.py out.pkl ../models/jacques.glb`. For a troop: `python troops.py hoplite out.pkl`, then `python rig.py out.pkl ../models/pike_0.glb`. For a tower: `python towers.py mirror out.pkl`, then `python rig.py out.pkl ../models/tower2_0.glb`. For a guardian: `python guardians.py bull out.pkl`, then `python rig.py out.pkl ../models/guardian_0.glb`
 (needs numpy, scipy, scikit-image, fast_simplification, trimesh, embreex, xatlas and Pillow, and pymeshlab for the towers and guardians).
-The creatures of the neutral camps come from four of Europe's old religions, one to a lane: Norse (a draugr and two dwarfs), Celtic (the boar king Twrch Trwyth and two of the cauldron's reborn), Slavic (a walking idol and two domovoi) and Basque (a basajaun and two lamiak). Both camps beside a lane hold the same ones, and they all fight alike. They are in `neutrals.py` and `neutral_moves.py`: `python neutrals.py draugr out.pkl final`, then `python rig.py out.pkl ../models/draugr.glb`.
-
 To change only how a hero moves, edit their `_moves.py` and run `python move.py ../models/jacques.glb`, which leaves the shape and the paint alone and takes seconds.
 
 **New heroes.** [docs/making-a-hero.md](docs/making-a-hero.md) goes through making one, from references to testing, and [docs/planned-heroes.md](docs/planned-heroes.md) lists who is still to come and what is undecided about them.
@@ -103,6 +101,8 @@ Condamne survived her own hanging: she carries her head a little crooked and now
 Her skirt follows her legs (`dress` in `condamne_moves.py`), and the fire basket on her staff always hangs straight down (the `Basket` bone in `rig.py`).
 Her face starts from a measured average face (`sculpt/face.json`). `face.py` bends it to the places listed under `MOVE` in `condamne.py` and adds the skull behind it, so a later human hero can start from the same face.
 What people do is taken from real people: `sculpt/human.py` measures runs, walks and stances in motion capture, keeps them in `human.json`, and fits them to a hero's build. The `_moves.py` files then make them bigger.
+
+The creatures of the neutral camps come from four of Europe's old religions, one to a lane: Norse (a draugr and two dwarfs), Celtic (the boar king Twrch Trwyth and two of the cauldron's reborn), Slavic (a walking idol and two domovoi) and Basque (a basajaun and two lamiak). Both camps beside a lane hold the same ones, and they all fight alike. They are in `neutrals.py` and `neutral_moves.py`: `python neutrals.py draugr out.pkl final`, then `python rig.py out.pkl ../models/draugr.glb`.
 What has to carry on from one animation to the next, such as Kratt's wheel, and how each hero takes a hit, is in `scripts/quirks.gd`. Which animation plays when is in `scripts/figure.gd`.
 A walk is made for the hero's speed in `scripts/data.gd` (`PACE` in the `_moves.py` file, `STRIDE` in `figure.gd`), and a blow lands at the hero's `wind`, so change them together.
 
