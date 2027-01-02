@@ -29,6 +29,7 @@ Every ability has five ranks. Q, W and E can never go past half your level, roun
 **Innate passives.** Besides those four, every hero has a passive that works from the start, takes no points and cannot be upgraded. It is in the round box left of Q.
 
 **Accounts.** Make one from the corner of the first screen and it keeps your experience, your rank, how well you know each hero, your last 40 matches, the feats you have earned with their titles, and your settings.
+It also gives you three orders at a time: small goals such as winning as a certain hero, which pay experience and are replaced when done.
 Accounts are files on your own computer (`user://accounts`), one each, with no password and nothing sent anywhere. Several people can have one on the same computer. Without one you play as a guest, and an account made before you close the game takes over what you did.
 Matches count once they have been played to the end, unless the testing tools in the menu were used. To take an account to another computer, copy its `.json` file (Accounts, Show the files).
 
@@ -63,6 +64,7 @@ Matches count once they have been played to the end, unless the testing tools in
 | How see-through brush is with someone you can see inside | `shaders/scenery.gdshaderinc`, the parts marked `BRUSH` |
 | What a match is worth, the ranks, and what it takes to master a hero | `XP`, `SKILL`, `RANKS`, `need` and `MASTERY` in `scripts/accounts.gd` |
 | The feats and their titles | `scripts/feats.gd`. Saved accounts hold their ids, so add to them but never rename one |
+| The orders | `scripts/orders.gd` |
 | The profile screen, and what you see of an account elsewhere | `scripts/profile.gd` |
 | The rules of a match | `scripts/game.gd` |
 | When points come, how many ranks there are, and the levels of the ultimate | `levels`, `ranks` and `ult_levels` in `scripts/data.gd` |
