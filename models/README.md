@@ -6,6 +6,7 @@ No code needs to change. Godot imports it the next time the project is opened.
 | File | What it is |
 | --- | --- |
 | `jacques.glb`, `augustine.glb`, `leshy.glb`, `kratt.glb`, `condamne.glb`, `osman.glb` | the heroes |
+| `jacinto.glb` | a planned hero. It has `idle`, `ready`, `walk`, `attack`, `attack_left`, `stun` and `die`; his abilities are still [undecided](../docs/planned-heroes.md#jacinto) |
 | `risen.glb`, `archer.glb`, `banner.glb` | the swordsmen Osman raises, the archers who shoot with him, and his banner |
 | `leshy_roots.glb`, `leshy_shrooms.glb` | the roots and mushrooms that Leshy's abilities grow, drawn by `scripts/growths.gd` |
 | `pike_0.glb`, `shot_0.glb`, `cannon_0.glb` | The Pantheon's troops |
@@ -28,5 +29,5 @@ Any that are missing fall back to `attack` or `idle`, and a model with no animat
 
 Osman's swordsmen also have `aim`, `rise` (0.6 seconds, as long as `rise` in `OSMAN` in `scripts/data.gd`) and `die`. His archers have one clip, `volley`, in which they shoot at 0.4 seconds, when Osman does. His banner has `plant`, `idle` and `die`.
 
-**Budget.** Heroes here have about 25,000 triangles (Condamne, with the most detailed face, has 28,000, and Osman, with the most layers, has 28,000) and one 2048 colour texture. That is about twice what
+**Budget.** Heroes here have about 25,000 triangles (Condamne, with the most detailed face, has 28,000, Osman, with the most layers, has 28,000, and Jacinto, with a pistol in each hand, has 28,500) and one 2048 colour texture. That is about twice what
 fan-made League of Legends skins use (around 11,000 to 13,000). Troops come in crowds, so they have about 3,400 to 5,500 triangles and one 1024 colour texture each.
