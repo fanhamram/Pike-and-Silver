@@ -46,6 +46,10 @@ const LIST := {
 		{ id = "cardinal", name = "Cardinal at War", about = "Richelieu got his red hat in 1622 and soon wore armor under the robes. Jacinto thinks that is the right way round." },
 		{ id = "ironside", name = "Ironside", about = "A lobster-tailed helmet, a coat of buff leather, and a small Bible inside it. Cromwell's men sang on the way to battle." },
 	],
+	ruthven = [
+		{ id = "corsair", name = "Captain Ward's Silks", about = "Jack Ward of Kent deserted the navy, turned Turk and grew rich as a pirate in Tunis. He died in 1622, and Ruthven got his tailor." },
+		{ id = "shroud", name = "Winding Sheet", about = "The English tie their dead in a sheet, with a knot on top and rosemary inside. Ruthven only undid the lower knot." },
+	],
 	wolfe = [
 		{ id = "redhood", name = "The Red Hood", about = "In this telling the huntsman and the wolf are the same man. He kept the hood, the basket and the nightcap." },
 		{ id = "hound", name = "Hound of God", about = "Old Thiess told his judges in Livonia that werewolves go down to hell and bring back the grain that witches stole." },

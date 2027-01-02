@@ -1591,7 +1591,7 @@ func _release(h: Unit, c: Dictionary) -> void:
 			for u in turrets(h):
 				u.life = Data.KALTHOFF.turret_time
 		"ruthvenQ":
-			h.dash = { v = d * Data.RUTHVEN.lunge, t = a.range / Data.RUTHVEN.lunge, lunge = a.w, cast = cast, dmg = dmg }
+			h.dash = { v = d * Data.RUTHVEN.lunge, t = a.range / Data.RUTHVEN.lunge, lunge = a.w, ran = [], cast = cast, dmg = dmg }
 		"ruthvenW":
 			cast.paid = true   # it is no shot, so there is nothing to reward
 			h.brace = { t = num(h, "W", "guard"), dur = num(h, "W", "guard"), dir = c.dir, block = 1.0, parry = true, arc = Data.RUTHVEN.arc, stun = num(h, "W", "stun"), cast = cast, dmg = dmg }
@@ -3400,32 +3400,44 @@ func _foremost(h: Unit, d: Vector2, a: Dictionary) -> Unit:
 
 # ---------------------------------------------------------------- Ruthven
 
-## The first enemy his point meets on this step of his lunge. He stops there, and goes on at them.
+## One step of his lunge. He goes through foot soldiers, and stops at the first hero or beast his point meets to go on at them.
 func _run_through(h: Unit, d: Dictionary, go: Vector2) -> bool:
 	var way := go.normalized()
 	var b: Unit = null
 	var far := 1e9
+	var through: Array[Unit] = []
 	for u in near(h.pos + go / 2, go.length() / 2 + h.r + d.lunge / 2 + 20):
-		if u.team == h.team or u.kind == "struct" or u.whirl or walled(h.team, h.pos, u.pos):
+		if u.team == h.team or u.kind == "struct" or u.whirl or u.id in d.ran or walled(h.team, h.pos, u.pos):
 			continue
 		var on := (u.pos - h.pos).dot(way)
-		if on > 0 and on - u.r - h.r - 14 <= go.length() and absf((u.pos - h.pos).cross(way)) <= d.lunge / 2 + u.r and on < far:
+		if on <= 0 or on - u.r - h.r - 14 > go.length() or absf((u.pos - h.pos).cross(way)) > d.lunge / 2 + u.r:
+			continue
+		if u.kind == "troop":
+			through.append(u)
+		elif on < far:
 			far = on
 			b = u
+	var from := h.pos
+	for u in through:
+		if (u.pos - from).dot(way) < far:
+			d.ran.append(u.id)
+			_stab(h, u, d, from)
 	if b == null:
 		return false
 	h.dash = {}
-	var from := h.pos
 	h.pos += way * clampf(far - b.r - h.r - 14, 0, go.length())
 	h.face = (b.pos - h.pos).angle()
 	collide(h)
-	emit("stab", { id = h.id, on = b.id, pos = b.pos, a = way.angle(), team = h.team })
-	damage(h, b, d.dmg, "phys", { cast = d.cast, from = from })
+	_stab(h, b, d, from)
 	if b.kind == "hero" and d.cast.paid:
 		h.cd.Q = maxf(0, h.cd.Q - h.cd_max.Q * Data.RUTHVEN.back)
 	if not b.dead and (b.kind == "hero" or h.target == null):
 		attack(h, b)
 	return true
+
+func _stab(h: Unit, u: Unit, d: Dictionary, from: Vector2) -> void:
+	emit("stab", { id = h.id, on = u.id, pos = u.pos, a = d.v.angle(), team = h.team })
+	damage(h, u, d.dmg, "phys", { cast = d.cast, from = from })
 
 ## His blade has turned a blow aside. A hero who struck it from close by is answered for it, on his next step.
 func _turn_aside(src: Unit, h: Unit, from: Vector2) -> void:

@@ -407,7 +407,9 @@ func think(h: Unit, dt: float) -> void:
 		return
 	if h.sub in ["condamne", "osman", "greenman"] and g.ready(h, "Q") and h.mana > h.max_mana * 0.55 and g.rng.randf() < skill.abil and _burn_wave(h):
 		return
-	if h.sub == "golem" and g.ready(h, "E") and h.mana > h.max_mana * 0.6 and g.rng.randf() < skill.abil and _bowl(h, around):
+	if h.sub == "golem" and g.ready(h, "E") and h.mana > h.max_mana * 0.6 and g.rng.randf() < skill.abil and _bowl(h, around, "E"):
+		return
+	if h.sub == "ruthven" and (not foe or fd > 800) and not tower and g.ready(h, "Q") and h.mana > h.max_mana * 0.55 and hpf > 0.5 and g.rng.randf() < skill.abil and _bowl(h, around, "Q"):
 		return
 	if h.sub == "wolfe" and not h.form and g.ready(h, "W") and h.mana > h.max_mana * 0.6 and g.rng.randf() < skill.abil and _blow_wave(h, around):
 		return
@@ -665,14 +667,14 @@ func _post(h: Unit, around: Array[Unit], goal: Unit, soak: int) -> bool:
 		return _turret(h, foes[0].pos)
 	return goal != null and soak >= 2 and h.pos.distance_to(goal.pos) < goal.attack_range + 200 and _turret(h, goal.pos)
 
-## The Golem's boulder along a line that takes three or more enemy troops with it.
-func _bowl(h: Unit, around: Array[Unit]) -> bool:
-	var a: Dictionary = Data.of(h).abilities.E
+## The Golem's boulder, or Ruthven himself, along a line that takes three or more enemy troops with it.
+func _bowl(h: Unit, around: Array[Unit], key: String) -> bool:
+	var a: Dictionary = Data.of(h).abilities[key]
 	var them := around.filter(func(u): return u.kind == "troop" and u.team != h.team and u.pos.distance_to(h.pos) < a.range and g.sees(h.team, u))
 	for u in them:
 		var end: Vector2 = h.pos + (u.pos - h.pos).normalized() * a.range
 		if them.filter(func(o): return Geometry2D.get_closest_point_to_segment(o.pos, h.pos, end).distance_to(o.pos) < o.r + a.w / 2).size() > 2:
-			return g.use(h, "E", u.pos)
+			return g.use(h, key, u.pos)
 	return false
 
 ## The Golem has somebody in his hand. He throws them at their friends if there are any close enough, else he takes them along toward his own side and throws them
@@ -729,7 +731,7 @@ func _trade(h: Unit) -> bool:
 		if n > best:
 			best = n
 			b = u
-	return b != null and best > (0.15 if h.hp < h.max_hp * 0.25 else most * 0.9) and g.use(h, "R", b.pos)
+	return b != null and best > (0.15 if h.hp < h.max_hp * 0.25 else most * 0.7) and g.use(h, "R", b.pos)
 
 ## Ruthven on guard, when somebody close is about to strike him, or something that would stop him is on its way.
 func _parry(h: Unit, foe: Unit, fd: float, skill: Dictionary) -> bool:
@@ -879,9 +881,10 @@ func _cast(h: Unit, foe: Unit, fd: float, brave: bool, covered: bool, skill: Dic
 		if covered:
 			return false
 		var ends: bool = foe.hp < foe.max_hp * 0.35
-		if fd < A.E.range - 40 and (brave or ends) and h.duel.is_empty() and g.ready(h, "E") and g.use(h, "E", lead.call(Data.RUTHVEN.flight, A.E.cast)):
+		var fresh := h.hp > h.max_hp * 0.55 and h.mana > h.max_mana * 0.4   # a quarrel costs him little, he drinks most of it back
+		if fd < A.E.range - 40 and (brave or ends or fresh) and h.duel.is_empty() and g.ready(h, "E") and g.use(h, "E", lead.call(Data.RUTHVEN.flight, A.E.cast)):
 			return true
-		return fd < A.Q.range + foe.r and (fd > 210 or h.duel or ends) and (brave or ends) and g.ready(h, "Q") and not _in_the_way(h, foe, A.Q.w / 2) and g.use(h, "Q", lead.call(Data.RUTHVEN.lunge, A.Q.cast))
+		return fd < A.Q.range + foe.r and (brave or ends or fresh and (h.duel or fd < 300)) and g.ready(h, "Q") and g.use(h, "Q", lead.call(Data.RUTHVEN.lunge, A.Q.cast))
 	if covered:
 		return false
 	if h.sub == "kratt":

@@ -293,6 +293,13 @@ def legs(K):
             u, r, a = Q(t['P']); o, v, z = fl(t['P']); y = t['P'][:, 1]; k = value(t) + .02; c = tone(k, 'jet'); inn = (y > KY - .04) * (r < prof(y, SH) * (1 - .12 * sst(KY - .1, KY, y) * np.clip(np.sin(a) * x, 0, 1)) - .0055); e = yt(a) - y; c = mix(c, tone(k + .10, 'gilt'), .9 * sst(.0052, .0040, np.abs(e - .020))); se = np.abs(np.abs(a) - pi) * r; c = mix(c, c * [.5, .5, .6], .8 * sst(.0035, .0018, se) * (y > .12)); c = mix(c, tone(k - .10, 'leather') * [.7, .6, .6], sst(.0385, .0355, v)); return np.where(inn[:, None], tone(k - .02, 'blood'), c)
         wB = Wt(**{sh_: lambda P: sst(.095, .180, P[:, 1]), ft: lambda P: sst(.180, .095, P[:, 1])}); lo, hi = around([Q.at(-.05), fo - tu_ * .09, fo + tu_ * .28], .11); pad = A([.05, 0, .05]); lo, hi = lo - pad, hi + pad; lo[1] = -.02; hi[1] = KY + .13; add('boot' + s, boot, lo, hi, 1550, wB, bootp, h=.0058, res=1., stuff=dict(jet='leather'))
 
+def bare_shoulders(K):
+    "for outfits without the wings at his shoulders, which hide where coat and sleeve meet: the sleeve follows his chest farther out, so that no gap opens in front when the arm goes back"
+    for p in K.parts:
+        if p['name'] in ('sleeveL', 'sleeveR'):
+            s = p['name'][-1]; m = A([1 if s == 'L' else -1, 1, 1]); U, F = Limb(K.J['shoulder'] * m, K.J['elbow'] * m), Limb(K.J['elbow'] * m, K.J['wrist'] * m)
+            p['w'] = K.Wt(**{'UpperArm_' + s: lambda P, F=F, U=U: sst(.16, -.16, F(P)[0]) * sst(-.20, .34, U(P)[0]) + 1e-3, 'Forearm_' + s: lambda P, F=F: sst(-.16, .16, F(P)[0]), 'Chest': lambda P, U=U: sst(.34, -.20, U(P)[0])}); K.kept = K.kept and K.kept - {p['name']}
+
 # the rapier, drawn along +Y from the middle of the grip. +X is the side of the knuckles
 TIP = 1.120
 def rapier(K):

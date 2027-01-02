@@ -759,7 +759,7 @@ func _ruthven() -> void:
 	run(0.5)
 	ok("he lunges up to them and no farther", h.dash.is_empty() and h.pos.x > from.x + 300 and h.pos.distance_to(a.pos) < h.attack_range + a.r and h.pos.x < a.pos.x - a.r, a.pos.x - h.pos.x)
 	ok("and runs them through", absf(hp - a.hp - g.mitigate(h, a, g.worth(h, "Q"), "phys")) < 1 or a.hp < hp - 100, hp - a.hp)
-	ok("a hit gives half of the recharge back", absf(h.cd.Q / h.cd_max.Q - 0.5) < 0.07, h.cd.Q / h.cd_max.Q)
+	ok("a hit gives half of the recharge back", h.cd.Q < h.cd_max.Q * 0.5 and h.cd.Q > h.cd_max.Q * 0.5 - 0.6, [h.cd.Q, h.cd_max.Q])
 	ok("and he goes on at them", h.target == a and h.order == "attack")
 	h = _with_ruthven(700)
 	from = h.pos
@@ -772,7 +772,12 @@ func _ruthven() -> void:
 	hp = a.hp
 	g.use(h, "Q", a.pos)
 	run(0.5)
-	ok("whoever is first in the way takes it", a.hp == hp and t_.hp < t_.max_hp and h.pos.x < t_.pos.x, [a.hp, hp])
+	ok("he runs a foot soldier through on the way, and the hero behind them", a.hp < hp and (t_.dead or t_.hp < t_.max_hp) and h.pos.x > t_.pos.x and h.target == a, [a.hp, hp])
+	h = _with_ruthven(700)
+	var foot := [_troop(1, h.pos + Vector2(120, 0)), _troop(1, h.pos + Vector2(180, 20)), _troop(1, h.pos + Vector2(330, -20))]
+	g.use(h, "Q", a.pos)
+	run(0.5)
+	ok("all of them in his way", foot.all(func(u): return u.dead or u.hp < u.max_hp))
 	ok("a troop gives nothing back", h.cd.Q / h.cd_max.Q > 0.9)
 	h = _with_ruthven(400)
 	h.root = 1.0
