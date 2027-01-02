@@ -89,7 +89,7 @@ func _monkey() -> void:
 		4, 5: _click(at, MOUSE_BUTTON_LEFT)
 		6: _click(at, MOUSE_BUTTON_RIGHT)
 		7: _key(KEY_P)
-		8: _key([KEY_Y, KEY_S, KEY_A, KEY_M, KEY_SPACE, KEY_LEFT, KEY_DOWN].pick_random())
+		8: _key([KEY_Y, KEY_S, KEY_A, KEY_G, KEY_M, KEY_SPACE, KEY_LEFT, KEY_DOWN].pick_random())
 		9: _key(KEY_ESCAPE)
 		10: _click(at, [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN].pick_random())
 		11: _move(at)
