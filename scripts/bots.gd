@@ -257,6 +257,11 @@ func think(h: Unit, dt: float) -> void:
 		return
 
 	var errand: Variant = Errands.of(g, h, foe, fd)
+	if errand is Unit:   # a creature to fight with everything they have
+		if h.cast.is_empty() and h.mana > h.max_mana * 0.4 and h.pos.distance_to(errand.pos) < h.attack_range + errand.r + 150 and g.rng.randf() < skill.abil and g.use(h, "Q", errand.pos):
+			return
+		_hit(h, errand)
+		return
 	if errand != null:
 		_go(h, errand)
 		return

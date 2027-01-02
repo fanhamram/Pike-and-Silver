@@ -60,8 +60,9 @@ func differs(g: Game, m: Mirror, team: int) -> Array[String]:
 			continue  # flying after someone this side has lost sight of
 		if m.shots.has(p.nr) and m.shots[p.nr].pos.distance_to(p.pos) > 40:
 			out.append("shot %s is %.1f off" % [p.look, m.shots[p.nr].pos.distance_to(p.pos)])
-	if g.winner != c.winner:
-		out.append("winner")
+	for k in Feed.SHARED:
+		if g.get(k) != c.get(k) and not (g.get(k) is float and absf(g.get(k) - c.get(k)) < 0.1):
+			out.append(k)
 	return out
 
 func unlike(a: Variant, b: Variant) -> String:
@@ -101,6 +102,7 @@ func _init() -> void:
 	var before := {}
 	for h in g.heroes:  # far enough on for everyone's ultimate
 		g.pay(h, 6000)
+	g.next_serpent = 10.0   # early, so that it is fought within this short match
 	while g.t < minutes * 60 and g.winner < 0:
 		var a := Time.get_ticks_usec()
 		g.step()

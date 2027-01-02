@@ -16,6 +16,7 @@ const TIPS := {
 	fire = "Brush burns when fire touches it, and sometimes lightning strikes it. Burnt brush hides nobody until it has grown back.",
 	ring = "At night the two stone rings on the river are open. Stand still inside one and it carries you to the other, across the map.",
 	ship = "The ship of Isis lands where the minimap shows. Stand by it, with no enemy hero near, and your whole side gets its gift.",
+	serpent = "Jörmungandr is up in the middle of the river. Fight it with others: the side that kills it gets offerings, and stronger troops for two minutes.",
 	shop = "You can afford an item. Walk to a jungle shop, or press B to recall.",
 }
 const SMOKE := Color("e8e4d6")
@@ -537,6 +538,40 @@ func _ship(e: Dictionary, seen: bool) -> void:
 						for i in 3:
 							world.growths.flow(e.pos, h, gift.c)
 
+func _serpent(e: Dictionary, seen: bool) -> void:
+	match e.what:
+		"stirs":
+			sounds.play("deep", 1.2)
+			if me:
+				hud.feed("The river stirs in the middle of the map")
+		"comes":
+			sounds.play("roar", 1.2 if seen else 0.7)
+			if me:
+				hud.feed("%s has come up. The side that kills it gets stronger troops" % Data.SERPENT.name)
+		"wakes":
+			sounds.play("roar", 1.1 if seen else 0.5, 1.12)
+			if me and e.team == 1 - me.team:
+				hud.feed("%s roars: the enemy is fighting it" % Data.SERPENT.name)
+		"attack", "spit", "wave":
+			world.brine.acts[e.id] = [e.what, world.clock]
+			if seen:
+				sounds.play({ attack = "snarl", spit = "hiss", wave = "roar" }[e.what], 1.1, { attack = 0.6, spit = 0.8, wave = 1.25 }[e.what])
+		"splash":
+			if seen:
+				world.brine.splash(e.pos, false)
+				sounds.play("splash", 0.8, 1.3)
+		"crash":
+			if seen:
+				world.brine.splash(e.pos, true)
+				world.shake = maxf(world.shake, 15)
+				sounds.play("splash", 1.5, 0.75)
+				sounds.play("boom", 1.0, 0.8)
+		"falls":
+			sounds.play("roar", 1.0 if seen else 0.5, 0.8)
+			if me:
+				sounds.play("horn" if e.team == me.team else "bad")
+				hud.feed(("Your side killed %s. Your new troops are stronger for %d minutes" if e.team == me.team else "The enemy killed %s. Their new troops are stronger for %d minutes") % [Data.SERPENT.name, roundi(Data.SERPENT.time / 60)])
+
 ## The match is decided, but first everyone sees the god come down.
 func _last_look(dt: float) -> bool:
 	for s in g.thrones:
@@ -945,6 +980,8 @@ func _events() -> void:
 					hud.feed(e.s)
 			"ship":
 				_ship(e, seen)
+			"serpent":
+				_serpent(e, seen)
 			"bolt":
 				world.wildfire.strike(e.pos)
 				if seen:
@@ -1219,6 +1256,7 @@ func _tip_due(k: String) -> bool:
 		"fire": return g.zones.any(func(z): return z.look in ["bolt", "wildfire"] and z.pos.distance_to(me.pos) < 1100)
 		"ring": return Hours.is_night(g.t) and GameMap.ring_at(me.pos, 1500) >= 0
 		"ship": return g.zones.any(func(z): return z.look == "ship" and z.won < 0)
+		"serpent": return g.serpent_up
 		"shop":
 			var id := g.next_buy(me)
 			return id != "" and me.offerings >= g.quote(me, id).price and g.t > 60 and not g.at_shop(me)
