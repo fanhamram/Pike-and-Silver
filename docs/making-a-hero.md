@@ -47,6 +47,7 @@ Make `sculpt/<hero>.py`, starting from the finished hero closest to yours:
 | `leshy.py` | layers of bone, moss, and mushrooms of two kinds |
 | `greenman.py` | vines, bark and leaves. Its tools are in `foliage.py` |
 | `kratt.py` | a body made of objects |
+| `werewolf.py` | a beast with a person's body, fur, a pose that is not upright, going on all fours |
 
 - `S` at the top holds the proportions: hands, head, leg length, shoulder width, and `tris`, which scales the triangle count.
 - `kit(S, ...)` in `common.py` gives the skeleton, the painters for cloth and metal, a head and gloved hands. Its second argument adds the hero's own bones, such as a cape.
