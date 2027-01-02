@@ -26,12 +26,17 @@ class Rig:
             n = [b + '.' + sd for b in ('Thigh', 'Shin', 'Foot')]; fp, yaw, pitch = k['foot' + sd]; X[n[0]] = X['Hips'] + R['Hips'] @ (J[n[0]] - J['Hips']); s.limb(R, X, n, A([fp[0], fp[1], fp[2]], float) + J[n[2]], A([.12 * x, 0, 1.]), A([0, 0, 1.])); R[n[2]] = turn(yaw, pitch)
         # the weapon, placed against the chest, and both hands on it
         g, dr, bl = [A(v, float) for v in k['hal']]; at = X['Chest'] + c @ (g + up - J['Chest']); y = nrm(c @ dr); b = c @ bl; xx = nrm(b - y * (y @ b)); R['Weapon'] = np.stack([xx, y, np.cross(xx, y)], 1); X['Weapon'] = at - y * k['rg']
+        if 'pavise' in k: q, r = k['pavise']; R['Shield'], X['Shield'] = turn(*r), A(q, float)   # a shield that is placed by itself, wherever he stands, so that it can rest on the ground
         for sd, x in (('L', 1), ('R', -1)):
             n = [b + '.' + sd for b in ('UpperArm', 'Forearm', 'Hand')]; X[n[0]] = X['Chest'] + c @ (J[n[0]] - J['Chest']); G, a, gx, p = s.G[sd]; off = np.linalg.norm(G - J[n[2]]); free = k.get('free' + sd); grip = X['Weapon'] + y * k['rg' if sd == 'R' else 'lg'] if free is None else X['Chest'] + c @ (A(free, float) + up - J['Chest'])
-            ax = y if free is None else c @ nrm(A(k.get('ax' + sd, (0, .3, 1.)), float)); fd = nrm(grip - X[n[0]])
+            ax = y if free is None else c @ nrm(A(k.get('ax' + sd, (0, .3, 1.)), float))
+            if 'on' + sd in k: grip, ax = X['Shield'] + R['Shield'] @ A(k['on' + sd][0], float), R['Shield'] @ nrm(A(k['on' + sd][1], float))   # a hand on the shield: where, and along what it closes
+            fd = nrm(grip - X[n[0]])
             for _ in range(5): fa = nrm(fd - ax * (ax @ fd)); s.limb(R, X, n, grip - fa * off, c @ A(k.get('pole' + sd, (x * .7, -.8, -.5)), float), A([x * .3, -.5, -.8])); fd = X[n[2]] - X[n[1]]
             H0 = np.stack([a, gx, np.cross(a, gx)], 1); H1 = np.stack([fa, ax, np.cross(fa, ax)], 1); R[n[2]] = H1 @ H0.T
         if 'Basket' in J: kid('Basket', 'Weapon', turn(k.get('root', 0)).T @ turn(0, *k.get('Basket', (0, 0))))   # hangs straight down whichever way the weapon points, but for its swing
+        if 'flail' in k:   # the chain and the beater of a flail, each pointing its own way in the model's space
+            for n, p, v in zip(('Chain', 'Flail'), ('Weapon', 'Chain'), k['flail'][:2]): v = nrm(A(v, float)); ex = A(k['flail'][2], float); ex = nrm(ex - v * (v @ ex)); X[n] = X[p] + R[p] @ (J[n] - J[p]); R[n] = np.stack([ex, v, np.cross(ex, v)], 1)
         for n, p, _ in s.B:   # what hangs from or bends at a hand
             if n not in R and p in R and n not in ('String', 'Shield', 'BowU', 'BowD', 'Arrow', 'Nock'): kid(n, p, R[p] @ turn(*k.get(n, (0, 0, 0))))
         if 'String' in J: R['String'] = R['Weapon']; X['String'] = X['Weapon'] + R['Weapon'] @ (J['String'] - A([k.get('draw', 0.), 0, 0]))
@@ -42,7 +47,7 @@ class Rig:
             a = k.get('arrow', 2.); (q, qd), sd = k['quiver'], lambda v: (lambda u: np.stack([u, nrm(np.cross(A([.2, .1, 1.]), u)), np.cross(u, nrm(np.cross(A([.2, .1, 1.]), u)))], 1))(nrm(v)); G, *_ = s.G['R']
             at = [(X['Quiver'] + R['Quiver'] @ (A(q, float) + up - J['Quiver']), sd(R['Quiver'] @ A(qd, float))), (X['Hand.R'] + R['Hand.R'] @ (G - J['Hand.R']), sd(c @ A(k.get('held', (.3, -.5, .8)), float))), (X['String'], R['String'])]
             i = min(int(a), 1); u = a - i; r0, r1 = at[i][1], at[i + 1][1]; R['Arrow'] = r0 @ Ro.from_rotvec(Ro.from_matrix(r0.T @ r1).as_rotvec() * u).as_matrix(); X['Arrow'] = at[i][0] * (1 - u) + at[i + 1][0] * u
-        if 'Shield' in J:   # its place and the way it faces, both on the chest
+        if 'Shield' in J and 'Shield' not in R:   # its place and the way it faces, both on the chest
             q, f = [A(v, float) for v in k['shield']]; z = nrm(c @ f); y = nrm(A([0, 1., 0]) - z * z[1]); R['Shield'] = np.stack([np.cross(y, z), y, z], 1); X['Shield'] = X['Chest'] + c @ (q + up - J['Chest'])
         for n in R:
             if n != 'Root': R[n] = root @ R[n]; X[n] = root @ X[n]

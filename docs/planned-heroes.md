@@ -78,6 +78,7 @@ Osman is not on this page because he is already being added, in [pull request 17
 **Decided since**
 - The link gives allies his armor. It does not share damage.
 - Each rank shares more of his armor and lets more allies receive it.
+- His model is finished: `models/swan.glb`, made by `sculpt/swan.py`, `swan_arms.py` and `swan_moves.py`. He stands, walks, attacks (the flail lands 0.28 seconds into `attack`), is stunned and dies. What is left is his abilities with their animations, and his line in `HEROES`.
 
 **Still open**
 - How many allies does it reach at the first rank and at the last, and does he lose the armor he shares?
