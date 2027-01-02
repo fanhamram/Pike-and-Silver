@@ -57,6 +57,17 @@ func _flocks() -> void:
 	go.call(f.at + Vector2(-120, 0), GameMap.HOME[1])
 	ok("and fly up when the player comes", f.state == "up" and f.birds.any(func(b): return b.h > 5))
 
+## Closing the shop with the mouse on an item: the item hears that the mouse has left only then, and there is nothing to draw any more.
+func _shop_shut() -> void:
+	fresh("golem")
+	m.toggle_shop()
+	var tile: Panel = m.hud.shop_tiles.boot1.p
+	tile.mouse_entered.emit()
+	var over: bool = m.hud.shop_hover == "boot1"
+	m.hud.close()
+	ok("a closed shop forgets what the mouse was on", over and m.hud.shop_hover == "" and not m.hud.sheet.visible)
+	tile.mouse_exited.emit()
+
 ## G calls the player's own side to the cursor.
 func _calls() -> void:
 	m.pick = "jacques"
@@ -200,6 +211,7 @@ func _init() -> void:
 	ok("and the other way round for whoever plays the other side", Sides.of(1, Winds.AIR) == Winds.AIR and Sides.area(1, m.g.heroes[1].id) == Marks.YOURS and Sides.area(0, m.me.id) == Marks.THEIRS)
 	m.world.set_game(m.g, m.me)
 	_flocks()
+	_shop_shut()
 	_calls()
 	fresh("jacques")
 	key(KEY_A)
@@ -247,6 +259,7 @@ func _init() -> void:
 	m.size = 6
 	m.begin()
 	var late := []
+	Figures.wearers.clear()  # from an earlier match of this test, and nobody would ask for that hero's own model again
 	for h in m.g.heroes:
 		h.skin = ""
 		for it: Dictionary in Skins.of(h.sub):
