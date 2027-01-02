@@ -1067,7 +1067,7 @@ func kill(tg: Unit, src: Unit) -> void:
 				if tg.sub == "tower2" and h.bonus_slots < R.bonus_slots_max:
 					h.bonus_slots += 1
 			regrid()
-			emit("fall", { pos = tg.pos, sub = tg.sub, team = tg.team, lane = tg.lane })
+			emit("fall", { pos = tg.pos, sub = tg.sub, team = tg.team, lane = tg.lane, by = hero.id if hero else -1 })
 			if tg.sub == "throne":
 				winner = foe
 	emit("die", { pos = tg.pos, kind = tg.kind, sub = tg.sub, team = tg.team, id = tg.id, by = src.id if src else -1, from = src.pos if src else tg.pos })
@@ -1142,7 +1142,7 @@ func _hero_down(h: Unit, by: Unit) -> void:
 			u.carried = null
 			u.stun = 0
 	var k := by if by else (h.last_hero if t - h.last_hero_t <= R.took_part else null)
-	var helpers: Array[String] = []
+	var helpers: Array[int] = []
 	if k:
 		k.kills += 1
 		var bounty: float = R.bounty + h.level * R.bounty_per_level
@@ -1159,9 +1159,9 @@ func _hero_down(h: Unit, by: Unit) -> void:
 			emit("coin", { pos = h.pos, n = roundi(n), id = o.id, assist = o != k, own = o == k, bounty = true })
 			if o != k:
 				o.assists += 1
-				helpers.append(called(o))
+				helpers.append(o.id)
 	h.fought_by.clear()
-	emit("say", { s = "%s has slain %s%s" % [called(k), called(h), ", helped by " + ", ".join(helpers) if helpers else ""] if k else "%s has fallen" % called(h), team = 1 - h.team })
+	emit("slain", { id = h.id, team = h.team, by = k.id if k else -1, helpers = helpers })
 
 ## How news speaks of a hero: with the name of whoever plays it, in a match with others.
 static func called(h: Unit) -> String:
@@ -3574,7 +3574,7 @@ func _wake(h: Unit) -> void:
 	by.healed += h.hp
 	helped(by, h)
 	emit("wake", { id = h.id, pos = h.pos, team = h.team })
-	emit("say", { s = "%s rises again" % called(h) if by == h else "%s brings %s back to life" % [called(by), called(h)], team = h.team })
+	emit("raised", { id = h.id, team = h.team, by = by.id })
 
 # ---------------------------------------------------------------- Jacinto
 

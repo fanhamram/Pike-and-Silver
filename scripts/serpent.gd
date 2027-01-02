@@ -203,7 +203,7 @@ static func fell(g: Game, src: Unit) -> void:
 		if h.team == team:
 			g.pay(h, n)
 			g.emit("coin", { pos = h.pos, n = n, id = h.id, own = true })
-	g.emit("serpent", { what = "falls", pos = place(), id = -1, team = team })
+	g.emit("serpent", { what = "falls", pos = place(), id = -1, team = team, by = src.id if src and src.kind == "hero" else -1 })
 
 ## A trooper summoned while its side has the serpent's strength.
 static func bless(g: Game, u: Unit) -> void:
