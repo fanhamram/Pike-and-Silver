@@ -13,6 +13,7 @@ const TIPS := {
 	beam = "The second tower's beam burns hotter the longer it stays on you. Step out of its reach and it starts over.",
 	brush = "You are in brush. Enemies outside it cannot see you until you attack or use an ability.",
 	night = "It is night. Heroes and troops see less far until dawn, but towers keep their fires lit. The moon by the clock shows how long it lasts.",
+	ring = "At night the two stone rings on the river are open. Stand still inside one and it carries you to the other, across the map.",
 	ship = "The ship of Isis lands where the minimap shows. Stand by it, with no enemy hero near, and your whole side gets its gift.",
 	shop = "You can afford an item. Walk to a jungle shop, or press B to recall.",
 }
@@ -505,7 +506,7 @@ func _hours() -> void:
 		return
 	was_night = night
 	if me:
-		hud.feed("Night falls. Heroes see less far until dawn" if night else "Day breaks")
+		hud.feed("Night falls. Heroes see less far, and the stone rings open" if night else "Day breaks")
 		sounds.play("dusk" if night else "dawn", 1.2)
 
 func _ship(e: Dictionary, seen: bool) -> void:
@@ -900,6 +901,12 @@ func _events() -> void:
 					hud.feed(e.s)
 			"ship":
 				_ship(e, seen)
+			"cross":
+				if seen:
+					world.wonders.cross(e.pos)
+					_ring(e.pos, 190, 0.8, Data.RING.c)
+				if seen or mine:
+					sounds.play("stones", 0.9)
 	g.events.clear()
 	if world.clock >= mend_t and told_mend:  # several heals land together, so they show as one number
 		mend_t = world.clock + Data.LESHY.beat
@@ -1144,6 +1151,7 @@ func _tip_due(k: String) -> bool:
 		"beam": return g.structs[1 - me.team].any(func(l): return not l.tower2.dead and l.tower2.burning and l.tower2.target == me)
 		"brush": return me.brush >= 0
 		"night": return Hours.is_night(g.t)
+		"ring": return Hours.is_night(g.t) and GameMap.ring_at(me.pos, 1500) >= 0
 		"ship": return g.zones.any(func(z): return z.look == "ship" and z.won < 0)
 		"shop":
 			var id := g.next_buy(me)

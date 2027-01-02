@@ -103,6 +103,7 @@ func _marks() -> void:
 			var at: Vector2 = c.pos * k + Vector2(-Look.bold.get_string_size(s, 0, -1, 13).x / 2, 5)
 			marks.draw_string_outline(Look.bold, at, s, 0, -1, 13, 4, dark)
 			marks.draw_string(Look.bold, at, s, 0, -1, 13)
+	_rings(k, dark)
 	for z in g.zones:
 		if z.look == "ship":
 			_ship(z, k, dark)
@@ -127,6 +128,20 @@ func _marks() -> void:
 	marks.draw_polyline(q, Color(1, 1, 1, 0.85), 1)
 	if lid > 0:
 		_lid()
+
+## The rings of standing stones: pale by day, alight while they are open, and beating while somebody is crossing.
+func _rings(k: float, dark: Color) -> void:
+	var open := Hours.is_night(world.g.t)
+	var busy := world.g.zones.any(func(z): return z.look == "crossing")
+	var r := 6.5 + (1.8 * absf(sin(world.clock * 7)) if busy else 0.0)
+	var c: Color = Data.RING.c if open else Color("b9b2aa")
+	for p in GameMap.rings:
+		for i in 8:
+			marks.draw_circle(p * k + Vector2.from_angle(TAU * (i + 0.5) / 8) * r, 2.6, dark)
+		for i in 8:
+			marks.draw_circle(p * k + Vector2.from_angle(TAU * (i + 0.5) / 8) * r, 1.6, c)
+		if open:
+			marks.draw_circle(p * k, 2.4, c)
 
 ## The ship of Isis in the color of what it brings, and the place it is bound for.
 func _ship(z: Dictionary, k: float, dark: Color) -> void:

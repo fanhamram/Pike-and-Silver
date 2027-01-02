@@ -18,6 +18,11 @@ uniform float open_up[40];
 uniform vec3 walkers[8];           // whoever pushes through it: x, z and how hard
 varying flat float opened;
 #endif
+#ifdef MENHIR
+// The signs carved on the standing stones light up. The red of the second texture is dark where they are.
+uniform sampler2D feel_tex : hint_default_white;
+uniform vec2 lit = vec2(0.0);      // how bright, for the ring in the north-west and the one in the south-east
+#endif
 varying vec3 where;
 varying float up;      // 0 at the foot, 1 at the top
 varying float leaf;    // how freely this part moves, which is also how thin it is
@@ -71,6 +76,10 @@ void fragment() {
 #endif
 	ALBEDO = c * (1.0 - painted) * 0.75;
 	EMISSION = c * painted * 0.92;
+#ifdef MENHIR
+	float sign_ = smoothstep(0.25, 0.85, 1.0 - texture(feel_tex, UV).r);
+	EMISSION += vec3(0.62, 0.50, 1.0) * sign_ * (where.x + where.z < map_size ? lit.x : lit.y);
+#endif
 	NORMAL = normalize(FRONT_FACING ? NORMAL : -NORMAL);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;

@@ -45,6 +45,7 @@ var faces := {}             ## close-ups of their faces, for the bottom of the s
 var pictures := {}          ## both of those for everything a hero has been seen in
 var wearing := {}           ## what each of them wears in theirs
 var front := false          ## the first screen is showing
+var closet: Wardrobe       ## while the wardrobe is open, otherwise null
 var lanes: LaneSelect             ## while you choose your lane, otherwise null
 var friends: Friends              ## while you meet others to play with, otherwise null
 var from_above: ImageTexture      ## the whole map, for choosing a lane on
@@ -475,10 +476,14 @@ func refresh() -> void:
 	shop_button.pivot_offset = shop_button.size / 2
 	shop_button.modulate = Color(1.35, 1.2, 0.8) if g.at_shop(me) else Color.WHITE
 	var fading := me.veil > 0 and me.hid < 1
-	channel.visible = me.recall > 0 or not me.cast.is_empty() or fading or me.mute > 0
+	var over := Wilds.crossing(g, me)
+	channel.visible = me.recall > 0 or over or not me.cast.is_empty() or fading or me.mute > 0
 	if me.recall > 0:
 		channel_name.text = "Recall %.1f" % me.recall
 		channel_bar.value = 1 - me.recall / me.recall_max
+	elif over:
+		channel_name.text = "Crossing %.1f" % maxf(0, over.t)
+		channel_bar.value = 1 - over.t / over.dur
 	elif me.cast:
 		channel_name.text = Data.of(me).abilities[me.cast.key].name
 		channel_bar.value = 1 - me.cast.t / me.cast.dur
@@ -892,6 +897,7 @@ func profile_screen(tab := "orders") -> void:
 func clear_start() -> void:
 	lanes = null
 	friends = null
+	closet = null
 	front = false
 	for c in start.get_children():
 		start.remove_child(c)
@@ -899,9 +905,9 @@ func clear_start() -> void:
 
 func wardrobe() -> void:
 	clear_start()
-	var w := Wardrobe.new()
-	start.add_child(w)
-	w.setup(self)
+	closet = Wardrobe.new()
+	start.add_child(closet)
+	closet.setup(self)
 
 func first_screen() -> void:
 	clear_start()
