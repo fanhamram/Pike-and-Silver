@@ -100,8 +100,7 @@ func _wrath(team: int, p: Dictionary, dt: float) -> void:
 			var c: Vector2 = GameMap.CORNER[team]
 			var bold := 0.95 if gap < 0 else clampf(1.5 * (1 - gap / WARNS), 0, 0.95)
 			var out := GameMap.TERRACE + GameMap.TERRACE_WALL + 12   # along the foot of the wall, or the wall would hide it
-			w.marks.sweep(c, GameMap.TERRACE - 70, out, (GameMap.THRONE[team] - c).angle() - PI / 4, PI / 2, Marks.THEIRS, bold * 0.85)
-			w.marks.reach(c, out, Marks.THEIRS, bold, 0, 0, 7)
+			w.marks.sweep(c, GameMap.TERRACE - 70, out, (GameMap.THRONE[team] - c).angle() - PI / 4, -PI / 2, Marks.THEIRS, bold)
 			if gap < 0:
 				w.marks.sight(w.at(h), h.r + 20 - 8 * minf(h.trespass / Data.GUARD.wait, 1), Marks.THEIRS, 1.0, w.clock * 0.12)
 	p.wrath = lerpf(p.wrath, to, 1 - exp(-dt * (10 if to > p.wrath else 3)))
