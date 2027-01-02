@@ -12,6 +12,8 @@ const TAKES := {
 	condamne = [["Spine", Vector3(-1, -0.4, 0), 0.12, 2.4, 6.5, 0.0], ["Head", Vector3(0.3, 0.3, 1), 0.34, 2.8, 5.0, 0.04], ["Plume", Vector3(1, 0, 0.5), 0.4, 2.6, 4.5, 0.06], ["Rope", Vector3(1, 0, 0.7), 0.5, 2.9, 4.0, 0.05]],
 	# his bones knock together, quick and small, and the tall hat is the last to be still
 	osman = [["Spine", Vector3(-0.8, 0.6, 0), 0.09, 5.0, 8.0, 0.0], ["Chest", Vector3(0.2, 1, 0.3), 0.07, 13.0, 9.0, 0.01], ["Head", Vector3(-0.6, 0.7, 0.5), 0.2, 7.0, 6.0, 0.03], ["Plume", Vector3(1, 0, 0.3), 0.3, 3.2, 4.5, 0.05], ["Quiver", Vector3(0.4, 0, 1), 0.25, 9.0, 6.0, 0.04], ["UpperArm_L", Vector3(1, 0, 0.5), 0.08, 12.0, 8.0, 0.02]],
+	# he does not give an inch: his back takes it, and only his head turns with the blow
+	jacinto = [["Spine", Vector3(-1, 0.3, 0), 0.07, 2.8, 10.0, 0.0], ["Head", Vector3(-0.3, 0.9, 0.2), 0.22, 3.4, 7.5, 0.02], ["Cloak", Vector3.RIGHT, 0.26, 3.2, 4.5, 0.05], ["ScapTip", Vector3.RIGHT, 0.3, 4.0, 5.0, 0.06]],
 	swan = [["Spine", Vector3(-1, 0.3, 0), 0.09, 2.6, 9.0, 0.0], ["Head", Vector3(-0.4, -0.8, 0.3), 0.17, 3.2, 8.0, 0.03]],
 	jacques = [["Spine", Vector3(-1, 0.5, 0), 0.2, 3.2, 8.0, 0.0], ["Head", Vector3(0.9, -0.5, 0.2), 0.3, 3.6, 7.5, 0.05], ["Cape", Vector3.RIGHT, 0.4, 3.0, 5.0, 0.05]],
 }

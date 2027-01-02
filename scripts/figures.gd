@@ -437,9 +437,9 @@ static func shot(p: Dictionary) -> Node3D:
 	if look == "flame":
 		part(n, "shot_flame", func(): return [P(ball(8, 7, 4), "ff7a1f", Vector3(-3, 0, 0), Vector3.ZERO, Vector3(1.7, 1, 1)), P(ball(6.2, 7, 4), "ffc53a", Vector3(3, 1.5, 0), Vector3.ZERO, Vector3(1.3, 1, 1.15)), P(ball(4.2, 6, 3), "fff3b0", Vector3(8, 2.5, 0))], bright)
 		return n
-	var col: String = { ball = "4a3c2c", head = "fff6d8", cannonball = "2b2a2a", pierce = "fff2bd", wound = "ffb0a0", pact = "f6f8ff", spore = "b6ffd6" }[look]
-	if look in ["head", "pierce", "wound", "pact", "spore"]:
+	var col: String = { ball = "4a3c2c", head = "fff6d8", cannonball = "2b2a2a", pierce = "fff2bd", wound = "ffb0a0", pact = "f6f8ff", spore = "b6ffd6", silver = "e8eefc", penance = "ece2ff", tithe = "e2efff" }[look]
+	if look in ["head", "pierce", "wound", "pact", "spore", "penance", "tithe"]:
 		col = dye.call(col)
-	var size: float = { ball = 5.0, head = 8.5, cannonball = 11.0, pierce = 9.0, wound = 9.0, pact = 18.0, spore = 8.0 }[look]
+	var size: float = { ball = 5.0, head = 8.5, cannonball = 11.0, pierce = 9.0, wound = 9.0, pact = 18.0, spore = 8.0, silver = 5.0, penance = 9.5, tithe = 8.0 }[look]
 	part(n, "shot_%s%s" % [look, col], func(): return [P(ball(size, 6, 3), col)], plain if look == "cannonball" else bright)
 	return n
