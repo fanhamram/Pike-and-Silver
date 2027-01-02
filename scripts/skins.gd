@@ -24,6 +24,7 @@ const LIST := {
 	],
 	leshy = [
 		{ id = "winter", name = "Deep Winter", about = "The forest sleeps and the mushrooms are gone. Only the firs stay green, and he wears them." },
+		{ id = "drowned", name = "The Drowned Forest", about = "They dammed the stream for a mill, and the wood below it drowned. He keeps the souls of swimmers under pot lids." },
 	],
 	osman = [
 		{ id = "sultan", name = "Osman the Young", about = "The sultan of his name was 17 when his own janissaries killed him in May 1622. This one came back dressed for it." },
@@ -31,6 +32,7 @@ const LIST := {
 	],
 	swan = [
 		{ id = "knight", name = "Swan Knight", about = "A knight in white armor came down the Rhine in a boat drawn by a swan. Nobody was allowed to ask him his name." },
+		{ id = "hetman", name = "One-Eyed Hetman", about = "Jan Zizka lost one eye, then the other, and never a battle. Farmers with flails and wagons beat knights under him." },
 	],
 	greenman = [
 		{ id = "may", name = "King of the May", about = "On the first of May whole villages went to the woods for flowers, hung them all on one man and danced around him." },
@@ -46,6 +48,7 @@ const LIST := {
 	],
 	wolfe = [
 		{ id = "redhood", name = "The Red Hood", about = "In this telling the huntsman and the wolf are the same man. He kept the hood, the basket and the nightcap." },
+		{ id = "hound", name = "Hound of God", about = "Old Thiess told his judges in Livonia that werewolves go down to hell and bring back the grain that witches stole." },
 	],
 }
 const USUAL := "The usual look"
