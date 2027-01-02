@@ -69,10 +69,13 @@ Each has three parts. **From the design document** is the original text. **Decid
 - He blends the look of a friar with Cromwell from the film.
 - Whoever is silenced cannot use any ability, magic or not.
 
+- His silence lasts 1 second at the first rank and 2 at the last. It stops an ability that is winding up, but not passives.
+- One shot makes an enemy deal less damage, and another burns their mana.
+- His ultimate is a circle where no enemy can use abilities.
+- His innate passive: he does more damage to anyone who just used an ability.
+
 **Still open**
-- How long does a silence last, and does it also switch off passives or stop an ability that is already winding up?
-- Which debuffs does he give, besides silence?
-- What is his ultimate, and his innate passive?
+- Nothing about what his abilities do, only their names and the remaining numbers.
 
 **To plan for:** nothing in the game silences yet, and the werewolf's maul needs it too, so the rule has to be made, along with a sign that shows who is silenced.
 
