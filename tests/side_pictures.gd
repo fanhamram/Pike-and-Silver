@@ -35,6 +35,10 @@ func _init() -> void:
 			for i in [1, 2]:
 				var h: Unit = g.heroes[i]
 				var to: Vector2 = h.pos if a.has("pick") else g.heroes[5 - i].pos
+				if a.has("trade"):   # only for somebody worse off than the other, and from close by
+					h.hp = h.max_hp * 0.3
+					h.pos = to + (h.pos - to).limit_length(a.range - 60)
+					h.prev = h.pos
 				if not g.use(h, k, to):
 					printerr("%s could not use %s" % [hero, k])
 			var t := 0.0

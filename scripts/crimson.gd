@@ -13,7 +13,8 @@ const MOST := 46                     ## bats in the air at once, over the whole 
 const DROPS := 40
 const SWAP := 0.75                   ## how long the two lives are on their way
 const GLOVE := 31.0                  ## how tall the glove is, flat on its palm
-const RIBS := 12
+const RIBS := 26
+const FOGS := 60
 
 var w: World
 var bats: Array[Dictionary] = []     ## node, p, v, t, life, beat, size
@@ -22,6 +23,9 @@ var cuts: Array[Dictionary] = []     ## his blade, as long as the eye still sees
 var glints: Array[Dictionary] = []   ## where it turned something aside
 var swaps: Array[Dictionary] = []
 var gloves: Array[Dictionary] = []   ## those that have hit somebody and lie on the ground
+var fogs: Array[Dictionary] = []     ## puffs of mist: p, v, t, life, size, c, seed
+var veil := ImmediateMesh.new()       ## the mist and the two lives, laid out again every frame
+var laid := false
 var leaps := {}                      ## hero id -> where his lunge began
 
 static var wings := {}               ## the two wings and the body, by the colour of their edge
@@ -29,13 +33,24 @@ static var skin: StandardMaterial3D
 
 func _init(world: World) -> void:
 	w = world
+	var m := MeshInstance3D.new()
+	m.mesh = veil
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://shaders/veil.gdshader")
+	mat.render_priority = 6
+	m.material_override = mat
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	m.ignore_occlusion_culling = true
+	m.extra_cull_margin = 16384
+	add_child(m)
 
 func clear() -> void:
 	for l in [bats, gloves]:
 		for b in l:
 			b.node.queue_free()
-	for l in [bats, drops, cuts, glints, swaps, gloves]:
+	for l in [bats, drops, cuts, glints, swaps, gloves, fogs]:
 		l.clear()
+	veil.clear_surfaces()
 	leaps.clear()
 
 # ---------------------------------------------------------------- bats
@@ -127,6 +142,58 @@ func _fly(dt: float) -> void:
 			n.queue_free()
 	bats = bats.filter(func(b): return b.t < b.life)
 
+# ---------------------------------------------------------------- mist
+
+func fog(p: Vector2, high: float, n: int, team: int, speed: float, size: float, life := 0.9) -> void:
+	if not w.in_view(p, 200):
+		return
+	for i in mini(n, FOGS - fogs.size()):
+		var a := TAU * (i + randf() * 0.8) / n
+		fogs.append({ p = Vector3(p.x, high + randf_range(-14, 14), p.y), v = Vector3(cos(a), randf_range(0.1, 0.4), sin(a)) * speed * randf_range(0.4, 1.2), t = 0.0, life = life * randf_range(0.7, 1.2), size = size * randf_range(0.7, 1.3), c = Sides.of(team, MIST if i % 3 else NIGHT), seed = randf() * 9 })
+
+## Opens the mesh for this frame, the first time something is laid in it.
+func _lay() -> void:
+	if not laid:
+		laid = true
+		veil.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+
+func _corner(v: Vector3, uv: Vector2, kind: Vector2, c: Color) -> void:
+	veil.surface_set_color(c)
+	veil.surface_set_uv(uv)
+	veil.surface_set_uv2(kind)
+	veil.surface_add_vertex(v)
+
+func _drift(dt: float) -> void:
+	var x := w.cam.global_basis.x
+	var y := w.cam.global_basis.y
+	for f in fogs:
+		f.t += dt / f.life
+		if f.t >= 1:
+			continue
+		f.p += f.v * dt
+		f.v *= exp(-dt * 3.2)
+		var s: float = f.size * (0.6 + 0.9 * sqrt(f.t))
+		var c := Color(f.c, 0.62 * minf(f.t * 9, 1) * (1 - f.t))
+		_lay()
+		for q: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			_corner(f.p + (x * q.x - y * q.y) * s, q, Vector2(f.seed, 0.4), c)
+	fogs = fogs.filter(func(f): return f.t < 1)
+
+## A strand through these places, facing the camera, as wide and as clear at each as `wide` and `c` say.
+func _strand(at: PackedVector3Array, wide: PackedFloat32Array, c: PackedColorArray, run: float, lit: float) -> void:
+	var eye := w.cam.global_position
+	var l := PackedVector3Array()
+	for i in at.size():
+		var go := at[mini(i + 1, at.size() - 1)] - at[maxi(i - 1, 0)]
+		l.append(go.cross(eye - at[i]).normalized() * wide[i])
+	_lay()
+	for i in at.size() - 1:
+		if c[i].a <= 0.01 and c[i + 1].a <= 0.01:
+			continue
+		for q: Vector2i in [Vector2i(0, -1), Vector2i(1, -1), Vector2i(1, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(0, 1)]:
+			var j := i + q.x
+			_corner(at[j] + l[j] * q.y, Vector2(q.y, j / float(RIBS) + run), Vector2(-1, lit), c[j])
+
 # ---------------------------------------------------------------- what the match says has happened
 
 ## Blood goes from whoever he hurt to him.
@@ -161,10 +228,13 @@ func trade(h: Unit, u: Unit, team: int, share: float) -> void:
 	flock(u.pos, 5, team, (u.pos - h.pos).angle(), 360)
 	flock(h.pos, 6, team, null, 300)
 	w.puff(u.pos, 80, null, 12, Sides.of(team, WINE), 260, 7, 0.55)
-	w.puff(h.pos, 60, null, 10, Sides.of(team, MIST), 150, 24, 0.9, true)
+	fog(h.pos, 60, 11, team, 210, 46, 1.0)
 
 func frame(dt: float) -> void:
+	veil.clear_surfaces()
+	laid = false
 	_fly(dt)
+	_drift(dt)
 	var on := {}
 	for h in w.g.heroes:
 		if h.sub != "ruthven" or h.dead:
@@ -215,6 +285,8 @@ func frame(dt: float) -> void:
 		s.t += dt / SWAP
 		_swap(s)
 	swaps = swaps.filter(func(s): return s.t < 1)
+	if laid:
+		veil.surface_end()
 	for g in gloves:
 		g.t += dt
 		var k := clampf(g.t / 0.34, 0, 1)
@@ -249,7 +321,7 @@ func _leap(h: Unit, dt: float) -> void:
 	if not leaps.has(h.id):
 		leaps[h.id] = p
 		flock(p, 4, h.team, h.face + PI, 190, 90)
-		w.puff(p, 14, null, 9, Sides.of(h.team, MIST), 130, 22, 0.7, true)
+		fog(p, 45, 9, h.team, 150, 44)
 	var from: Vector2 = leaps[h.id]
 	var d := Vector2.from_angle(h.face)
 	from = p - (p - from).limit_length(330)
@@ -267,7 +339,7 @@ func _reach(h: Unit, u: Unit, dt: float) -> void:
 	w.ink.ring(q, lerpf(120, 46, k), 5 + 5 * k, Sides.of(h.team, MOON), 0.25 + 0.6 * k, 60)
 	if fmod(w.clock, 0.06) < dt:
 		drops.append({ from = q + Vector2.from_angle(randf() * TAU) * 30, to = h, t = 0.0, side = randf_range(-70, 70), up = randf_range(30, 90), team = h.team })
-		w.puff(q, 30, null, 2, Sides.of(h.team, MIST), 70, 18, 0.6, true)
+		fog(q, 30, 2, h.team, 90, 34, 0.7)
 
 ## Who is in the duel with him: a ring that closes as the time runs out, and a thread between the two of them. The crossed blades over their head are drawn beside their health.
 func _duel(h: Unit) -> void:
@@ -301,22 +373,27 @@ func _swap(s: Dictionary) -> void:
 	var fade := clampf((1 - s.t) * 3.5, 0, 1)
 	var thick: float = lerpf(13, 24, clampf(s.n / 0.5, 0, 1))
 	for strand in 2:
-		var mine := strand == 0   # from them to him
-		var c := Sides.of(s.team, MOON if mine else NIGHT)
-		var last := Vector3.ZERO
+		var mine := strand == 1   # from them to him; laid last, in front of the other
+		var at := PackedVector3Array()
+		var wide := PackedFloat32Array()
+		var deep := PackedColorArray()
+		var clear_ := PackedColorArray()
 		for i in RIBS + 1:
 			var x := i / float(RIBS)                       # from him to them
 			var go := 1 - x if mine else x                 # along the way this one goes
-			var seen := clampf((s.t * 2.1 - go) * 5, 0, 1) * clampf((go + 1.0 - (s.t * 2.1 - 0.9)) * 3, 0, 1)
+			var head: float = s.t * 2.1
+			var seen := clampf((head - go) * 4, 0, 1) * clampf((go + 1.9 - head) * 3, 0, 1) * fade
 			var turn: float = x * 7.5 - s.t * 11 + strand * PI
-			var wide := 34.0 * sin(x * PI) + 6
-			var v := p + d * far * x + side * cos(turn) * wide
-			var here := Vector3(v.x, 96 + sin(turn) * wide, v.y)
-			if i > 0 and seen > 0.02:
-				var w1 := (thick if mine else thick * 0.5) * (0.55 + 0.45 * seen)
-				w.ink.line(Vector2(last.x, last.z), Vector2(here.x, here.z), w1 * 1.9, Sides.of(s.team, WINE if mine else NIGHT), 0.55 * seen * fade, here.y - 2, w1 * 1.9)
-				w.ink.line(Vector2(last.x, last.z), Vector2(here.x, here.z), w1, c, (0.95 if mine else 0.7) * seen * fade, here.y, w1)
-			last = here
+			var out := 30.0 * sin(x * PI) + 4
+			var v := p + d * far * x + side * cos(turn) * out
+			at.append(Vector3(v.x, 96 + sin(turn) * out, v.y))
+			wide.append((thick if mine else thick * 0.55) * (0.25 + 0.75 * sin(clampf((head - go) * 1.2, 0, 1) * PI * 0.5)) * (1 + 0.25 * sin(go * 19 - s.t * 30)))
+			deep.append(Color(Sides.of(s.team, WINE if mine else NIGHT), 0.95 * seen))
+			clear_.append(Color(Sides.of(s.team, MOON if mine else NIGHT), (0.95 if mine else 0.6) * seen))
+		_strand(at, wide, deep, s.t * 2, 0.1)
+		for i in wide.size():
+			wide[i] *= 0.42
+		_strand(at, wide, clear_, s.t * 2, 0.6 if mine else 0.3)
 	var k: float = 1 - (1 - s.t) * (1 - s.t)
 	w.ink.ring(p, 40 + 105 * k, 11 * (1 - k) + 2, Sides.of(s.team, MOON), 0.9 * (1 - k), 12)
 	w.ink.ring(q, 130 - 86 * k, 9 * (1 - k) + 2, Sides.of(s.team, WINE), 0.9 * (1 - k), 12)

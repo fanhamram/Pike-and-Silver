@@ -317,7 +317,7 @@ func _bar(u: Unit) -> void:
 		draw_rect(Rect2(o + Vector2(w * i / full, 0), Vector2(1.5, h)), Color(0, 0, 0, 0.45 * a))
 	var duel := world.g.heroes.any(func(h): return not h.duel.is_empty() and h.duel.on == u)
 	if duel:  # two blades crossed for as long as Ruthven has them in a duel
-		_crossed(o + Vector2(-17 * k, 7 * k), k, Color(Sides.mark(1 - u.team, Crimson.MOON), a))
+		_crossed(o + Vector2(-85 if u.mute > 0 else -45, 7) * k, k, Color(Sides.mark(1 - u.team, Crimson.MOON), a))
 	if u.melt_t > 0:  # a cracked shield for as long as their armor is melted
 		_cracked(o + Vector2(w + 15 * k, 7 * k), k, Color(Flames.FIRE if u.melt_hot else Flames.GOLD, a * clampf(u.melt_t * 3, 0, 1)))
 	if u.shred_t > 0:  # how much of their armor Condamne has softened, beside the shield if it has melted too

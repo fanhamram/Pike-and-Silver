@@ -16,7 +16,7 @@ func _init() -> void:
 		await process_frame
 	await frames(4)
 	RenderingServer.render_loop_enabled = false  # only draw the frames that are saved; needs --fixed-fps 60
-	for s in ["start", "lanes", "lane", "fight", "jacques", "leshy", "kratt", "condamne", "osman", "corvino", "swan", "greenman", "kalthoff", "jacinto", "silenced", "wolfe", "golem", "innates", "innates_more", "learn", "base", "enemy", "stall", "shop", "end", "account"]:
+	for s in ["start", "lanes", "lane", "fight", "jacques", "leshy", "kratt", "condamne", "osman", "corvino", "swan", "greenman", "kalthoff", "jacinto", "ruthven", "silenced", "wolfe", "golem", "innates", "innates_more", "learn", "base", "enemy", "stall", "shop", "end", "account"]:
 		if want.is_empty() or s in want:
 			var t := Time.get_ticks_msec()
 			await call(s)
@@ -919,6 +919,62 @@ func jacinto() -> void:
 		for i in [10, 8, 4, 12, 40]:
 			await frames(i)
 			await snap("jacinto_%s_%d" % [k, n])
+			n += 1
+
+func ruthven() -> void:
+	m.pick = "ruthven"
+	m.to_start()
+	RenderingServer.render_loop_enabled = true  # the cards are photographed one after the other
+	await frames(40)
+	await snap("ruthven_choose")
+	await new_match("ruthven", 2)
+	ff(24)
+	var at := GameMap.at(1, 5300)
+	var along := (GameMap.at(1, 5700) - at).normalized()
+	var foes := m.g.heroes.slice(2)
+	for h in m.g.heroes:
+		h.bot = ""
+		h.level = 9
+		h.know(3)
+		m.g.recalc(h)
+		h.mana = h.max_mana
+		h.hp = h.max_hp
+		h.regen = 0
+		put(h, GameMap.HOME[h.team])
+		m.g.stop(h)
+	for u in m.g.units:
+		if u.kind == "troop":
+			put(u, u.pos + along * 2600)
+	put(m.me, at)
+	m.me.hp = m.me.max_hp * 0.3
+	m.me.face = along.angle()
+	for i in 2:
+		foes[i].max_hp = 6000
+		foes[i].hp = 6000
+		put(foes[i], at + along * (300 + 130 * i) + along.orthogonal() * (200 * i - 60))
+		foes[i].face = along.angle() + PI
+	await frames(40)
+	m.g.attack(m.me, foes[0])
+	for i in 4:
+		await frames(12 if i % 2 == 0 else 50)
+		await snap("ruthven_A_%d" % i)
+	m.g.stop(m.me)
+	for k in ["E", "W", "R", "Q"]:
+		await frames(50)
+		if k == "W":
+			put(foes[0], m.me.pos + along * 150)
+			foes[0].atk_cd = 0.35
+			m.g.attack(foes[0], m.me)   # somebody for him to turn aside
+		m.me.hp = minf(m.me.hp, m.me.max_hp * 0.3)
+		key(OS.find_keycode_from_string(k))
+		var to := m.world.on_screen(foes[0].pos)
+		aim(to)
+		await frames(3)
+		await snap("ruthven_%s_aim" % k)
+		click(to)
+		for i in [8, 8, 8, 10, 14, 30]:
+			await frames(i)
+			await snap("ruthven_%s_%d" % [k, n])
 			n += 1
 
 ## What you see when someone has silenced you.
