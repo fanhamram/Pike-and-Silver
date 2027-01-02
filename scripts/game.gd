@@ -513,7 +513,7 @@ func _tick_mushroom(z: Dictionary) -> void:
 	if b:
 		z.t = 0
 		mend(z.src, b, z.heal)
-		emit("pluck", { pos = z.pos, id = b.id, big = z.big })
+		emit("pluck", { pos = z.pos, team = z.team, id = b.id, big = z.big })
 
 ## Osman's innate passive: the blow that would have killed him only starts the clock. Nothing touches his health until it runs out.
 func _fights_on(tg: Unit, n: float, by: Unit) -> bool:
@@ -535,7 +535,7 @@ func _fights_on(tg: Unit, n: float, by: Unit) -> bool:
 	tg.last_hero_t += time  # so that whoever took part now still has when he falls
 	for id in tg.fought_by:
 		tg.fought_by[id] += time
-	emit("doom", { id = tg.id, pos = tg.pos })
+	emit("doom", { id = tg.id, team = tg.team, pos = tg.pos })
 	return true
 
 ## Condamne's innate passive: each time she hurts someone, a little more of their armor goes, and the time starts over.

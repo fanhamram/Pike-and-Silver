@@ -657,6 +657,26 @@ func innates_more() -> void:
 				await process_frame
 			await frames(10)
 			await snap("innate_then_falls")
+	# and the same three on the enemy's side, in red
+	await new_match("jacques", 1)
+	var g := m.g
+	var at := GameMap.at(1, 5300)
+	var side := (GameMap.at(1, 5700) - at).normalized().orthogonal()
+	put(m.me, at)
+	g.stop(g.heroes[1])
+	put(g.heroes[1], GameMap.HOME[1])
+	for i in 3:
+		var h := g.add_hero(["augustine", "leshy", "osman"][i], 1, "", 0)
+		put(h, at + side.orthogonal() * -260 + side * (i - 1) * 230)
+	g.heroes[1].bot = ""
+	g._spawn_wave(0, 1)
+	var troop: Unit = g.units.filter(func(u): return u.kind == "troop" and u.team == 0)[0]
+	put(troop, at + side * 260)
+	g.poison(g.heroes[3], troop, 1, 4, { key = "Q", paid = true })
+	g.kill(troop, g.heroes[3])
+	g.damage(m.me, g.heroes[4], 1e4, "pure")
+	await frames(30)
+	await snap("innate_enemies")
 
 ## Learning abilities: the + above each, the tooltip, the keys, and the ultimate at level 6.
 func learn() -> void:

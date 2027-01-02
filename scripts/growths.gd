@@ -204,9 +204,9 @@ func _bloom(z: Dictionary) -> void:
 func _sprig(z: Dictionary) -> void:
 	var age: float = z.dur - z.t
 	var size := 120.0 if z.big else 84.0
-	var edge := FOE if _foe(z.team) else MINT
+	var edge := Sides.mark(z.team, MINT)
 	var a := clampf(z.t, 0, 1)
-	_stand("m%d" % z.id, "shrooms", z.pos, z.id * 1.9, size * (1 + 0.05 * sin(w.clock * 4)), minf(1.25, _spring(age)) * clampf(z.t * 3, 0, 1))
+	_stand("m%d" % z.id, "shrooms", z.pos, z.id * 1.9, size * (1 + 0.05 * sin(w.clock * 4)), minf(1.25, _spring(age)) * clampf(z.t * 3, 0, 1), z.team)
 	w.marks.reach(z.pos, z.r, edge, 0.8 * a, 0, 0, 5)
 	var k := fmod(w.clock * 0.8 + z.id * 0.3, 1.0)
 	w.ink.ring(z.pos, z.r * k, 5, edge, 0.7 * (1 - k) * a, 4)
