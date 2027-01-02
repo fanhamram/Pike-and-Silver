@@ -39,7 +39,11 @@ var sheet_is := ""
 var start := Control.new()
 var portraits := {}
 var faces := {}             ## close-ups of their faces, for the bottom of the screen
+var pictures := {}          ## both of those for everything a hero has been seen in
+var wearing := {}           ## what each of them wears in theirs
+var front := false          ## the first screen is showing
 var lanes: LaneSelect             ## while you choose your lane, otherwise null
+var friends: Friends              ## while you meet others to play with, otherwise null
 var from_above: ImageTexture      ## the whole map, for choosing a lane on
 var slot_key := ""
 var shop_pick := ""               ## the item the shop's right side is about
@@ -449,7 +453,7 @@ func refresh() -> void:
 		k[0 if h.team == me.team else 1] += h.kills
 	clock.text = "%d    %d:%02d    %d" % [k[0], int(g.t / 60), int(g.t) % 60, k[1]]
 	dial.t = g.t
-	var l := main.lane if main.bound else GameMap.nearest_lane(me.pos)
+	var l := main.going if main.bound else GameMap.nearest_lane(me.pos)
 	var nt := g.next_target(me.team, l)
 	var left := 0
 	for o in g.structs[1 - me.team]:
@@ -460,6 +464,8 @@ func refresh() -> void:
 	if key != slot_key:
 		slot_key = key
 		_slots(me)
+		if sheet_is == "shop" and main.net.guest():  # the host has sold it to us by now
+			shop()
 	if sheet_is == "shop":
 		_shop_refresh()
 
@@ -755,7 +761,8 @@ func _chips(title: String, ids: Array) -> void:
 	shop_pane.add_child(grid)
 
 func pause() -> void:
-	var v := _open("menu", "Paused", Look.button("Resume", func(): main.pause(false)))
+	var with_others := main.net.online()
+	var v := _open("menu", "The match goes on" if with_others else "Paused", Look.button("Back to it" if with_others else "Resume", func(): main.pause(false)))
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 18)
@@ -763,18 +770,21 @@ func pause() -> void:
 		grid.add_child(Look.label(k[0], 17, Look.GOLD, Look.bold))
 		grid.add_child(Look.wrap(Look.label(k[1], 17), 600))
 	v.add_child(grid)
-	v.add_child(Look.label("Testing tools", 27, Look.INK, Look.title))
-	v.add_child(Look.label("Shortcuts for trying the later parts of a match.", 16, Look.DIM))
 	var row := HBoxContainer.new()
-	row.add_child(Look.button("Give me 2000 offerings", func(): main.cheat("gold")))
-	row.add_child(Look.button("Destroy the next structure in this lane", func(): main.cheat("fall")))
-	row.add_child(Look.button("Reset my cooldowns", func(): main.cheat("cd")))
-	v.add_child(row)
-	row = HBoxContainer.new()
+	if with_others:
+		v.add_child(Look.label("You are the host: if you leave, the match ends for everyone." if main.net.hosting() else "If you leave, the computer plays your hero until you come back. To the host and back takes %d ms." % main.net.ping(), 16, Look.DIM))
+	else:
+		v.add_child(Look.label("Testing tools", 27, Look.INK, Look.title))
+		v.add_child(Look.label("Shortcuts for trying the later parts of a match.", 16, Look.DIM))
+		row.add_child(Look.button("Give me 2000 offerings", func(): main.cheat("gold")))
+		row.add_child(Look.button("Destroy the next structure in this lane", func(): main.cheat("fall")))
+		row.add_child(Look.button("Reset my cooldowns", func(): main.cheat("cd")))
+		v.add_child(row)
+		row = HBoxContainer.new()
 	row.add_child(Look.button("Turn sound on" if main.sounds.mute else "Turn sound off", func():
 		main.sounds.mute = not main.sounds.mute
 		pause()))
-	row.add_child(Look.button("Quit to hero select", func(): main.to_start()))
+	row.add_child(Look.button("Leave the match" if with_others else "Quit to hero select", func(): main.quit_match()))
 	v.add_child(row)
 	sheet.reset_size()
 
@@ -794,15 +804,22 @@ func finish(got := {}) -> void:
 		for h in g.heroes:
 			if h.team == team:
 				var c := Look.GOOD if h == me else Color("8fd0ff") if team == me.team else Look.BAD
-				for t in [h.name + (" (you)" if h == me else ""), h.level, h.kills, h.deaths, h.assists, h.denies, int(h.healed), "%d of %d" % [h.landed, h.thrown], int(h.earned)]:
+				for t in [h.name + (" (you)" if h == me else " (%s)" % h.player if h.player else ""), h.level, h.kills, h.deaths, h.assists, h.denies, int(h.healed), "%d of %d" % [h.landed, h.thrown], int(h.earned)]:
 					grid.add_child(Look.label(str(t), 19, c, Look.bold))
 				grid.add_child(ItemIcon.row(g.bag(h), 28))
 	v.add_child(grid)
 	v.add_child(Profile.gains(self, got))
 	var row := HBoxContainer.new()
-	row.add_child(Look.button("Play again", func(): main.begin(), true))
-	row.add_child(Look.button("Change lane", func(): main.to_lanes()))
-	row.add_child(Look.button("Change hero", func(): main.to_start()))
+	if main.net.online():
+		if main.net.hosting():
+			row.add_child(Look.button("Play another", func(): main.net.to_lobby(), true))
+		else:
+			row.add_child(Look.label("The host can start another.   ", 18, Look.DIM))
+		row.add_child(Look.button("Leave", func(): main.quit_match()))
+	else:
+		row.add_child(Look.button("Play again", func(): main.begin(), true))
+		row.add_child(Look.button("Change lane", func(): main.to_lanes()))
+		row.add_child(Look.button("Change hero", func(): main.to_start()))
 	v.add_child(row)
 	sheet.reset_size()
 
@@ -814,8 +831,14 @@ func lane_screen() -> void:
 	start.add_child(lanes)
 	lanes.setup(main, portraits, from_above)
 
+func friends_screen() -> void:
+	clear_start()
+	friends = Friends.new()
+	start.add_child(friends)
+	friends.setup(main, portraits)
+
 ## The player's heroes, feats and matches, and the accounts on this computer.
-func profile_screen(tab := "heroes") -> void:
+func profile_screen(tab := "orders") -> void:
 	clear_start()
 	var p := Profile.new()
 	start.add_child(p)
@@ -823,12 +846,22 @@ func profile_screen(tab := "heroes") -> void:
 
 func clear_start() -> void:
 	lanes = null
+	friends = null
+	front = false
 	for c in start.get_children():
 		start.remove_child(c)
 		c.queue_free()
 
+func wardrobe() -> void:
+	clear_start()
+	var w := Wardrobe.new()
+	start.add_child(w)
+	w.setup(self)
+
 func first_screen() -> void:
 	clear_start()
+	front = true
+	_redress()
 	var shade := ColorRect.new()
 	shade.color = Color(0.05, 0.1, 0.07, 0.55)
 	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -856,10 +889,15 @@ func first_screen() -> void:
 	_choice(opts, "Heroes per side", { 1: "1", 2: "2", 4: "4", 6: "6" }, "size")
 	_choice(opts, "   Computer players", { easy = "Easy", normal = "Normal", hard = "Hard" }, "skill")
 	opts.add_child(Look.label("    "))
+	opts.add_child(Look.button("Wardrobe", wardrobe))
 	opts.add_child(Look.button("Choose lane", func(): main.to_lanes(), true))
+	if Net.possible():
+		opts.add_child(Look.label("  "))
+		opts.add_child(Look.button("Play with friends", func(): main.to_friends(), true))
 	var help := Look.shadowed(Look.label("Click to move and attack. Press Q, W, E or R to see where an ability lands, then left-click to cast it. A attack-moves, B recalls, P opens the shop.", 17))
 	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(help)
+	v.add_child(Profile.orders_line())
 	var plate := Profile.plate(self)
 	start.add_child(plate)
 	_pin(plate, Control.PRESET_TOP_RIGHT, Vector2(-16, 16))
@@ -973,9 +1011,32 @@ const FACES := {
 	kratt = { up = 5.0, side = 3.0, tall = 78.0 },  # he has no face, only the blade of a spade
 }
 
-## Takes two pictures of each hero, whichever model they are using: one from the waist up and one of the face.
+## Pictures of every hero in what they wear now, and of the map.
 func take_portraits() -> void:
 	for id in Data.HEROES:
+		await dress(id)
+	await _take_map()
+
+func dress(id: String) -> void:
+	var skin := Skins.worn(id)
+	var two: Array = await picture(id, skin)
+	portraits[id] = two[0]
+	faces[id] = two[1]
+	wearing[id] = skin
+
+## Somebody else sat down, whose heroes are dressed in another way.
+func _redress() -> void:
+	for id in wearing.keys():
+		if wearing[id] != Skins.worn(id):
+			await dress(id)
+			if start.visible and front:
+				first_screen()
+				return
+
+## Two pictures of a hero, whichever model they are using: one from the waist up and one of the face.
+func picture(id: String, skin: String) -> Array:
+	var key := id + " " + skin
+	if not pictures.has(key):
 		var vp := SubViewport.new()
 		vp.size = Vector2i(880, 420)
 		vp.own_world_3d = true
@@ -997,6 +1058,7 @@ func take_portraits() -> void:
 		vp.add_child(sun)
 		var u := Unit.new()
 		u.sub = id
+		u.skin = skin
 		u.kind = "hero"
 		u.face = deg_to_rad(52)
 		var f := Figures.make(u)
@@ -1014,7 +1076,7 @@ func take_portraits() -> void:
 		f.pose(u, Vector2.ZERO, 0, 0, 1 if id == "augustine" else 9)  # at ease he holds the halberd before his face, so he is shown ready for a fight
 		await RenderingServer.frame_post_draw
 		await RenderingServer.frame_post_draw
-		portraits[id] = _shot(vp)
+		var half := _shot(vp)
 		var look: Dictionary = FACE.merged(FACES.get(id, {}), true)
 		vp.size = Vector2i(384, 416)
 		f.rotation.y = deg_to_rad(look.turn - 90)
@@ -1025,9 +1087,9 @@ func take_portraits() -> void:
 		c.look_at(at)
 		await RenderingServer.frame_post_draw
 		await RenderingServer.frame_post_draw
-		faces[id] = _shot(vp)
+		pictures[key] = [half, _shot(vp)]
 		vp.queue_free()
-	await _take_map()
+	return pictures[key]
 
 func _shot(vp: SubViewport) -> ImageTexture:
 	var im := vp.get_texture().get_image()

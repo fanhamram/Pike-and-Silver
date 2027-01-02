@@ -1,0 +1,65 @@
+extends SceneTree
+## Checks the outfits: each has its model, moves like its hero and is no smaller for a tall hat: godot --headless -s tests/skins_test.gd
+var failed := 0
+
+func ok(what: String, yes: bool, more := "") -> void:
+	print("ok    " if yes else "FAIL  ", what, " ", more)
+	failed += int(not yes)
+
+func _init() -> void:
+	Figures.setup(ImageTexture.create_from_image(Image.create_empty(4, 4, false, Image.FORMAT_RGBA8)))
+	for hero in Skins.LIST:
+		var usual := _figure(hero, "")
+		var seen := []
+		for s in Skins.of(hero):
+			var what := "%s %s" % [hero, s.id]
+			ok(what + " has a model, a name and a line about it", Skins.file(hero, s.id) != "" and s.name != "" and s.about.length() in range(20, 131), "%d letters" % s.about.length())
+			ok(what + " has an id accounts can keep", s.id.is_valid_ascii_identifier() and s.id == s.id.to_lower() and s.id != "" and not s.id in seen)
+			seen.append(s.id)
+			var f := _figure(hero, s.id)
+			var a: Skeleton3D = usual.find_children("*", "Skeleton3D", true, false)[0]
+			var b: Skeleton3D = f.find_children("*", "Skeleton3D", true, false)[0]
+			var lost := []
+			for i in a.get_bone_count():
+				var j := b.find_bone(a.get_bone_name(i))
+				if j < 0 or not a.get_bone_global_rest(i).is_equal_approx(b.get_bone_global_rest(j)):
+					lost.append(a.get_bone_name(i))
+			ok(what + " has the same bones", lost.is_empty(), str(lost))
+			ok(what + " is as big", usual.body.get_child(0).scale.is_equal_approx(f.body.get_child(0).scale))
+			var still := []
+			for clip in usual.player.get_animation_list():
+				f.player.play(clip)
+				f.player.seek(f.player.get_animation(clip).length * 0.4, true)
+				usual.player.play(clip)
+				usual.player.seek(f.player.get_animation(clip).length * 0.4, true)
+				for i in a.get_bone_count():
+					if not a.get_bone_global_pose(i).origin.is_equal_approx(b.get_bone_global_pose(b.find_bone(a.get_bone_name(i))).origin):
+						still.append(clip)
+						break
+			ok(what + " moves as its hero does", usual.player.get_animation_list().size() > 5 and still.is_empty(), str(still))
+			var faces := 0
+			for m: MeshInstance3D in f.find_children("*", "MeshInstance3D", true, false):
+				for i in m.mesh.get_surface_count():
+					faces += m.mesh.surface_get_array_index_len(i) / 3
+			ok(what + " is light enough", faces < 34000, str(faces))
+			f.free()
+		usual.free()
+	ok("an outfit nobody knows is the usual look", Skins.ok("jacques", "pyjamas") == "" and Skins.ok("nobody", "royal") == "" and Skins.named("jacques", "pyjamas") == Skins.USUAL and Skins.file("jacques", "pyjamas") == "")
+	Skins.wear("jacques", "royal")
+	ok("you wear what you chose", Skins.worn("jacques") == "royal" and Skins.worn("augustine") == "")
+	Skins.wear("jacques", "pyjamas")
+	ok("and nothing that is not there", Skins.worn("jacques") == "")
+	var g := Game.new([{ id = "jacques", team = 0, skin = "royal" }, { id = "jacques", team = 1, skin = "pyjamas" }], 3)
+	ok("the match knows what everyone wears", g.heroes[0].skin == "royal" and g.heroes[1].skin == "")
+	ok("and nobody is stronger for it", g.heroes[0].max_hp == g.heroes[1].max_hp and g.heroes[0].dmg == g.heroes[1].dmg and g.heroes[0].ms == g.heroes[1].ms and g.heroes[0].r == g.heroes[1].r)
+	print("%d failed" % failed if failed else "all fine")
+	quit(mini(failed, 1))
+
+func _figure(hero: String, skin: String) -> Figure:
+	var u := Unit.new()
+	u.kind = "hero"
+	u.sub = hero
+	u.skin = skin
+	var f := Figures.make(u)
+	root.add_child(f)
+	return f

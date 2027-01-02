@@ -53,7 +53,7 @@ func _init() -> void:
 		all += m.xp
 	for k in f:
 		all += Feats.LIST[k].xp
-	ok("the experience is what the matches and feats add up to", is_equal_approx(all, Accounts.now().xp), [all, Accounts.now().xp])
+	ok("the experience is what the matches, feats and orders add up to", is_zero_approx(fmod(Accounts.now().xp - all, Orders.XP)) and Accounts.now().xp >= all, [all, Accounts.now().xp])
 	ok("a feat is earned only once", not "won1" in Accounts.record(a_match()).feats)
 	Accounts.set_title("won1")
 	ok("its title can be worn", Accounts.now().title == "won1")
@@ -64,28 +64,56 @@ func _init() -> void:
 	for k in Feats.LIST:
 		Feats.done(k, Accounts.now(), Accounts.MATCH)  # every one of them can be worked out
 
+	# orders
+	var mine := func(l: Array):
+		Accounts._change(func(a): a.orders = l.duplicate(true))
+	var few := { kind = "kill_as", n = 9.0, have = 0.0, hero = "swan", lane = -1.0 }
+	var road := { kind = "win_lane", n = 1.0, have = 0.0, hero = "", lane = 3.0 }
+	var far := { kind = "earn", n = 30000.0, have = 0.0, hero = "", lane = -1.0 }
+	mine.call([few, road, far])
+	var g1 := Accounts.record(a_match({ kills = 5.0, earned = 9000.0 }))
+	ok("orders count a match that fits them", g1.orders.is_empty() and Accounts.orders()[0].have == 5 and Accounts.orders()[1].have == 0 and Accounts.orders()[2].have == 9000)
+	Accounts.record(a_match({ hero = "leshy", kills = 5.0 }))
+	ok("but not with another hero", Accounts.orders()[0].have == 5)
+	var xp: float = Accounts.now().xp
+	g1 = Accounts.record(a_match({ kills = 5.0, lane = 3 }))
+	ok("one that is done pays and is replaced", g1.orders.size() == 2 and Accounts.now().xp == xp + g1.xp + 2 * Orders.XP and Accounts.orders().size() == 3, Accounts.orders())
+	ok("the third goes on", Accounts.orders()[2].kind == "earn" and Accounts.orders()[2].have == 27000)
+	Accounts.swap_order(2)
+	ok("and can be swapped", Accounts.orders()[2].kind != "earn" or Accounts.orders()[2].have == 0)
+	mine.call([few, { kind = "gone" }, { kind = "win_as", n = 1.0, have = 0.0, hero = "nobody", lane = -1.0 }, 4])
+	ok("orders that no longer make sense are replaced", Accounts.orders().size() == 3 and Accounts.orders()[0].kind == "kill_as" and Accounts.orders().all(Orders.good))
+	var odd := 0
+	for i in 400:
+		var l := []
+		for n in Orders.MANY:
+			l.append(Orders.draw(l))
+		if not l.all(Orders.good) or l[0].kind == l[1].kind or l[1].kind == l[2].kind or l[0].kind == l[2].kind or l.filter(func(o): return o.hero != "").size() > 1 or l.any(func(o): return "%" in Orders.text(o)):
+			odd += 1
+	ok("every order drawn is sound, no two are alike, and one at most asks for a hero", odd == 0, odd)
+
 	ok("levels begin at 1", Accounts.level(0).level == 1 and Accounts.level(499).level == 1 and Accounts.level(500).level == 2 and Accounts.level(1099).level == 2 and Accounts.level(1100).level == 3)
 	ok("ranks and mastery", Accounts.rank(1) == "Recruit" and Accounts.rank(4) == "Pikeman" and Accounts.rank(99) == "General" and Accounts.mastery(0).level == 1 and Accounts.mastery(1e6) == { level = 10, share = 1.0 })
 	ok("hard is worth more than easy", Accounts.record(a_match({ skill = "hard" })).xp > Accounts.record(a_match({ skill = "easy" })).xp)
 	for i in 50:
 		Accounts.record(a_match())
-	ok("only the last matches are kept one by one", Accounts.now().matches.size() == Accounts.KEPT and Accounts.total(Accounts.now(), "played") == 55, Accounts.total(Accounts.now(), "played"))
+	ok("only the last matches are kept one by one", Accounts.now().matches.size() == Accounts.KEPT and Accounts.total(Accounts.now(), "played") == 58, Accounts.total(Accounts.now(), "played"))
 
 	# a second window of the game, with the same account
 	var here := Accounts._now.duplicate(true)
 	Accounts.record(a_match())
 	Accounts._now = here
 	Accounts.record(a_match())
-	ok("two windows do not undo each other's matches", Accounts.total(Accounts.now(), "played") == 57)
+	ok("two windows do not undo each other's matches", Accounts.total(Accounts.now(), "played") == 60)
 
 	# damage
 	var file := Accounts._path(jan)
 	FileAccess.open(file, FileAccess.WRITE).store_string("{ \"name\": \"Ja")
 	again()
-	ok("a damaged file is replaced by the copy before it", Accounts.title_name() == "Jan Zizka" and Accounts.total(Accounts.now(), "played") == 56)
+	ok("a damaged file is replaced by the copy before it", Accounts.title_name() == "Jan Zizka" and Accounts.total(Accounts.now(), "played") == 59)
 	Accounts.record(a_match())
 	again()
-	ok("and is whole again after the next match", Accounts.total(Accounts.now(), "played") == 57 and JSON.parse_string(FileAccess.get_file_as_string(file)) is Dictionary)
+	ok("and is whole again after the next match", Accounts.total(Accounts.now(), "played") == 60 and JSON.parse_string(FileAccess.get_file_as_string(file)) is Dictionary)
 	FileAccess.open(file, FileAccess.WRITE).store_string(JSON.stringify({ name = "Jan Zizka", xp = "lots", heroes = { swan = 3, kratt = { won = 2 } }, matches = [7, { hero = "swan" }], later = "kept" }))
 	again()
 	ok("odd contents are put right", Accounts.now().xp == 0.0 and Accounts.now().heroes.keys() == ["kratt"] and Accounts.now().heroes.kratt.kills == 0 and Accounts.now().matches.size() == 1)
