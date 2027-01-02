@@ -47,8 +47,8 @@ Each has three parts. **From the design document** is the original text. **Decid
 - He does his damage at shorter range than Jacques.
 - He builds turrets to support him. They have low health, and enemies can target them.
 - His gun never reloads, because nothing in the game does.
-- He has a model: `models/kalthoff.glb`, made by `sculpt/kalthoff.py` and `kalthoff_moves.py`. He stands, walks, attacks (the ball leaves 0.14 seconds into `attack`), is stunned and dies. Apart from the apron, his look is a suggestion.
-- His turret has one too: `models/kalthoff_turret.glb`, made by `sculpt/kalthoff_turret.py` and `kalthoff_turret_moves.py`. A small clockwork gun on a wooden tripod is a suggestion, not a decision. It can be set up (`plant`), shoot (as `attack` starts) and fall apart (`die`).
+- He has a model: `models/kalthoff.glb`, made by `sculpt/kalthoff.py` and `kalthoff_moves.py`. He stands, walks, attacks (the ball leaves 0.14 seconds into `attack`), is stunned and dies. Jason chose what he looks like: a court gunmaker, tall and elegant, with a feathered hat, a lace collar and fine clothes that the filthy apron is ruining. His colors (ivory, mulberry and gold) and his face are suggestions.
+- His turret has one too: `models/kalthoff_turret.glb`, made by `sculpt/kalthoff_turret.py` and `kalthoff_turret_moves.py`. A small clockwork gun on a wooden tripod. It was a suggestion, and Jason likes it. It can be set up (`plant`), shoot (as `attack` starts) and fall apart (`die`).
 
 **Still open**
 - How many turrets can stand at once, and for how long?
