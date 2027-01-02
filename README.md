@@ -83,6 +83,8 @@ Every ability has five ranks. Q, W and E can never go past half your level, roun
 | The ground's look: how rocky, how sandy | `shaders/ground.gdshader` |
 | The river: its course, its width | `BENDS` and `RIVER_HALF` in `scripts/scenery.gd`, and the same numbers in `shaders/land.gdshaderinc` |
 | The water's colours, foam and speed | `shaders/water.gdshader` |
+| How long the day and the night last, and how far everyone sees in the dark | `day`, `night`, `dusk`, `night_hero` and `night_troop` in `scripts/data.gd` |
+| The colours of dusk and moonlight | `GLOW` and `MOON` in `scripts/hours.gd` |
 | The wind and the cloud shadows | `shaders/land.gdshaderinc` |
 | Where abilities land, range circles, the rings under heroes | `shaders/marks.gdshader` for the look, `scripts/marks.gd` for the shapes, `_aim` in `scripts/main.gd` for which ability gets which |
 | The colours that tell whose ability it is | `scripts/marks.gd`: markers on the ground are `YOURS` (blue) for the player's own, `OURS` (white) for a teammate's and `THEIRS` (red) for an enemy's. `scripts/sides.gd` also turns every effect of the enemy's red, and leaves your side's in the hero's colours |
@@ -136,6 +138,10 @@ die, leave its reach or go unseen. Attacks and abilities count, poison that is s
 The second tower does not shoot. It burns its target with a beam that does 90 damage a second at first and climbs to 360 over 4 seconds, and starts over whenever it changes target (`BEAM` in `scripts/data.gd`).
 What stands on a tower turns to its target by itself (`scripts/turret.gd`), and the beam, the fire and the flashes are drawn by `scripts/beams.gd` with `shaders/beam.gdshader`, `flare.gdshader` and `brazier.gdshader`. `shaders/tower.gdshader` heats up what glows on them.
 
+**Day and night.** A match begins by day. The first night falls at 4:00 and lasts two and a half minutes, then it is day again for four, and so on. At night heroes see 800 far instead of 1100 and troops 550 instead of 700,
+while towers and guardians have fires and see as far as ever. The sun or the moon beside the clock shows how much is left. Both follow from the match's clock alone (`scripts/hours.gd`), so every computer in a shared match agrees.
+Every shader takes the colour of the hour from `shaders/hours.gdshaderinc`. Firelight on the ground is the green of the picture that says what your team sees: `FIRES` and `lanterns` in `scripts/world.gd` list what burns.
+
 Brush hides heroes and troops from every enemy outside that strip, towers included. Attacking or using an ability from it shows you for a moment, and so does anything that reveals you.
 All sight goes through `_spots` and `sees` in `scripts/game.gd`, so the computer players are fooled by brush too.
 
@@ -143,6 +149,7 @@ All sight goes through `_spots` and `sees` in `scripts/game.gd`, so the computer
 
 ```
 godot --headless -s tests/rules_test.gd
+godot --headless -s tests/map_test.gd        # what changes on the map during a match
 godot --headless -s tests/feel_test.gd       # early presses count, and hits, kills and coins show
 godot --headless -s tests/scenery_test.gd    # the scenery blocks nothing extra and is fair to both sides
 xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/troop_pictures.gd -- out_folder   # pictures of the troops

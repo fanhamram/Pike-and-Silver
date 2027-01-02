@@ -11,6 +11,13 @@ const HASH_N := 27
 
 var t := 0.0
 var tick := 0
+var gloom: float:            ## how dark it is, from 0 by day to 1 by night
+	get:
+		if t != gloom_at:
+			gloom_at = t
+			gloom = Hours.dark(t)
+		return gloom
+var gloom_at := -1.0
 var wave := 0
 var next_wave: float = R.first_wave
 var units: Array[Unit] = []
@@ -1504,10 +1511,11 @@ func _kindle(h: Unit, look: String, more: Dictionary) -> void:
 func sees(team: int, u: Unit) -> bool:
 	return u.team == team or (u.kind == "struct" and u.sub != "banner") or u.revealed > 0 or not u.hidden[team]
 
-static func sight(u: Unit) -> float:
+## How far `u` sees at this hour.
+func sight(u: Unit) -> float:
 	match u.kind:
-		"hero": return R.sight_hero
-		"troop": return R.sight_troop
+		"hero": return lerpf(R.sight_hero, R.night_hero, gloom)
+		"troop": return lerpf(R.sight_troop, R.night_troop, gloom)
 		"struct": return R.sight_struct
 	return 0.0
 

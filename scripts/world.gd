@@ -125,15 +125,48 @@ func _make_sight() -> void:
 	tex.fill = GradientTexture2D.FILL_RADIAL
 	tex.fill_from = Vector2(0.5, 0.5)
 	tex.fill_to = Vector2(1, 0.5)
+	var glow := Gradient.new()   # lamplight has no edge
+	glow.set_color(0, Color.WHITE)
+	glow.add_point(0.45, Color(1, 1, 1, 0.45))
+	glow.set_color(glow.get_point_count() - 1, Color(1, 1, 1, 0))
+	var soft := tex.duplicate()
+	soft.gradient = glow
+	for p in GameMap.SHOPS:
+		lanterns.append({ p = p, r = 560.0, k = 0.9 })
+	for p in GameMap.HOME:
+		lanterns.append({ p = p, r = 700.0, k = 0.7 })
 	sight_pen.draw.connect(func():
 		var k := 208 / GameMap.SIZE
 		if me == null:
-			sight_pen.draw_rect(Rect2(0, 0, 208, 208), Color.WHITE)
+			sight_pen.draw_rect(Rect2(0, 0, 208, 208), Color.RED)
+			_lanterns(soft, k)
 			return
 		for u in g.units:
-			var r := Game.sight(u) if u.team == me.team else 260.0 if u.revealed > 0 and u.kind == "hero" else 0.0
+			var r := g.sight(u) if u.team == me.team else 260.0 if u.revealed > 0 and u.kind == "hero" else 0.0
 			if r > 0 and not u.dead:
-				sight_pen.draw_texture_rect(tex, Rect2((u.pos - Vector2.ONE * r) * k, Vector2.ONE * 2 * r * k), false))
+				sight_pen.draw_texture_rect(tex, Rect2((u.pos - Vector2.ONE * r) * k, Vector2.ONE * 2 * r * k), false, Color.RED)
+		_lanterns(soft, k))
+
+## Firelight on the ground at night, in the green of the same picture: [how far it reaches, how bright] for whatever burns.
+const FIRES := { tower1 = [520.0, 0.85], tower2 = [520.0, 0.85], guardian = [600.0, 0.9], circle = [420.0, 0.6], throne = [800.0, 0.9] }
+
+## Places with a fire of their own: { p, r, k }. Add to it for a lamp that always stands.
+var lanterns: Array[Dictionary] = []
+
+func _lanterns(tex: Texture2D, k: float) -> void:
+	if g == null or g.gloom <= 0:
+		return
+	var lamp := func(p: Vector2, r: float, a: float) -> void:
+		sight_pen.draw_texture_rect(tex, Rect2((p - Vector2.ONE * r) * k, Vector2.ONE * 2 * r * k), false, Color(0, a, 0))
+	for l in lanterns:
+		lamp.call(l.p, l.r, l.k)
+	for u in g.units:
+		if u.dead:
+			continue
+		if FIRES.has(u.sub):
+			lamp.call(u.pos, FIRES[u.sub][0], FIRES[u.sub][1])
+		elif u.kind == "hero" and shown(u) and u.hid < 1:
+			lamp.call(u.pos, 330.0, 0.42)
 
 # ---------------------------------------------------------------- scenery
 
@@ -432,6 +465,13 @@ func in_view(p: Vector2, margin := 300.0) -> bool:
 func height_of(u: Unit) -> float:
 	return Figures.height_of(u) * (1.2 if u.kind == "hero" else 1.12 if u.kind != "struct" else 1.0)
 
+## The colour of this hour, for every shader that asks.
+func _hour() -> void:
+	var c := Hours.light(g.t)
+	RenderingServer.global_shader_parameter_set("daylight", Vector3(c.r, c.g, c.b))
+	RenderingServer.global_shader_parameter_set("lamps", g.gloom)
+	sun.shadow_opacity = lerpf(0.7, 0.45, g.gloom)   # the moon throws softer shadows
+
 func _place_camera() -> void:
 	var dist := VIEW_HEIGHT / zoom / 2 / tan(deg_to_rad(FOV / 2))
 	var j := Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake
@@ -443,6 +483,7 @@ func _place_camera() -> void:
 func frame(dt: float) -> void:
 	clock += dt
 	shake = maxf(0, shake - dt * 30)
+	_hour()
 	_place_camera()
 	if g.tick % 2 == 0:
 		sight_pen.queue_redraw()
