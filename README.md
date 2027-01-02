@@ -44,7 +44,7 @@ Matches count once they have been played to the end, unless the testing tools in
 | W again, as Swan | takes the planted shield up before its time is over |
 | R again, as the werewolf | turns back into Wolfe before the time is over |
 | Ctrl or Shift + Q, W, E, R | spend a point on that ability, or click the + above it. Use Shift in a browser, where Ctrl+W closes the tab |
-| A, then click | walk there and attack anything on the way |
+| A | walk toward the cursor and attack anything on the way. A left click right after it does the same where you click |
 | S | stop |
 | B | recall to base |
 | P | shop, in your base or at either jungle shop |

@@ -2,7 +2,7 @@ class_name Hud
 extends CanvasLayer
 ## Panels: the hero's bar at the bottom, the shop, the pause menu, the first screen and the last.
 
-const KEYS := [["Click", "Move, or attack what you click. Right-click works too"], ["Q W E R", "Show where an ability will land, then left-click to cast or right-click to cancel. Abilities centred on you fire at once"], ["Ctrl or Shift + Q W E R", "Spend a point on that ability. So does the + above it. You get a point with each level"], ["A", "Move toward the cursor and attack on the way"], ["S", "Stop"], ["Minimap", "Hold to look somewhere else, right-click to move there"], ["Y", "Lock the camera to your hero, or free it"], ["Space", "Hold to centre on your hero"], ["Edges, arrows", "Move the free camera"], ["Wheel", "Zoom in and out"], ["B", "Recall to base, 10 seconds"], ["P", "Shop"], ["M", "Sound on or off"], ["Esc", "Pause"]]
+const KEYS := [["Click", "Move, or attack what you click. Right-click works too"], ["Q W E R", "Show where an ability will land, then left-click to cast or right-click to cancel. Abilities centred on you fire at once"], ["Ctrl or Shift + Q W E R", "Spend a point on that ability. So does the + above it. You get a point with each level"], ["A", "Move toward the cursor and attack on the way. So does a left click right after it"], ["S", "Stop"], ["Minimap", "Hold to look somewhere else, right-click to move there"], ["Y", "Lock the camera to your hero, or free it"], ["Space", "Hold to centre on your hero"], ["Edges, arrows", "Move the free camera"], ["Wheel", "Zoom in and out"], ["B", "Recall to base, 10 seconds"], ["P", "Shop"], ["M", "Sound on or off"], ["Esc", "Pause"]]
 const GOALS := { tower1 = "destroy the first tower", tower2 = "destroy the second tower to unlock an item slot", guardian = "destroy the base guardian to open the gate", circle = "flood the base and destroy the summoning circle", throne = "destroy the god's throne to win" }
 
 var main: Main
@@ -417,9 +417,8 @@ func feed(s: String) -> void:
 	feed_box.add_child(l)
 	if feed_box.get_child_count() > 3:
 		feed_box.get_child(0).free()
-	get_tree().create_timer(4.5).timeout.connect(func():
-		if is_instance_valid(l):
-			l.queue_free())
+	# a tween of its own, so that news still up when a match is left goes with it
+	l.create_tween().tween_callback(l.queue_free).set_delay(4.5)
 
 func _fill(b: Dictionary, v: float, most: float) -> void:
 	b.fill.anchor_right = clampf(v / most, 0, 1)

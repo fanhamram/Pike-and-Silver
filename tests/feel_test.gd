@@ -33,6 +33,20 @@ func fresh(who: String) -> void:
 	m.g.step()
 	m.g.events.clear()
 
+func key(k: Key) -> void:
+	var e := InputEventKey.new()
+	e.physical_keycode = k
+	e.pressed = true
+	m._key(e)
+
+func click(at: Vector2, button: MouseButton) -> void:
+	for down in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.position = at
+		e.button_index = button
+		e.pressed = down
+		m._click(e)
+
 func tick(n: int) -> void:
 	for i in n:
 		m._try_waiting(Game.STEP)
@@ -142,6 +156,29 @@ func _init() -> void:
 	m.world.set_game(m.g, m.g.heroes[1])
 	ok("and the other way round for whoever plays the other side", Sides.of(1, Winds.AIR) == Winds.AIR and Sides.area(1, m.g.heroes[1].id) == Marks.YOURS and Sides.area(0, m.me.id) == Marks.THEIRS)
 	m.world.set_game(m.g, m.me)
+	fresh("jacques")
+	key(KEY_A)
+	ok("A walks toward the cursor and attacks on the way", m.me.order == "amove")
+	click(Vector2(1200, 300), MOUSE_BUTTON_LEFT)
+	ok("and so does a left click right after it", m.me.order == "amove" and not m.held, m.me.order)
+	click(Vector2(1200, 300), MOUSE_BUTTON_LEFT)
+	ok("but the click after that only walks", m.me.order == "move", m.me.order)
+	key(KEY_A)
+	click(Vector2(1200, 300), MOUSE_BUTTON_RIGHT)
+	ok("and a right click after A only walks", m.me.order == "move", m.me.order)
+	key(KEY_A)
+	m.hunting = 0
+	click(Vector2(1200, 300), MOUSE_BUTTON_LEFT)
+	ok("and so does a left click long after A", m.me.order == "move", m.me.order)
+	var told := m.hud.feed_box.get_child_count()
+	m.hud.feed("News")
+	var news: Node = m.hud.feed_box.get_child(-1)
+	ok("news shows", told < 3 and m.hud.feed_box.get_child_count() == told + 1)
+	Engine.time_scale = 50
+	for wait in 30:
+		await process_frame
+	Engine.time_scale = 1
+	ok("and goes again by itself", not is_instance_valid(news))
 	for what in Sounds.TAKES:
 		if m.sounds.made[what].is_empty():
 			ok("there is a sound for " + what, false)
