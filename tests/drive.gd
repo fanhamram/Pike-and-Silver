@@ -12,7 +12,9 @@ func _init() -> void:
 	var want := a.slice(1)
 	m = load("res://scenes/main.tscn").instantiate()
 	root.add_child.call_deferred(m)
-	await frames(20)
+	while m.hud.from_above == null:  # the pictures of the heroes are being taken, and until then nothing can be clicked
+		await process_frame
+	await frames(4)
 	RenderingServer.render_loop_enabled = false  # only draw the frames that are saved; needs --fixed-fps 60
 	for s in ["start", "lanes", "lane", "fight", "jacques", "leshy", "kratt", "condamne", "osman", "swan", "greenman", "innates", "innates_more", "learn", "base", "enemy", "shop", "end", "account"]:
 		if want.is_empty() or s in want:
@@ -866,11 +868,6 @@ func press(what: String) -> void:
 
 ## A guest plays, makes an account that keeps the match, plays again and looks at every page. Nothing of it is written to the disk.
 func account() -> void:
-	RenderingServer.render_loop_enabled = true  # the pictures of the heroes are still being taken, and until then nothing can be clicked
-	while m.hud.from_above == null:
-		await process_frame
-	await frames(4)
-	RenderingServer.render_loop_enabled = false
 	Accounts.leave()
 	await new_match("swan", 6)
 	_win()
