@@ -238,7 +238,6 @@ const JACINTO := {
 	linger = 0.25,                             # Interdict: how long the silence stays once you step out
 }
 
-## Three basic abilities and an ultimate each. A passive takes the place of a basic.
 ## Three basic abilities and an ultimate each. Every ability, passives too, is learned with a point and does nothing before that.
 ## A number that grows with each further point is a list, one entry for each of its five ranks. A plain number stays the same.
 ## Any number can be a list but range and cast. Read w with Game.wide if it may be one. RANKED below names those the player is shown, and {name} in the text is where it goes.
@@ -301,16 +300,16 @@ const HEROES := {
 			text = "When anyone Leshy has poisoned dies, a mushroom grows where they fell. The first hurt hero of his side to reach it within 10 seconds gets {mushroom} health back, or three times as much if a hero died there." },
 		abilities = {
 			Q = { name = "Draining Rot", cd = [8.0, 7.5, 7.0, 6.5, 6.0], mana = 50, range = 950.0, w = 60.0, cast = 0.3,
-				dmg = [20, 34, 48, 62, 76], dps = [15, 23, 31, 39, 47],
+				dmg = [20, 34, 48, 62, 76], dps = [14, 21.5, 29, 36.5, 44],
 				text = "Throw a clump of rot that poisons the first enemy it hits for 4 seconds. All the health it drains goes to your most wounded ally nearby, or to Leshy." },
 			W = { name = "Spore Cloud", cd = [13.0, 12.0, 11.0, 10.0, 9.0], mana = 70, range = 800.0, w = 230.0, cast = 0.26, pick = true,
-				heal = [11, 18, 25, 32, 39], dps = [9, 15, 21, 27, 33],
+				heal = [10, 16.5, 23, 29.5, 36], dps = [9, 15, 21, 27, 33],
 				text = "Put a cloud on one hero or troop, friend or enemy. It follows them for 6 seconds, healing allies inside it and poisoning enemies." },
 			E = { name = "Grasping Roots", cd = [16.0, 15.0, 14.0, 13.0, 12.0], mana = 60, range = 850.0, w = 84.0, cast = 0.34,
 				dmg = [35, 58, 81, 104, 127], hold = [1.05, 1.15, 1.25, 1.35, 1.45],
 				text = "Roots tear along the ground in a line and hold every enemy they reach for {hold}." },
 			R = { name = "Fungal Bloom", cd = [105.0, 97.5, 90.0, 82.5, 75.0], mana = 120, range = 0.0, w = 650.0, cast = 0.46,
-				heal = [52, 65, 78, 91, 104], dps = [43, 54.5, 66, 77.5, 89],
+				heal = [47, 59, 71, 83, 95], dps = [43, 54.5, 66, 77.5, 89],
 				text = "Mushrooms erupt all around Leshy for 6 seconds. They heal every ally among them, and poisoned enemies among them take extra damage." },
 		},
 	},
@@ -342,8 +341,8 @@ const HEROES := {
 		innate = { name = "Softened Steel", shred = 0.03, most = [0.24, 0.3, 0.36], time = 4.0,
 			text = "Everything Condamne does that hurts an enemy also softens their armor by 3% for 4 seconds, up to {most}. Each beat of her fire counts. They take more damage from everyone, and Melt Armor comes on top." },
 		abilities = {
-			Q = { name = "Firebrand", cd = [9.0, 8.5, 8.0, 7.5, 7.0], mana = 50, range = 900.0, w = 165.0, cast = 0.28, aim = "spot",
-				dmg = [65, 85, 105, 125, 145], dps = [12, 15.5, 19, 22.5, 26],
+			Q = { name = "Firebrand", cd = [9.0, 8.6, 8.2, 7.8, 7.4], mana = 50, range = 900.0, w = 165.0, cast = 0.28, aim = "spot",
+				dmg = [54, 71, 88, 105, 122], dps = [10, 13, 16, 19, 22],
 				text = "Hurl a burning bundle at a spot. It bursts where it lands and leaves the ground on fire for 3 seconds." },
 			W = { name = "Melt Armor", cd = [13.0, 12.0, 11.0, 10.0, 9.0], mana = 60, range = 520.0, w = 520.0, cast = 0.3, aim = "cone",
 				dmg = [50, 68, 86, 104, 122], melt = [0.15, 0.2, 0.25, 0.3, 0.35], melt_hot = [0.35, 0.4, 0.45, 0.5, 0.55],
@@ -352,7 +351,7 @@ const HEROES := {
 				dmg = [40, 54, 68, 82, 96], dps = [14, 18.5, 23, 27.5, 32], slow = [0.3, 0.35, 0.4, 0.45, 0.5],
 				text = "Raise a wall of flame across your aim for 4 seconds. Enemies who touch it are set on fire and slowed by {slow}." },
 			R = { name = "The Pyre", cd = [105.0, 97.5, 90.0, 82.5, 75.0], mana = 120, range = 1050.0, w = 360.0, cast = 0.4, aim = "spot",
-				dmg = [260, 310, 360, 410, 460], dps = [32, 38.5, 45, 51.5, 58],
+				dmg = [235, 280, 325, 370, 415], dps = [29, 35, 41, 47, 53],
 				text = "The ground glows, and a second later a huge pyre erupts for heavy damage and keeps burning for 4 seconds." },
 		},
 	},
@@ -400,7 +399,7 @@ const HEROES := {
 	},
 	kalthoff = {
 		name = "Kalthoff", role = "Ranged builder, shoots without a pause", shot = "slug",
-		hp = 630.0, hp_l = 94.0, dmg = 45.0, dmg_l = 3.5, rate = 0.95, rate_l = 0.024, mana = 320.0, mana_l = 30.0, mana_regen = 3.6,
+		hp = 630.0, hp_l = 94.0, dmg = 47.0, dmg_l = 3.9, rate = 0.95, rate_l = 0.024, mana = 320.0, mana_l = 30.0, mana_regen = 3.6,
 		range = 525.0, ms = 325.0, armor = 25.0, armor_l = 3.5, mres = 28.0, regen = 2.2, r = 28.0, proj = 1800.0, turn = 0.17, wind = 0.14,
 		innate = { name = "Never Reloads", walking = [0.6, 0.75, 0.9],
 			text = "While Kalthoff walks he goes on shooting at whoever he attacked last, for as long as they are in range. Those shots do {walking} of the damage." },
@@ -421,19 +420,19 @@ const HEROES := {
 	},
 	swan = {
 		name = "Swan", role = "Support, shields allies and holds the line", support = true,
-		hp = 700.0, hp_l = 104.0, dmg = 54.0, dmg_l = 3.6, rate = 0.64, rate_l = 0.018, mana = 300.0, mana_l = 27.0, mana_regen = 3.6,
+		hp = 700.0, hp_l = 104.0, dmg = 58.0, dmg_l = 4.2, rate = 0.64, rate_l = 0.018, mana = 300.0, mana_l = 27.0, mana_regen = 3.6,
 		range = 160.0, ms = 330.0, armor = 34.0, armor_l = 4.2, mres = 30.0, regen = 3.6, r = 32.0, proj = 0.0, turn = 0.2, wind = 0.28,
 		innate = { name = "Long Flail", slow = 0.15, slow_run = 0.3, reach = [15, 40, 65],
 			text = "Swan's attacks slow enemies by 15% for 1 second, or by 30% if they are running from him. His flail reaches {reach} further than other close weapons." },
 		abilities = {
-			Q = { name = "Shield Bash", cd = [12.0, 11.25, 10.5, 9.75, 9.0], mana = 50, range = 230.0, w = 130.0, cast = 0.2,
-				dmg = [60, 95, 130, 165, 200], share = 0.35, stun = [0.8, 0.9, 1.0, 1.1, 1.2],
+			Q = { name = "Shield Bash", cd = [11.0, 10.25, 9.5, 8.75, 8.0], mana = 50, range = 230.0, w = 130.0, cast = 0.2,
+				dmg = [70, 110, 150, 190, 230], share = 0.35, stun = [0.8, 0.9, 1.0, 1.1, 1.2],
 				text = "Lunge behind the shield and hit everyone right in front of him, stunning them for {stun}." },
 			W = { name = "Plant the Shield", cd = [17.0, 16.0, 15.0, 14.0, 13.0], mana = 55, range = 300.0, w = 300.0, cast = 0.24, aim = "guard",
 				block = [0.55, 0.65, 0.75, 0.85, 0.95], lasts = [3.0, 3.5, 4.0, 4.5, 5.0],
 				text = "Set the shield down for up to {lasts}. It blocks {block} of the damage from the front and stops shots, so allies can shelter behind it. Swan can't move, turn or attack meanwhile. Press again to take it up." },
 			E = { name = "One Armor", passive = true, cd = 0.0, mana = 0, range = 0.0, w = 900.0, cast = 0.0,
-				lend = [0.14, 0.18, 0.22, 0.26, 0.3], friends = [1, 2, 3, 4, 5],
+				lend = [0.18, 0.23, 0.28, 0.33, 0.38], friends = [1, 2, 3, 4, 5],
 				text = "Swan's armor is linked to the allied heroes nearest to him, {friends} at most. Each of them gains {lend} of it, and he keeps his own." },
 			R = { name = "Wagon Fort", cd = [110.0, 102.5, 95.0, 87.5, 80.0], mana = 110, range = 600.0, w = 330.0, cast = 0.45, aim = "spot",
 				lasts = [4.0, 4.5, 5.0, 5.5, 6.0],
@@ -506,19 +505,19 @@ const HEROES := {
 	},
 	jacinto = {
 		name = "Jacinto", role = "Ranged, silences and drains mana", shot = "silver",
-		hp = 620.0, hp_l = 90.0, dmg = 54.0, dmg_l = 4.4, rate = 0.7, rate_l = 0.024, mana = 320.0, mana_l = 30.0, mana_regen = 3.6,
+		hp = 620.0, hp_l = 94.0, dmg = 56.0, dmg_l = 5.0, rate = 0.7, rate_l = 0.024, mana = 320.0, mana_l = 30.0, mana_regen = 3.6,
 		range = 540.0, ms = 330.0, armor = 24.0, armor_l = 3.2, mres = 30.0, regen = 2.0, r = 28.0, proj = 1900.0, turn = 0.17, wind = 0.2,
-		innate = { name = "Caught in the Act", caught = [0.12, 0.16, 0.2], window = 3.0,
+		innate = { name = "Caught in the Act", caught = [0.15, 0.2, 0.25], window = 3.0,
 			text = "Jacinto's attacks and abilities deal {caught} more damage to an enemy hero who has used an ability in the last 3 seconds." },
 		abilities = {
 			Q = { name = "Penance", cd = [9.0, 8.5, 8.0, 7.5, 7.0], mana = 45, range = 950.0, w = 52.0, cast = 0.28,
-				dmg = [65, 105, 145, 185, 225], share = 0.55, weaken = [0.15, 0.2, 0.25, 0.3, 0.35],
+				dmg = [75, 120, 165, 210, 255], share = 0.55, weaken = [0.15, 0.2, 0.25, 0.3, 0.35],
 				text = "Shoot the first enemy in a line. For 3 seconds they deal {weaken} less damage, whatever they do." },
 			W = { name = "Tithe", cd = [12.0, 11.0, 10.0, 9.0, 8.0], mana = 40, range = 900.0, w = 52.0, cast = 0.28,
-				dmg = [40, 65, 90, 115, 140], share = 0.35, tithe = [50, 75, 100, 125, 150],
+				dmg = [55, 85, 115, 145, 175], share = 0.35, tithe = [50, 75, 100, 125, 150],
 				text = "A silver bullet that burns up to {tithe} mana of the first enemy it hits. It hurts them more for every bit of mana it burns." },
 			E = { name = "Vow of Silence", cd = [20.0, 19.0, 18.0, 17.0, 16.0], mana = 65, range = 560.0, w = 560.0, cast = 0.3, aim = "cone", arc = 0.95,
-				dmg = [40, 60, 80, 100, 120], mute = [1.0, 1.25, 1.5, 1.75, 2.0],
+				dmg = [50, 75, 100, 125, 150], mute = [1.0, 1.25, 1.5, 1.75, 2.0],
 				text = "Order everyone in front of him to be silent. It breaks off any ability they are winding up, and they can't use another for {mute}. Their passives go on." },
 			R = { name = "Interdict", cd = [105.0, 97.5, 90.0, 82.5, 75.0], mana = 110, range = 850.0, w = 420.0, cast = 0.5, aim = "spot",
 				lasts = [3.5, 4.0, 4.5, 5.0, 5.5],
