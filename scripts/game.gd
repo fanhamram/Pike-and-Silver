@@ -59,7 +59,7 @@ func _init(hero_list: Array, seed_value := 0) -> void:
 	rehash()
 
 ## Who plays when you pick a hero: [your side, the other side]. Each side has one support as soon as there is an ally to help, a different one on each side,
-## and nobody twice while there are heroes enough. After that the same fighters come again on both sides, so that neither gains by it,
+## and nobody twice while there are heroes enough. After that the same fighters come on both sides, so that neither gains by it,
 ## starting with those who are neither your pick nor the one you meet. `roll` decides who of the rest you meet.
 static func line_up(pick: String, size: int, roll := 0) -> Array:
 	var fighters := Data.HEROES.keys().filter(func(k): return not Data.HEROES[k].has("support"))
@@ -74,7 +74,8 @@ static func line_up(pick: String, size: int, roll := 0) -> Array:
 	var us := [pick, support] + others + [foe] if pick != support else [support] + others + [foe]
 	if size == 1:
 		return [[pick], [foe]]
-	var them := [foe, theirs] + ([pick] if pick != support else []) + others
+	var ours := size - (1 if pick == support else 2)
+	var them := [foe, theirs] + others.slice(ours) + ([pick] if pick != support and others.size() < ours else []) + others.slice(0, ours)  # first whoever is not on your side
 	var again := others.duplicate()
 	again.reverse()  # the last of them starts in an outer lane, and who comes again in a middle one, so the two are not side by side
 	again += [foe] if pick == support else [foe, pick]
@@ -879,6 +880,7 @@ func kill(tg: Unit, src: Unit) -> void:
 				c.at = t + R.camp_respawn
 		"hero":
 			_hero_down(tg, hero)
+			_second_spring(tg)
 		"struct" when tg.sub == "banner":
 			_lower(tg)
 			if hero:
@@ -909,6 +911,8 @@ func _hero_down(h: Unit, by: Unit) -> void:
 	h.whirl = {}
 	h.drag = {}
 	h.brace = {}
+	h.vine = {}
+	h.quick = 0
 	h.lent_t = 0
 	h.veil = 0
 	h.hid = 0
@@ -1119,7 +1123,7 @@ func use(h: Unit, key: String, at: Vector2) -> bool:
 		return true
 	if not can_act(h) or h.cast or not ready(h, key):
 		return false
-	if key == "E" and h.sub == "augustine" and h.root > 0:
+	if h.root > 0 and h.sub + key in ["augustineE", "greenmanW"]:  # held fast, he can't be carried anywhere
 		return false
 	var lock: Unit = null
 	if a.has("lock"):
@@ -1291,6 +1295,20 @@ func _release(h: Unit, c: Dictionary) -> void:
 			for o in heroes:
 				if o.team == h.team and not o.dead and o.pos.distance_to(c.to) < a.w:
 					helped(h, o)
+		"greenmanQ":
+			_kindle(h, "brambles", { pos = c.to, a = c.dir, r = wide(h, "Q"), t = Data.GREENMAN.bramble_time, beat = STEP, hit = [], cast = cast, dps = worth(h, "Q", "dps"), slow = num(h, "Q", "slow") })
+		"greenmanW":
+			shot.merge({ look = "vine", latch = true, vel = d * Data.GREENMAN.vine_speed, dmg = worth(h, "W", "dps") * Data.GREENMAN.vine_beat }, true)
+			projs.append(shot)
+		"greenmanE":
+			cast.paid = true
+			emit("quake", { pos = h.pos, r = a.w, a = c.dir, team = h.team })
+			for u in _caught(h.pos, a.w, h.team):
+				if u.immune <= 0:
+					interrupt(u)
+					u.stun = maxf(u.stun, num(h, "E", "stun"))
+				fought(h, u)
+				damage(h, u, dmg, "phys", { cast = cast, over = true })
 
 ## A dead swordsman climbs out of the ground and fights for h. under: the banner that called him, if one did.
 func raise(h: Unit, p: Vector2, a: float, time: float, under: Unit = null) -> Unit:
@@ -1415,7 +1433,7 @@ func _tick_dead(u: Unit, dt: float) -> void:
 		u.wind = 0
 		_toward(u, u.target.pos, dt)
 
-## Starts one of Condamne's fires.
+## Starts something that stays on the ground: one of Condamne's fires, Osman's arrows or the brambles.
 func _kindle(h: Unit, look: String, more: Dictionary) -> void:
 	uid += 1
 	var z := { id = uid, look = look, src = h, team = h.team, dur = more.t }
@@ -1727,7 +1745,7 @@ func speed(u: Unit) -> float:
 	var boots := 1.0
 	if u.kind == "hero":
 		boots += (u.run if u.run_t > 0 else 0.0) + (u.s.swift if u.combat <= 0 else 0.0)
-	return u.ms * boots * (1 + u.rally_by if u.rally > 0 else 1.0) * (1 - u.slow if u.slow_t > 0 else 1.0) * (1 + Data.KRATT.stalk_speed * u.hid if u.veil > 0 else Data.KRATT.whirl_speed if u.whirl else 1.0)
+	return u.ms * boots * (1 + u.rally_by if u.rally > 0 else 1.0) * (1 + gift(u, "quick") if u.quick > 0 else 1.0) * (1 - u.slow if u.slow_t > 0 else 1.0) * (1 + Data.KRATT.stalk_speed * u.hid if u.veil > 0 else Data.KRATT.whirl_speed if u.whirl else 1.0)
 
 ## Turns a hero toward an angle, at the pace set by `turn` in Data. True once they face it closely enough to walk, strike or cast, as in Dota 2.
 ## Everyone else turns at once.
@@ -1768,7 +1786,7 @@ func _swing(u: Unit, tg: Unit, dt: float) -> void:
 		return
 	if not faces or u.atk_cd > 0 or u.spin or u.sweep or u.whirl:
 		return
-	var k := (1 + u.rally_by if u.rally > 0 else 1.0) * (1 + u.haste_by if u.haste > 0 else 1.0)
+	var k := (1 + u.rally_by if u.rally > 0 else 1.0) * (1 + u.haste_by if u.haste > 0 else 1.0) * (1 + gift(u, "quick") if u.quick > 0 else 1.0)
 	k *= 1 + u.fervor * _drums(u)
 	if u.ramp:
 		k *= 1 + u.ramp * u.s.ramp
@@ -1782,6 +1800,11 @@ func _tick_hero(h: Unit, dt: float) -> void:
 	h.turning = false
 	if t > R.first_wave:
 		pay(h, R.passive_per_sec * dt)
+	if h.dead and h.waking:
+		h.waking.t -= dt
+		if h.waking.t <= 0:
+			_wake(h)
+		return
 	if h.dead:
 		h.respawn -= dt
 		if h.respawn <= 0:
@@ -1802,6 +1825,10 @@ func _tick_hero(h: Unit, dt: float) -> void:
 	if h.sub == "osman":  # the drums: louder while he fights, fading once he stops
 		h.fray -= dt
 		h.fervor = clampf(h.fervor + (dt / Data.OSMAN.full if h.fray > 0 else -dt / Data.OSMAN.fade), 0, 1)
+	if gift(h, "quick") > 0:
+		_out_of_brush(h, dt)
+	if h.vine:
+		_tick_vine(h, dt)
 	_tick_items(h, dt)
 	_lend(h)
 	if h.veil > 0:
@@ -1837,6 +1864,9 @@ func _tick_hero(h: Unit, dt: float) -> void:
 			h.carried = null
 		else:
 			return
+	if h.dash.has("to"):
+		_tick_haul(h, dt)
+		return
 	if h.dash:
 		_tick_dash(h, dt)
 		return
@@ -1926,6 +1956,8 @@ func _tick_hero(h: Unit, dt: float) -> void:
 		h.chase_i += 1
 
 func _teleport(h: Unit, p: Vector2) -> void:
+	h.brush = -1
+	h.lurked = false
 	h.pos = p
 	h.prev = p
 	h.vel = Vector2.ZERO
@@ -2240,6 +2272,10 @@ func _tick_shot(p: Dictionary, dt: float) -> void:
 		if guards(u, u.pos - p.vel):  # too close for the shield to have caught it on its way, but it does no more than it would have then
 			_into_shield(p, u, from)
 			return
+		if p.has("latch"):
+			p.done = true
+			_latch(p.src, u, p)
+			return
 		if p.has("slow") or p.has("hold") or p.has("drag"):
 			fought(p.src, u)
 		if p.has("drag"):
@@ -2293,6 +2329,8 @@ func _tick_zones(dt: float) -> void:
 					damage(z.src, u, z.dmg, "phys", { cast = z.cast, over = true })
 		elif z.look == "fort":
 			pass  # it only stands there
+		elif z.look == "brambles":
+			_tick_brambles(z, dt)
 		elif z.t <= 0:
 			emit("slam", { pos = z.pos, r = z.r, god = true, team = z.team })
 			for u in near(z.pos, z.r - 15):
@@ -2467,6 +2505,118 @@ func linked(h: Unit) -> Array:
 ## Whether `u` is on the move away from `h`.
 static func runs_from(u: Unit, h: Unit) -> bool:
 	return u.vel.length() > 60 and u.vel.normalized().dot((u.pos - h.pos).normalized()) > 0.4
+
+# ---------------------------------------------------------------- the Green Man
+
+## Quick for a moment once he has come out of tall brush.
+func _out_of_brush(h: Unit, dt: float) -> void:
+	h.quick -= dt
+	if h.brush < 0 and h.lurked:
+		h.quick = Data.GREENMAN.quick_time
+		emit("quick", { id = h.id, pos = h.pos, team = h.team })
+	h.lurked = h.brush >= 0
+
+## The brambles slow everyone on the other side who is among them, and once a beat their thorns hurt.
+func _tick_brambles(z: Dictionary, dt: float) -> void:
+	z.beat -= dt
+	var bites: bool = z.beat <= 0.001 and z.t > 0.001
+	if bites:
+		z.beat += Data.GREENMAN.bramble_beat
+	for u in _caught(z.pos, z.r, z.team):
+		slow(u, z.slow, Data.GREENMAN.bramble_linger)
+		var first: bool = not u in z.hit
+		if first:
+			z.hit.append(u)
+			fought(z.src, u)
+		if bites:
+			var opt := { cast = z.cast, over = true }
+			if not first:
+				opt.dot = true
+			damage(z.src, u, z.dps * Data.GREENMAN.bramble_beat, "magic", opt)
+
+## The vines have caught someone. They pull him there, unless something holds him, and start to drain.
+func _latch(h: Unit, u: Unit, p: Dictionary) -> void:
+	if h.dead:
+		return
+	fought(h, u)
+	h.vine = { on = u, t = Data.GREENMAN.vine_time, beat = STEP, bite = p.dmg, cast = p.cast, far = h.pos.distance_to(u.pos) + 60 }
+	if h.root <= 0 and h.stun <= 0 and h.carried == null and h.drag.is_empty() and h.dash.is_empty():
+		h.recall = 0
+		h.wind = 0
+		h.dash = { to = u, t = 1.0 }
+		attack(h, u)
+	emit("latch", { id = h.id, pos = u.pos, team = h.team })
+
+func _tick_vine(h: Unit, dt: float) -> void:
+	var v := h.vine
+	var u: Unit = v.on
+	var far := h.pos.distance_to(u.pos) - u.r
+	if h.dash.is_empty():
+		v.far = Data.GREENMAN.leash
+	if u.dead or u.whirl or v.t <= 0.001 or far > v.far or walled(h.team, h.pos, u.pos):
+		if not u.dead and v.t > 0.001:
+			emit("torn", { id = h.id, pos = h.pos.lerp(u.pos, 0.6), team = h.team })
+		h.vine = {}
+		return
+	v.t -= dt
+	v.beat -= dt
+	if v.beat > 0.001:
+		return
+	v.beat += Data.GREENMAN.vine_beat
+	var opt := { cast = v.cast, over = true }
+	if v.has("bit"):
+		opt.dot = true
+	v.bit = true
+	var had := u.hp
+	var n := minf(had, damage(h, u, v.bite, "magic", opt))
+	if n > 0:
+		mend(h, h, n, u)
+
+## Pulled along his own vines until he stands before whoever they hold.
+func _tick_haul(h: Unit, dt: float) -> void:
+	var u: Unit = h.dash.to
+	var from := h.pos
+	var left := h.pos.distance_to(u.pos) - h.r - u.r - 24
+	var go := minf(Data.GREENMAN.haul * dt, left)
+	h.dash.t -= dt
+	if go > 0 and h.vine:
+		h.face = (u.pos - h.pos).angle()
+		h.pos = h.pos.move_toward(u.pos, go)
+		collide(h)
+	if go <= 0 or h.vine.is_empty() or h.dash.t <= 0 or h.pos.distance_to(from) < go * 0.35:  # he is there, they tore, or something solid is in the way
+		h.dash = {}
+
+## Someone has fallen. A Green Man on their side whose ultimate is ready brings them back: one close enough to them, or himself.
+func _second_spring(tg: Unit) -> void:
+	var by: Unit = null
+	for h in heroes:
+		if h.sub != "greenman" or h.team != tg.team or not ready_by_itself(h, "R"):
+			continue
+		if h == tg or not h.dead and h.pos.distance_to(tg.pos) < wide(h, "R") and (by == null or h.pos.distance_to(tg.pos) < by.pos.distance_to(tg.pos)):
+			by = h
+	if by == null or winner >= 0:
+		return
+	by.cd_max.R = maxf(0.1, num(by, "R", "cd") * (1 - by.s.cdr))
+	by.cd.R = by.cd_max.R
+	tg.waking = { by = by, t = Data.GREENMAN.wake_time }
+	emit("rouse", { id = tg.id, by = by.id, pos = tg.pos, team = tg.team })
+
+## Whether a passive that has to recharge is there to be used.
+func ready_by_itself(h: Unit, k: String) -> bool:
+	return h.ranks[k] > 0 and h.cd[k] <= 0
+
+func _wake(h: Unit) -> void:
+	var by: Unit = h.waking.by
+	h.waking = {}
+	h.dead = false
+	h.respawn = 0
+	h.prev = h.pos
+	h.vel = Vector2.ZERO
+	h.hp = h.max_hp * Data.GREENMAN.wake_health
+	by.healed += h.hp
+	helped(by, h)
+	emit("wake", { id = h.id, pos = h.pos, team = h.team })
+	emit("say", { s = "%s rises again" % h.name if by == h else "%s brings %s back to life" % [by.name, h.name], team = h.team })
 
 ## A god defends itself with blows you can see coming.
 func _tick_thrones(dt: float) -> void:

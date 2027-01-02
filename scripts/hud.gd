@@ -252,8 +252,9 @@ func show_innate(id: String) -> void:
 func _refresh_innate(me: Unit) -> void:
 	var every := int(Game.gift(me, "every"))
 	var full := every > 0 and me.tally >= every
-	innate.n.text = str(every - me.tally) if every > 0 and not full else "+%d" % roundi(me.loot) if me.loot > 0 else ""  # attacks left until the next headshot, or what Kratt has stolen
-	innate.pic.modulate = Look.GOLD if full else Color(1, 1, 1, 0.45) if innate.n.text else Color.WHITE
+	innate.n.text = "%.1f" % me.quick if me.quick > 0 else str(every - me.tally) if every > 0 and not full else "+%d" % roundi(me.loot) if me.loot > 0 else ""  # attacks left until the next headshot, or what Kratt has stolen
+	full = full or me.quick > 0
+	innate.pic.modulate = Look.GOLD if full and not innate.n.text else Color(1, 1, 1, 0.45) if innate.n.text else Color.WHITE
 	innate.box.get_theme_stylebox("panel").border_color = Look.GOLD if full else Look.LINE
 	innate.box.modulate = Color(0.55, 0.55, 0.55) if me.dead else Color.WHITE
 
@@ -291,7 +292,9 @@ func _tell(k: String) -> void:
 		info_note.text = "Always on, and never needs a point." + (" Grows at levels %s." % " and ".join(Data.RULES.innate_levels.slice(1).map(func(l): return str(l))) if Data.growing(a) else "")
 	else:
 		var a: Dictionary = Data.HEROES[me.sub].abilities[k]
-		info_name.text = a.name + (", passive" if a.has("passive") else ": %s s, %d mana" % [String.num(Data.at_rank(a, "cd", me.ranks[k]) * (1 - me.s.cdr), 1).trim_suffix(".0"), Data.at_rank(a, "mana", me.ranks[k])])
+		var wait: float = Data.at_rank(a, "cd", me.ranks[k]) * (1 - me.s.cdr)
+		var costs := "%s s, %d mana" % [String.num(wait, 1).trim_suffix(".0"), Data.at_rank(a, "mana", me.ranks[k])]
+		info_name.text = a.name + ((", passive" + (": %s s" % String.num(wait, 1).trim_suffix(".0") if wait > 0 else "")) if a.has("passive") else ": " + costs)
 		info_text.text = Data.ability_text(a, me.ranks[k])
 		_tell_ranks(a, k)
 	info.visible = true
@@ -947,7 +950,7 @@ func take_portraits() -> void:
 		vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 		var env := Environment.new()
 		env.background_mode = Environment.BG_COLOR
-		env.background_color = { jacques = Color("35604a"), leshy = Color("4a4060"), kratt = Color("5e4a34"), condamne = Color("3a3148"), osman = Color("4b3a36"), swan = Color("3d4a66") }.get(id, Color("44566a"))
+		env.background_color = { jacques = Color("35604a"), leshy = Color("4a4060"), kratt = Color("5e4a34"), condamne = Color("3a3148"), osman = Color("4b3a36"), swan = Color("3d4a66"), greenman = Color("33483a") }.get(id, Color("44566a"))
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 		env.ambient_light_color = Color("c8d6f0")
 		env.ambient_light_energy = 0.95

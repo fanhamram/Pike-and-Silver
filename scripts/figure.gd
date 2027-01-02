@@ -126,7 +126,7 @@ const REST := {
 	leshy = { Q = 0.6, W = 0.5, E = 0.7, R = 0.94 }, kratt = { Q = 0.54, W = 0.36, E = 0.62, R = 0.0 },
 	augustine = { Q = 0.3, R = 0.85 }, jacques = { Q = 0.45, W = 0.35, E = 0.36, R = 0.7 },
 	condamne = { Q = 0.42, W = 0.48, E = 0.5, R = 1.4 }, osman = { Q = 0.55, E = 0.5, R = 0.9 },
-	swan = { Q = 0.48, W = 0.3, R = 0.64 },
+	swan = { Q = 0.48, W = 0.3, R = 0.64 }, greenman = { Q = 0.64, W = 0.66, E = 0.7 },
 }
 ## And how long after a blow, standing still.
 const FOLLOW := { leshy = 0.6 }
@@ -147,9 +147,9 @@ func glow(u: Unit, side: String, pointed: bool, dt: float, near := 0.0) -> void:
 		flash = 1.0
 	casting = key
 	flash = move_toward(flash, 0.0, dt / 0.55)
-	_fx("power", maxf(flash * flash, 0.55 if u.spin or u.dash or u.whirl else maxf(u.fervor * (0.34 + 0.12 * sin(Time.get_ticks_msec() * 0.006)), 0.3 if u.tally > 0 and u.tally >= Game.gift(u, "every") else 0.0)), dt, 30.0)
+	_fx("power", maxf(flash * flash, 0.55 if u.spin or u.dash or u.whirl else 0.5 if u.quick > 0 else maxf(u.fervor * (0.34 + 0.12 * sin(Time.get_ticks_msec() * 0.006)), 0.3 if u.tally > 0 and u.tally >= Game.gift(u, "every") else 0.0)), dt, 30.0)
 	_fx("charge", clampf(1 - u.cast.t / u.cast.dur, 0.02, 1) if u.cast else 0.0, dt, 60.0 if u.cast else 9.0)
-	_fx("blessed", 1.0 if u.rally > 0 or u.immune > 0 else 0.0, dt, 6.0)
+	_fx("blessed", 1.0 if u.rally > 0 or u.immune > 0 or u.waking else 0.0, dt, 6.0)
 	_veil(u.hid, side, near, dt)
 	_fx("hit", clampf(u.hurt / 0.12, 0, 1) * stung, dt, 60.0 if u.hurt > 0 else 14.0)
 	_fx("dazed", 1.0 if u.stun > 0 or u.carried else 0.0, dt, 12.0)
@@ -225,6 +225,9 @@ func _hero(u: Unit, sp: float, moving: bool, dt: float, since: float) -> void:
 		player.speed_scale = 0.0
 		player.seek(storm, true)
 		return
+	if clip == "lie":  # back on their feet
+		clip = ""
+		quirks.loose = false
 	if clip == "whirl":
 		for s: Skeleton3D in find_children("*", "Skeleton3D", true, false):
 			s.reset_bone_poses()
@@ -288,6 +291,27 @@ func fade(dt: float) -> bool:
 	if fell > FALL:
 		_fx("gone", minf(shown.get("gone", 0.0) + dt / 1.1, 1.0), dt, 1000.0)
 	return shown.get("gone", 0.0) >= 1.0
+
+## Fallen, but not for good: they lie there, and get up in time to stand when `left` has run out.
+## Whoever has no clip for getting up goes through their fall backwards.
+func lie(left: float) -> void:
+	if player == null:
+		return
+	quirks.loose = true
+	var up := _find("rise")
+	var n := up if up else _find("die")
+	if n == "":
+		return
+	var long := player.get_animation(n).length
+	if left > long:
+		_play("die")
+		player.speed_scale = 1.0
+		return
+	clip = "lie"  # not one of CLIPS, so that whatever comes next starts afresh
+	if player.current_animation != n:
+		player.play(n, 0.12)
+	player.speed_scale = 0.0
+	player.seek(long - left if up else left, true)
 
 ## One of Osman's dead, or his banner, comes down.
 func down() -> void:
