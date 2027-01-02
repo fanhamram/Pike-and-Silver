@@ -189,6 +189,8 @@ func _ground() -> void:
 		open.append(Vector3(c.x, c.y, 210))
 	for c in GameMap.SHOPS:
 		open.append(Vector3(c.x, c.y, 300))
+	for c in GameMap.glades:
+		open.append(Vector3(c.x, c.y, c.z * 0.62))
 	var worn := PackedFloat32Array()
 	worn.resize(n * n)
 	for o in open:
@@ -205,7 +207,8 @@ func _ground() -> void:
 					wet[j * n + i] = minf(wet[j * n + i], Vector2(i * 50 + 25 - tr.x, j * 50 + 25 - tr.y).length() / 300)
 	for j in n:
 		for i in n:
-			im.set_pixel(i, j, Color(minf(1, GameMap.lane_dist[j * n + i] / 1200), worn[j * n + i], maxf(0, shade[j * n + i]), wet[j * n + i]))
+			im.set_pixel(i, j, Color(minf(1, minf(GameMap.lane_dist[j * n + i], GameMap.trail_dist[j * n + i] + GameMap.LANE_HALF - GameMap.TRAIL_HALF) / 1200),   # a trail is painted like a narrow road
+				 worn[j * n + i], maxf(0, shade[j * n + i]), wet[j * n + i]))
 	lane_tex = ImageTexture.create_from_image(im)
 	im = Image.create(n, n, false, Image.FORMAT_RGB8)
 	for j in n:
@@ -221,6 +224,8 @@ func _ground() -> void:
 			c = c.lerp(Color("34532c") if greek else Color("8a7a3e"), clampf(shade[j * n + i], 0, 1) * 0.75)
 			if GameMap.lane_dist[j * n + i] < GameMap.LANE_HALF + 20:
 				c = Color("e6d6b0") if greek else Color("a8703c")
+			elif GameMap.trail_dist[j * n + i] < GameMap.TRAIL_HALF + 8 and base < 0:
+				c = Color("bfb083") if greek else Color("b98450")
 			if absf(Scenery.river(p)) < Scenery.RIVER_HALF:
 				c = Color("63b5ae") if GameMap.lane_dist[j * n + i] < GameMap.LANE_HALF + 20 else Color("3a8a94")
 			if base < 0 and absf(p.distance_to(GameMap.CORNER[0 if p.y > p.x else 1]) - GameMap.BASE_R) < 45 and GameMap.lane_dist[j * n + i] > GameMap.LANE_HALF:

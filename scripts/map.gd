@@ -8,9 +8,29 @@ const CELL := 50.0
 const CELLS := 208
 const LANES := 4
 ## Lane 1, the outer lane along the left and top edges, from The Pantheon's circle to The Balance's.
-const OUTER: Array[Vector2] = [Vector2(358, 8964), Vector2(520, 8314), Vector2(640, 7500), Vector2(610, 6700), Vector2(660, 5500), Vector2(900, 4190), Vector2(1420, 2950), Vector2(2250, 2010), Vector2(3300, 1400), Vector2(4550, 1070), Vector2(5890, 850), Vector2(7230, 660), Vector2(8314, 520), Vector2(8964, 358)]
+const OUTER: PackedVector2Array = [Vector2(358, 8964), Vector2(520, 8314), Vector2(640, 7500), Vector2(610, 6700), Vector2(660, 5500), Vector2(900, 4190), Vector2(1420, 2950), Vector2(2250, 2010), Vector2(3300, 1400), Vector2(4550, 1070), Vector2(5890, 850), Vector2(7230, 660), Vector2(8314, 520), Vector2(8964, 358)]
 ## Lane 2, the upper of the two middle lanes.
-const MIDDLE: Array[Vector2] = [Vector2(828, 9173), Vector2(1202, 8618), Vector2(1700, 7750), Vector2(2280, 6780), Vector2(2940, 5870), Vector2(3650, 5000), Vector2(4390, 4200), Vector2(5130, 3410), Vector2(5930, 2690), Vector2(6840, 2080), Vector2(7750, 1590), Vector2(8618, 1202), Vector2(9173, 828)]
+const MIDDLE: PackedVector2Array = [Vector2(828, 9173), Vector2(1202, 8618), Vector2(1700, 7750), Vector2(2280, 6780), Vector2(2940, 5870), Vector2(3650, 5000), Vector2(4390, 4200), Vector2(5130, 3410), Vector2(5930, 2690), Vector2(6840, 2080), Vector2(7750, 1590), Vector2(8618, 1202), Vector2(9173, 828)]
+
+## Trails: narrow footpaths where no tree stands, so that there is more than one way from lane to lane. Each is drawn through its points, and grows again at the mirrored spot.
+## The first is a long way round outside lane 1, and the second the river up to it. The third runs the length of the jungle between lanes 1 and 2.
+## The rest lead across: from lane 1 to the shop and on to lane 2, twice more between those lanes, and through the thick of the forest between the two middle lanes.
+const TRAILS: Array[PackedVector2Array] = [
+	[Vector2(780, 4600), Vector2(390, 4280), Vector2(165, 3600), Vector2(340, 2820), Vector2(800, 2200), Vector2(1333, 1713), Vector2(1950, 1000), Vector2(2720, 420), Vector2(3560, 165), Vector2(4280, 370), Vector2(4570, 1000)],
+	[Vector2(2155, 2023), Vector2(1720, 1895), Vector2(1333, 1713)],
+	[Vector2(1000, 7800), Vector2(1400, 7150), Vector2(1560, 6300), Vector2(2250, 5150), Vector2(2450, 4100), Vector2(2780, 3380), Vector2(3380, 2780), Vector2(4100, 2450), Vector2(5150, 2250), Vector2(6300, 1560), Vector2(7150, 1400), Vector2(7800, 1000)],
+	[Vector2(950, 4050), Vector2(1600, 3350), Vector2(2700, 3150)],
+	[Vector2(3400, 3350), Vector2(3850, 3850), Vector2(4250, 4350)],
+	[Vector2(620, 6000), Vector2(1400, 5700), Vector2(2400, 5250), Vector2(2950, 5850)],
+	[Vector2(2350, 6650), Vector2(3350, 6300), Vector2(4250, 6250), Vector2(5300, 7000)],
+	[Vector2(1750, 7650), Vector2(2650, 7350), Vector2(3300, 7300), Vector2(4000, 8050)],
+	[Vector2(4700, 6000), Vector2(5000, 5500), Vector2(5200, 5200)],
+]
+## Glades: round clearings in the forest outside the map, where a trail meets the river. [middle, radius], and one more at the mirrored spot.
+const GLADES := [[Vector2(1333, 1713), 430.0]]
+const TRAIL_HALF := 72.0      ## half the width of a trail
+const TRAIL_CLEAR := 135.0    ## how far from its middle no tree stands
+const TRAIL_OPEN := 215.0     ## and how far you can walk from its middle where it leads through the forest outside the map
 
 const LANE_HALF := 165.0      ## half the width of the road
 const SAMPLE := 75.0          ## spacing of the points a lane is stored as
@@ -44,6 +64,9 @@ static var camps: Array[Vector2] = []
 static var trees: PackedVector3Array = []   ## x, y, radius
 static var forest: PackedVector3Array = []  ## scenery outside the playable edge
 static var lane_dist := PackedFloat32Array()
+static var trails: Array[PackedVector2Array] = []   ## the line down the middle of each
+static var trail_dist := PackedFloat32Array()
+static var glades: PackedVector3Array = []          ## x, y, radius
 static var border := PackedVector2Array()
 static var solid := PackedByteArray()       ## the ground alone: 1 where nobody can walk
 static var tree_cells: Dictionary = {}
@@ -80,7 +103,7 @@ static func build() -> void:
 	_plant()
 	_sow()
 
-static func _smooth(pts: Array[Vector2]) -> PackedVector2Array:
+static func _smooth(pts: PackedVector2Array) -> PackedVector2Array:
 	var c := Curve2D.new()
 	for i in pts.size():
 		var t := (pts[mini(i + 1, pts.size() - 1)] - pts[maxi(i - 1, 0)]) / 6.0
@@ -153,6 +176,19 @@ static func road(p: Vector2) -> float:
 	var j := clampi(int(p.y / CELL), 0, CELLS - 1)
 	return lane_dist[j * CELLS + i]
 
+## How far `p` is from the middle of the nearest trail, up to 500.
+static func trail(p: Vector2) -> float:
+	var i := clampi(int(p.x / CELL), 0, CELLS - 1)
+	var j := clampi(int(p.y / CELL), 0, CELLS - 1)
+	return trail_dist[j * CELLS + i]
+
+## How far `p` is from the edge of the nearest glade: below zero inside it.
+static func glade(p: Vector2) -> float:
+	var d := 1e9
+	for g in glades:
+		d = minf(d, p.distance_to(Vector2(g.x, g.y)) - g.z)
+	return d
+
 static func in_base(p: Vector2) -> int:
 	for t in 2:
 		if p.distance_to(CORNER[t]) < BASE_R:
@@ -169,11 +205,13 @@ static func gate_at(team: int, p: Vector2) -> Vector2:
 			b = Vector2(d, l)
 	return b
 
-static func _measure() -> void:
-	lane_dist.resize(CELLS * CELLS)
-	lane_dist.fill(1200.0)
-	var reach := 23
-	for l in lanes:
+## The distance from the middle of every square to the nearest of those lines, no further than `most`.
+static func _spread(lines: Array[PackedVector2Array], most: float) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	out.resize(CELLS * CELLS)
+	out.fill(most)
+	var reach := int(most / CELL) - 1
+	for l in lines:
 		for k in range(0, l.size()):
 			var p := l[k]
 			var ci := int(p.x / CELL)
@@ -184,8 +222,20 @@ static func _measure() -> void:
 				for i in range(maxi(0, ci - reach), mini(CELLS, ci + reach + 1)):
 					var dx := (i + 0.5) * CELL - p.x
 					var d := sqrt(dx * dx + dy * dy)
-					if d < lane_dist[row + i]:
-						lane_dist[row + i] = d
+					if d < out[row + i]:
+						out[row + i] = d
+	return out
+
+static func _measure() -> void:
+	lane_dist = _spread(lanes, 1200.0)
+	for c in TRAILS:
+		var line := _smooth(c)
+		trails.append(line)
+		trails.append(_turned(line))
+	trail_dist = _spread(trails, 500.0)
+	for c in GLADES:
+		for p: Vector2 in [c[0], mir(c[0])]:
+			glades.append(Vector3(p.x, p.y, c[1]))
 	border = PackedVector2Array()
 	for i in range(0, lanes[0].size(), 3):
 		border.append(lanes[0][i])
@@ -205,7 +255,7 @@ static func _measure() -> void:
 static func is_outside(p: Vector2) -> bool:
 	if p.x < 60 or p.y < 60 or p.x > SIZE - 60 or p.y > SIZE - 60:
 		return true
-	return road(p) > 470 and in_base(p) < 0 and not Geometry2D.is_point_in_polygon(p, border)
+	return road(p) > 470 and trail(p) > TRAIL_OPEN and glade(p) > 0 and in_base(p) < 0 and not Geometry2D.is_point_in_polygon(p, border)
 
 static func _plant() -> void:
 	var r := RandomNumberGenerator.new()
@@ -223,7 +273,7 @@ static func _plant() -> void:
 			if p.y < p.x + 90:
 				continue  # plant one half, then turn it around
 			var d := road(p)
-			if d < 400 or in_base(p) >= 0 or p.distance_to(CORNER[0]) < BASE_R + 260 or is_outside(p):
+			if d < 400 or trail(p) < TRAIL_CLEAR + size or glade(p) < size or in_base(p) >= 0 or p.distance_to(CORNER[0]) < BASE_R + 260 or is_outside(p):
 				continue
 			if n.get_noise_2d(p.x, p.y) < (-0.12 if d < 520 else 0.02):
 				continue
@@ -251,7 +301,7 @@ static func _plant() -> void:
 		for i in range(-7, int(SIZE / gap) + 7):
 			var p := Vector2((i + 0.5 + r.randf_range(-0.35, 0.35)) * gap, (j + 0.5 + r.randf_range(-0.35, 0.35)) * gap)
 			var inside := p.x > -150 and p.y > -150 and p.x < SIZE + 150 and p.y < SIZE + 150
-			if inside and (p.x < 0 or p.y < 0 or p.x > SIZE or p.y > SIZE or not is_outside(p) or road(p) < 540 or in_base(p) >= 0):
+			if inside and (p.x < 0 or p.y < 0 or p.x > SIZE or p.y > SIZE or not is_outside(p) or road(p) < 540 or trail(p) < TRAIL_OPEN + 70 or glade(p) < 90 or in_base(p) >= 0):
 				continue
 			forest.append(Vector3(p.x, p.y, r.randf_range(62, 90)))
 
