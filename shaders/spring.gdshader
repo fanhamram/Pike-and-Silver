@@ -11,6 +11,8 @@ uniform float wide = 221.0;
 uniform float deep = 46.0;
 uniform float turn = 0.0;       // which way the picture stands
 uniform float heal = 0.0;       // brighter while it is healing someone
+uniform float wrath = 0.0;      // an enemy is near, or on the terrace: it burns them
+uniform vec3 hot : source_color = vec3(1.0, 0.5, 0.1);
 uniform float ring = 9.0;       // seconds since somebody last came out of it
 uniform vec3 glow : source_color = vec3(0.5, 1.0, 0.8);
 #include "res://shaders/hours.gdshaderinc"
@@ -50,6 +52,8 @@ void fragment() {
 	float web = min(texture(marks, (b + bend) / 230.0 + vec2(TIME * 0.030, TIME * 0.012)).r, texture(marks, (b.yx - bend) / 200.0 - vec2(TIME * 0.018, TIME * 0.026)).r);
 	c += vec3(0.50, 0.82, 0.66) * smoothstep(0.20, 0.85, web) * 0.42;
 	c += glow * (0.10 + 0.05 * sin(TIME * 1.4) + 0.28 * heal) * smoothstep(wide, 0.0, r);
+	float boil = smoothstep(0.35, 0.9, web + 0.35 * sin(beat * 2.0)) * smoothstep(wide * 1.05, 0.0, r);
+	c = mix(c, hot * (0.75 + 0.6 * boil), clamp(wrath * (0.25 + 0.75 * boil) * smoothstep(wide, wide * 0.2, r), 0.0, 1.0));
 	float crest = smoothstep(0.80, 1.0, sin(beat)) * smoothstep(wide * 0.95, 30.0, r) * 0.10 + 0.5 * wave;
 	float shine = texture(marks, vec2(where.x, where.z * 2.2) / 420.0 + vec2(TIME * 0.018, TIME * 0.007)).b;
 	float glint = smoothstep(0.90, 0.985, shine + 0.10 * well);
