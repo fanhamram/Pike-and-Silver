@@ -13,7 +13,10 @@ No code needs to change. Godot imports it the next time the project is opened.
 | `pike_1.glb`, `shot_1.glb`, `cannon_1.glb` | The Balance's troops |
 | `tower1_0.glb`, `tower2_0.glb`, `guardian_0.glb`, `circle_0.glb`, `throne_0.glb` | The Pantheon's structures (`_1` for The Balance) |
 | `rubble_0.glb`, `rubble_1.glb` | what is left of a fallen tower or guardian |
-| `sprite.glb`, `stump.glb` | neutral creatures |
+| `draugr.glb`, `dwarf.glb` | the neutral camps beside the first lane, Norse: one big, two small |
+| `boar.glb`, `reborn.glb` | beside the second lane, Celtic |
+| `idol.glb`, `domovoi.glb` | beside the third lane, Slavic |
+| `basajaun.glb`, `lamia.glb` | beside the fourth lane, Basque. Which creature stands where is `CAMPS` in `scripts/figures.gd` |
 
 **Size and direction.** Any size works, because the game scales each model to the right height. The model should stand
 upright and face forward the usual glTF way (+Z). In Blender that means facing the front view (Numpad 1).
@@ -31,3 +34,4 @@ Osman's swordsmen also have `aim`, `rise` (0.6 seconds, as long as `rise` in `OS
 
 **Budget.** Heroes here have about 25,000 triangles (Condamne, with the most detailed face, has 28,000, Osman, with the most layers, has 28,000, and Swan, with a shield and a flail to carry, has 28,600) and one 2048 colour texture. That is about twice what
 fan-made League of Legends skins use (around 11,000 to 13,000). Troops come in crowds, so they have about 3,400 to 5,500 triangles and one 1024 colour texture each.
+Towers have 5,500 to 9,000 triangles and guardians 12,500 to 16,600, with one 2048 colour texture each, because they stand twice as tall as a hero. Their rubble has a 1024 one.

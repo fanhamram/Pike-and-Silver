@@ -163,7 +163,7 @@ func _fall(dt: float) -> void:
 		var sink := maxf(0, f.t - LIE) / 0.45
 		f.node.light(maxf(0, 1 - f.t / 0.1), dt)
 		f.node.basis = Basis(Vector3(f.way.y, 0, -f.way.x), lean) * Basis(Vector3.UP, f.spin * k) * f.stood
-		f.node.position = Vector3(at.x, 8 * sin(k * PI) + 10 * k - 45 * sink * sink, at.y)
+		f.node.position = Vector3(at.x, 8 * sin(k * PI) + 10 * k - maxf(45, f.node.height * 0.45) * sink * sink, at.y)
 		if sink >= 1:
 			f.node.queue_free()
 	fallen = fallen.filter(func(f): return f.t < LIE + 0.45)
