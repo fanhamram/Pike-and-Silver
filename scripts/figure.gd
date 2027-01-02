@@ -157,8 +157,11 @@ func glow(u: Unit, side: String, pointed: bool, dt: float, near := 0.0) -> void:
 	if shown.get("side") != side or shown.get("pointed") != pointed:
 		shown.side = side
 		shown.pointed = pointed
+		Flames.colour(self, u.team)
 		for m in mats:
 			m.set_shader_parameter("rim", SIDES[side])
+			m.set_shader_parameter("force", Sides.mark(u.team))
+			m.set_shader_parameter("aura", Sides.mark(u.team))
 			m.next_pass.set_shader_parameter("line_colour", Color(Color("ff3b28") if side == "foe" else Color("bfe6ff"), 1.0 if pointed else 0.0))
 			m.next_pass.set_shader_parameter("width", 2.6 if pointed else 1.1)
 

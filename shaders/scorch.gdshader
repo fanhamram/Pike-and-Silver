@@ -2,6 +2,8 @@ shader_type spatial;
 render_mode unshaded, depth_draw_never, cull_disabled, blend_premul_alpha, shadows_disabled, fog_disabled;
 // Burning ground: a charred patch with fire running through its cracks.
 // INSTANCE_CUSTOM: x: 0 round, 4 a strip with round ends, z: how hot the cracks are, w: how far it has spread, 0 to 1
+// The instance's colour is that of the side that lit it.
+#include "res://shaders/side.gdshaderinc"
 uniform sampler2D noise : repeat_enable, filter_linear_mipmap;
 varying flat vec4 k;
 varying flat vec2 size;
@@ -25,7 +27,7 @@ void fragment() {
 	float beat = 0.75 + 0.25 * sin(TIME * 3.0 + map.x * 0.02 + map.y * 0.017);
 	float crack = smoothstep(0.085, 0.02, web) * beat * k.z;
 	float heat = smoothstep(0.24, 0.0, web) * 0.45 * k.z + smoothstep(0.35, 0.02, in_) * 0.5 * k.z;
-	vec3 glow = vec3(1.0, 0.24, 0.03) * heat + mix(vec3(1.0, 0.45, 0.06), vec3(1.0, 0.86, 0.35), crack) * crack;
+	vec3 glow = blaze(COLOR.rgb, 1.0) * heat + mix(blaze(COLOR.rgb, 2.0), blaze(COLOR.rgb, 3.0), crack) * crack;
 	float a = patch_ * 0.66 * COLOR.a;
 	ALBEDO = (vec3(0.07, 0.03, 0.03) * a + glow * patch_ * COLOR.a);
 	ALPHA = a;

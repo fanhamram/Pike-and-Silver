@@ -106,11 +106,13 @@ Make `sculpt/<hero>_moves.py`. It ends in `CLIPS`, which gives each animation it
 | How they take a hit | `TAKES` in `scripts/quirks.gd` |
 | What their shots look like | `shot` in their `HEROES` entry, drawn by `shot` in `scripts/figures.gd` |
 | What their weapon sounds like where it lands | `LANDS` in `scripts/main.gd` |
-| Effects | a script of their own, as `scripts/winds.gd` is for Kratt |
+| Effects | a script of their own, as `scripts/winds.gd` is for Kratt. Their colours come from `Sides`, see below |
 | Ability icons | `ui/<hero>_q.svg`, `_w`, `_e`, `_r` and `_innate`, all five, drawn like the others |
 | The face in a match, if the usual framing misses | `FACES` in `scripts/hud.gd`, and `LOW` in `scripts/lane_select.gd` for the lane screen |
 
 The hero and lane screens pick up a new hero from `HEROES`. Each side gets one hero who has `support = true`, and the two sides never the same one (`line_up` in `scripts/game.gd`).
+
+**Blue and red.** Whatever an ability shows is blue when your own side used it and red when the enemy did, whoever the hero is. So never draw it in a fixed colour. `Sides.mark(team)` is the plain blue or red, for markers, rings and areas. `Sides.of(team, colour)` turns any colour into that side's and keeps how light it is, so an effect can still have its dark edge and bright heart. `team` is the side of whoever used it, so an event in `scripts/game.gd` that shows an effect has to carry `team`. A model that an ability makes goes through `Figures.dye`. Earth, smoke, wood and steel keep their own colours, and so does the hero.
 
 Anything new that hurts or stops someone has to respect Swan's shield and wagons: say where a blow comes from with `from` in `damage`, or give it `over` when it comes from above or out of the ground, and skip its other effects when `guards` or `walled` says it was stopped.
 
@@ -120,7 +122,7 @@ Then add the hero to both readmes, and take them off [planned-heroes.md](planned
 
 Look at pictures after every step: front, side, back, face, moving, attacking, and from the game's own camera. Most mistakes only show from there. The full commands are under Test in the [main readme](../README.md).
 
-1. `tests/hero_pictures.gd` for the model, `tests/hero_film.gd` for every animation, and `tests/face_pictures.gd` for the portrait.
+1. `tests/hero_pictures.gd` for the model, `tests/hero_film.gd` for every animation, `tests/side_pictures.gd` for their abilities in blue and red, and `tests/face_pictures.gd` for the portrait.
 2. Add a scene to `tests/drive.gd` that uses each ability in the real game.
 3. Add the hero's rules to `tests/rules_test.gd` and run it. It already checks that every hero's numbers, labels and learning order are complete.
 4. `tests/sim_test.gd` plays the computer against itself. Compare the new hero with the others over several matches before calling them balanced.

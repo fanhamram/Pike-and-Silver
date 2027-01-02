@@ -131,6 +131,17 @@ func _init() -> void:
 		same = same and f.player != null and f.height == Figures.CREATURE[beast]
 		f.free()
 	ok("each lane's two camps hold the creatures of one myth", same and seen.size() == 8, str(seen.values()))
+	fresh("jacques")
+	var wrong := []
+	for c in [Winds.AIR, Winds.STRAW, Growths.MINT, Growths.ROT, Risen.SOUL, Bulwark.STEEL, Flames.FIRE, Flames.GOLD, Flames.MOLTEN, Color.WHITE, Color.BLACK]:
+		var ours := Sides.of(0, c)
+		var theirs := Sides.of(1, c)
+		if ours.b < ours.r + 0.2 or theirs.r < theirs.b + 0.2:
+			wrong.append(c)
+	ok("every colour of an ability turns blue for your side and red for the enemy", wrong.is_empty() and Sides.mark(0) == Marks.YOURS and Sides.mark(1) == Marks.THEIRS, str(wrong))
+	m.world.set_game(m.g, m.g.heroes[1])
+	ok("and the other way round for whoever plays the other side", Sides.mark(1) == Marks.YOURS and Sides.mark(0) == Marks.THEIRS)
+	m.world.set_game(m.g, m.me)
 	for what in Sounds.TAKES:
 		if m.sounds.made[what].is_empty():
 			ok("there is a sound for " + what, false)

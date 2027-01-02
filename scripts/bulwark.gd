@@ -3,7 +3,7 @@ extends Node3D
 ## What keeps Swan's side safe: the ring of war wagons, the ground his planted shield covers, and the links along which his armor is shared.
 ## Reads the match and never changes it.
 
-const STEEL := Color("bcd8f4")
+const STEEL := Color("bcd8f4")   ## how light it is: Sides turns it blue or red
 const DUST := Color("a8906a")
 const REACH := 135.0             ## how far out the cover of the planted shield is drawn
 const TALL := 240.0              ## from the ground to the top of a wagon's flagpole
@@ -25,9 +25,9 @@ func clear() -> void:
 	bashes.clear()
 	rang = -1.0
 
-func bash(p: Vector2, a: float) -> void:
-	bashes.append({ p = p, a = a, t = 0.0 })
-	w.puff(p + Vector2.from_angle(a) * 150, 60, a, 10, STEEL, 260, 7, 0.3)
+func bash(p: Vector2, a: float, team: int) -> void:
+	bashes.append({ p = p, a = a, t = 0.0, team = team })
+	w.puff(p + Vector2.from_angle(a) * 150, 60, a, 10, Sides.of(team, STEEL), 260, 7, 0.3)
 
 ## Something was stopped here. True when it should be heard: a hail of shots does not ring for each one.
 func clank(p: Vector2, wood: bool) -> bool:
@@ -36,9 +36,6 @@ func clank(p: Vector2, wood: bool) -> bool:
 		return false
 	rang = w.clock
 	return true
-
-func _foe(team: int) -> bool:
-	return w.me != null and team != w.me.team
 
 func frame(dt: float) -> void:
 	var on := {}
@@ -56,21 +53,21 @@ func frame(dt: float) -> void:
 			continue
 		if h.brace:
 			_cover(h)
-		if h.ranks.E > 0 and (w.me == null or h.team == w.me.team):
+		if h.ranks.E > 0 and not Sides.foe(h.team):
 			for o in w.g.linked(h):
-				_link(w.at(h), w.at(o), h.r, o.r)
+				_link(w.at(h), w.at(o), h.r, o.r, Sides.of(h.team, STEEL))
 	for b in bashes:
 		b.t += dt / 0.28
 		var d := Vector2.from_angle(b.a)
 		var k := 1 - (1 - minf(b.t, 1)) * (1 - minf(b.t, 1))
-		w.ink.arc(b.p + d * (40 + 130 * k), 62, 74, b.a - 1.1, 2.2, STEEL, 0.9 * (1 - b.t), 60)
+		w.ink.arc(b.p + d * (40 + 130 * k), 62, 74, b.a - 1.1, 2.2, Sides.of(b.team, STEEL), 0.9 * (1 - b.t), 60)
 	bashes = bashes.filter(func(b): return b.t < 1)
 
 ## The wagons roll in from outside, one behind the other, and close the ring. At the end they drive off.
 func _ring(z: Dictionary) -> void:
 	var t: float = z.t - w.blend * Game.STEP
 	var age: float = z.dur - t
-	var c := Marks.THEIRS if _foe(z.team) else Marks.YOURS
+	var c := Sides.mark(z.team)
 	var k := clampf(age / ROLL, 0, 1)
 	var out := 1 - k * k * (3 - 2 * k) + pow(1 - clampf(t / ROLL, 0, 1), 2)  # 0 when they stand in the ring
 	w.marks.reach(z.pos, z.r, c, 0.9 * clampf(t * 4, 0, 1), 0, 0, 7)
@@ -82,6 +79,7 @@ func _ring(z: Dictionary) -> void:
 			var f := Node3D.new()
 			f.add_child(Figures._sculpted("res://models/swan_wagon.glb", TALL, null, Color.WHITE, true))
 			add_child(f)
+			Figures.dye(f, z.team)
 			rings[z.id].append(f)
 	for i in n:
 		var a: float = z.a + (i + 0.5) * TAU / n - out * 0.55
@@ -97,10 +95,10 @@ func _ring(z: Dictionary) -> void:
 ## The ground in front of the shield, and how long it will stand.
 func _cover(h: Unit) -> void:
 	var p := w.at(h)
-	var c := Marks.THEIRS if _foe(h.team) else Marks.YOURS
+	var c := Sides.mark(h.team)
 	var wide: float = Data.SWAN.arc
 	cover(p, h.brace.dir, c)
-	w.ink.wedge(p, REACH + 6, REACH + 13, h.brace.dir - wide / 2, wide * clampf(h.brace.t / h.brace.dur, 0, 1), STEEL, 0.95, 5)
+	w.ink.wedge(p, REACH + 6, REACH + 13, h.brace.dir - wide / 2, wide * clampf(h.brace.t / h.brace.dur, 0, 1), Sides.of(h.team, STEEL), 0.95, 5)
 
 ## What a shield planted at p covers.
 func cover(p: Vector2, dir: float, c: Color, o := 1.0) -> void:
@@ -112,15 +110,15 @@ func cover(p: Vector2, dir: float, c: Color, o := 1.0) -> void:
 		w.ink.line(p + d * 44, p + d * REACH, 5, c, o, 5)
 
 ## Plates of light that run from him to whoever shares his armor.
-func _link(from: Vector2, to: Vector2, r0: float, r1: float) -> void:
+func _link(from: Vector2, to: Vector2, r0: float, r1: float, c: Color) -> void:
 	var d := (to - from).normalized()
 	var a := from + d * (r0 + 14)
 	var b := to - d * (r1 + 14)
 	if (b - a).dot(d) < 20:
 		return
-	w.ink.line(a, b, 3, STEEL, 0.28, 8)
+	w.ink.line(a, b, 3, c, 0.28, 8)
 	var n := maxi(2, int(a.distance_to(b) / 130))
 	for i in n:
 		var k := fposmod(w.clock * 0.35 + i / float(n), 1.0)
-		w.ink.disc(a.lerp(b, k), 6, STEEL, 0.75 * sin(k * PI), 9)
-	w.ink.ring(to, r1 * 1.5 + 12, 4, STEEL, 0.5, 5)
+		w.ink.disc(a.lerp(b, k), 6, c, 0.75 * sin(k * PI), 9)
+	w.ink.ring(to, r1 * 1.5 + 12, 4, c, 0.5, 5)

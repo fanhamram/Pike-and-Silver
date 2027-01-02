@@ -3,12 +3,12 @@ extends Node3D
 ## Everything Condamne sets alight: the basket on her staff, the fire in her hand, the bundle she throws, burning ground, the sheet, the wall, the pyre,
 ## and whoever is caught in them. Reads the match and never changes it.
 
-const FIRE := Color("ff8a3a")      ## numbers and words about fire
+const FIRE := Color("ff8a3a")      ## numbers and words about fire, and how light its glow is
 const GOLD := Color("ffd05a")
-const OURS := Color("ffe0a0")      ## the edge of a fire that cannot hurt you
 const MOLTEN := Color("ffb02e")
 
 var w: World
+var whose := 0          ## whose fire is being drawn: it burns in their colour
 var cards: Ink          ## the flames
 var burnt: Ink          ## the ground under them
 var bursts: Array[Dictionary] = []   ## flames that flare once and go: { k, pos, a, r, t, for }
@@ -27,24 +27,21 @@ func clear() -> void:
 	bursts.clear()
 	seen.clear()
 
-func _foe(team: int) -> bool:
-	return w.me != null and team != w.me.team
-
 ## One flame, standing at p, h above the ground. heat: 1 in full blaze, 0 going out. lean: how far its tip is blown, in heights.
 func flame(p: Vector2, h: float, wide: float, high: float, own: float, heat := 1.0, lean := Vector2.ZERO) -> void:
-	cards._put(Transform3D(Basis.from_scale(Vector3(wide, 1, high)), Vector3(p.x, h, p.y)), Color.WHITE, 1, Color(fposmod(own, 0.999), clampf(heat, 0, 1), lean.x, lean.y))
+	cards._put(Transform3D(Basis.from_scale(Vector3(wide, 1, high)), Vector3(p.x, h, p.y)), Sides.mark(whose), 1, Color(fposmod(own, 0.999), clampf(heat, 0, 1), lean.x, lean.y))
 
 ## A flame that lies along d, the way a blast or a flight blows it. tilt: how much its tip is raised.
 func tongue(p: Vector2, h: float, d: Vector2, wide: float, long: float, own: float, heat := 1.0, tilt := 0.0) -> void:
 	var z := -Vector3(d.x, tilt, d.y).normalized() * long
 	var side := Vector3(-d.y, 0, d.x) * wide
-	cards._put(Transform3D(Basis(side, Vector3.UP, z), Vector3(p.x, h, p.y) - z * 0.42), Color.WHITE, 1, Color(3 + fposmod(own, 0.999), clampf(heat, 0, 1), 0, 0))
+	cards._put(Transform3D(Basis(side, Vector3.UP, z), Vector3(p.x, h, p.y) - z * 0.42), Sides.mark(whose), 1, Color(3 + fposmod(own, 0.999), clampf(heat, 0, 1), 0, 0))
 
 func shine(p: Vector2, h: float, r: float, c: Color, a: float) -> void:
-	cards._put(Transform3D(Basis.from_scale(Vector3(r * 2, 1, r * 2)), Vector3(p.x, h, p.y)), c, a, Color(1, 1, 0, 0))
+	cards._put(Transform3D(Basis.from_scale(Vector3(r * 2, 1, r * 2)), Vector3(p.x, h, p.y)), Sides.of(whose, c), a, Color(1, 1, 0, 0))
 
 func spark(p: Vector2, h: float, r: float, c: Color, a: float) -> void:
-	cards._put(Transform3D(Basis.from_scale(Vector3(r * 2, 1, r * 2)), Vector3(p.x, h, p.y)), c, 1, Color(2, a, 0, 0))
+	cards._put(Transform3D(Basis.from_scale(Vector3(r * 2, 1, r * 2)), Vector3(p.x, h, p.y)), Sides.of(whose, c), 1, Color(2, a, 0, 0))
 
 ## Sparks that climb from a place, each on its own round.
 func _sparks(p: Vector2, r: float, n: int, high: float, a: float, seed_ := 0.0) -> void:
@@ -63,6 +60,7 @@ func frame(dt: float) -> void:
 	for z in w.g.zones:
 		if not z.look in Game.FIRES or not w.in_view(z.pos, z.r + 200) or not w.growths._lit(z.pos):
 			continue
+		whose = z.team
 		match z.look:
 			"brand": _brand(z)
 			"cinders": _ground(z, 13, 78.0, Data.CONDAMNE.cinders_time)
@@ -72,9 +70,10 @@ func frame(dt: float) -> void:
 			"sheet":
 				if not z.has("shown"):
 					z.shown = true
-					bursts.append({ k = "sheet", pos = z.pos, a = z.a, r = z.r, t = 0.0, time = 0.62 })
+					bursts.append({ k = "sheet", team = z.team, pos = z.pos, a = z.a, r = z.r, t = 0.0, time = 0.62 })
 	for b in bursts:
 		b.t += dt
+		whose = b.team
 		if b.k == "sheet":
 			_sheet(b)
 		else:
@@ -84,32 +83,36 @@ func frame(dt: float) -> void:
 		if u.dead or u.fire.is_empty() and u.melt_t <= 0 or not w.shown(u) or not w.in_view(u.pos, 60):
 			continue
 		if u.fire:
+			whose = u.fire.src.team
 			_alight(u)
 		if u.melt_t > 0 and u.kind == "hero":
+			whose = 1 - u.team
 			_dripping(u)
 	for h in w.g.heroes:
 		if h.sub == "condamne":
+			whose = h.team
 			_hers(h, dt)
 	for i: Ink in [cards, burnt]:
 		i.end()
 
 ## The ember her staff flings.
-func brand(p: Vector2, h: float, back: Vector2) -> void:
+func brand(p: Vector2, h: float, back: Vector2, team: int) -> void:
+	whose = team
 	tongue(p, h, back, 52, 120, 0.2, 0.9)
 	tongue(p, h, back, 40, 74, 0.7, 1.1)
 	shine(p, h, 62, FIRE, 0.5)
 
 ## Something has gone up in flames. big: the pyre.
-func blast(p: Vector2, r: float, big: bool) -> void:
-	bursts.append({ k = "blast", pos = p, r = r, big = big, t = 0.0, time = 0.75 if big else 0.42, a = 0.0 })
+func blast(p: Vector2, r: float, big: bool, team: int) -> void:
+	bursts.append({ k = "blast", team = team, pos = p, r = r, big = big, t = 0.0, time = 0.75 if big else 0.42, a = 0.0 })
 
 func _edge(z: Dictionary, a: float) -> void:
-	w.marks.reach(z.pos, z.r, Marks.THEIRS if _foe(z.team) else OURS, a, 0, 0, 5)
+	w.marks.reach(z.pos, z.r, Sides.mark(z.team), a, 0, 0, 5)
 
 func _brand(z: Dictionary) -> void:
 	var k := clampf(1 - (z.t - w.blend * Game.STEP) / z.dur, 0, 1)
 	var far: float = z.from.distance_to(z.pos)
-	w.marks.area(z.pos, z.r, Marks.THEIRS if _foe(z.team) else Marks.YOURS, 0.9, k, w.clock * 0.02)
+	w.marks.area(z.pos, z.r, Sides.mark(z.team), 0.9, k, w.clock * 0.02)
 	var p: Vector2 = z.from.lerp(z.pos, k)
 	var h := lerpf(150, 20, k) + sin(k * PI) * (60 + far * 0.12)
 	var back: Vector2 = (z.from - z.pos) / maxf(far, 1)
@@ -125,7 +128,7 @@ func _ground(z: Dictionary, n: int, high: float, whole: float) -> void:
 	var age: float = whole - z.t
 	var a := clampf(z.t * 1.8, 0, 1)
 	var big := n > 30
-	burnt._put(burnt._round(z.pos, z.r, 3.2), Color.WHITE, clampf(z.t * 1.2, 0, 1), Color(0, 0, 0.35 + 0.65 * a, minf(1, 0.6 + age * 3)))
+	burnt._put(burnt._round(z.pos, z.r, 3.2), Sides.mark(whose), clampf(z.t * 1.2, 0, 1), Color(0, 0, 0.35 + 0.65 * a, minf(1, 0.6 + age * 3)))
 	_edge(z, 0.9 * a)
 	for i in n:
 		var d: float = z.r * 0.93 * sqrt((i + 0.6) / n)
@@ -141,8 +144,8 @@ func _ground(z: Dictionary, n: int, high: float, whole: float) -> void:
 ## The ground glows where the pyre is about to stand, and sparks run in to its middle.
 func _omen(z: Dictionary) -> void:
 	var k := clampf(1 - (z.t - w.blend * Game.STEP) / z.dur, 0, 1)
-	w.marks.area(z.pos, z.r, Marks.THEIRS if _foe(z.team) else Marks.YOURS, 1, k, w.clock * 0.02)
-	burnt._put(burnt._round(z.pos, z.r, 3.2), Color.WHITE, 0.3 + 0.7 * k, Color(0, 0, k * 1.2, 0.35 + 0.65 * k))
+	w.marks.area(z.pos, z.r, Sides.mark(z.team), 1, k, w.clock * 0.02)
+	burnt._put(burnt._round(z.pos, z.r, 3.2), Sides.mark(whose), 0.3 + 0.7 * k, Color(0, 0, k * 1.2, 0.35 + 0.65 * k))
 	shine(z.pos, 20, z.r * (0.5 + 0.5 * k), FIRE, 0.45 * k)
 	for i in 30:
 		var q := fmod(w.clock * 1.6 + _own(i), 1.0)
@@ -158,8 +161,8 @@ func _wall(z: Dictionary) -> void:
 	var d: Vector2 = (z.ends[1] - z.ends[0]).normalized()
 	var x: Vector2 = d * (z.ends[0].distance_to(z.ends[1]) + half * 2)
 	var s := d.orthogonal() * half * 2
-	burnt._put(Transform3D(Basis(Vector3(x.x, 0, x.y), Vector3.UP, Vector3(s.x, 0, s.y)), Vector3(z.pos.x, 3.2, z.pos.y)), Color.WHITE, clampf(z.t * 1.2, 0, 1), Color(4, 0, 0.35 + 0.65 * a, 1))
-	w.marks.lane(z.ends[0], z.ends[1], half, Marks.THEIRS if _foe(z.team) else OURS, 0.55 * a, 0)
+	burnt._put(Transform3D(Basis(Vector3(x.x, 0, x.y), Vector3.UP, Vector3(s.x, 0, s.y)), Vector3(z.pos.x, 3.2, z.pos.y)), Sides.mark(whose), clampf(z.t * 1.2, 0, 1), Color(4, 0, 0.35 + 0.65 * a, 1))
+	w.marks.lane(z.ends[0], z.ends[1], half, Sides.mark(z.team), 0.55 * a, 0)
 	var n := 26
 	for i in n:
 		var k := (i + 0.5) / n
@@ -178,7 +181,7 @@ func _sheet(b: Dictionary) -> void:
 	var front: float = b.t * Data.CONDAMNE.melt_speed / b.r
 	var z: Vector3 = -Vector3(d.x, 0, d.y) * b.r * 2
 	var side: Vector3 = Vector3(-d.y, 0, d.x) * b.r * 2
-	cards._put(Transform3D(Basis(side, Vector3.UP, z), Vector3(b.pos.x, 34, b.pos.y)), Color.WHITE, 1, Color(4 + _own(int(b.pos.x)) * 0.99, 1, front, half))
+	cards._put(Transform3D(Basis(side, Vector3.UP, z), Vector3(b.pos.x, 34, b.pos.y)), Sides.mark(whose), 1, Color(4 + _own(int(b.pos.x)) * 0.99, 1, front, half))
 	for i in 15:  # flames that stand up out of it as it passes
 		var own := _own(i * 7 + int(b.pos.y))
 		var at := 0.30 + 0.68 * _own(i * 3 + 2)
@@ -218,7 +221,7 @@ func _alight(u: Unit) -> void:
 		flame(p + Vector2.from_angle(i * 2.39996 + u.id) * u.r * 0.62, tall * (0.06 + 0.17 * i if hero else 0.1 + 0.3 * i), s * 0.8, s, own, a * 0.92, back)
 	if hero:
 		_sparks(p, u.r, 5, tall * 1.1, a, u.id * 0.17)
-		w.ink.ring(p, u.r * 1.15, 5, FIRE, 0.75 * a, 4)
+		w.ink.ring(p, u.r * 1.15, 5, Sides.mark(whose), 0.75 * a, 4)
 
 ## Armor running off them in bright drops. Overlay draws the broken shield beside their name.
 func _dripping(u: Unit) -> void:
@@ -260,6 +263,11 @@ static func kindle(f: Figure) -> void:
 				b.add_child(m)
 				f.fires.append({ node = m, hand = spec[0] == "Hand_L", size = m.scale, own = q[5] })
 	stoke(f, 1.0, 0.0, Vector2.ZERO)
+
+## Gives the fire she carries the colour of her side. Until then it burns in its natural one.
+static func colour(f: Figure, team: int) -> void:
+	for x in f.fires:
+		x.node.material_override.set_shader_parameter("alone_colour", Color(Sides.of(team, FIRE), 0.4) if x.own == 1 else Sides.mark(team))
 
 ## basket and hand: how high each fire burns, 1 as usual. lean: how far the flames are blown.
 static func stoke(f: Figure, basket: float, hand: float, lean: Vector2) -> void:
