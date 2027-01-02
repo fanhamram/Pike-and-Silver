@@ -58,6 +58,23 @@ const WILDFIRE := {
 	bare = 38.0, grows = 7.0,                    # how long only ashes are left, and how long the plants take to come back. They hide again a second before that is over
 }
 
+## Jormungandr, the great serpent in the middle of the river. What grows does so with every minute of the match. See scripts/serpent.gd.
+const SERPENT := {
+	name = "Jörmungandr",
+	first = 280.0, every = 300.0, warns = 20.0,   # when the water first stirs, how long after its death it is back, and how long before that everybody is told
+	rises = 2.2, r = 125.0, far = 1000.0,         # how long it takes to come up, how much room it takes, and how far off it still goes for somebody
+	hp = 2200.0, hp_each = 1100.0, grows = 0.09, armor = 25.0, mres = 25.0,   # hp_each: for every hero on a side
+	calms = 5.0, mends = 0.08,                    # left alone for this long it goes back to rest, and heals this share of its health a second
+	turns = 2.6, reach = 330.0, rests = 1.0,      # how fast its neck turns, in radians a second, how far it bites, and how long it waits after each thing it does
+	bite = 145.0, bite_more = 10.0, jaws = 100.0, bites = 0.45,
+	spit = { every = 8.0, r = 165.0, lands = 1.05, stays = 5.0, hits = 110.0, hits_more = 7.0, burns = 45.0, burns_more = 3.0, slows = 0.3 },   # burns: the damage a second to whoever stands in it
+	wave = { at = [0.66, 0.33], r = 560.0, lands = 1.15, fades = 0.7, hits = 120.0, hits_more = 8.0, throws = 420.0, slows = 0.4 },   # at: the shares of its health at which it does that
+	takes = { attack = 1.05, spit = 1.25, wave = 2.43 },   # how long each lasts, as in sculpt/serpent_moves.py. The wave is played slower there than it was made
+	pay = 120.0, pay_more = 6.0,                  # offerings for each hero of the side that kills it
+	strong = 0.35, time = 120.0,                  # how much more health and damage the troops have that it summons, and for how long
+	c = Color("54ecac"), eitr = Color("a6e84a"),  # its runes, and its venom
+}
+
 const TEAMS := [
 	{ name = "The Pantheon", main = Color("c22a35"), dark = Color("6d111d"), stone = Color("e9e2d6"), stone2 = Color("b3a99b"), gold = Color("e5b445"), glow = Color("ff8d6a") },
 	{ name = "The Balance", main = Color("2a62cc"), dark = Color("12306d"), stone = Color("deb468"), stone2 = Color("a87c3a"), gold = Color("f0c14b"), glow = Color("6fc0ff") },
@@ -175,6 +192,15 @@ const GREENMAN := {
 	vine_time = 3.0, vine_beat = 0.5,          # how long they drain, and how often
 	leash = 480.0,                             # how far away someone must get to tear loose, once he has been pulled in
 	wake_time = 3.0, wake_health = 0.5,        # Second Spring: how long until the fallen stand up again, and with how much of their health
+}
+
+## The Golem of Prague.
+const GOLEM := {
+	leap_time = 0.5, slow_time = 1.5,          # Heavy Landing: how long he is in the air, however far it goes, and how long the ground he shook slows people
+	hold = 5.0, laden = 0.8,                   # Grab and Throw: how long he can hold someone, and how fast he walks with them
+	flight = 0.55,                             # how long whoever he throws is in the air
+	roll = 1150.0, bowled = 0.5,               # River Boulder: how fast it goes, and for how much of the time it stuns whoever is no hero
+	beat = 0.6, dazed = 0.8,                   # Pounding Fists: the time from one blow to the next, and how long each of them stuns
 }
 
 ## Jacinto. Silence itself is a rule of the game, not his alone: see Game.silence.
@@ -407,6 +433,29 @@ const HEROES := {
 				text = "When an allied hero falls within {w} of the Green Man, or he falls himself, they stand up again after 3 seconds with half their health. It happens by itself, for one hero, and then has to recharge." },
 		},
 	},
+	golem = {
+		name = "The Golem of Prague", role = "Melee giant, grabs, throws and stuns",
+		hp = 720.0, hp_l = 90.0, dmg = 62.0, dmg_l = 4.2, rate = 0.62, rate_l = 0.02, mana = 300.0, mana_l = 26.0, mana_regen = 3.2,
+		range = 150.0, ms = 345.0, armor = 30.0, armor_l = 2.8, mres = 30.0, regen = 3.4, r = 34.0, proj = 0.0, turn = 0.2, wind = 0.28,
+		innate = { name = "Ever Growing", grows = 0.018, stout = 26.0, heavy = 2.5,   # for each level after the first: how much bigger, how much more health, how much slower. See `grown`
+			text = "The Golem grows with every level. Each one gives his fists and his abilities 1.8% more reach and adds 26 health on top of what other heroes gain, but he walks 2.5 slower." },
+		abilities = {
+			Q = { name = "Heavy Landing", cd = [14.0, 13.0, 12.0, 11.0, 10.0], mana = 55, range = 560.0, w = 200.0, cast = 0.18, aim = "leap",
+				dmg = [60, 100, 140, 180, 220], share = 0.45, slow = [0.3, 0.35, 0.4, 0.45, 0.5],
+				text = "Leap to a spot and come down with both fists. Enemies there are hurt and slowed by {slow} for 1.5 seconds." },
+			W = { name = "Grab and Throw", cd = [20.0, 18.5, 17.0, 15.5, 14.0], mana = 70, range = 210.0, w = 150.0, cast = 0.22,
+				stun = [0.4, 0.5, 0.6, 0.7, 0.8], dmg = [80, 130, 180, 230, 280], share = 0.4,
+				text = "Grab the first enemy in front of him, heroes before others, and stun them for {stun}. He can carry them for 5 seconds, a little slower and with no hand free for anything else. Press again to throw them: they and everyone where they land take the damage.",
+				then = { name = "Throw", mana = 0, range = 650.0, w = 190.0, cast = 0.22, aim = "spot",
+					text = "Throw whoever is in his hand. They and everyone where they land take the damage." } },
+			E = { name = "River Boulder", cd = [14.0, 13.0, 12.0, 11.0, 10.0], mana = 60, range = 850.0, w = 110.0, cast = 0.52,
+				dmg = [70, 115, 160, 205, 250], share = 0.4, stun = [1.0, 1.1, 1.2, 1.3, 1.4],
+				text = "Tear a boulder out of the ground and throw it. It bowls over everyone who is not a hero, breaks on the first hero it meets and stuns them for {stun}." },
+			R = { name = "Pounding Fists", cd = [120.0, 110.0, 100.0, 90.0, 80.0], mana = 110, range = 0.0, w = 330.0, cast = 0.36,
+				dmg = [35, 50, 65, 80, 95], share = 0.12, slams = [4, 4, 5, 5, 6],
+				text = "Pound the ground {slams} times. Each blow does light damage to every enemy around him and stuns them until after the next. It stops if he is stunned himself." },
+		},
+	},
 	jacinto = {
 		name = "Jacinto", role = "Ranged, silences and drains mana", shot = "silver",
 		hp = 620.0, hp_l = 90.0, dmg = 54.0, dmg_l = 4.4, rate = 0.7, rate_l = 0.024, mana = 320.0, mana_l = 30.0, mana_regen = 3.6,
@@ -452,7 +501,32 @@ const FORMS := {
 
 ## What holds for a hero in the shape they have now.
 static func of(h: Unit) -> Dictionary:
-	return shaped(h.sub, h.form)
+	var d := shaped(h.sub, h.form)
+	return grown(h.sub, h.level, not h.grip.is_empty()) if d.innate.has("grows") else d
+
+## How big a hero is, next to the size they began at.
+static func size(id: String, level: int) -> float:
+	return 1 + HEROES[id].innate.get("grows", 0.0) * (level - 1)
+
+## A hero who grows with every level, as they are at that one: everything that reaches or covers ground does so by their size.
+## full: they have someone in their hands, and `then` has taken the place of the ability that put them there.
+static func grown(id: String, level: int, full := false) -> Dictionary:
+	var key := "%s%d%s" % [id, level, "+" if full else ""]
+	if shapes.has(key):
+		return shapes[key]
+	var d: Dictionary = HEROES[id].duplicate(true)
+	var k := size(id, level)
+	d.hp += d.innate.stout * (level - 1)
+	d.ms -= d.innate.heavy * (level - 1)
+	d.range = roundf(d.range * k)
+	d.r = minf(d.r * (1 + 0.7 * (k - 1)), 42)  # any wider and he would stick in the gates
+	for a in d.abilities.values():
+		if full and a.has("then"):
+			a.merge(a.then, true)
+		for what in ["range", "w"]:
+			a[what] = a[what].map(func(v): return roundf(v * k)) if a[what] is Array else roundf(a[what] * k)
+	shapes[key] = d
+	return d
 
 static var shapes := {}
 static func shaped(id: String, form := "") -> Dictionary:
@@ -494,6 +568,7 @@ const RANKED := {
 	friends = { label = "Allies" },
 	lend = { label = "Armor shared", pct = true },
 	slow = { label = "Slow", pct = true },
+	slams = { label = "Blows" },
 	tangle = { label = "Slowed for", unit = " seconds" },
 	silence = { label = "Silence", unit = " seconds" },
 	beast_hp = { label = "More health" },
@@ -524,6 +599,7 @@ const LEARN := {
 	swan = ["Q", "E", "W"],
 	wolfe = ["W", "Q", "E"],
 	greenman = ["W", "Q", "E"],
+	golem = ["E", "Q", "W"],
 	jacinto = ["Q", "E", "W"],
 }
 
@@ -767,5 +843,6 @@ const BUILD := {
 	swan = ["hp1", "boot1", "arm", "boot5", "weaken", "boot9", "ref", "reset", "save", "cheat"],
 	wolfe = ["dmg1", "boot1", "ls1", "crit", "boot2", "over", "weaken", "boot6", "finish", "cheat"],
 	greenman = ["hp1", "boot1", "arm", "als", "boot5", "share", "weaken", "boot9", "save", "burn"],
+	golem = ["hp1", "boot1", "arm", "weaken", "boot5", "save", "boot9", "burn", "cheat"],
 	jacinto = ["dmg1", "boot1", "follow", "finish", "boot4", "over", "boot8", "crit", "save", "cheat"],
 }

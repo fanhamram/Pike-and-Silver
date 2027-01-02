@@ -133,6 +133,13 @@ func cast(key: String) -> void:
 		await film(1.6)
 	elif m.me.whirl:
 		await film(1.9)
+	elif m.me.grip:  # walks off with them, then throws them
+		m.g.move(m.me, spot + way * 260)
+		await film(1.3)
+		m.g.use(m.me, key, m.me.pos - way * 480)
+		await film(1.9)
+	elif m.me.pound:
+		await film(2.4)
 
 func do_hurt(_a) -> void:
 	for i in 3:

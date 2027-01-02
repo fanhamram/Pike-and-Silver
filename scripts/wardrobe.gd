@@ -22,6 +22,7 @@ var move_t := 0.0
 var list := VBoxContainer.new()
 var heroes := HBoxContainer.new()
 var title := Look.label("", 46, Look.INK, Look.title)
+var other := Look.button("", _other)   ## shows what the hero turns into, for those who do
 
 func setup(h: Hud) -> void:
 	hud = h
@@ -41,7 +42,12 @@ func setup(h: Hud) -> void:
 	right.custom_minimum_size.x = SIDE
 	right.add_theme_constant_override("separation", 14)
 	both.add_child(right)
-	right.add_child(title)
+	var top := HBoxContainer.new()
+	title.size_flags_horizontal = SIZE_EXPAND_FILL
+	top.add_child(title)
+	other.size_flags_vertical = SIZE_SHRINK_CENTER
+	top.add_child(other)
+	right.add_child(top)
 	heroes.add_theme_constant_override("separation", 8)
 	right.add_child(heroes)
 	list.add_theme_constant_override("separation", 10)
@@ -112,6 +118,7 @@ func _stage() -> Control:
 
 func show_hero(id: String) -> void:
 	hero = id
+	body.form = ""
 	turn.rotation.y = deg_to_rad(-24)
 	_title()
 	_put_on()
@@ -119,12 +126,31 @@ func show_hero(id: String) -> void:
 
 func _title() -> void:
 	title.text = Data.HEROES[hero].name
+	var form := _form()
+	other.visible = form != ""
+	if form:
+		other.text = "See the man" if body.form else "See the %s" % Data.FORMS[form].name.to_lower()
+
+## What this hero can turn into, or "".
+func _form() -> String:
+	for f in Data.FORMS:
+		if Data.FORMS[f].who == hero:
+			return f
+	return ""
+
+func _other() -> void:
+	body.form = "" if body.form else _form()
+	_title()
+	_put_on()
+	_fill()
 
 ## The figure on the turntable, in what it wears now.
 func _put_on() -> void:
 	if figure:
 		figure.queue_free()
+	var form := body.form
 	body = Unit.new()
+	body.form = form
 	body.kind = "hero"
 	body.sub = hero
 	body.skin = Skins.worn(hero)
@@ -132,7 +158,7 @@ func _put_on() -> void:
 	figure = Figures.make(body)
 	turn.add_child(figure)
 	figure.rotation.y = -body.face
-	var tall := figure.height * 1.18
+	var tall := maxf(figure.height * 1.18, minf(Figures._bounds(figure).end.y * 1.04, figure.height * 1.6))   # an owl or a plume on a hat has to fit in too
 	eye.position = Vector3(0, tall * 0.60, tall * 2.75 + 60)
 	eye.look_at_from_position(eye.position, Vector3(0, tall * 0.535, 0))
 	move = -1
@@ -165,7 +191,7 @@ func _row(s: Dictionary) -> Control:
 	p.add_child(row)
 	var pic := _pic(null, Vector2(190, 152))
 	row.add_child(pic)
-	_picture(pic, hero, s.id)
+	_picture(pic, body.shape(), s.id)
 	var v := VBoxContainer.new()
 	v.mouse_filter = MOUSE_FILTER_IGNORE
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -187,6 +213,8 @@ func _wear(id: String) -> void:
 	_put_on()
 	_fill()
 	await hud.dress(hero)
+	if _form():
+		await hud.dress(_form())
 	if is_inside_tree():
 		_fill()
 
