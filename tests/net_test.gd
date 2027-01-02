@@ -4,6 +4,13 @@ extends SceneTree
 
 var failed := 0
 
+func _at(p: Dictionary) -> Unit:
+	return p.get("homing", p.get("lock", p.get("hop")))
+
+## Fired at somebody who fell in the same moment. The host takes it out next, so nobody else hears of it.
+func _goes_nowhere(p: Dictionary) -> bool:
+	return _at(p) != null and _at(p).dead
+
 func ok(what: String, pass_: bool, detail: Variant = "") -> void:
 	if not pass_:
 		failed += 1
@@ -52,8 +59,9 @@ func differs(g: Game, m: Mirror, team: int) -> Array[String]:
 			var why := unlike(has, m.zones.get(z.id))
 			if why:
 				out.append("zone %s: %s" % [z.look, why])
-	if g.projs.size() != c.projs.size():
-		out.append("%d shots, not %d" % [c.projs.size(), g.projs.size()])
+	var flying := g.projs.filter(func(p): return m.shots.has(p.nr) or not _goes_nowhere(p))
+	if flying.size() != c.projs.size():
+		out.append("%d shots, not %d" % [c.projs.size(), flying.size()])
 	for p in g.projs:
 		var tg: Unit = p.get("homing", p.get("lock", p.get("hop")))
 		if tg and not g.sees(team, tg):
@@ -98,6 +106,7 @@ func _init() -> void:
 	var spent := [0, 0, 0]
 	var wrong := {}
 	var events := {}
+	var astray := 0
 	var late: Mirror = null
 	var before := {}
 	for h in g.heroes:  # far enough on for everyone's ultimate
@@ -131,6 +140,7 @@ func _init() -> void:
 					a = Time.get_ticks_usec()
 					m.step()
 					spent[2] += Time.get_ticks_usec() - a
+					astray += m.g.projs.filter(func(p): return _at(p) == null and (p.has("homing") or p.has("lock") or p.has("hop"))).size()
 					if g.tick % 15 < 4 and g.tick > 30:
 						# the far away ones are told of more seldom: here only what the packet was about is compared
 						for u in g.units:
@@ -161,6 +171,7 @@ func _init() -> void:
 		print("      ", k, "  x", wrong[k])
 	ok("whoever joined sees what the host sees", wrong.is_empty(), "%d ticks" % g.tick)
 	ok("and hears what happens", events.has("hit") and events.has("atk") and events.has("coin") and events.has("use"), events)
+	ok("no shot flies at somebody they have never heard of", astray == 0, astray)
 	var per := float(g.tick) * 2
 	print("      a player gets %.1f kB a second of news and %.1f of moves, at most %d bytes in one tick" % [bytes[0] / per * 30 / 1000, bytes[1] / per * 30 / 1000, most])
 	print("      per tick: the match %.2f ms, telling one side %.2f ms, listening %.2f ms" % [spent[0] / 1000.0 / g.tick, spent[1] / 1000.0 / per, spent[2] / 1000.0 / per])
