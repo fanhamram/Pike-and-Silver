@@ -173,4 +173,4 @@ def star_dots(P):
 
 ALL = dict(twelve=twelve, stars=stars, twelve_ruin=lambda: twelve(True), stars_ruin=lambda: stars(True))
 if __name__ == '__main__':
-    n, T = sys.argv[1], int(os.environ.get('T', 3072)); finish('Shrine', ALL[n], sys.argv[2], T, T * 2 // 3, moves='shrine_moves:CLIPS')
+    n, T = sys.argv[1], int(os.environ.get('T', 3072)); finish('Shrine', ALL[n], sys.argv[2], T, T // 2, moves='shrine_moves:' + ('STILL' if 'ruin' in n else 'CLIPS'))
