@@ -393,6 +393,8 @@ func refresh() -> void:
 			var locked: bool = me.ranks[k] == 0
 			if locked and me.level < g.next_rank_at(me, k):
 				text = "Lv %d" % g.next_rank_at(me, k)
+			elif k == "W" and me.brace:  # how long the shield can still stand
+				text = "%.1f" % me.brace.t
 			elif me.cd[k] > 0:
 				wait = me.cd[k] / me.cd_max[k]
 				text = str(ceili(me.cd[k])) if me.cd[k] > 9.5 else "%.1f" % me.cd[k]
@@ -940,7 +942,7 @@ func take_portraits() -> void:
 		vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 		var env := Environment.new()
 		env.background_mode = Environment.BG_COLOR
-		env.background_color = { jacques = Color("35604a"), leshy = Color("4a4060"), kratt = Color("5e4a34"), condamne = Color("3a3148"), osman = Color("4b3a36") }.get(id, Color("44566a"))
+		env.background_color = { jacques = Color("35604a"), leshy = Color("4a4060"), kratt = Color("5e4a34"), condamne = Color("3a3148"), osman = Color("4b3a36"), swan = Color("3d4a66") }.get(id, Color("44566a"))
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 		env.ambient_light_color = Color("c8d6f0")
 		env.ambient_light_energy = 0.95

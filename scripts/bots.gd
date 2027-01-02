@@ -124,7 +124,9 @@ func _behind(h: Unit, ward: Unit, foe: Unit, tower: Unit, soak: int) -> Vector2:
 	var away: Vector2 = GameMap.HOME[h.team] - ward.pos
 	if foe and foe.pos.distance_to(ward.pos) < 1300:
 		away = away.normalized() + (ward.pos - foe.pos).normalized()
-	var p := ward.pos + away.normalized() * 190 + Vector2.from_angle(g.t * 0.5 + h.id) * 50
+	# one who fights hand to hand stands beside them, or between them and the enemy
+	var back := 190.0 if h.attack_range > 300 else -70.0 if foe and foe.pos.distance_to(ward.pos) < 900 else 110.0
+	var p := ward.pos + away.normalized() * back + Vector2.from_angle(g.t * 0.5 + h.id) * 50
 	if tower and soak < 2 and p.distance_to(tower.pos) < tower.attack_range + 110:
 		p = tower.pos + (p - tower.pos).normalized() * (tower.attack_range + 110)
 	return p
@@ -149,7 +151,9 @@ func think(h: Unit, dt: float) -> void:
 					return
 				continue
 			h.seen_foe = { pos = u.pos, t = g.t, hpf = u.hp / u.max_hp }
-			var d := h.pos.distance_to(u.pos)
+			if g.walled(h.team, h.pos, u.pos):
+				continue  # nothing gets through the wagons
+			var d := h.pos.distance_to(u.pos) + (400.0 if g.guards(u, h.pos) else 0.0)  # anyone else before the one behind a shield
 			if d < fd and d < 3200:
 				fd = d
 				foe = u
@@ -208,6 +212,8 @@ func think(h: Unit, dt: float) -> void:
 	elif hpf > 0.7:
 		h.flee = false
 	var around := g.near(h.pos, 760)
+	if g.forts:
+		around = around.filter(func(u): return not g.walled(h.team, h.pos, u.pos))
 	var threat := 0
 	var friends := 0
 	for u in around:
@@ -224,6 +230,9 @@ func think(h: Unit, dt: float) -> void:
 			g.use(h, "E", h.pos.lerp(foe.pos, 0.6))
 		if h.sub == "kratt" and foe and fd > 250 and fd < 1000 and h.combat <= 3.5 and h.veil <= 0 and g.rng.randf() < skill.abil:
 			g.use(h, "W", h.pos)
+		if h.sub == "swan" and foe and fd < 520 and h.cast.is_empty() and g.rng.randf() < skill.abil:
+			if _shut_out(h, h, foe) or fd < 240 and g.use(h, "Q", foe.pos):
+				return
 		if fd > 1150 and threat == 0:
 			_slip_home(h)
 		else:
@@ -278,6 +287,8 @@ func think(h: Unit, dt: float) -> void:
 		if h.cast.is_empty() and not (covered and bait) and g.rng.randf() < skill.abil and _cast(h, foe, fd, brave, covered, skill):
 			return
 	if h.sub == "leshy" and h.cast.is_empty() and g.rng.randf() < skill.abil and _mend(h):
+		return
+	if h.sub == "swan" and h.cast.is_empty() and g.rng.randf() < skill.abil and _rescue(h):
 		return
 	if h.cast:
 		return
@@ -392,6 +403,34 @@ func _mend(h: Unit) -> bool:
 		return false
 	return g.use(h, "W", o.pos)
 
+## Puts a friend inside the wagon fort with the enemy who is after them outside it. False when there is no such spot.
+func _shut_out(h: Unit, friend: Unit, foe: Unit) -> bool:
+	if not g.ready(h, "R"):
+		return false
+	var R: Dictionary = Data.HEROES.swan.abilities.R
+	var clear: float = R.w + foe.r + Data.SWAN.wagon + 30
+	var at := foe.pos + (friend.pos - foe.pos).normalized() * clear
+	if at.distance_to(friend.pos) > R.w - friend.r - 60 or at.distance_to(h.pos) > R.range:
+		return false
+	return g.use(h, "R", at)
+
+## Swan: an ally about to fall gets the wagon fort.
+func _rescue(h: Unit) -> bool:
+	for o in g.heroes:
+		if o == h or o.team != h.team or o.dead or o.hp > o.max_hp * 0.35 or o.combat <= 3 or o.pos.distance_to(h.pos) > 800:
+			continue
+		var foes := g.near(o.pos, 750).filter(func(u): return u.kind == "hero" and u.team != h.team and g.sees(h.team, u))
+		foes.sort_custom(func(a, b): return a.pos.distance_squared_to(o.pos) < b.pos.distance_squared_to(o.pos))
+		if foes and _shut_out(h, o, foes[0]):
+			return true
+	return false
+
+## Whether Swan may take his shield up again: nobody he can see is in front of it any more.
+func take_up(h: Unit) -> bool:
+	if h.brace.dur - h.brace.t < 1.0:
+		return false
+	return not g.near(h.pos, 1000).any(func(u): return u.team == 1 - h.team and u.dmg > 0 and (u.kind == "hero" or u.target == h) and g.sees(h.team, u) and g.guards(h, u.pos))
+
 ## Nothing to fight: stand somewhere sensible in the lane.
 func _hold(h: Unit, l: int, goal: Unit, tower: Unit, soak: int, skill: Dictionary) -> void:
 	if goal and goal.sub == "throne":
@@ -467,6 +506,15 @@ func _cast(h: Unit, foe: Unit, fd: float, brave: bool, covered: bool, skill: Dic
 		if fd < 680 and h.mana > h.max_mana * 0.2 and g.ready(h, "E") and g.use(h, "E", lead.call(1e6, 0.3)):
 			return true
 		return fd < 880 + Game.wide(h, "Q") * 0.5 and g.ready(h, "Q") and g.use(h, "Q", lead.call(1e6, (0.4 + Data.OSMAN.rain) * 0.7))
+	if h.sub == "swan":
+		var A: Dictionary = Data.HEROES.swan.abilities
+		if not covered and fd < A.Q.range + foe.r and g.ready(h, "Q") and g.use(h, "Q", lead.call(1e6, A.Q.cast)):
+			return true
+		var friends := g.near(h.pos, 700).filter(func(u): return u.kind == "hero" and u.team == h.team and u != h)
+		if not covered and brave and friends and fd < 560 and foe.hp < foe.max_hp * 0.5 and foe.hp > foe.max_hp * 0.15 and g.ready(h, "R") and g.use(h, "R", foe.pos):  # nowhere left to run
+			return true
+		var pressed: bool = h.combat > 4 and h.hp < h.max_hp * 0.7 or friends.any(func(u): return u.combat > 4 and u.hp < u.max_hp * 0.6 and absf(angle_difference((foe.pos - h.pos).angle(), (h.pos - u.pos).angle())) < 1.0)
+		return fd > 200 and fd < 900 and foe.hp > foe.max_hp * 0.25 and pressed and g.ready(h, "W") and g.use(h, "W", foe.pos)
 	if covered:
 		return false
 	if h.sub == "kratt":

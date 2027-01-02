@@ -4,7 +4,7 @@ extends Node3D
 ## Reads the match and never changes it: nobody really moves, and no one has to wait.
 ## The flash is at its brightest in the first fifth of its life and fades for the rest, as Riot's effects artists do it.
 
-const EDGE := { blade = Color("ffb04a"), shot = Color("ff8a3c"), soft = Color("59d98f"), sear = Color("ff5a1e") }
+const EDGE := { blade = Color("ffb04a"), shot = Color("ff8a3c"), soft = Color("59d98f"), sear = Color("ff5a1e"), heavy = Color("ffc46a") }
 const BLOOD := Color("c8262a")
 const DUST := Color("e1cdaa")
 const LINEN := Color("ffefbe")

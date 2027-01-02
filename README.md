@@ -33,6 +33,7 @@ Every ability has five ranks. Q, W and E can never go past half your level, roun
 | Click | move, or attack what you clicked |
 | Q, W, E, R | show where the ability lands, then left-click casts it. Right-click or Escape cancels |
 | | Augustine's spin (Q) and rallying cry (R), Leshy's bloom (R), and Kratt's wind walk (W) and storm (R) fire straight away |
+| W again, as Swan | takes the planted shield up before its time is over |
 | Ctrl or Shift + Q, W, E, R | spend a point on that ability, or click the + above it. Use Shift in a browser, where Ctrl+W closes the tab |
 | A, then click | walk there and attack anything on the way |
 | S | stop |
@@ -68,6 +69,8 @@ Every ability has five ranks. Q, W and E can never go past half your level, roun
 | What Leshy's spores, roots and mushrooms look like | `scripts/growths.gd` |
 | What Kratt's wind, scythe sweep and storm look like | `scripts/winds.gd`, `shaders/storm.gdshader` |
 | What Condamne's fire looks like | `scripts/flames.gd`, `shaders/flame.gdshader` for the flames, `shaders/scorch.gdshader` for burning ground |
+| What Swan's shield, armor links and wagons look like | `scripts/bulwark.gd` |
+| How wide his planted shield covers, and how many wagons make the fort | `SWAN` in `scripts/data.gd` |
 | What Osman's dead and his growing strength look like | `scripts/risen.gd` |
 | How long Osman's dead and his banner last, and how fast his strength grows and fades | `OSMAN`, `DEAD` and `BANNER` in `scripts/data.gd` |
 | How long things burn, and how much armor melts | `CONDAMNE` in `scripts/data.gd` |
@@ -89,10 +92,10 @@ Every ability has five ranks. Q, W and E can never go past half your level, roun
 | Lighting | `scripts/world.gd` |
 | Menus, bars, shop | `scripts/hud.gd` |
 
-Jacques, Augustine, Leshy, Kratt, Condamne and Osman are sculpted and painted by the scripts in `sculpt/`, in the style of League of Legends. So are the troops: hoplites and putti for the Pantheon, jackal-headed troopers and ba-birds for the Balance (`troops.py`, `troop_moves.py`), the towers and the rubble they leave (`towers.py`, `tower_moves.py`), and the base guardians, a brazen bull and a giant scarab (`guardians.py`, `guardian_moves.py`). Cannons, summoning circles and thrones are still plain stand-ins.
-`common.py` holds what every hero shares, `jacques.py`, `augustine.py`, `leshy.py`, `kratt.py`, `condamne.py` and `osman.py` are the heroes, `swan.py` is a planned one who has a model but cannot be played yet (`swan_arms.py` draws the swan and the chalice on his shield), `dead.py` is the dead Osman raises and his banner, `ornament.py` draws the Ottoman vines and medallions on their clothes, `leshy_growths.py` is the roots and mushrooms Leshy makes grow, and the `_moves.py` files are their animations.
+Jacques, Augustine, Leshy, Kratt, Condamne, Osman and Swan are sculpted and painted by the scripts in `sculpt/`, in the style of League of Legends. So are the troops: hoplites and putti for the Pantheon, jackal-headed troopers and ba-birds for the Balance (`troops.py`, `troop_moves.py`), the towers and the rubble they leave (`towers.py`, `tower_moves.py`), and the base guardians, a brazen bull and a giant scarab (`guardians.py`, `guardian_moves.py`). Cannons, summoning circles and thrones are still plain stand-ins.
+`common.py` holds what every hero shares, `jacques.py`, `augustine.py`, `leshy.py`, `kratt.py`, `condamne.py`, `osman.py` and `swan.py` are the heroes, `swan_arms.py` draws the swan and the chalice on Swan's shield, `swan_wagon.py` is his war wagon, `dead.py` is the dead Osman raises and his banner, `ornament.py` draws the Ottoman vines and medallions on their clothes, `leshy_growths.py` is the roots and mushrooms Leshy makes grow, and the `_moves.py` files are their animations.
 To rebuild one, inside `sculpt/`: `python jacques.py out.pkl final`, then `python rig.py out.pkl ../models/jacques.glb`. For a troop: `python troops.py hoplite out.pkl`, then `python rig.py out.pkl ../models/pike_0.glb`. For a tower: `python towers.py mirror out.pkl`, then `python rig.py out.pkl ../models/tower2_0.glb`. For a guardian: `python guardians.py bull out.pkl`, then `python rig.py out.pkl ../models/guardian_0.glb`
-(needs numpy, scipy, scikit-image, fast_simplification, trimesh, embreex, xatlas and Pillow, and pymeshlab for the troops, towers and guardians).
+(needs numpy, scipy, scikit-image, fast_simplification, trimesh, embreex, xatlas and Pillow, and pymeshlab for the troops, towers, guardians and Swan's wagon, which on Linux also needs the packages `libopengl0` and `libglu1-mesa`).
 To change only how a hero moves, edit their `_moves.py` and run `python move.py ../models/jacques.glb`, which leaves the shape and the paint alone and takes seconds.
 
 **New heroes.** [docs/making-a-hero.md](docs/making-a-hero.md) goes through making one, from references to testing, and [docs/planned-heroes.md](docs/planned-heroes.md) lists who is still to come and what is undecided about them.

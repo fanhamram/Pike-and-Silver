@@ -285,6 +285,9 @@ func press(k: String) -> void:
 	var a: Dictionary = Data.HEROES[me.sub].abilities[k]
 	if a.has("passive"):
 		return
+	if k == "W" and me.brace:  # the shield comes up again, with nothing to aim
+		g.use(me, k, mouse)
+		return
 	if armed == k:
 		armed = ""
 		return
@@ -323,7 +326,7 @@ func _soon(k: String) -> bool:
 
 ## Whether something that will soon be over keeps an ability from going off now.
 func _busy(k: String) -> bool:
-	return not me.cast.is_empty() or not me.dash.is_empty() or me.carried != null or me.stun > 0 or me.cd[k] > 0
+	return not me.cast.is_empty() or not me.dash.is_empty() or me.brace or me.carried != null or me.stun > 0 or me.cd[k] > 0
 
 ## An ability asked for too early goes off on the first tick that allows it, at the spot it was aimed at.
 func _try_waiting(dt: float) -> void:
@@ -514,6 +517,10 @@ func _aim(h: Unit, key: String, to: Vector2, foe: bool) -> void:
 			on.reach(p, a.range, c, 0.7)
 		var q := p + d * minf(a.range, p.distance_to(to))
 		on.lane(q - d.orthogonal() * wide / 2, q + d.orthogonal() * wide / 2, Data.CONDAMNE.wall_half, c, 1, 0, done)
+	elif a.get("aim") == "guard":
+		world.bulwark.cover(p, d.angle(), c, 0.6 + 0.4 * done)
+	elif h.sub == "swan" and key == "Q":
+		on.lane(p, p + d * a.range, wide / 2, c, 1, 1, done)
 	elif h.sub == "augustine" and key == "E":
 		on.lane(p, p + d * a.range, Data.CHARGE_WIDE, c, 1, 1, done)
 	else:  # Kratt's wind pulls, so its arrows run back to him
@@ -631,6 +638,18 @@ func _events() -> void:
 					world.look_at_point = me.pos
 				if seen:
 					_ring(e.pos, 110, 0.7, Color("aae1ff"))
+			"fort":
+				if seen:
+					_ring(e.pos, e.r, 0.5, Bulwark.STEEL)
+					sounds.play("horn", 1.3)
+					sounds.play("roots", 1.2)
+					world.shake = maxf(world.shake, 7)
+			"clank":
+				if seen and world.bulwark.clank(e.pos, e.has("wood")):
+					sounds.strike("stone" if e.has("wood") else "blade", 0.5)
+			"lift":
+				if seen:
+					world.puff(e.pos, 10, null, 4, Bulwark.DUST, 90, 12, 0.5, true)
 			"rain":
 				if seen:
 					_ring(e.pos, e.r, 0.35, Risen.SOUL)
@@ -682,7 +701,7 @@ func _events() -> void:
 		told_mend.clear()
 
 ## What a blow sounds like where it lands, by who struck it. Anyone not named here sounds like a blade up close and like a shot from afar.
-const LANDS := { augustine = "blade", kratt = "blade", pike = "blade", leshy = "soft", condamne = "sear", jacques = "shot", sprite = "soft", stump = "blade", risen = "blade" }
+const LANDS := { swan = "heavy", augustine = "blade", kratt = "blade", pike = "blade", leshy = "soft", condamne = "sear", jacques = "shot", sprite = "soft", stump = "blade", risen = "blade" }
 
 func _lands(who: String) -> String:
 	return LANDS.get(who, "blade" if Data.HEROES.has(who) and Data.HEROES[who].proj <= 0 else "shot")
@@ -754,6 +773,8 @@ func _attack_seen(e: Dictionary) -> void:
 		sounds.play("flare", 0.45)
 	elif e.sub == "osman":
 		sounds.play("bow", 0.8)
+	elif e.sub == "swan":
+		sounds.play("scythe", 0.35, 0.8)
 	elif e.sub == "risen":
 		sounds.play("clash", 0.2)
 	elif e.sub == "shot" and e.team == 0:
@@ -790,6 +811,14 @@ func _ability_seen(e: Dictionary) -> void:
 	if e.sub == "osman":
 		if e.key == "Q":
 			sounds.play("volley", 1.2)
+		return
+	if e.sub == "swan":
+		if e.key == "Q":
+			world.bulwark.bash(e.pos, e.a)
+			sounds.play("thud", 1.5)
+		elif e.key == "W":
+			world.puff(e.pos + Vector2.from_angle(e.a) * 62, 8, null, 9, Bulwark.DUST, 130, 15, 0.6, true)
+			sounds.play("thud", 1.1, 0.8)
 		return
 	if e.sub == "jacques" and e.key != "W":
 		var p: Vector2 = e.pos + Vector2.from_angle(e.a) * 150
