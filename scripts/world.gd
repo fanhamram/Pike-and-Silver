@@ -22,6 +22,7 @@ var powder := Powder.new(self)    ## and Corvino's musket and smoke
 var thickets := Thickets.new(self)  ## and what the Green Man makes grow
 var beams := Beams.new(self)      ## and the towers'
 var wonders := Wonders.new(self)  ## what the map itself brings: the ship of Isis
+var bases := Bases.new(self)      ## and the shrines'
 var impacts := Impacts.new(self)  ## what a blow does to whoever it hits
 var edicts := Edicts.new(self)    ## and what Jacinto orders
 var sun := DirectionalLight3D.new()
@@ -80,6 +81,7 @@ func _ready() -> void:
 	add_child(powder)
 	add_child(thickets)
 	add_child(beams)
+	add_child(bases)
 	add_child(impacts)
 	add_child(edicts)
 
@@ -447,6 +449,7 @@ func set_game(game: Game, hero: Unit) -> void:
 	powder.clear()
 	thickets.clear()
 	beams.clear()
+	bases.clear()
 	impacts.clear()
 	edicts.clear()
 	wonders.clear()
@@ -602,6 +605,7 @@ func frame(dt: float) -> void:
 	powder.frame(dt)
 	thickets.frame(dt)
 	beams.frame(dt)
+	bases.frame(dt)
 	impacts.frame(dt)
 	edicts.frame(dt)
 	wonders.frame(dt)
@@ -646,11 +650,16 @@ func _struct_down(u: Unit, live: Dictionary) -> void:
 	live[u.id] = true
 	var f: Node3D = figures.get(u.id)
 	if f is Figure:
-		falling.append({ node = f, t = 0.0, h = f.height })
+		if u.sub == "circle":  # it lies flat already, so it breaks where it is
+			bases.broke(u)
+			f.queue_free()
+		else:
+			falling.append({ node = f, t = 0.0, h = f.height })
 		f = null
 	if f == null:
 		f = Figures.rubble(u)
 		f.position = Vector3(u.pos.x, 0, u.pos.y)
+		f.rotation.y = -u.face if u.sub == "circle" else 0.0
 		add_child(f)
 		figures[u.id] = f
 
@@ -662,7 +671,9 @@ func _struct(u: Unit, f: Figure, dt: float) -> void:
 		f.scale = Vector3.ONE * (1.03 if u.hurt > 0 else 1.0)
 		f.rotation.y = -PI / 2 - 0.2  # the flag flies across the view, whoever planted it
 		return
-	if f.turret:
+	if u.sub == "circle" and f.player:
+		bases.shrine(u, f, dt)
+	elif f.turret:
 		f.player.active = f.visible
 		if f.visible:
 			f.guard(u, at(u.target) if u.target else u.pos, dt, clock - last_hit.get(u.id, -9.0))
