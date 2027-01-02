@@ -1,12 +1,12 @@
-"""Kalthoff's animations. He is used to being looked at, and he stands for it: weight on one leg, the other turned out, a fist on his hip and the gun upright beside him like a cane. Then he wipes that hand down his apron, holds it up
-to see what came off on it, and wishes he had not looked. He runs with his back straight and a real man's legs under him (human.py), and everything on his sash swings. He shoots standing almost upright, the gun at his waist, as he
-would show a king how little there is to it, and throws the lever round with his right hand as soon as the ball is out (lever), as the real gun is worked.
+"""Kalthoff's animations. He stands as the aldermen of his town do for their portrait: square on both feet, a fist on his hip, and the gun upright beside him where others have a staff. Then he wipes that hand down his apron, holds it up
+to see what came off on it, and wishes he had not looked. He runs with his back straight and a real man's legs under him (human.py), and everything on his belt swings. He shoots standing almost upright, the gun at his waist, as he
+would show a customer how little there is to it, and throws the lever round with his right hand as soon as the ball is out (lever), as the real gun is worked.
 Everything here is given in the figure's own space, in metres, with the ground at 0; fit turns it into what rig.py wants. The apron lies on whichever leg pushes it, and the handkerchief on the apron (drape)."""
 from rig import *
 from kalthoff import S, own, PIVOT
 from common import joints, kit
 import human
-MAN = human.Body(S); TALL = 2.32; HEIGHT = 184; PACE = 325 / (HEIGHT / TALL)   # metres a second he runs: his speed in the game over the size he is drawn at
+MAN = human.Body(S); TALL = 2.265; HEIGHT = 180; PACE = 325 / (HEIGHT / TALL)   # metres a second he runs: his speed in the game over the size he is drawn at
 J = joints(S); UP = J['hips'][1] - .98
 def _rig():
     G = {}
@@ -29,8 +29,8 @@ def fit(k):
 
 # ---------------------------------------------------------------- poses
 def pose(**k): return dict(dict(hip=(0, 0, 0), hipR=(0, 0, 0), chestR=(0, 0, 0), headR=(0, 0, 0), rg=0., lg=.40, lever=0., onlever=0., poleL=(.9, -.7, -.1), poleR=(-.9, -.6, -.4)), **k)
-HIP = ((.262, 1.262, .050), (-.25, .35, 1.))   # his fist on his hip, just above the sash
-STAND = pose(hip=(.032, -.014, .0), hipR=(.10, -.04, .05), chestR=(.02, -.08, -.04), headR=(.16, -.10, .05), footL=((.00, 0, -.03), .30, 0), footR=((-.05, 0, .13), -.52, 0), gun=((-.370, 1.205, .190), (-.16, .97, .16), (.30, .15, -1.)), handL=HIP, poleL=(1., -.05, -.45), poleR=(-.9, -.5, -.6))
+HIP = ((.276, 1.262, .050), (-.25, .35, 1.))   # his fist on his hip, just above the belt
+STAND = pose(hip=(.018, -.014, .0), hipR=(.06, -.03, .03), chestR=(.02, -.06, -.02), headR=(.12, .0, .03), footL=((.01, 0, -.02), .30, 0), footR=((-.04, 0, .07), -.40, 0), gun=((-.370, 1.205, .190), (-.16, .97, .16), (.30, .15, -1.)), handL=HIP, poleL=(1., -.05, -.45), poleR=(-.9, -.5, -.6))
 READY = pose(hip=(.0, -.060, .0), hipR=(-.44, .03, 0), chestR=(-.60, .09, .02), headR=(-.04, -.02, .05), footL=((.00, 0, .24), .05, 0), footR=((-.07, 0, -.21), -.85, 0), gun=((-.205, 1.285, .215), (.13, .06, 1.), (-.18, 1., 0)), poleR=(-1., -.15, -.45), poleL=(.6, -1., .05))
 AIM = pose(hip=(.005, -.085, .050), hipR=(-.48, .05, 0), chestR=(-.68, .17, .03), headR=(-.06, .04, .09), footL=((.00, 0, .31), .05, 0), footR=((-.08, .01, -.25), -.85, .1), gun=((-.205, 1.290, .270), (.11, .03, 1.), (-.12, 1., 0)), poleR=(-1., .05, -.45), poleL=(.6, -1., .05))
 KICK = dict(AIM, hip=(-.005, -.065, -.035), hipR=(-.54, -.02, 0), chestR=(-.82, -.04, .05), headR=(-.10, -.12, .05), footL=((.00, .02, .31), .05, -.12), footR=((-.08, 0, -.25), -.85, 0), gun=((-.225, 1.325, .150), (.10, .24, 1.), (-.12, 1., -.2)))
@@ -50,39 +50,39 @@ def over(T, K):
     for q in np.linspace(.40, 1.06, 10): c = lerp(T, K, q) - J['hips'] - [0, .0, .175]; d = np.hypot(c[1], c[2]); u.append(np.arctan2(c[2], -c[1]) + np.arcsin(min(np.interp(q, (.1, .4, .72, 1.06), (.126, .144, .142, .090)) / d, 1.)))
     return max(u)
 OVER = over(J['thigh'], J['knee']) + .0
-def drape(k, back=0., sway=0., swing=0., pack=0., plume=(0., 0.), bow=0.):
-    "what hangs on him. The apron is pushed forward by a knee and hangs straight down from it. back: how far the wind of his going blows it, sway: to his left, swing: what is on his sash, bow: how far its ends are lifted behind him"
+def drape(k, back=0., sway=0., swing=0., pack=0., purse=0.):
+    "what hangs on him. The apron is pushed forward by a knee and hangs straight down from it. back: how far the wind of his going blows it, sway: to his left, swing: what is on his belt, purse: how far that is lifted behind him"
     f = fit(k); R, X = RIG.solve(dict(f, root=0)); H = R['Hips']; U, L, O = {}, {}, {}
     for s, x in (('L', 1), ('R', -1)):
         T, Sh, F = [H.T @ (X[q + '.' + s] - X['Hips']) + J['hips'] for q in ('Thigh', 'Shin', 'Foot')]; U[s] = over(T, Sh) - OVER; b = Sh - F; L[s] = np.arctan2(-b[2], b[1]); a = Sh - T; O[s] = np.arctan2(a[0] * x, np.hypot(a[1], a[2])) + .02
     for s, o, x in (('L', 'R', 1), ('R', 'L', -1)):   # a raised knee takes some of the other side with it
         u = min(max(U[s], .42 * U[o], 0.), 1.62); u -= back * sst(.25, 0., u); l = max(L[s] - .05, min(u, .12), 0.) - back * .8
         f['Apron' + s] = (0, -u, x * (max(O[s], 0) * .9 + .10 * min(u, 1.)) + sway); f['Apron' + s + 'T'] = (0, u - min(l, u + .3), sway * .6)
-    f['Kerchief'] = (0, .80 * f['ApronL'][1] - .12 * abs(swing), f['ApronL'][2] + .5 * sway); f['WindingKey'] = (0, .5 * f['ApronR'][1] + .5 * swing, .5 * sway - .04); f['Pot'] = (0, -.5 * swing, .6 * sway + .9 * max(O['L'] - .09, 0)); f['Bow'] = (.3 * sway, bow + .9 * back + .5 * abs(swing), .8 * sway); f['Pack'] = (sway * .3, pack, sway * .25); f['plume'] = plume; return f
+    f['Kerchief'] = (0, .80 * f['ApronL'][1] - .12 * abs(swing), f['ApronL'][2] + .5 * sway); f['WindingKey'] = (0, .5 * f['ApronR'][1] + .5 * swing, .5 * sway - .04); f['Pot'] = (0, -.5 * swing, .6 * sway + .9 * max(O['L'] - .09, 0)); f['Purse'] = (.3 * sway, purse + .5 * back + .35 * abs(swing), .7 * sway); f['Pack'] = (sway * .3, pack, sway * .25); return f
 
-def idle(t):   # he stands to be admired; then he wipes his hand, looks at it, and is sorry that he did
-    T = 8.; w = t / T * 2 * pi; b = np.sin(w * 2); k = dict(STAND); wipe = go(t, (1.0, .50, 1.), (5.3, .60, -1.)); see = go(t, (2.75, .50, 1.), (4.75, .45, -1.)); rub = np.sin((t - 1.55) / .60 * 2 * pi - pi / 2) * .5 + .5 if 1.55 < t < 2.75 else 0.; away = go(t, (3.75, .30, 1.), (5.2, .7, -1.)); proud = go(t, (5.9, .6, 1.), (7.2, .7, -1.))
+def idle(t):   # he stands and looks about him; then he wipes his hand, looks at it, and is sorry that he did
+    T = 8.; w = t / T * 2 * pi; b = np.sin(w * 2); k = dict(STAND); wipe = go(t, (1.0, .50, 1.), (5.3, .60, -1.)); see = go(t, (2.75, .50, 1.), (4.75, .45, -1.)); rub = np.sin((t - 1.55) / .60 * 2 * pi - pi / 2) * .5 + .5 if 1.55 < t < 2.75 else 0.; away = go(t, (3.75, .30, 1.), (5.2, .7, -1.)); proud = go(t, (5.9, .6, 1.), (7.2, .7, -1.)) * .6
     flick = np.sin((t - 4.15) * 2 * pi / .22) * sst(4.13, 4.20, t) * sst(4.72, 4.55, t); add(k, 'hip', .010 * np.sin(w), .005 * b - .006 * wipe, 0); add(k, 'chestR', -.05 * wipe + .07 * see - .05 * away, -.018 * b + .07 * wipe * (1 - see) - .05 * proud, .02 * np.sin(w)); add(k, 'hipR', .03 * np.sin(w), 0, .01 * np.sin(w))
     add(k, 'headR', -.10 * wipe * (1 - see) + .16 * see * (1 - away) - .58 * away - .22 * proud, .30 * wipe * (1 - see) + .14 * see * (1 - away) - .06 * away - .07 * proud, .10 * see * (1 - away) - .14 * away); shift(k, (.004 * np.sin(w), .006 * b, 0), (.012 * np.sin(w), 0, .01 * b))
     top, low = (.075, 1.215, .300), (.105, .960, .345); on = lerp(top, low, rub); eye = (.255, 1.640, .400)
     if wipe > 0: q = lerp(lerp(HIP[0], on, wipe), eye, see); q = tuple(A(q) + [.020 * np.sin(pi * wipe) * (1 - see) + .012 * flick, .012 * flick, .075 * np.sin(pi * wipe) * (1 - see)]); d = lerp(lerp(HIP[1], (1., -.20, -.10), wipe), (.80, .25 + .5 * flick, -.30), see); k['handL'] = (q, d); k['poleL'] = lerp(k['poleL'], (1., -.5, -.3), wipe)
-    return drape(k, .01 * b + .03 * rub * wipe, .010 * np.sin(w), .03 * np.sin(w * 2), .008 * b, (.03 * np.sin(w * 2 + 1) - .05 * see + .06 * flick, .03 * np.sin(w + .6)))
-def ready(t): w = t / 1.1 * 2 * pi; b = np.sin(w); c = np.cos(2 * w); k = dict(READY); add(k, 'hip', .012 * b, -.010 + .010 * c, .008 * b); add(k, 'chestR', .03 * b, .012 * c, 0); add(k, 'headR', -.03 * b, .015 * c, 0); shift(k, (.006 * b, .010 * c, .010 * b), (.02 * b, .015 * c, 0)); return drape(k, .02 * c, .02 * b, .05 * c, .01 * c, (.05 * np.sin(2 * w - .6), .03 * b))
+    return drape(k, .01 * b + .03 * rub * wipe, .010 * np.sin(w), .03 * np.sin(w * 2), .008 * b)
+def ready(t): w = t / 1.1 * 2 * pi; b = np.sin(w); c = np.cos(2 * w); k = dict(READY); add(k, 'hip', .012 * b, -.010 + .010 * c, .008 * b); add(k, 'chestR', .03 * b, .012 * c, 0); add(k, 'headR', -.03 * b, .015 * c, 0); shift(k, (.006 * b, .010 * c, .010 * b), (.02 * b, .015 * c, 0)); return drape(k, .02 * c, .02 * b, .05 * c, .01 * c)
 RUN = MAN.time('run', PACE)
 def soles(k, deep=.012):
     "his shoes are longer than the feet of the man that was measured: lifts each until its toe and heel are no deeper in the ground than this"
     for s, x in (('L', 1), ('R', -1)):
         p, yaw, pitch = k['foot' + s]; a = J['ankle'][1]; M = turn(yaw, pitch); low = min((M @ A([0, y - a, z]))[1] for y, z in ((0, -.10), (0, .15), (.010, .26))) + a + p[1]; k['foot' + s] = ((p[0], p[1] + max(-deep - low, 0), p[2]), yaw, pitch)
-def walk(t):   # long steps and a straight back; the gun is carried across him, away from the lace
+def walk(t):   # long steps and a straight back; the gun is carried across him, away from the ruff
     u = t / RUN; p = human.at('run', u); ph = 2 * pi * u; s1, s2, c2 = np.sin(ph), np.sin(2 * ph + .6), np.cos(2 * ph); k = dict(TUCK); k.update(MAN.legs(p, wide=1.25, ahead=.02, lift=.90, low=.06)); soles(k); h = k['hip']; k['hip'] = (.022 * np.sin(ph + .5), -.085 + .85 * (h[1] + .085), 0); h = k['hipR']; k['hipR'] = (1.35 * h[0] - .03, h[1] + .02, 1.6 * h[2])
-    k['chestR'] = (-.10 + 1.0 * p['chestR'][0], .13 + .7 * (p['chestR'][1] - .2), 1.2 * p['chestR'][2]); k['headR'] = (.05 * s1, -.10 + .04 * np.cos(2 * ph + .5), .03 * s1); y = k['hip'][1] + .085; shift(k, (.014 * s1, y * .8 + .020 * s2, .012 * np.sin(ph + .4)), (.03 * s1, .03 * s2, 0)); return drape(k, .20 + .08 * np.sin(2 * ph + .8), .07 * s1, .24 * np.sin(2 * ph + .4) + .10 * s1, .05 * np.sin(2 * ph + 1), (-.20 + .13 * np.sin(2 * ph + .4), .06 * s1), .25)
+    k['chestR'] = (-.10 + 1.0 * p['chestR'][0], .13 + .7 * (p['chestR'][1] - .2), 1.2 * p['chestR'][2]); k['headR'] = (.05 * s1, -.10 + .04 * np.cos(2 * ph + .5), .03 * s1); y = k['hip'][1] + .085; shift(k, (.014 * s1, y * .8 + .020 * s2, .012 * np.sin(ph + .4)), (.03 * s1, .03 * s2, 0)); return drape(k, .20 + .08 * np.sin(2 * ph + .8), .07 * s1, .24 * np.sin(2 * ph + .4) + .10 * s1, .05 * np.sin(2 * ph + 1), .14)
 LAND = .14
 def attack(t):   # the ball leaves at LAND; then the lever goes round, out to the right and back
-    k = keys(t, [(0, READY), (.10, AIM, .6), (LAND, AIM), (LAND + .035, KICK, .5), (.27, WORK, .8), (.42, WORK), (.56, READY)]); a = go(t, (.235, .10, 2.65), (.350, .10, -2.65)); k['lever'] = a; k['onlever'] = go(t, (.175, .06, 1.), (.450, .07, -1.)); k['LockWheel'] = (0, 0, -3.5 * sst(LAND - .03, LAND + .04, t) + 3.5 * sst(.24, .44, t)); add(k, 'chestR', -.10 * np.sin(pi * np.clip((t - .24) / .21, 0, 1)), 0, 0); return drape(k, puff(t, LAND + .05, .16, .04), .03 * np.sin(t * 14), puff(t, LAND + .07, .35, .06), puff(t, LAND + .06, .05, .04), (puff(t, LAND + .05, -.28, .04) + puff(t, LAND + .15, .12, .05), 0.))
+    k = keys(t, [(0, READY), (.10, AIM, .6), (LAND, AIM), (LAND + .035, KICK, .5), (.27, WORK, .8), (.42, WORK), (.56, READY)]); a = go(t, (.235, .10, 2.65), (.350, .10, -2.65)); k['lever'] = a; k['onlever'] = go(t, (.175, .06, 1.), (.450, .07, -1.)); k['LockWheel'] = (0, 0, -3.5 * sst(LAND - .03, LAND + .04, t) + 3.5 * sst(.24, .44, t)); add(k, 'chestR', -.10 * np.sin(pi * np.clip((t - .24) / .21, 0, 1)), 0, 0); return drape(k, puff(t, LAND + .05, .16, .04), .03 * np.sin(t * 14), puff(t, LAND + .07, .35, .06), puff(t, LAND + .06, .05, .04))
 def stun(t):
-    a = t / 1.2 * 2 * pi; s, c = np.sin(a), np.cos(a); k = dict(STAND, hip=(.085 * c, -.13, .05 * s), hipR=(-.15, .06, .09 * c), chestR=(-.16 + .18 * s, .28, .18 * c), headR=(.38 * np.sin(a + .5), .42, .32 * np.cos(a + .5)), footL=((.05, 0, .14), .30, 0), footR=((-.07, 0, -.14), -.55, 0)); k.pop('handL'); k['poleL'] = (.9, -.7, -.1); k['gun'] = ((-.22 + .05 * c, 1.08 + .02 * s, .36 + .04 * s), (.66 + .05 * c, .30, .34), (-.3, .8, .4)); return drape(k, .03, .07 * c, .14 * s, .03 * s, (.16 * np.sin(a + .1), .14 * np.cos(a + .1)))
+    a = t / 1.2 * 2 * pi; s, c = np.sin(a), np.cos(a); k = dict(STAND, hip=(.085 * c, -.13, .05 * s), hipR=(-.15, .06, .09 * c), chestR=(-.16 + .18 * s, .28, .18 * c), headR=(.38 * np.sin(a + .5), .42, .32 * np.cos(a + .5)), footL=((.05, 0, .14), .30, 0), footR=((-.07, 0, -.14), -.55, 0)); k.pop('handL'); k['poleL'] = (.9, -.7, -.1); k['gun'] = ((-.22 + .05 * c, 1.08 + .02 * s, .36 + .04 * s), (.66 + .05 * c, .30, .34), (-.3, .8, .4)); return drape(k, .03, .07 * c, .14 * s, .03 * s)
 SLIP = lerp(REEL, SIT, .5); SLIP = dict(SLIP, hip=(.0, -.42, -.36), hipR=(.05, -.28, .0), footL=((.06, .05, .40), .40, -.55), footR=((-.07, .02, .26), -.55, -.35))
 def die(t):   # his legs go and he sits down hard against the bundle on his back, the gun across his knees; then his head sinks, as if he had dozed off over it
     sit = dict(SIT, handR=(SIT['gun'][0], SIT['gun'][1])); slip = dict(SLIP, handR=(SLIP['gun'][0], SLIP['gun'][1]), handL=((.0, 1.02, .38), SLIP['gun'][1])); reel = dict(REEL, handR=(REEL['gun'][0], REEL['gun'][1])); k = keys(t, [(0, dict(STAND, handR=(STAND['gun'][0], STAND['gun'][1]), handL=HIP)), (.12, dict(reel, handL=((-.110, 1.605, .440), REEL['gun'][1])), .6), (.28, slip, 1.), (.44, dict(sit, handL=((.040, .565, .270), SIT['gun'][1])), 1.3), (.66, dict(sit, handL=((.040, .565, .270), SIT['gun'][1]))), (1.15, SLUMP, 1.5), (3, SLUMP)])
-    add(k, 'hip', 0, .055 * abs(np.sin((t - .44) * 17)) * np.exp(-(t - .44) * 9) * (t > .44), 0); add(k, 'headR', 0, puff(t, .50, .24, .05) - puff(t, 1.19, .06, .05), 0); return drape(k, puff(t, .36, .2, .08), 0, puff(t, .46, .5, .06), puff(t, .47, .12, .05), (puff(t, .30, .25, .08) - puff(t, .50, .45, .07) + .12 * sst(.7, 1.2, t), 0.), 1.50 * sst(.22, .44, t))
+    add(k, 'hip', 0, .055 * abs(np.sin((t - .44) * 17)) * np.exp(-(t - .44) * 9) * (t > .44), 0); add(k, 'headR', 0, puff(t, .50, .24, .05) - puff(t, 1.19, .06, .05), 0); return drape(k, puff(t, .36, .2, .08), 0, puff(t, .46, .5, .06), puff(t, .47, .12, .05), 1.15 * sst(.22, .44, t))
 CLIPS = dict(idle=(8., 30, idle), ready=(1.1, 30, ready), walk=(RUN, 60, walk), attack=(.56, 60, attack), stun=(1.2, 30, stun), die=(1.5, 60, die))

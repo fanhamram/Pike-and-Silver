@@ -65,7 +65,7 @@ Wolfe's animations are ready for abilities that are not written yet. Which key e
 
 `wolfe_net.glb` is the open net, 2.3 metres across at the size of `wolfe.glb`, with its middle at 0 and +Z the way it flies. The game moves it. `fly` (0.40 s) opens it out of a bundle. `land` lays it flat on the ground, where it slows everyone. `caught` drops it over the head and shoulders of somebody of a hero's height instead, with `struggle` to repeat while it is on them.
 
-**Budget.** Heroes here have about 25,000 triangles (Condamne, with the most detailed face, has 28,000, Osman, with the most layers, has 28,000, Swan, with a shield and a flail to carry, has 28,600, Corvino, with his musket's two locks and his cape, has 30,800, Kalthoff, with everything that hangs from his belt, has 26,500, and Wolfe has 29,500 as a man and 27,600 as a werewolf) and one 2048 colour texture. That is about twice what
+**Budget.** Heroes here have about 25,000 triangles (Condamne, with the most detailed face, has 28,000, Osman, with the most layers, has 28,000, Swan, with a shield and a flail to carry, has 28,600, Corvino, with his musket's two locks and his cape, has 30,800, Kalthoff, with everything that hangs from his belt, has 27,500, and Wolfe has 29,500 as a man and 27,600 as a werewolf) and one 2048 colour texture. That is about twice what
 fan-made League of Legends skins use (around 11,000 to 13,000). Troops come in crowds, so they have about 3,400 to 5,500 triangles and one 1024 colour texture each.
 Towers have 5,500 to 9,000 triangles and guardians 12,500 to 16,600, with one 2048 colour texture each, because they stand twice as tall as a hero. Their rubble has a 1024 one.
 
