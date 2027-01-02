@@ -22,6 +22,7 @@ Each has three parts. **From the design document** is the original text. **Decid
 - His third ability slams the ground and stuns every enemy it hits.
 - His ultimate goes off by itself. When an ally falls within its radius, or he does, they are revived after 3 seconds with half their health. It revives one hero, then has a 90 second cooldown. Each rank widens the radius, and the last one shortens the cooldown to 80 seconds.
 - His innate passive: he moves and attacks faster for 3 seconds after leaving brush.
+- His model and animations are finished, in [pull request 33](https://github.com/fanhamram/Pike-and-Silver/pull/33): `models/greenman.glb`, made by `sculpt/greenman.py`, `foliage.py` and `greenman_moves.py`. The [models readme](../models/README.md) lists his animations and when each one lands. What is left is the rules for his abilities, his icons, and his lines in `HEROES`, `REST` and `TAKES`.
 
 **Still open**
 - Nothing about what his abilities do, only their names and the remaining numbers.
