@@ -1000,10 +1000,17 @@ func _softening() -> void:
 	ok("each beat of her fire does it again", absf(a.shred - 0.09) < 0.001, a.shred)
 	for i in 12:
 		g.damage(c, a, 1, "magic", { burn = true, dot = true })
-	ok("up to 24%", is_equal_approx(a.shred, I.most), a.shred)
+	ok("up to 24%", is_equal_approx(a.shred, I.most[0]), a.shred)
 	g.melt(c, a, 0.5, 5)
 	a.crowd = 0
 	ok("on top of what Melt Armor takes", absf(g.mitigate(j, a, 100, "phys") - 10000 / (100 + a.armor * 0.5 * 0.76)) < 0.01)
+	for at in [[7, 0.3], [13, 0.36]]:
+		c.level = at[0]
+		g.damage(c, a, 1, "magic", { burn = true, dot = true })
+		ok("from level %d it goes on past that, still 3%% at a time" % at[0], is_equal_approx(a.shred, at[1] - 0.03), a.shred)
+		for i in 4:
+			g.damage(c, a, 1, "magic", { burn = true, dot = true })
+		ok("up to %d%%" % roundi(at[1] * 100), is_equal_approx(a.shred, at[1]), a.shred)
 	a.melt_t = 0
 	g.damage(j, a, 10, "phys", { atk = true })
 	run(I.time - 0.2)
