@@ -9,6 +9,8 @@ const FAR := 1500.0      ## and who is further away than this will not get there
 var g: Game
 var memory := [{}, {}]   ## for each side: an enemy hero's id -> where, when and with how much health they were last seen
 var looked := [-1.0, -1.0]
+var drawn := [-99.0, -99.0]     ## when each side last shared out its lanes
+var lane_of := [{}, {}]         ## hero id -> the lane they were given
 
 func _init(game: Game) -> void:
 	g = game
@@ -32,7 +34,7 @@ func toughness(u: Unit) -> float:
 ## Roughly what a hero does each second to whoever they fight. A friend's abilities count when they are ready; an enemy's are anyone's guess.
 func bite(u: Unit, known: bool) -> float:
 	var n: float = Game.might(u) * u.rate * (1 + u.s.crit if u.s.has("crit") else 1.0)
-	var all: Dictionary = Data.HEROES[u.sub].abilities
+	var all: Dictionary = Data.of(u).abilities
 	for k in all:
 		if u.ranks[k] == 0 or all[k].has("passive"):
 			continue
@@ -164,3 +166,109 @@ func safe(team: int, at: Vector2, rad := 1400.0) -> bool:
 		if g.t - m.t < 8 and at.distance_to(m.pos) < rad:
 			return false
 	return true
+
+## Shares out the lanes for a whole side: every few seconds, each to where they do the most good, given where the others go.
+## Before the first minutes are over everyone keeps to their post, and that is left to the caller.
+func share_out(team: int) -> void:
+	if g.t - drawn[team] < 3:
+		return
+	drawn[team] = g.t
+	var old: Dictionary = lane_of[team]
+	var free: Array[Unit] = []
+	for h in g.heroes:
+		if h.team == team and not Data.of(h).has("support"):
+			free.append(h)
+	var there := [0.0, 0.0, 0.0, 0.0]
+	var given := {}
+	for h in free.duplicate():
+		if h.bot == "":  # nobody tells the player where to go
+			there[GameMap.nearest_lane(h.pos)] += 1
+			free.erase(h)
+	var worth: Array[Array] = []
+	for l in GameMap.LANES:
+		worth.append(_lane_worth(team, l))
+	var alone: bool = free.size() == 1 and there.max() == 0
+	while free:  # the surest choice first
+		var b: Unit = null
+		var bl := 0
+		var best := -1e18
+		for h in free:
+			if h.dead and h.respawn > 5 and free.any(func(o): return not o.dead):
+				continue  # whoever is still up chooses first, so that no lane stands empty
+			for l in GameMap.LANES:
+				var n := int(there[l])
+				var w: Array = worth[l]
+				var v: float = w[mini(n, w.size() - 1)]
+				v -= _walk(h, l) * 0.1
+				if old.get(h.id, h.post) == l:
+					v += 120
+				if alone and l == h.post:  # where the only enemy is
+					v += 600
+				if v > best:
+					best = v
+					b = h
+					bl = l
+		given[b.id] = bl
+		there[bl] += 1
+		free.erase(b)
+	lane_of[team] = given
+
+## How far it is for a hero to where that lane's fight is.
+func _walk(h: Unit, l: int) -> float:
+	return h.pos.distance_to(front(h.team, l))
+
+## Where the troops of both sides meet in a lane, or about to.
+func front(team: int, l: int) -> Vector2:
+	var lead := 0.0
+	for u in g.units:
+		if u.kind == "troop" and u.team == team and u.lane == l and not u.dead and u.maker == null:
+			var s: float = u.step_at * GameMap.SAMPLE
+			lead = maxf(lead, s if team == 0 else GameMap.lengths[l] - s)
+	if lead == 0.0:
+		var own := g.next_target(1 - team, l)
+		lead = GameMap.along(l, own.pos) if own and own.lane >= 0 else 1500.0
+		if team == 1 and own and own.lane >= 0:
+			lead = GameMap.lengths[l] - lead
+	return GameMap.at(l, lead if team == 0 else GameMap.lengths[l] - lead)
+
+## What the first, second, third and further hero in a lane are good for there.
+func _lane_worth(team: int, l: int) -> Array:
+	var goal := g.next_target(team, l)
+	var mine := g.next_target(1 - team, l)
+	var foes := 0      # enemy heroes there, as far as we know
+	for id in memory[team]:
+		var m: Dictionary = memory[team][id]
+		if g.t - m.t < 12 and GameMap.nearest_lane(m.pos) == l:
+			foes += 1
+	var out := [500.0, 60.0, -150.0, -400.0, -700.0]
+	# troops to earn from and a tower to take
+	if goal == null:
+		out = [-900.0, -1200.0, -1500.0, -1500.0, -1500.0]
+	elif goal.sub == "throne":
+		out = [500.0, 400.0, 300.0, 200.0, 100.0]
+	elif g.structs[team][l].circle.dead:  # no more troops of ours there, so it takes several to bring down a tower
+		out = [-300.0, -300.0, -200.0, -200.0, -400.0]
+	else:
+		var left := goal.hp / goal.max_hp
+		out[1] += 220 * (1 - left)
+		out[2] += 220 * (1 - left)
+		if goal.sub in ["guardian", "circle"]:
+			for i in 3:
+				out[i] += 150
+	if mine and mine.lane >= 0:  # and something of ours to save
+		var near := 0
+		for u in g.near(mine.pos, 1000):
+			if u.team == 1 - team and g.sees(team, u):
+				near += 3 if u.kind == "hero" else 1 if u.kind == "troop" else 0
+		if near >= 3:
+			var alarm := 250.0 + (350.0 if mine.sub in ["guardian", "circle"] else 0.0)
+			for i in mini(out.size(), foes + 1):
+				out[i] += alarm
+	elif mine and mine.sub == "throne":
+		out[0] += 600
+		out[1] += 400
+	# strength in numbers: one more than they have there is worth most
+	for i in range(1, out.size()):
+		if i <= foes:
+			out[i] += 130
+	return out

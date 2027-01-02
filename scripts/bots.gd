@@ -48,7 +48,7 @@ func _tanks(h: Unit, s: Unit) -> int:  # own troops soaking up a tower's fire
 func _dry(team: int, l: int) -> bool:
 	return g.structs[team][l].circle.dead
 
-## Which lane to look after: its own post, unless another lane is in trouble and empty.
+## Which lane to look after: its own post at first, and then wherever its side needs it.
 func _plan(h: Unit) -> void:
 	h.plan_t = 5.0
 	var mates := 0
@@ -61,37 +61,8 @@ func _plan(h: Unit) -> void:
 	elif g.t < Data.RULES.lane_time:
 		h.lane = h.post
 		return
-	var best := h.lane if h.lane >= 0 else h.post
-	var score := -1e9
-	for l in GameMap.LANES:
-		var v := 0.0
-		var goal := g.next_target(h.team, l)
-		if l == h.post:
-			v += 600
-		if l == h.lane:
-			v += 250
-		if goal == null:
-			v -= 2600
-		elif goal.sub == "throne":
-			v += 300
-		var mine := g.next_target(1 - h.team, l)
-		if _dry(h.team, l) and goal and goal.lane >= 0:
-			v -= 600  # its circle is gone, so no troops will come to soak up the towers there
-		if mine and mine.lane >= 0:
-			var danger := 0
-			for u in g.near(mine.pos, 900):
-				if u.team == 1 - h.team and u.kind in ["troop", "hero"] and g.sees(h.team, u):
-					danger += 3 if u.kind == "hero" else 1
-			if danger >= 3:
-				v += 500 + (400 if mine.sub in ["guardian", "circle"] else 0)
-		for o in g.heroes:
-			if o != h and o.team == h.team and not o.dead and not _supports(o) and GameMap.nearest_lane(o.pos) == l:
-				v -= 450
-		v -= h.pos.distance_to(_at(h.team, l, clampf(_prog(h.team, l, h.pos), 1500, 7000))) * 0.06
-		if v > score:
-			score = v
-			best = l
-	h.lane = best
+	wits.share_out(h.team)
+	h.lane = wits.lane_of[h.team].get(h.id, h.post)
 
 func _supports(h: Unit) -> bool:
 	return Data.HEROES[h.sub].has("support")
@@ -406,7 +377,7 @@ func _back(h: Unit, l: int, foe: Unit) -> Vector2:
 func _hunt(h: Unit, fd: float, around: Array[Unit]) -> bool:
 	var now: int = chores.get(h.id, -1)
 	chores.erase(h.id)
-	if fd < 1300 or g.t < Data.RULES.camp_first:
+	if true or fd < 1300 or g.t < Data.RULES.camp_first:
 		return false
 	for u in around:
 		if u.team == 1 - h.team and u.kind in ["troop", "struct"] and u.pos.distance_to(h.pos) < (350.0 if now >= 0 else 760.0):
