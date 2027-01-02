@@ -2,7 +2,7 @@ class_name Hud
 extends CanvasLayer
 ## Panels: the hero's bar at the bottom, the shop, the pause menu, the first screen and the last.
 
-const KEYS := [["Click", "Move, or attack what you click. Right-click works too"], ["Q W E R", "Show where an ability will land, then left-click to cast or right-click to cancel. Abilities centred on you fire at once"], ["Ctrl or Shift + Q W E R", "Spend a point on that ability. So does the + above it. You get a point with each level"], ["A", "Move toward the cursor and attack on the way"], ["S", "Stop"], ["Minimap", "Hold to look somewhere else, right-click to move there"], ["Y", "Lock the camera to your hero, or free it"], ["Space", "Hold to centre on your hero"], ["Edges, arrows", "Move the free camera"], ["Wheel", "Zoom in and out"], ["B", "Recall to base, 10 seconds"], ["P", "Shop"], ["M", "Sound on or off"], ["Esc", "Pause"]]
+const KEYS := [["Click", "Move, or attack what you click. Right-click works too"], ["Q W E R", "Show where an ability will land, then left-click to cast or right-click to cancel. Abilities centred on you fire at once"], ["Ctrl or Shift + Q W E R", "Spend a point on that ability. So does the + above it. You get a point with each level"], ["A", "Move toward the cursor and attack on the way. So does a left click right after it"], ["S", "Stop"], ["Minimap", "Hold to look somewhere else, right-click to move there"], ["Y", "Lock the camera to your hero, or free it"], ["Space", "Hold to centre on your hero"], ["Edges, arrows", "Move the free camera"], ["Wheel", "Zoom in and out"], ["B", "Recall to base, 10 seconds"], ["P", "Shop"], ["M", "Sound on or off"], ["Esc", "Pause"]]
 const GOALS := { tower1 = "destroy the first tower", tower2 = "destroy the second tower to unlock an item slot", guardian = "destroy the base guardian to open the gate", circle = "flood the base and destroy the summoning circle", throne = "destroy the god's throne to win" }
 
 var main: Main
@@ -508,6 +508,8 @@ func refresh() -> void:
 		gift_name.modulate = Wonders.colour(me.boon)
 		gift_text.text = gift_says(me.boon)
 	clock.text = "%d    %d:%02d    %d" % [k[0], int(g.t / 60), int(g.t) % 60, k[1]]
+	dial.sky = Weather.dull(g)
+	dial.wet = Weather.wet(g)
 	dial.t = g.t
 	var l := main.going if main.bound else GameMap.nearest_lane(me.pos)
 	var nt := g.next_target(me.team, l)
@@ -1072,6 +1074,8 @@ const FACES := {
 
 ## Pictures of every hero in what they wear now, and of the map.
 func take_portraits() -> void:
+	for id in Data.HEROES:
+		Figures.fetch(id, Skins.worn(id))
 	for id in Data.HEROES.keys() + Data.FORMS.keys():
 		await dress(id)
 	await _take_map()
@@ -1103,7 +1107,7 @@ func picture(id: String, skin: String) -> Array:
 		vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 		var env := Environment.new()
 		env.background_mode = Environment.BG_COLOR
-		env.background_color = { jacques = Color("35604a"), leshy = Color("4a4060"), kratt = Color("5e4a34"), condamne = Color("3a3148"), osman = Color("4b3a36"), corvino = Color("6e4247"), swan = Color("3d4a66"), greenman = Color("33483a"), wolfe = Color("3f4a38"), golem = Color("2f5058"), werewolf = Color("4a3a34"), jacinto = Color("453a5e") }.get(id, Color("44566a"))
+		env.background_color = { jacques = Color("35604a"), leshy = Color("4a4060"), kratt = Color("5e4a34"), condamne = Color("3a3148"), osman = Color("4b3a36"), corvino = Color("6e4247"), swan = Color("3d4a66"), greenman = Color("33483a"), wolfe = Color("3f4a38"), golem = Color("2f5058"), werewolf = Color("4a3a34"), jacinto = Color("453a5e"), kalthoff = Color("5a4c3a") }.get(id, Color("44566a"))
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 		env.ambient_light_color = Color("c8d6f0")
 		env.ambient_light_energy = 0.95

@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b2gjksyk20ir8"
-path="res://.godot/imported/swan_wagon_0.jpg-1dac2f26e42670c229083f1fb57af111.ctex"
+path.s3tc="res://.godot/imported/swan_wagon_0.jpg-1dac2f26e42670c229083f1fb57af111.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "81f22df2b845027b988c3ca3c1afeff8"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/swan_wagon_0.jpg"
-dest_files=["res://.godot/imported/swan_wagon_0.jpg-1dac2f26e42670c229083f1fb57af111.ctex"]
+dest_files=["res://.godot/imported/swan_wagon_0.jpg-1dac2f26e42670c229083f1fb57af111.s3tc.ctex"]
 
 [params]
 
-compress/mode=1
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.9

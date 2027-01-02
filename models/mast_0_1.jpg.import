@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://fggtlwxt1isv"
-path="res://.godot/imported/mast_0_1.jpg-e7fa40b3d44e3f103adef39ff4bcadfe.ctex"
+path.s3tc="res://.godot/imported/mast_0_1.jpg-e7fa40b3d44e3f103adef39ff4bcadfe.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "52bd4020334d9a2c642969bae68a5d2b"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/mast_0_1.jpg"
-dest_files=["res://.godot/imported/mast_0_1.jpg-e7fa40b3d44e3f103adef39ff4bcadfe.ctex"]
+dest_files=["res://.godot/imported/mast_0_1.jpg-e7fa40b3d44e3f103adef39ff4bcadfe.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

@@ -31,7 +31,9 @@ var structs := [[], []]           ## [team][lane] -> { tower1, tower2, guardian,
 var thrones: Array[Unit] = []
 var solid_structs: Array[Unit] = []
 var next_ship: float = Data.SHIP.first   ## seconds until the ship of Isis comes again
-var next_bolt: float = Data.WILDFIRE.first   ## seconds until lightning strikes brush
+var next_storm: float = Data.STORM.first   ## seconds until clouds gather again
+var storm := Weather.NEVER        ## when those of the last storm began to
+var next_bolt := INF              ## seconds until lightning strikes brush
 var ash := PackedByteArray()      ## 1 for each strip of brush that has burnt down and hides nobody
 var ships := 0                    ## how many have come
 var next_serpent: float = Data.SERPENT.first   ## seconds until the river stirs again
@@ -1060,6 +1062,11 @@ func _hero_down(h: Unit, by: Unit) -> void:
 	h.blind_t = 0
 	h.smoke_t = 0
 	h.second = {}
+	h.shove = {}
+	h.mark = null
+	h.aims = false
+	h.burst = {}
+	h.wound = 0
 	h.loot = 0
 	h.crowd = 0
 	h.doomed = {}
@@ -1108,9 +1115,13 @@ func _hero_down(h: Unit, by: Unit) -> void:
 static func called(h: Unit) -> String:
 	return "%s (%s)" % [h.player, h.name] if h.player else h.name
 
-## An auto attack leaves the weapon.
-func _strike(u: Unit, tg: Unit) -> void:
-	var dmg := might(u) if u.kind == "hero" else u.dmg
+## An auto attack leaves the weapon. part: how much of the damage it does. way: where it goes, when that is not where they face.
+func _strike(u: Unit, tg: Unit, part := 1.0, way := INF) -> void:
+	if way == INF:
+		way = u.face
+	if gift(u, "walking") > 0:
+		u.mark = tg
+	var dmg := (might(u) if u.kind == "hero" else u.dmg) * part
 	var crit := false
 	if u.kind == "hero" and u.s.crit > 0 and rng.randf() < u.s.crit:
 		dmg *= 2
@@ -1144,13 +1155,16 @@ func _strike(u: Unit, tg: Unit) -> void:
 		dmg *= Data.CORVINO.part
 		u.second = { at = tg, t = Data.CORVINO.gap, dmg = dmg, crit = crit }
 	_stir(u)
-	emit("atk", { pos = u.pos, a = u.face, kind = u.kind, sub = u.shape(), id = u.id, team = u.team, head = head > 0 })
+	emit("atk", { pos = u.pos, a = way, kind = u.kind, sub = u.shape(), id = u.id, team = u.team, head = head > 0 })
+	if u.sub == "turret":
+		projs.append({ homing = tg, pos = u.pos + Vector2.from_angle(way) * 50, sp = u.proj, dmg = dmg, src = u.maker, team = u.team, r = 6.0, look = "pellet", a = way, done = false, splash = 0.0, opt = { dead = true, echo = true } })
+		return
 	var sp := 950.0 if u.kind == "struct" else u.proj
 	if sp > 0:
 		var look: String = "bolt" if u.kind == "struct" else "cannonball" if u.sub == "cannon" else ["arrow", "flame"][u.team] if u.sub == "shot" else Data.of(u).get("shot", "ball")
 		if head > 0:
 			look = "head"
-		projs.append({ homing = tg, pos = u.pos + Vector2.from_angle(u.face) * u.r, sp = sp, dmg = dmg, crit = crit, src = u, team = u.team, r = 6.0, look = look, a = u.face, done = false,
+		projs.append({ homing = tg, pos = u.pos + Vector2.from_angle(way) * u.r, sp = sp, dmg = dmg, crit = crit, src = u, team = u.team, r = 6.0, look = look, a = way, done = false,
 			splash = u.splash if u.kind == "struct" else 70.0 if u.sub == "cannon" else 0.0, from = u.pos })
 	elif u.maker:
 		damage(u.maker, tg, dmg, "phys", { dead = true, echo = true, from = u.pos })
@@ -1181,6 +1195,9 @@ func attack(h: Unit, tg: Unit) -> void:
 	if h.target != tg:
 		h.wind = 0
 	h.target = tg
+	if gift(h, "walking") > 0:
+		h.mark = tg
+		h.mark_t = Data.KALTHOFF.forget
 	h.order = "attack"
 	h.chase = PackedVector2Array()
 	h.chase_t = 0
@@ -1198,6 +1215,7 @@ func attack_move(h: Unit, to: Vector2) -> void:
 func stop(h: Unit) -> void:
 	h.order = ""
 	h.target = null
+	h.mark = null
 	h.wind = 0
 	h.recall = 0
 
@@ -1275,6 +1293,11 @@ func use(h: Unit, key: String, at: Vector2) -> bool:
 		if lock == null:
 			return false
 		at = lock.pos
+	elif a.has("prey"):
+		lock = single_out(h, at, a.range)
+		if lock == null:
+			return false
+		at = lock.pos
 	elif a.has("pick"):
 		lock = pick_target(h, at, a.range)
 		at = lock.pos
@@ -1312,6 +1335,19 @@ func lock_target(h: Unit, at: Vector2) -> Unit:
 			if d < bd:
 				bd = d
 				b = u
+	return b
+
+## The enemy a shot at that place is meant for: the visible hero in reach nearest the cursor, or a troop or creature that the cursor is right beside.
+func single_out(h: Unit, at: Vector2, reach: float) -> Unit:
+	var b: Unit = null
+	var bd := 1e9
+	for u in near(h.pos, reach):
+		if u.team == h.team or u.kind == "struct" or u.whirl or not vulnerable(u) or not makes_out(h, u) or walled(h.team, h.pos, u.pos):
+			continue
+		var d := u.pos.distance_to(at) + (0.0 if u.kind == "hero" else 180.0)
+		if d < bd and (u.kind == "hero" or d < 290):
+			bd = d
+			b = u
 	return b
 
 ## The one a spore cloud would go to: a hero near the cursor, else a troop there, else the nearest hero in reach. Leshy counts.
@@ -1462,6 +1498,19 @@ func _release(h: Unit, c: Dictionary) -> void:
 			cast.paid = true
 			shot.merge({ look = "blessed", vel = d * 2100, left_to_hit = Data.CORVINO.balls, leaps = 0, dmg = dmg }, true)
 			projs.append(shot)
+		"kalthoffQ":
+			cast.paid = true  # it cannot miss, so there is nothing to reward
+			h.burst = { at = lock, left = int(num(h, "Q", "shots")), t = 0.0, dmg = dmg, cast = cast }
+			_tick_burst(h, 0)
+		"kalthoffW":
+			_set_up(h, free_near(c.to, h.team), c.dir)
+		"kalthoffE":
+			_kindle(h, "keg", { pos = c.to, from = h.pos, a = c.dir, r = a.w, t = Data.KALTHOFF.flight, cast = cast, dmg = dmg })
+		"kalthoffR":
+			cast.paid = true
+			h.wound = num(h, "R", "lasts")
+			for u in turrets(h):
+				u.life = Data.KALTHOFF.turret_time
 		"swanQ":
 			_bash(h, d, a, dmg, cast)
 		"swanW":
@@ -1908,6 +1957,8 @@ func step() -> void:
 			_tick_hero(u, dt)
 		elif u.sub == "banner":
 			_tick_banner(u, dt)
+		elif u.sub == "turret" and not u.dead:
+			_tick_turret(u, dt)
 		elif u.maker and not u.dead:
 			_tick_dead(u, dt)
 		elif u.sub == "serpent":
@@ -1923,6 +1974,7 @@ func step() -> void:
 	_separate()
 	_tick_projs(dt)
 	_tick_zones(dt)
+	Weather.step(self, dt)
 	Wilds.step(self, dt)
 	Serpent.step(self, dt)
 	_tick_thrones(dt)
@@ -2032,6 +2084,8 @@ func _toward(u: Unit, p: Vector2, dt: float) -> bool:
 		u.turning = true
 		return false
 	u.pos += (p - u.pos) / d * s
+	if u.kind == "hero":
+		Weather.carry(self, u, dt)
 	return false
 
 ## In range: wind up, then strike.
@@ -2040,17 +2094,28 @@ func _swing(u: Unit, tg: Unit, dt: float) -> void:
 	if tg.whirl:
 		u.wind = 0
 		return
-	if not faces or u.atk_cd > 0 or u.spin or u.sweep or u.whirl or u.grip:
+	if not faces or u.atk_cd > 0 or u.spin or u.sweep or u.whirl or u.burst or u.grip:
 		return
+	_load(u, tg, dt)
+
+## How much faster than usual someone attacks now.
+func _pace(u: Unit) -> float:
 	var k := (1 + u.rally_by if u.rally > 0 else 1.0) * (1 + u.haste_by if u.haste > 0 else 1.0) * (1 + gift(u, "quick") if u.quick > 0 else 1.0)
 	k *= 1 + u.fervor * _drums(u)
 	if u.ramp:
 		k *= 1 + u.ramp * u.s.ramp
+	if overwound(u):
+		k *= Data.KALTHOFF.twice
+	return k
+
+## Winds up, and strikes once that is done. part and way: see _strike.
+func _load(u: Unit, tg: Unit, dt: float, part := 1.0, way := INF) -> void:
+	var k := _pace(u)
 	u.wind += dt * k
-	if u.wind >= (Data.of(u).wind if u.kind == "hero" else 0.2):
+	if u.wind >= (Data.of(u).wind if u.kind == "hero" else Data.TURRET.wind if u.sub == "turret" else 0.2):
 		u.wind = 0
 		u.atk_cd = 1 / (u.rate * k)
-		_strike(u, tg)
+		_strike(u, tg, part, way)
 
 func _tick_hero(h: Unit, dt: float) -> void:
 	h.turning = false
@@ -2081,6 +2146,8 @@ func _tick_hero(h: Unit, dt: float) -> void:
 		if h.cd[k] > 0:
 			h.cd[k] -= dt
 	h.haste -= dt
+	h.wound -= dt
+	h.aims = false
 	h.crossed -= dt
 	if h.boon_t > 0:
 		Wilds.tick_boon(self, h, dt)
@@ -2134,6 +2201,7 @@ func _tick_hero(h: Unit, dt: float) -> void:
 	if h.carried:
 		h.wind = 0
 		h.second = {}
+		h.burst = {}
 		h.cast = {}
 		h.brace = {}
 		h.pound = {}
@@ -2154,7 +2222,10 @@ func _tick_hero(h: Unit, dt: float) -> void:
 		h.brace = {}
 		h.pound = {}
 		h.second = {}
+		h.burst = {}
 		return
+	if h.burst:
+		_tick_burst(h, dt)
 	if h.second and _second(h, dt):
 		return
 	if h.brace:
@@ -2204,6 +2275,8 @@ func _tick_hero(h: Unit, dt: float) -> void:
 		return
 	if h.order == "move":
 		_follow(h, dt)
+		if h.mark:
+			_shoot_walking(h, dt)
 		return
 	if h.order == "amove":
 		if h.target == null or h.target.dead or h.pos.distance_to(h.target.pos) > reach_to(h, h.target) + 350:
@@ -2287,7 +2360,7 @@ func _tick_dash(h: Unit, dt: float) -> void:
 		if met:  # the planted shield stops the charge dead
 			d.t = 0
 			break
-		if u.dead:
+		if u.dead or u.sub == "turret":  # its legs are driven into the ground
 			continue
 		u.carried = h
 		u.stun = maxf(u.stun, d.t)
@@ -2355,7 +2428,7 @@ func _tick_whirl(h: Unit, dt: float) -> void:
 		var d := u.pos.distance_to(h.pos)
 		if walled(h.team, h.pos, u.pos):
 			continue
-		if d > 105 and u.carried == null and not u.brace:
+		if d > 105 and u.carried == null and not u.brace and u.sub != "turret":
 			u.pos = u.pos.move_toward(h.pos, minf(Data.KRATT.pull * dt, d - 105))
 			collide(u)
 		fought(h, u)
@@ -2369,7 +2442,7 @@ func _tick_whirl(h: Unit, dt: float) -> void:
 
 ## Breaks off what someone is casting or doing. What it cost is lost.
 func interrupt(u: Unit) -> void:
-	if u.kind == "hero" and (u.cast or u.dash or u.spin or u.sweep or u.pound or u.grip):
+	if u.kind == "hero" and (u.cast or u.dash or u.spin or u.sweep or u.pound or u.grip or u.burst):
 		emit("text", { id = u.id, pos = u.pos, s = "Interrupted", c = "gold" })
 	u.cast = {}
 	u.dash = {}
@@ -2379,6 +2452,7 @@ func interrupt(u: Unit) -> void:
 	u.pound = {}
 	let_go(u)
 	u.second = {}
+	u.burst = {}
 	u.wind = 0
 	u.recall = 0
 
@@ -2490,8 +2564,10 @@ func _separate() -> void:
 						if absf(d.y) < 0.01:
 							d.y = 0.5 if u.id % 2 else -0.5
 						var k := d * (rad - l) / l * 0.22
-						u.pos -= k
-						o.pos += k
+						if u.sub != "turret":  # a turret stays where it was put, and the others go round it
+							u.pos -= k
+						if o.sub != "turret":
+							o.pos += k
 
 func _tick_projs(dt: float) -> void:
 	for p in projs:
@@ -2522,7 +2598,7 @@ func _tick_homing(p: Dictionary, dt: float) -> void:
 		p.pos = to
 		return
 	p.done = true
-	damage(p.src, tg, p.dmg, "phys", { atk = true, crit = p.crit, from = p.pos }.merged({ again = true } if p.has("again") else {}))
+	damage(p.src, tg, p.dmg, "phys", p.opt.merged({ from = p.pos }) if p.has("opt") else { atk = true, crit = p.crit, from = p.pos }.merged({ again = true } if p.has("again") else {}))
 	if gift(p.src, "chance") > 0 and rng.randf() < gift(p.src, "chance"):
 		_ricochet(p, tg)
 	if p.look == "head" and tg.kind == "hero" and not guards(tg, p.pos):
@@ -2582,7 +2658,8 @@ func _tick_shot(p: Dictionary, dt: float) -> void:
 			fought(p.src, u)
 		if p.has("drag"):
 			interrupt(u)
-			u.drag = { by = p.src, left = Data.KRATT.drag_far }
+			if u.sub != "turret":
+				u.drag = { by = p.src, left = Data.KRATT.drag_far }
 		if p.has("slow"):
 			slow(u, p.slow[0], p.slow[1])
 		if p.has("hold"):
@@ -2649,6 +2726,9 @@ func _tick_zones(dt: float) -> void:
 				_ensnare(z)
 		elif z.look in ["pot", "smoke"]:
 			_tick_smoke(z)
+		elif z.look == "keg":
+			if z.t <= 0:
+				_blow_up(z)
 		elif z.look == "fort":
 			pass  # it only stands there
 		elif z.look in Wilds.LOOKS:
@@ -2857,6 +2937,108 @@ func _flash(h: Unit, a: Dictionary, dir: float, dmg: float, cast: Dictionary) ->
 				emit("blind", { id = u.id, pos = u.pos, team = h.team })
 		damage(h, u, dmg, "magic", { cast = cast })
 
+# ---------------------------------------------------------------- Kalthoff
+
+## While he walks his gun stays on whoever he attacked last. Once they have been out of reach for a while he lets them go.
+func _shoot_walking(h: Unit, dt: float) -> void:
+	var tg := h.mark
+	if tg.dead or tg.whirl or not vulnerable(tg) or not makes_out(h, tg) or h.pos.distance_to(tg.pos) - tg.r > h.attack_range or walled(h.team, h.pos, tg.pos):
+		h.wind = 0
+		h.mark_t -= dt
+		if tg.dead or h.mark_t <= 0:
+			h.mark = null
+		return
+	h.mark_t = Data.KALTHOFF.forget
+	h.aims = true
+	if h.atk_cd <= 0 and h.burst.is_empty():
+		_load(h, tg, dt, gift(h, "walking"), (tg.pos - h.pos).angle())
+
+func _tick_burst(h: Unit, dt: float) -> void:
+	var b := h.burst
+	var tg: Unit = b.at
+	if tg.dead or tg.whirl or not makes_out(h, tg) or h.pos.distance_to(tg.pos) - tg.r > Data.HEROES.kalthoff.abilities.Q.range + Data.KALTHOFF.leash:
+		h.burst = {}
+		return
+	var way := (tg.pos - h.pos).angle()
+	if h.order == "" and h.cast.is_empty():
+		_turn(h, way, dt)
+	b.t -= dt * (Data.KALTHOFF.twice if overwound(h) else 1.0)
+	while b.t <= 0.001 and b.left > 0:
+		b.t += Data.KALTHOFF.gap
+		b.left -= 1
+		_stir(h)
+		emit("rapid", { id = h.id, pos = h.pos, a = way, team = h.team, left = b.left })
+		projs.append({ homing = tg, pos = h.pos + Vector2.from_angle(way) * h.r, sp = h.proj, dmg = b.dmg, src = h, team = h.team, r = 6.0, look = "slug", a = way, done = false, splash = 0.0, opt = { cast = b.cast } })
+	if b.left <= 0:
+		h.burst = {}
+
+## Whether its springs are wound too tight now: Kalthoff's own, and those of all his turrets.
+static func overwound(u: Unit) -> bool:
+	return u.wound > 0 or u.sub == "turret" and u.maker.wound > 0
+
+## Those of his turrets that stand, the oldest first.
+func turrets(h: Unit) -> Array:
+	return units.filter(func(u): return u.sub == "turret" and u.maker == h and not u.dead)
+
+func _set_up(h: Unit, p: Vector2, a: float) -> Unit:
+	var old := turrets(h)
+	for i in old.size() - int(num(h, "W", "guns")) + 1:
+		crumble(old[i])
+	var d := Data.TURRET
+	var u := Unit.new()
+	u.kind = "troop"
+	u.sub = "turret"
+	u.name = "Turret"
+	u.team = h.team
+	u.maker = h
+	u.pos = p
+	u.max_hp = roundf(worth(h, "W", "gun_hp"))
+	u.hp = u.max_hp
+	u.dmg = worth(h, "W", "gun_dmg") + num(h, "W", "gun_share") * h.dmg * h.power
+	u.attack_range = d.range
+	u.rate = d.rate
+	u.r = d.r
+	u.armor = d.armor
+	u.payout = d.pay
+	u.proj = d.proj
+	u.life = Data.KALTHOFF.turret_time
+	u.rise = Data.KALTHOFF.setup
+	add(u)
+	u.face = a
+	emit("setup", { pos = p, team = h.team, id = u.id })
+	return u
+
+## A turret shoots at whoever its maker is shooting at, else goes on with whoever it has, else takes the nearest.
+func _tick_turret(u: Unit, dt: float) -> void:
+	u.life -= dt
+	if u.life <= 0:
+		crumble(u)
+		return
+	u.rise -= dt
+	if u.rise > 0 or u.stun > 0:
+		u.wind = 0
+		return
+	var h := u.maker
+	var his: Unit = h.burst.at if h.burst else h.mark
+	if not h.dead and _can_shoot(u, his):
+		u.target = his
+	elif not _can_shoot(u, u.target) or (tick + u.id) % 15 == 0:
+		u.target = closest(u, u.attack_range)
+	if u.target:
+		_swing(u, u.target, dt)
+	else:
+		u.wind = 0
+
+func _can_shoot(u: Unit, tg: Unit) -> bool:
+	return tg != null and not tg.dead and not tg.whirl and tg.team != u.team and tg.sub != "banner" and vulnerable(tg) and makes_out(u, tg) and _in_reach(u, tg) and not walled(u.team, u.pos, tg.pos)
+
+## The keg goes off. Everyone around it is thrown outward, unless a shield or wagons stand between.
+func _blow_up(z: Dictionary) -> void:
+	emit("keg", { pos = z.pos, r = z.r, team = z.team })
+	for u in _caught(z.pos, z.r, z.team):
+		shove(z.src, u, z.pos if z.pos.distance_to(u.pos) > 8 else z.from, Data.KALTHOFF.knock, Data.KALTHOFF.fly)
+		damage(z.src, u, z.dmg, "phys", { cast = z.cast, from = z.pos })
+
 # ---------------------------------------------------------------- Swan
 
 ## Everyone right in front of him is hit and stunned at once.
@@ -3013,7 +3195,7 @@ func _ensnare(z: Dictionary) -> void:
 ## Knocks someone `far` away from `from`, helpless for the `time` it takes. Something solid stops them sooner. False if it can't move them.
 ## over: it comes from above or from the ground, so no shield or wagon is in the way.
 func shove(src: Unit, u: Unit, from: Vector2, far: float, time := 0.3, over := false) -> bool:
-	if u.dead or u.kind == "struct" or u.immune > 0 or u.whirl or u.carried or not over and (guards(u, from) or walled(src.team, from, u.pos)):
+	if u.dead or u.kind == "struct" or u.sub in ["turret", "serpent"] or u.immune > 0 or u.whirl or u.carried or not over and (guards(u, from) or walled(src.team, from, u.pos)):
 		return false
 	fought(src, u)
 	interrupt(u)
@@ -3091,7 +3273,7 @@ func _seize(h: Unit, d: Vector2, a: Dictionary) -> void:
 	var u := _foremost(h, d, a)
 	if u == null:
 		return
-	if u.immune > 0 or u.sub in ["banner", "serpent"] or u.held or guards(u, h.pos):
+	if u.immune > 0 or u.sub in ["banner", "turret", "serpent"] or u.held or guards(u, h.pos):
 		emit("clank", { pos = (h.pos + u.pos) / 2, id = u.id })
 		return
 	fought(h, u)

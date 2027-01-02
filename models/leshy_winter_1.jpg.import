@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://blxdo3tskqh13"
-path="res://.godot/imported/leshy_winter_1.jpg-2e0038158b2eb08cdd53393ead0c67f8.ctex"
+path.s3tc="res://.godot/imported/leshy_winter_1.jpg-2e0038158b2eb08cdd53393ead0c67f8.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "29b2d27c3539a83ccdd8b4b07ce4b77a"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/leshy_winter_1.jpg"
-dest_files=["res://.godot/imported/leshy_winter_1.jpg-2e0038158b2eb08cdd53393ead0c67f8.ctex"]
+dest_files=["res://.godot/imported/leshy_winter_1.jpg-2e0038158b2eb08cdd53393ead0c67f8.s3tc.ctex"]
 
 [params]
 
-compress/mode=1
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.9

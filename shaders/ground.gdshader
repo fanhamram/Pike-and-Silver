@@ -201,6 +201,17 @@ void fragment() {
 	// shade at the foot of the walls
 	c.rgb *= 1.0 - 0.32 * smoothstep(95.0, 30.0, min(abs(r0 - base_r), abs(r1 - base_r))) * step(150.0, road) * inside;
 
+	if (damp > 0.0) {
+		// Wet ground is darker, and water gathers in the lowest places and shows the grey sky.
+		float low = texture(noise, p / 980.0 + 0.61).r + 0.15 * (n3 - 0.5) + 0.10 * (c.a - 0.5) - 0.02 * on_road;
+		float brim = mix(0.265, 0.322, damp);                       // they fill up slowly and shrink again
+		float pool = smoothstep(brim, brim - 0.014, low) * step(RIVER_HALF + 40.0, edge) * damp;
+		float sky = smoothstep(0.35, 0.65, texture(noise, (p + vec2(0.0, 30.0) * n3) / vec2(900.0, 420.0) + vec2(TIME * 0.014, TIME * 0.022)).r);
+		float shore_ = smoothstep(brim - 0.030, brim - 0.012, low) * pool;   // the light catches on the brim
+		c.rgb *= mix(1.0, 0.86, damp) * (1.0 - 0.22 * smoothstep(brim + 0.06, brim, low) * damp);
+		c.rgb = mix(c.rgb, c.rgb * vec3(0.30, 0.42, 0.46) + mix(vec3(0.10, 0.20, 0.24), vec3(0.52, 0.64, 0.70), sky) + 0.16 * shore_, 0.82 * pool);
+		if (rain > 0.0) c.rgb += vec3(0.26, 0.30, 0.33) * rain * drops(p, TIME) * (0.12 + 0.88 * pool);
+	}
 	c.rgb *= shade(noise, p, TIME, rv.x);
 
 	vec4 s = texture(sight, uv);

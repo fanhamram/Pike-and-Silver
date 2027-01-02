@@ -72,7 +72,7 @@ func muzzle(id: int, p: Vector2, a: float, second := false) -> Vector3:
 	var f = w.figures.get(id)
 	if f is Figure and f.visible:
 		for s: Skeleton3D in f.find_children("*", "Skeleton3D", true, false):
-			var b := s.find_bone("Weapon")
+			var b := Figure.weapon(s)
 			if b >= 0:
 				return s.global_transform * (s.get_bone_global_pose(b) * (MUZZLES[1] if second else MUZZLES[0]))
 	var q := p + Vector2.from_angle(a) * 130
@@ -128,6 +128,7 @@ func frame(dt: float) -> void:
 		whose = b.team
 		call("_" + b.k, b, clampf(b.t / b.time, 0, 1))
 	bursts = bursts.filter(func(b): return b.t < b.time)
+	w.clockwork.frame(dt)  # Kalthoff's powder is painted with the same brushes
 	cards.end()
 
 # ---------------------------------------------------------------- what flares and goes

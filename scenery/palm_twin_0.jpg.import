@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://3om5rocpm07i"
-path="res://.godot/imported/palm_twin_0.jpg-11dca5c56c442eddc7ff1c3d0d86789e.ctex"
+path.s3tc="res://.godot/imported/palm_twin_0.jpg-11dca5c56c442eddc7ff1c3d0d86789e.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "06f21397ef933f710536c41f42a9b8f0"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://scenery/palm_twin_0.jpg"
-dest_files=["res://.godot/imported/palm_twin_0.jpg-11dca5c56c442eddc7ff1c3d0d86789e.ctex"]
+dest_files=["res://.godot/imported/palm_twin_0.jpg-11dca5c56c442eddc7ff1c3d0d86789e.s3tc.ctex"]
 
 [params]
 
-compress/mode=1
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.88

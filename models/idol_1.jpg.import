@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c8t6xx8ih4ew5"
-path="res://.godot/imported/idol_1.jpg-e2752fcca55ab4e40a0b5d9838f272b3.ctex"
+path.s3tc="res://.godot/imported/idol_1.jpg-e2752fcca55ab4e40a0b5d9838f272b3.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "742ac710253a144e1d5e80f2393560f8"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/idol_1.jpg"
-dest_files=["res://.godot/imported/idol_1.jpg-e2752fcca55ab4e40a0b5d9838f272b3.ctex"]
+dest_files=["res://.godot/imported/idol_1.jpg-e2752fcca55ab4e40a0b5d9838f272b3.s3tc.ctex"]
 
 [params]
 
-compress/mode=1
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.9

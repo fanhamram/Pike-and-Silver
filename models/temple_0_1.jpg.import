@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bj44nwixej0uy"
-path="res://.godot/imported/temple_0_1.jpg-f822e7cd85204e13eb5097b76032a4cd.ctex"
+path.s3tc="res://.godot/imported/temple_0_1.jpg-f822e7cd85204e13eb5097b76032a4cd.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "05f90cf5d021cbc1efdc65a69cda6c39"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/temple_0_1.jpg"
-dest_files=["res://.godot/imported/temple_0_1.jpg-f822e7cd85204e13eb5097b76032a4cd.ctex"]
+dest_files=["res://.godot/imported/temple_0_1.jpg-f822e7cd85204e13eb5097b76032a4cd.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

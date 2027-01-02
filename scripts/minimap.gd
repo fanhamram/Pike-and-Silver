@@ -103,6 +103,7 @@ func _marks() -> void:
 			var at: Vector2 = c.pos * k + Vector2(-Look.bold.get_string_size(s, 0, -1, 13).x / 2, 5)
 			marks.draw_string_outline(Look.bold, at, s, 0, -1, 13, 4, dark)
 			marks.draw_string(Look.bold, at, s, 0, -1, 13)
+	_current(k)
 	_ashes(k)
 	_rings(k, dark)
 	_coil(k, dark)
@@ -113,7 +114,9 @@ func _marks() -> void:
 		if u.dead or not g.sees(me.team, u):  # what the others see is on it even while smoke hides it from you
 			continue
 		var c := own if u.team == me.team else foe
-		if u.kind == "troop":
+		if u.sub == "turret":
+			square.call(u.pos, 2.0, c)
+		elif u.kind == "troop":
 			marks.draw_circle(u.pos * k, 1.5, c)
 		elif u.sub == "circle":
 			dot.call(u.pos, 3.4, c)
@@ -159,6 +162,20 @@ func _rings(k: float, dark: Color) -> void:
 			marks.draw_circle(p * k + Vector2.from_angle(TAU * (i + 0.5) / 8) * r, 1.6, c)
 		if open:
 			marks.draw_circle(p * k, 2.4, c)
+
+## While it rains, marks that run down the river show which way it carries you.
+func _current(k: float) -> void:
+	var wet := Weather.wet(world.g)
+	if wet <= 0:
+		return
+	var run := fposmod(world.showers.ran * 2.2, 900.0)
+	for i in 15:
+		var a := -6300.0 + i * 900.0 + run
+		var p := Scenery.river_at(a)
+		if p.x < 250 or p.y < 250 or p.x > GameMap.SIZE - 250 or p.y > GameMap.SIZE - 250:
+			continue
+		var d := Scenery.current(p) * 4.2
+		marks.draw_polyline(PackedVector2Array([p * k - d + d.orthogonal() * 0.8, p * k, p * k - d - d.orthogonal() * 0.8]), Color(0.75, 0.95, 1.0, 0.9 * wet), 1.8, true)
 
 ## The great serpent: a faint sign where it lives, beating while it is on its way up, and bright while it is there.
 func _coil(k: float, dark: Color) -> void:

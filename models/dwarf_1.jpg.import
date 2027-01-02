@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cc7b1aop0wk6x"
-path="res://.godot/imported/dwarf_1.jpg-4aefe26c37cfab013809de7b750d7df9.ctex"
+path.s3tc="res://.godot/imported/dwarf_1.jpg-4aefe26c37cfab013809de7b750d7df9.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "52aa98cd69a847b9f42dd62267b2d724"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/dwarf_1.jpg"
-dest_files=["res://.godot/imported/dwarf_1.jpg-4aefe26c37cfab013809de7b750d7df9.ctex"]
+dest_files=["res://.godot/imported/dwarf_1.jpg-4aefe26c37cfab013809de7b750d7df9.s3tc.ctex"]
 
 [params]
 
-compress/mode=1
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.9
