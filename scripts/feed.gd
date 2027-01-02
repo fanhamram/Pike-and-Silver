@@ -7,7 +7,7 @@ extends RefCounted
 ## Most numbers that change are timers. Once one is seen to run, the other end lets it run by itself, and hears of it again only when it does something else.
 
 ## What only the rules use. Nothing on screen asks for it, so it stays at the host.
-const PRIVATE := ["prev", "pos", "vel", "face", "home", "off", "step_at", "going_home", "aggro", "smite", "poison_beat", "carry_slot", "stirred", "bot", "order", "path", "path_i", "goal", "chase", "chase_i", "chase_t", "trampled",
+const PRIVATE := ["prev", "pos", "vel", "face", "home", "off", "step_at", "going_home", "aggro", "smite", "poison_beat", "veer", "carry_slot", "stirred", "bot", "order", "path", "path_i", "goal", "chase", "chase_i", "chase_t", "trampled",
 	"last_hero", "last_hero_t", "fought_by", "helped_by", "think", "flee", "plan_t", "post", "seen_foe", "ward_id", "soak_cd", "save_cd", "cheat_cd", "fray", "owed_rate", "owed_to", "burn", "mana_regen", "regen"]
 ## What everybody knows of a hero, seen or not.
 const PUBLIC := ["hidden", "dead", "respawn", "level", "kills", "deaths", "assists", "denies", "landed", "thrown", "healed", "earned", "items", "boots", "revealed", "player"]

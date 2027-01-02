@@ -23,7 +23,7 @@ func soon(k: String) -> bool:
 
 ## Whether something that will soon be over keeps an ability from going off now.
 func busy(k: String) -> bool:
-	return not h.cast.is_empty() or not h.dash.is_empty() or h.brace or h.carried != null or h.stun > 0 or h.mute > 0 or h.cd[k] > 0
+	return not h.cast.is_empty() or not h.dash.is_empty() or h.brace or h.carried != null or h.stun > 0 or h.lost > 0 or h.mute > 0 or h.cd[k] > 0
 
 ## Uses it now or as soon as it can. False when it will not happen.
 func fire(k: String, at: Vector2) -> bool:

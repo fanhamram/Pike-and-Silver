@@ -75,6 +75,9 @@ var smoke := {}           ## the enemy smoke it stands in, its pos and r, while 
 var smoke_t := 0.0
 var root_most := 1.0      ## how long it was held for
 var root_look := "snare"  ## what holds it while root runs: a snare or roots
+var lost := 0.0           ## it has lost its bearings: it staggers about and can do nothing else
+var lost_most := 1.0      ## how long it lost them for
+var veer := 0.0           ## which way it is staggering
 var carried: Unit = null
 var carry_slot := 0
 var held: Unit = null     ## the Golem who has it in his hand
@@ -112,6 +115,11 @@ var save_cd := 0.0
 var spent := { steel = 0, health = 0, magic = 0 }
 var mute := 0.0           ## silenced: a hero can use no ability, but keeps its passives, attacks and whatever it had already started
 var mute_most := 1.0      ## how long it was silenced for
+var march := 0.0          ## seconds left of a Battle March: it attacks faster by march_by, and each attack does march_hit more
+var march_by := 0.0
+var march_hit := 0.0
+var reel := 0.0           ## seconds left of a Quick Reel, which fades from reel_by more speed to none. Nothing slows it meanwhile
+var reel_by := 0.0
 var acted := -99.0        ## when it last used an ability, for Jacinto's innate passive
 var left := false         ## Jacinto: whether his next attack comes from the left hand
 var cd := { Q = 0.0, W = 0.0, E = 0.0, R = 0.0 }

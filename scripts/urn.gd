@@ -135,7 +135,7 @@ static func _lies(g: Game, z: Dictionary, dt: float) -> void:
 	give(g, z, who)
 
 static func _can(h: Unit) -> bool:
-	return not h.dead and not h.doomed and not h.held and h.carried == null and not h.whirl and h.stun <= 0 and h.recall <= 0
+	return not h.dead and not h.doomed and not h.held and h.carried == null and not h.whirl and h.stun <= 0 and h.lost <= 0 and h.recall <= 0
 
 static func give(g: Game, z: Dictionary, h: Unit) -> void:
 	z.host = h
@@ -153,7 +153,7 @@ static func give(g: Game, z: Dictionary, h: Unit) -> void:
 static func _carried(g: Game, z: Dictionary, dt: float) -> void:
 	var h: Unit = z.host
 	z.pos = h.pos
-	if h.dead or h.doomed or h.stun > 0 or h.held or h.carried or h.shove or h.drag:
+	if h.dead or h.doomed or h.stun > 0 or h.lost > 0 or h.held or h.carried or h.shove or h.drag:
 		drop(g, h)
 		return
 	z.sings -= dt

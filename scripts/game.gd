@@ -608,6 +608,7 @@ func _fights_on(tg: Unit, n: float, by: Unit) -> bool:
 		tg.root = 0
 		tg.slow_t = 0
 		tg.mute = 0
+		tg.lost = 0
 	tg.last_hero_t += time  # so that whoever took part now still has when he falls
 	for id in tg.fought_by:
 		tg.fought_by[id] += time
@@ -635,6 +636,8 @@ func damage(src: Unit, tg: Unit, amt: float, type: String, opt := {}) -> float:
 	var raw := amt
 	amt = mitigate(src, tg, amt, type) * passes
 	var by_hero := src != null and src.kind == "hero"
+	if by_hero and opt.has("atk") and not opt.has("again") and src.march > 0 and tg.kind != "struct":  # the march is in their arms
+		amt += mitigate(src, tg, src.march_hit, "magic") * passes
 	var on_hero := tg.kind == "hero"
 	if by_hero and passes >= 1 and gift(src, "shred") > 0:  # what a planted shield takes does not reach their armor
 		_soften(src, tg)
@@ -980,6 +983,8 @@ func melt(src: Unit, u: Unit, a: float, time: float, hot := false) -> void:
 		u.melt_t = time
 
 func slow(u: Unit, a: float, time: float) -> void:
+	if u.reel > 0:
+		return
 	if u.kind == "hero":
 		a *= 1 - u.s.sure
 	if a >= u.slow or u.slow_t <= 0:
@@ -1007,6 +1012,41 @@ func silence(src: Unit, u: Unit, time: float, from := Vector2.INF) -> bool:
 		u.mute_most = maxf(u.mute_most, time)
 	u.cast = {}
 	return true
+
+## Takes their bearings from anyone but a building: whatever they were doing is broken off, and for that long they stagger about.
+## `from` is where it comes from, so that a planted shield facing that way or a ring of wagons stops it.
+func bewilder(src: Unit, u: Unit, time: float, from: Vector2) -> bool:
+	if u.dead or u.kind == "struct" or u.sub in ["turret", "serpent"] or u.whirl or u.immune > 0 or guards(u, from) or walled(src.team, from, u.pos):
+		return false
+	fought(src, u, u.lost <= 0)
+	interrupt(u)
+	if u.lost <= 0:
+		u.veer = u.face + rng.randf_range(-1, 1) * Data.PIPER.veers
+		u.lost_most = time
+		emit("astray", { id = u.id, pos = u.pos, team = src.team, hero = u.kind == "hero" })
+	if time > u.lost:
+		u.lost = time
+		u.lost_most = maxf(u.lost_most, time)
+	return true
+
+## Somebody without their bearings: a few steps this way, a few steps that way.
+func _stagger(u: Unit, dt: float) -> void:
+	var K := Data.PIPER
+	u.wind = 0
+	if u.kind == "hero" and u.lost <= dt and u.order in ["move", "amove"]:  # it is over, and they are not where they were
+		u.path = find_path(u, u.goal)
+		u.path_i = 0
+	if floori(u.lost / K.sways) != floori((u.lost + dt) / K.sways):
+		u.veer = u.face + rng.randf_range(-1, 1) * K.veers
+	u.face = rotate_toward(u.face, u.veer, 7 * dt)
+	if u.root > 0:
+		return
+	var from := u.pos
+	var go: float = speed(u) * K.gait * dt
+	u.pos += Vector2.from_angle(u.face) * go
+	collide(u)
+	if u.pos.distance_to(from) < go * 0.35:  # into something solid
+		u.veer = u.face + PI + rng.randf_range(-0.6, 0.6)
 
 func pay(h: Unit, n: float) -> void:
 	h.offerings += n
@@ -1101,6 +1141,9 @@ func _hero_down(h: Unit, by: Unit) -> void:
 	h.root = 0
 	h.slow_t = 0
 	h.mute = 0
+	h.lost = 0
+	h.march = 0
+	h.reel = 0
 	h.owed = 0
 	h.wind = 0
 	h.rally = 0
@@ -1224,7 +1267,7 @@ func _strike(u: Unit, tg: Unit, part := 1.0, way := INF) -> void:
 # ---------------------------------------------------------------- commands
 
 func can_act(h: Unit) -> bool:
-	return not h.dead and h.carried == null and h.stun <= 0 and h.dash.is_empty() and h.whirl.is_empty() and h.brace.is_empty() and h.pound.is_empty() and winner < 0
+	return not h.dead and h.carried == null and h.stun <= 0 and h.lost <= 0 and h.dash.is_empty() and h.whirl.is_empty() and h.brace.is_empty() and h.pound.is_empty() and winner < 0
 
 func move(h: Unit, to: Vector2) -> void:
 	if h.dead:
@@ -1622,6 +1665,19 @@ func _release(h: Unit, c: Dictionary) -> void:
 			cast.paid = true
 			_kindle(h, "interdict", { pos = c.to, a = c.dir, r = a.w, t = num(h, "R", "lasts") })
 			emit("interdict", { pos = c.to, r = a.w, team = h.team })
+		"piperQ":
+			shot.merge({ look = "skirl", type = "magic", vel = d * Data.PIPER.skirl, pierce = true, slow = [num(h, "Q", "slow"), Data.PIPER.slow_time], hurries = num(h, "Q", "hurries"), dmg = dmg }, true)
+			projs.append(shot)
+		"piperW", "piperE":
+			emit("tune", { id = h.id, pos = h.pos, r = a.w, team = h.team, key = c.key })
+			for o in heroes:
+				if o.team == h.team and not o.dead and o.pos.distance_to(h.pos) < a.w + o.r:
+					_hears(h, o, c.key)
+		"piperR":
+			cast.paid = true
+			_kindle(h, "tune", { pos = h.pos, a = c.dir, r = a.w, t = a.w / Data.PIPER.tune, astray = num(h, "R", "astray"), hit = [], cast = cast, dmg = dmg })
+	if gift(h, "third") > 0:
+		_third_hand(h)
 
 ## A dead swordsman climbs out of the ground and fights for h. under: the banner that called him, if one did.
 func raise(h: Unit, p: Vector2, a: float, time: float, under: Unit = null) -> Unit:
@@ -1720,6 +1776,9 @@ func _tick_dead(u: Unit, dt: float) -> void:
 		u.carried = null
 	u.rise -= dt
 	if u.rise > 0 or u.stun > 0 or u.carried:
+		return
+	if u.lost > 0:
+		_stagger(u, dt)
 		return
 	var K := Data.OSMAN
 	var post: Unit = u.under if u.under else u.maker
@@ -2017,6 +2076,7 @@ func step() -> void:
 		u.robbed_t -= dt
 		u.weak_t -= dt
 		u.mute -= dt
+		u.lost -= dt
 		u.lent_t -= dt
 		u.tangled -= dt
 		if u.poisons:
@@ -2132,7 +2192,7 @@ func _spawn_camp(i: int) -> void:
 func speed(u: Unit) -> float:
 	var boots := 1.0
 	if u.kind == "hero":
-		boots += (u.run if u.run_t > 0 else 0.0) + (u.s.swift if u.combat <= 0 else 0.0) + Wilds.boon(u, "swift") + (Data.URN.quick if u.urn else 0.0)
+		boots += (u.run if u.run_t > 0 else 0.0) + (u.s.swift if u.combat <= 0 else 0.0) + Wilds.boon(u, "swift") + (Data.URN.quick if u.urn else 0.0) + (u.reel_by * u.reel / Data.PIPER.reel_time if u.reel > 0 else 0.0)
 	return u.ms * boots * (1 + u.rally_by if u.rally > 0 else 1.0) * (1 + gift(u, "quick") if u.quick > 0 else 1.0) * (1 - u.slow if u.slow_t > 0 else 1.0) * (Data.GOLEM.laden if u.grip else 1.0) * (1 + Data.KRATT.stalk_speed * u.hid if u.veil > 0 else Data.KRATT.whirl_speed if u.whirl else 1.0)
 
 ## Turns a hero toward an angle, at the pace set by `turn` in Data. True once they face it closely enough to walk, strike or cast, as in Dota 2.
@@ -2182,6 +2242,8 @@ func _swing(u: Unit, tg: Unit, dt: float) -> void:
 func _pace(u: Unit) -> float:
 	var k := (1 + u.rally_by if u.rally > 0 else 1.0) * (1 + u.haste_by if u.haste > 0 else 1.0) * (1 + gift(u, "quick") if u.quick > 0 else 1.0)
 	k *= 1 + u.fervor * _drums(u)
+	if u.march > 0:
+		k *= 1 + u.march_by
 	if u.ramp:
 		k *= 1 + u.ramp * u.s.ramp
 	if overwound(u):
@@ -2226,6 +2288,8 @@ func _tick_hero(h: Unit, dt: float) -> void:
 		if h.cd[k] > 0:
 			h.cd[k] -= dt
 	h.haste -= dt
+	h.march -= dt
+	h.reel -= dt
 	h.wound -= dt
 	h.aims = false
 	h.crossed -= dt
@@ -2303,6 +2367,9 @@ func _tick_hero(h: Unit, dt: float) -> void:
 		h.pound = {}
 		h.second = {}
 		h.burst = {}
+		return
+	if h.lost > 0:
+		_stagger(h, dt)
 		return
 	if h.burst:
 		_tick_burst(h, dt)
@@ -2558,6 +2625,9 @@ func _tick_minor(u: Unit, dt: float) -> void:
 		u.carried = null
 	if u.dmg <= 0 or u.stun > 0:
 		return
+	if u.lost > 0:
+		_stagger(u, dt)
+		return
 	u.burning = false
 	if u.kind == "neutral":
 		if u.target and (u.target.dead or u.pos.distance_to(u.home) > 520 or u.target.pos.distance_to(u.home) > 800):
@@ -2766,7 +2836,10 @@ func _tick_shot(p: Dictionary, dt: float) -> void:
 			if u.kind == "hero":
 				emit("text", { pos = u.pos, s = "Tracked", c = "gold" })
 		var more: float = _tithe(p.src, u, p.tithe) if p.has("tithe") else 0.0
-		damage(p.src, u, p.dmg * k + more, "phys", { cast = p.cast, from = from })
+		damage(p.src, u, p.dmg * k + more, p.get("type", "phys"), { cast = p.cast, from = from })
+		if p.has("hurries") and u.kind == "hero":  # the next tune comes the easier
+			for key in ["W", "E"]:
+				p.src.cd[key] = maxf(0, p.src.cd[key] - p.hurries)
 		if p.has("rebound"):
 			_rebound(p, u)
 		if p.has("leaps"):
@@ -2825,6 +2898,8 @@ func _tick_zones(dt: float) -> void:
 			Urn.tick(self, z, dt)
 		elif z.look == "brambles":
 			_tick_brambles(z, dt)
+		elif z.look == "tune":
+			_tick_tune(z)
 		elif z.look == "hush":
 			_tick_hush(z)
 		elif z.look == "interdict":
@@ -3593,6 +3668,48 @@ func _tick_hush(z: Dictionary) -> void:
 		z.hit.append(u)
 		if not walled(z.team, z.pos, u.pos):
 			silence(z.src, u, z.mute, z.pos)
+		damage(z.src, u, z.dmg, "magic", { cast = z.cast, from = z.pos })
+
+# ---------------------------------------------------------------- MacCrimmon
+
+## Each tune he plays sends the sword at the nearest enemy in reach for one more blow, heroes first. It leaves creatures alone that he is not fighting.
+func _third_hand(h: Unit) -> void:
+	var b: Unit = null
+	var bd := 1e9
+	for u in near(h.pos, h.attack_range + Data.PIPER.hand_far):
+		if u.team == h.team or u.kind == "struct" or u.whirl or not vulnerable(u) or not makes_out(h, u) or walled(h.team, h.pos, u.pos) or u.kind == "neutral" and h.target != u:
+			continue
+		var d := u.pos.distance_to(h.pos) + (0.0 if u.kind == "hero" else 5000.0)
+		if d < bd:
+			bd = d
+			b = u
+	if b == null:
+		return
+	var a := (b.pos - h.pos).angle()
+	projs.append({ homing = b, pos = h.pos + Vector2.from_angle(a) * h.r, sp = Data.PIPER.hand, dmg = might(h) * gift(h, "third") * h.power, src = h, team = h.team, r = 6.0, look = "hand", extra = true, a = a, done = false, splash = 0.0, opt = { echo = true } })
+	emit("third", { id = h.id, pos = h.pos, team = h.team })
+
+## A friend, or he himself, within earshot of a tune.
+func _hears(h: Unit, o: Unit, key: String) -> void:
+	if key == "W":
+		if o.march <= 0 or num(h, "W", "march") >= o.march_by:
+			o.march_by = num(h, "W", "march")
+			o.march_hit = worth(h, "W", "stirs")
+		o.march = Data.PIPER.march_time
+	else:
+		o.reel_by = maxf(num(h, "E", "reel"), o.reel_by * o.reel / Data.PIPER.reel_time if o.reel > 0 else 0.0)
+		o.reel = Data.PIPER.reel_time
+		o.slow_t = 0
+	if o != h:
+		helped(h, o)
+
+## The Fairy Tune spreads out from where he played it, and whoever it reaches no longer knows where they are.
+func _tick_tune(z: Dictionary) -> void:
+	for u in _caught(z.pos, z.r * (1 - maxf(0, z.t) / z.dur), z.team):
+		if u in z.hit:
+			continue
+		z.hit.append(u)
+		bewilder(z.src, u, z.astray, z.pos)
 		damage(z.src, u, z.dmg, "magic", { cast = z.cast, from = z.pos })
 
 ## A god defends itself with blows you can see coming.
