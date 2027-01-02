@@ -3,10 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://jsvsikq3rgfd"
-path.s3tc="res://.godot/imported/healer_0_1.jpg-7ad90bd0b84194d210471f5762f72bd5.s3tc.ctex"
+path="res://.godot/imported/healer_0_1.jpg-7ad90bd0b84194d210471f5762f72bd5.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "c030be5b2fea6f5b3f4b019c6470eba5"
@@ -15,11 +14,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/healer_0_1.jpg"
-dest_files=["res://.godot/imported/healer_0_1.jpg-7ad90bd0b84194d210471f5762f72bd5.s3tc.ctex"]
+dest_files=["res://.godot/imported/healer_0_1.jpg-7ad90bd0b84194d210471f5762f72bd5.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

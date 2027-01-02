@@ -3,10 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dyy5ec16oerpw"
-path.s3tc="res://.godot/imported/fence_1_1.jpg-8ce77e16ca3f51ce1421a371b4261a11.s3tc.ctex"
+path="res://.godot/imported/fence_1_1.jpg-8ce77e16ca3f51ce1421a371b4261a11.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "43ac712292a28e5abcc84ea59338f674"
@@ -15,11 +14,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/fence_1_1.jpg"
-dest_files=["res://.godot/imported/fence_1_1.jpg-8ce77e16ca3f51ce1421a371b4261a11.s3tc.ctex"]
+dest_files=["res://.godot/imported/fence_1_1.jpg-8ce77e16ca3f51ce1421a371b4261a11.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

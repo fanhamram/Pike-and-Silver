@@ -12,7 +12,7 @@ from common import *
 from scipy.spatial.transform import Rotation as Ro
 from face import Face, inside, ringed
 from surface import MATERIAL, FEEL
-S = dict(hand=1.10, head=1.10, leg=1.08, wide=1.02, arm=1.02, sunk=.0, ahead=.014, tris=.425)
+S = dict(hand=1.10, grip=1.10 * .112 / .088, head=1.10, leg=1.08, wide=1.02, arm=1.02, sunk=.0, ahead=.014, tris=.425)
 RAMPS.update(heather=['170a26', '2e1446', '4f2673', '743d9a', '9c62c0', 'c99ae0', 'f4dffb'], azure=['0a1030', '14255c', '1f4494', '326ac2', '5e9ae2', 'a2ccf6', 'e6f5ff'], saffron=['3c1606', '7c3a0a', 'ba6a12', 'de9422', 'f2ba40', 'fadd88', 'fff7d6'],
              russet=['260a0c', '551a12', '8c3218', 'bc5226', 'dc7c42', 'f2b280', 'ffe8cc'], oat=['4a3830', '7e6650', 'b09674', 'd6c09a', 'ecdcbc', 'f8f0dc', 'ffffff'], umber=['120a0c', '2a1814', '48291c', '6a4028', '92603c', 'c29468', 'efd2a8'],
              ginger=['2e0a0c', '661a10', 'a43812', 'd65e1c', 'f0883a', 'fbb678', 'ffe8c8'], ruddy=['581c2a', '9c463c', 'd07c5a', 'eea27c', 'fbc6a2', 'ffe0c8', 'fff6ec'], tan=['2a140e', '5a301c', '8e5830', 'ba8248', 'dcac70', 'f2d4a4', 'fff2da'],
@@ -26,7 +26,8 @@ def shade(c, by, k):
 def dull(c, by): return c + [by, 0, 0] if NOW['skin'] is not None and NOW['skin'].feel else c
 F = .86                                   # how deep his body is for its width
 WAIST, HEM, TOPK = 1.030, .545, 8         # on a body with legs of length 1, like py below; and how many bones carry the kilt
-ASIDE = A([1.25, 0., 0.])                 # where the pipes are while he is modelled
+ASIDE = A([1.25, 0., 0.])                 # where the pipes are while he is modelled. rig.py puts them back
+BESIDE = ('Pipes', 'Squeeze', 'Chanter', 'Blow', 'Drones', 'Ribbon', 'RibbonT')
 UP = (S['leg'] - 1) * .95
 
 # ---------------------------------------------------------------- the pipes, where they are when he plays: next to his chest in its own space. The animations read these too

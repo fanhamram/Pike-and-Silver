@@ -10,7 +10,7 @@ def skeleton(g, hand):
     N = g['nodes']; up = {c: i for i, n in enumerate(N) for c in n.get('children', [])}; name = lambda i: N[i]['name'].replace('_', '.'); B, at = [], {}
     def place(i): at[i] = A(N[i]['translation'], float) + (place(up[i]) if i in up else 0); return at[i]
     for i in g['skins'][0]['joints']: p = up.get(i); B.append((name(i), None if p is None else name(p), place(i)))
-    J = {n: p for n, _, p in B}; G = {}
+    B = [(n, u, p + o) for (n, u, p), o in zip(B, beside([b[0] for b in B]))]; J = {n: p for n, _, p in B}; G = {}
     for s, x in (('L', 1), ('R', -1)): W = J['Hand.' + s]; a = nrm(W - J['Forearm.' + s]); u = A([0, .15, 1.]); q = nrm(u - a * (a @ u)); G[s] = (W + a * .088 * (hand[s] if isinstance(hand, dict) else hand), a, q, np.cross(a, q) * x)
     return dict(bones=B, grips=G)
 def again(path):

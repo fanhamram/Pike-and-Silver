@@ -3,10 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bdxcnlvj5npj1"
-path.s3tc="res://.godot/imported/seat_1_1.jpg-419c0f50382852d75d42847c6d8e4219.s3tc.ctex"
+path="res://.godot/imported/seat_1_1.jpg-419c0f50382852d75d42847c6d8e4219.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "14285e6152d8ef76f05d6feaf46964c4"
@@ -15,11 +14,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/seat_1_1.jpg"
-dest_files=["res://.godot/imported/seat_1_1.jpg-419c0f50382852d75d42847c6d8e4219.s3tc.ctex"]
+dest_files=["res://.godot/imported/seat_1_1.jpg-419c0f50382852d75d42847c6d8e4219.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
