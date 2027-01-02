@@ -169,6 +169,11 @@ func think(h: Unit, dt: float) -> void:
 			g.move(h, h.pos + (home - h.pos).normalized() * 320)
 			return
 
+	for z in g.zones:  # the serpent is about to throw itself down
+		if z.look == "surge" and not z.done and h.pos.distance_to(z.pos) < z.r + h.r + 20 and h.cast.is_empty() and g.rng.randf() < 0.3 + skill.dodge:
+			g.move(h, z.pos + (h.pos - z.pos + (home - h.pos).normalized() * 40).normalized() * (z.r + 120))
+			return
+
 	for z in g.zones:  # step out of poison, unless the cloud is on this very hero
 		if z.look == "spores" and z.team != h.team and z.host != h and z.pos.distance_to(h.pos) < z.r + 20 and h.cast.is_empty() and g.rng.randf() < skill.dodge * 0.5:
 			g.move(h, z.pos + (h.pos - z.pos + (home - h.pos).normalized() * 60).normalized() * (z.r + 130))
@@ -677,7 +682,7 @@ func _cast(h: Unit, foe: Unit, fd: float, brave: bool, covered: bool, skill: Dic
 	if h.sub == "jacques":
 		if fd < 900 and (brave or fd < 350) and g.ready(h, "E") and g.use(h, "E", lead.call(1900.0, 0.2)):
 			return true
-		if fd < 1150 and g.ready(h, "Q") and g.use(h, "Q", lead.call(2100.0, 0.5)):
+		if fd < 1150 and (h.mana > h.max_mana * MIND.thrift or foe.hp < g.worth(h, "Q") * 1.5) and g.ready(h, "Q") and g.use(h, "Q", lead.call(2100.0, 0.5)):
 			return true
 		if fd < 700 and g.ready(h, "W") and g.use(h, "W", foe.pos if foe.root > 0 or foe.stun > 0 else h.pos.lerp(foe.pos, 0.6)):
 			return true

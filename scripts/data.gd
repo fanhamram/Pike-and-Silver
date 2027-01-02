@@ -823,6 +823,8 @@ const MIND := {
 	urge = 1.5, trip = 1000.0,                 # how many times the price of what they want they carry before they leave their troops to buy it, and the least a trip is made for
 	help = 2600.0,                             # how far they go to help a friend
 	guard = 0.0,                               # 1: they stand by their tower when the enemy is at it
+	party = 0.0, party_from = 420.0,           # how much more the lane they gather in is worth to the second, third and fourth who go there, and from when on
+	thrift = 0.0,                              # with less than this share of their mana they keep the first ability for someone they can kill
 	rush = 0.0,                                # how much more a lane is worth to them while enemies are down
 	kite = 0.0,                                # 1: whoever shoots steps back from someone who has to come closer, between shots
 	press = 0.0,                               # 1: and steps after someone who is running
