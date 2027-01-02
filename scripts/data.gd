@@ -368,9 +368,9 @@ const HEROES := {
 	},
 	ruthven = {
 		name = "Ruthven", role = "Melee duelist, drinks health",
-		hp = 690.0, hp_l = 103.0, dmg = 64.0, dmg_l = 5.0, rate = 0.76, rate_l = 0.026, mana = 290.0, mana_l = 26.0, mana_regen = 3.2,
+		hp = 700.0, hp_l = 104.0, dmg = 64.0, dmg_l = 5.0, rate = 0.76, rate_l = 0.026, mana = 290.0, mana_l = 26.0, mana_regen = 3.2,
 		range = 165.0, ms = 345.0, armor = 30.0, armor_l = 3.6, mres = 30.0, regen = 1.6, r = 29.0, proj = 0.0, turn = 0.14, wind = 0.18,
-		innate = { name = "The Thirst", thirst = [0.12, 0.16, 0.2],
+		innate = { name = "The Thirst", thirst = [0.14, 0.18, 0.22],
 			text = "Ruthven drinks from everyone he wounds. {thirst} of the damage his attacks and abilities do comes back to him as health. Towers have nothing to drink." },
 		abilities = {
 			Q = { name = "Lunge", cd = [11.0, 10.0, 9.0, 8.0, 7.0], mana = 35, range = 430.0, w = 76.0, cast = 0.1,

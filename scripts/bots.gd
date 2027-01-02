@@ -881,7 +881,8 @@ func _cast(h: Unit, foe: Unit, fd: float, brave: bool, covered: bool, skill: Dic
 		if covered:
 			return false
 		var ends: bool = foe.hp < foe.max_hp * 0.35
-		var fresh := h.hp > h.max_hp * 0.55 and h.mana > h.max_mana * 0.4   # a quarrel costs him little, he drinks most of it back
+		var side := func(team: int) -> int: return g.near(foe.pos, 750).filter(func(u): return u.kind == "hero" and u.team == team and (u.team == h.team or g.sees(h.team, u))).size()
+		var fresh: bool = h.hp > h.max_hp * 0.55 and h.mana > h.max_mana * 0.4 and side.call(1 - h.team) <= maxi(1, side.call(h.team))   # a quarrel costs him little when nobody else joins in, he drinks most of it back
 		if fd < A.E.range - 40 and (brave or ends or fresh) and h.duel.is_empty() and g.ready(h, "E") and g.use(h, "E", lead.call(Data.RUTHVEN.flight, A.E.cast)):
 			return true
 		return fd < A.Q.range + foe.r and (brave or ends or fresh and (h.duel or fd < 300)) and g.ready(h, "Q") and g.use(h, "Q", lead.call(Data.RUTHVEN.lunge, A.Q.cast))
