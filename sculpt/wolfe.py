@@ -31,9 +31,11 @@ def tufts(u, v, n, layers=4, sway=.20):
         H = np.where(w_, h, H); O = np.where(w_, np.stack([a, s, _J[k, (c * 3 + i.astype(int) * 31) % 97]]), O)
     return np.maximum(H, 0), O[0], O[1], O[2]
 def pelt(k, a, s, own, col='pelt', tip=.10, streak=0.):
-    "the colour of a lock: dark where it comes out from under the last and along its edges, light down its ridge, hairs drawn on it"
-    hair = .5 * np.sin(a * 8 + own * 20 + 3 * s) + .5 * np.sin(a * 17 + own * 50 - 4 * s); return tone(k - .07 - .22 * (1 - s) ** 1.8 + tip * s + .07 * hair + streak - .16 * np.abs(np.clip(a, -1, 1)) ** 2.5 + .14 * (own - .5), col)
-def hairs(u, v, n=150): "single hairs, drawn along the fur. u: round the limb, 0 to 1; v: along it, in locks"; return .17 * (noise(np.stack([np.sin(2 * pi * u) * n / 6, np.cos(2 * pi * u) * n / 6, v * 1.3], 1), 1.) - .5) + .12 * (noise(np.stack([np.sin(2 * pi * u) * n / 2.6, np.cos(2 * pi * u) * n / 2.6, v * 2.1], 1), 1.) - .5)
+    "the colour of a lock: darker where it comes out from under the last, lighter toward its tip, hairs drawn on it all the way down"
+    hair = .5 * np.sin(a * 8 + own * 20 + 3 * s) + .5 * np.sin(a * 17 + own * 50 - 4 * s); return tone(k - .07 - .20 * (1 - s) ** 2.4 + tip * s + .11 * hair * (.5 + .5 * s) + 1.25 * streak - .07 * np.abs(np.clip(a, -1, 1)) ** 3 + .17 * (own - .5), col)
+def hairs(u, v, n=150):
+    "single hairs, drawn along the fur. u: round the limb, 0 to 1; v: along it, in locks"
+    w = 2 * pi * u * n; return .042 * np.sin(w * .23 + 1.9 * np.sin(v * 1.1 + u * 19)) + .044 * np.sin(w * .41 + 2.3 * np.sin(v * .8 + u * 31 + 1)) + .034 * np.sin(w * .67 + 1.6 * np.sin(v * 1.5 + u * 23 + 2))
 def spikes(P, L, split=0.):
     "locks that stand away from the body. L: (a curve, how thick it begins). split: how deep the furrows are between the strands of one"
     d = np.full(len(P), 9.)
@@ -85,12 +87,29 @@ def paw(K, s, x, Wr, El, hs, tris=1500, fur=True):
     lo, hi = around([Wr + R_ @ p * hs for c in CL for p in c], .016 * hs); K.add('claws' + s, claws, lo, hi, 420, K.Wt(**{'Hand_' + s: lambda P: 1 - cw(P), 'Tip' + s: cw}), lambda t: tone(value(t) + .03 + .10 * sst(.14, .20, loc(t['P'])[:, 0]), 'claw'), h=.0034, res=1.1)
 def finger_bones(s, x, Wr, El, hs): R_ = frame_of(Wr, El, x); return [('Fing' + s, 'Hand.' + s, Wr + R_ @ KNUCKLE * hs), ('Tip' + s, 'Fing' + s, Wr + R_ @ MIDDLE * hs)]
 
+# ---------------------------------------------------------------- the net: rolled up at his back here, and open in wolfe_net.py
+ROLL = A([-.020, .075, -.252])   # where its middle is, from the hips
+def twine(a, y): return np.maximum(1 - np.abs(((a * 7 / (2 * pi) + y / .052) % 1) - .5) * 5.5, 1 - np.abs(((a * 7 / (2 * pi) - y / .052) % 1) - .5) * 5.5)   # two sets of cords that cross
+def cords(k, h, rub=0.): c = tone(k - .05 + .16 * h, 'sack'); return mix(c, c * [.50, .40, .36], sst(.25, -.15, h) * .9)
+def roll(K):
+    "a net rolled up across the small of his back, tied to the belt with two straps, its lead weights hanging out"
+    c = K.J['hips'] + ROLL; hw = .150; WT = [c + A([x, -.072 - dy, -.020 - dz]) for x, dy, dz in ((-.125, .030, .0), (-.080, .050, .012), (.010, .034, .016), (.060, .052, .004), (.120, .026, .0))]
+    def q_(P): q = P - c; return q[:, 0], np.hypot(q[:, 1], q[:, 2] * 1.12), np.arctan2(q[:, 2], q[:, 1])
+    def body(P): x, r, a = q_(P); h = twine(a, x); u = r / .05; end = np.abs(x) - hw + .008 * np.sin(a * 3 + x * 9); return smax(r - .0600 - .005 * np.sin(x * 46 + 1) - .0060 * np.clip(h, -.3, 1) + .012 * np.exp(-(((np.abs(x + .012) - .082) / .012) ** 2)), end, .018) * .85
+    def f(P):
+        d = body(P); x, r, a = q_(P)
+        for w in WT: d = np.minimum(d, np.minimum(ell(P, w, (.0165, .0205, .0165)), cap(P, w, c + (w - c) * [1, .55, .6], .0060, .0060)))
+        return np.minimum(d, smax(np.abs(r - .0560) - .0085, np.abs(np.abs(x + .012) - .082) - .0120, .004))
+    def paint(t):
+        P = t['P']; x, r, a = q_(P); k = K.value(t) + .02; col = cords(k, np.where(np.abs(x) > hw - .016, np.sin(r * 420 + a), twine(a, x))); col = mix(col, K.leather('hide', -.02)(t), (np.abs(np.abs(x + .012) - .082) < .0135) * (r < .069) * 1.); w = np.min([np.linalg.norm((P - v) * [1, .8, 1], axis=1) for v in WT], 0); return mix(col, K.metal('steel', k0=-.12)(t), (w < .0180) * 1.)
+    K.add('net', f, c - [.19, .16, .10], c + [.19, .085, .10], 640, K.Wt(Net=1), paint, h=.0050, res=1.1)
+
 # ---------------------------------------------------------------- the man
 def wolfarm(J): El = A(J['elbow']) + [.012, -.008, 0]; return A(J['shoulder']), El, El + (J['wrist'] - J['elbow']) * LONG
 def own(J, HC):
     h, c = J['hips'], J['chest']; _, El, Wr = wolfarm(J)
     return [('Plume', 'Head', HC + A([-.125, .115, -.01]) * S['head']), ('PlumeTip', 'Plume', HC + A([-.17, .27, -.16]) * S['head']), ('Scarf', 'Chest', c + A([.045, .165, .145])), ('TailL', 'Hips', h + A([.10, .0, -.11])), ('TailR', 'Hips', h + A([-.10, .0, -.11])),
-            ('Horn', 'Hips', h + A([.235, .06, .06])), ('Blade', 'Hips', h + A([.215, .03, -.05])), ('Bag', 'Hips', h + A([-.235, .035, -.06]))] + finger_bones('L', 1, Wr, El, PAW)
+            ('Horn', 'Hips', h + A([.235, .06, .06])), ('Blade', 'Hips', h + A([.215, .03, -.05])), ('Bag', 'Hips', h + A([-.235, .035, -.06])), ('Net', 'Hips', h + ROLL)] + finger_bones('L', 1, Wr, El, PAW)
 def frame_kit():
     "the skeleton, its left forearm stretched"
     K = kit(S, own); _, El, Wr = wolfarm(K.J)
@@ -98,7 +117,7 @@ def frame_kit():
     return K
 def build():
     K = frame_kit(); K.py = lambda x, y, z: A([x, y + K.up, z]); K.sec = lambda P, f=.80: (np.arctan2(P[:, 0], P[:, 2] / f), np.hypot(P[:, 0], P[:, 2] / f))
-    K.leather = leather(K); trunk(K); cape(K); belt(K); head(K); hat(K); right_arm(K); left_arm(K); legs(K); gun(K); return K
+    K.leather = leather(K); trunk(K); cape(K); belt(K); head(K); hat(K); right_arm(K); left_arm(K); legs(K); gun(K); roll(K); return K
 def leather(K):
     def f(col, k0=0., seam=None):
         "seam: how far each place is from the nearest seam, and along it, in metres"
@@ -350,28 +369,62 @@ def right_arm(K):
     def cuff(P): t, r, th, e = cu(P); R = prof(t, [(.46, .118), (.70, .106), (.92, .086), (.98, .078)]) + .005 * np.exp(-((t - e - .05) / .03) ** 2); return smax(np.abs((r - R) * .9) - .0125, np.maximum(e - t, t - .97) * F.L, .010)
     def cufp(t): u, r, th, e = cu(t['P']); c = K.leather('hide', .01)(t); k = value(t); return mix(c, tone(k + .28, 'hide'), .75 * sst(.0030, .0016, np.abs((u - e) * F.L - .016)) * (np.sin(th * 60) > -.2))
     lo, hi = around([F.at(.45), F.at(1.)], .14); add('cuffR', cuff, lo, hi, 460, Wt(Forearm_R=1), cufp, h=.0055)
-    K.fist('R', -1, F, Wr, 'glove', 640)
+    gunhand(K, Wr, El)
+
+# how each hand holds the gun. Seen from the gun (its own space: +X up, +Y to the muzzle, +Z to the left): which way the hand's own axes point, and where its wrist is.
+# The glove takes the thin of the stock from the right, thumb over the top; the paw lies under the barrel with its palm up
+def on_gun(roll, slant, at, where, side):
+    "roll: how far the palm is turned from facing straight across. slant: how far the fingers point along the gun instead of across it. at: where the gun's middle runs, seen from the hand. where: how far up the gun"
+    c, s_ = np.cos(roll), np.sin(roll); p, e = (A([c, 0, -s_]), A([-s_, 0, -c])) if side == 'L' else (A([-s_, 0, c]), A([-c, 0, -s_])); y = A([0, 1., 0]); a = np.sin(slant) * y + np.cos(slant) * e; g = np.cos(slant) * y - np.sin(slant) * e; R = np.stack([a, g, p], 1); return R, A([0, where, 0]) - R @ A(at)
+SLANT, GRIP = .85, A([.090, .004, .0365]); HOLD = .355   # HOLD: where the wolf's hand takes the gun
+ON = dict(R=on_gun(-.60, SLANT, GRIP, .0, 'R'), L=on_gun(.34, .50, A([.080, .0, .0395]) * PAW, HOLD, 'L'))
+def gunhand(K, Wr, El):
+    "the glove, closed round the stock, with its first finger at the trigger"
+    R_ = frame_of(Wr, El, -1); hs = S['hand']; loc = lambda P: (P - Wr) @ R_; K.grips['R'] = (Wr + R_[:, 0] * .088 * hs, R_[:, 0], R_[:, 1], R_[:, 2]); d_, e_, p_ = A([np.sin(SLANT), np.cos(SLANT), 0]), A([np.cos(SLANT), -np.sin(SLANT), 0]), A([0, 0, 1.])
+    def w(y, th, r): th = np.radians(th); return GRIP + d_ * y + (e_ * np.sin(th) - p_ * np.cos(th)) * r   # up the gun, round it (0 on its right, 90 below, 180 on its left), and out from its middle
+    FI = [curve([w(.046, 8, .055), w(.078, 22, .051), w(.096, 55, .053), w(.088, 92, .053)], 9)] + [curve([w(y, -4, .057), w(y + .004, 42, .0505), w(y + .004, 95, .0485), w(y + .002, 150, .0475), w(y, 192, .0470)], 11) for y in (.022, -.011, -.043)]; TH = curve([A([.018, .030, -.012]), w(.006, -62, .054), w(.030, -108, .049), w(.060, -140, .048)], 10); WB = A([.046, -.002, -.021])
+    def hand(P):
+        q = loc(P); d = blend(.018, rbox(q, WB, (.046, .046, .0215), .018), cap(q, (-.034, 0, -.006), (.026, 0, -.018), .045, .042))
+        for i, C in enumerate(FI): f = tube(q, C, [(0, .0190), (.5, .0178), (1, .0160)]); d = blend(.0055, d, f); d = blend(.008, d, ell(q, C[1] + [-.002, 0, -.006], (.0160, .0140, .0120)))
+        return smin(d, tube(q, TH, [(0, .0250), (.4, .0215), (1, .0170)]), .010) * .95
+    def paint(t): q = loc(t['P']); k = K.value(t) + .05; c = tone(k, 'glove'); st = np.exp(-((np.abs(q[:, 1]) - .038) / .0020) ** 2) * (q[:, 2] < -.034) * (q[:, 0] < .080) * (np.sin(q[:, 0] * 820) > -.2); return mix(c, tone(k + .22, 'glove'), st * .8)
+    lo, hi = around([Wr + R_ @ v for C in FI + [TH] for v in C] + [Wr - R_[:, 0] * .05], .040); K.add('handR', hand, lo, hi, 900, K.Wt(Hand_R=1), paint, h=.0043, res=1.15)
 
 def left_arm(K):
-    "the wolf's: thicker and longer than the other, out of the torn armhole of his coat"
+    """the arm that is turning into a wolf's. At the shoulder it is still his own, in its torn sleeve; then the skin darkens, its veins show, the first hair comes through, and from the elbow on it is all wolf.
+    It also begins as thick as the other arm, and only grows out of proportion on its way down"""
     add, Wt, value = K.add, K.Wt, K.value; Sh, El, Wr = wolfarm(K.J); U, F = Limb(Sh, El), Limb(El, Wr); ROW = .125
     def at(P): t, r, a = U(P); t2, r2, a2 = F(P); far = sst(-.16, .16, t2); return t, r, t2, r2, ((a * (1 - far) + a2 * far) / (2 * pi)) % 1, ((t * U.L) * (1 - far) + (U.L + t2 * F.L) * far) / ROW
+    def grown(P, u, v): return sst(.1, 4.6, v + .5 * np.sin(2 * pi * u * 3 + 1) + 1.1 * (noise(P, 11) - .5))   # how far the change has gone, from 0 to 1
     SP = []; rg = np.random.default_rng(4)
-    for i in range(13): a = -.4 + i * .36 + rg.uniform(-.1, .1); o = U.x * np.sin(a) + U.z * np.cos(a); SP.append((spike(U.at(.13 + .08 * (i % 2)) + o * .096, o * .46 + U.y * .85, .125 + .04 * rg.random(), U.y * .25), .034))   # the ruff where it comes out of the coat
-    for i in range(5): SP.append((spike(F.at(.02 + .07 * i) + (F.x * (.25 * (i % 2 * 2 - 1)) - F.z) * .070, -F.z * .9 + F.y * .55 + F.x * .2 * (i % 2 * 2 - 1), .125 - .012 * i, F.y * .4), .034))   # at the elbow
-    for i in range(5): SP.append((spike(F.at(.44 + .12 * i) + (F.x * .5 - F.z * .7) * .070, F.x * .35 - F.z * .55 + F.y * .9, .100, F.y * .2), .028))   # along the outside of the forearm
+    for i in range(7): a = i * 2.4; o = U.x * np.sin(a) + U.z * np.cos(a); SP.append((spike(U.at(.72 + .045 * i) + o * .078, o * .36 + U.y * .90, .075 + .008 * i, U.y * .25), .024 + .001 * i))
+    for i in range(5): SP.append((spike(F.at(.02 + .07 * i) + (F.x * (.25 * (i % 2 * 2 - 1)) - F.z) * .072, -F.z * .9 + F.y * .55 + F.x * .2 * (i % 2 * 2 - 1), .135 - .012 * i, F.y * .4), .034))   # at the elbow
+    for i in range(6): SP.append((spike(F.at(.34 + .12 * i) + (F.x * .5 - F.z * .7) * .074, F.x * .35 - F.z * .55 + F.y * .9, .110, F.y * .2), .029))   # along the outside of the forearm
     def bare(P):
-        t, r, t2, r2, u, v = at(P); a = smax((r - prof(t, [(-.34, .070), (-.10, .118), (.12, .130), (.45, .116), (.85, .096), (1.1, .086)])) * .9, np.maximum(-.34 - t, t - 1.12) * U.L, .03); b = smax((r2 - prof(t2, [(-.2, .080), (0, .094), (.20, .112), (.50, .100), (.80, .084), (1.05, .080)])) * .9, np.maximum(-.18 - t2, t2 - 1.06) * F.L, .02); return blend(.035, a, b)
+        t, r, t2, r2, u, v = at(P); a = smax((r - prof(t, [(-.34, .060), (-.10, .086), (.10, .088), (.42, .083), (.70, .083), (1.1, .084)])) * .9, np.maximum(-.34 - t, t - 1.12) * U.L, .03); b = smax((r2 - prof(t2, [(-.2, .080), (0, .092), (.24, .114), (.50, .104), (.80, .085), (1.05, .081)])) * .9, np.maximum(-.18 - t2, t2 - 1.06) * F.L, .02)
+        a = blend(.022, a, cap(P, U.at(.36) + U.z * .028, U.at(.74) + U.z * .030, .066, .060)); a = blend(.022, a, cap(P, U.at(.30) - U.z * .030 + U.x * .010, U.at(.62) - U.z * .026, .064, .058)); return blend(.035, a, b)   # the two muscles of the upper arm
+    def fur(P, u, v): h, a, s, o = tufts(u, v, 10); g = grown(P, u, v); on = sst(.22, .66, g + .16 * (o - .5)); return h * on ** 1.3, a, s, o, on, g   # it rises out of the skin little by little
     def arm(P):
-        d = bare(P); m = np.abs(d) < .045; t, r, t2, r2, u, v = at(P[m]); d[m] -= .020 * tufts(u, v, 10)[0]; return np.minimum(d, spikes(P, SP)) * .88
+        d = bare(P); m = np.abs(d) < .045; t, r, t2, r2, u, v = at(P[m]); h, _, _, _, on, _ = fur(P[m], u, v); d[m] -= .021 * h; return np.minimum(d, spikes(P, SP)) * .88
     def armp(t):
-        P = t['P']; u_, r, t2, r2, u, v = at(P); h, a, s, o = tufts(u, v, 10); st = hairs(u, v); back = .5 - .5 * np.cos(2 * pi * u); out = np.clip((P - U.a) @ U.x / .12, -1, 1); k = value(t) + .05 - .10 * back + .07 * noise(P, 9); far = sst(.006, .020, bare(P) - .020 * h); c = pelt(k, a, s, o, streak=st); return mix(c, pelt(k + .06, .5 * np.sin(u * 90 + v * 7), .6 + .4 * sst(.02, .09, bare(P)), o, streak=st), far)
-    lo, hi = around([U.at(-.3), El, F.at(1.0)], .215); add('arm', arm, lo, hi, 3000, Wt(UpperArm_L=lambda P: sst(.16, -.16, F(P)[0]) * sst(-.40, .0, U(P)[0]) + 1e-3, Forearm_L=lambda P: sst(-.16, .16, F(P)[0]) * sst(1.10, .92, F(P)[0]), Hand_L=lambda P: sst(.92, 1.10, F(P)[0]), Chest=lambda P: 1.4 * sst(.02, -.30, U(P)[0])), armp, h=.0058, res=1.1)
-    # ---- what is left of the sleeve: a torn ring of green cloth, its threads hanging
-    def eg(a): return .15 + .085 * (np.abs(((a * 1.43 + .2) % 1) - .5) * 4 - 1) + .05 * (np.abs(((a * 3.02) % 1) - .5) * 4 - 1)
-    def torn(P): t, r, a = U(P); R = prof(t, [(-.30, .098), (-.12, .134), (.06, .150), (.35, .168)]) + .008 * np.sin(a * 5 + 1); return smax(np.abs(r - R) * .85 - .0095, np.maximum(-.28 - t, t - eg(a)) * U.L * .8, .006)
-    def tornp(t): u, r, a = U(t['P']); k = value(t) - .10; inn = r < prof(u, [(-.30, .098), (-.12, .134), (.06, .150), (.35, .168)]) + .008 * np.sin(a * 5 + 1) - .003; c = tone(k, 'loden'); c = np.where(inn[:, None], tone(k - .14, 'hide'), c); e = (eg(a) - u) * U.L; return mix(c, tone(k + .22 + .2 * np.sin(a * 90), 'loden') * [1.1, 1.05, .9], sst(.016, .004, e))
-    lo, hi = around([U.at(-.25), U.at(.35)], .19); add('torn', torn, lo, hi, 760, Wt(UpperArm_L=lambda P: sst(-.40, .0, U(P)[0]) + 1e-3, Chest=lambda P: 1.4 * sst(.02, -.30, U(P)[0])), tornp, h=.0058, res=1.05)
+        P = t['P']; u_, r, t2, r2, u, v = at(P); h, a, s, o, on, g = fur(P, u, v); st = hairs(u, v); back = .5 - .5 * np.cos(2 * pi * u); k = value(t) + .05 - .08 * back * g + .07 * noise(P, 9); d = bare(P); far = sst(.006, .020, d - .021 * h)
+        c = pelt(k, a, s, o, streak=st); c = mix(c, tone(k - .02 - .05 * np.abs(a) + 1.3 * st, 'grizzle'), .75 * sst(.95, .45, g))   # the first hair is as grey as his own
+        vein = lambda f, w: np.exp(-((noise(P + .05 * noise(P, 30)[:, None], f) - .5) / w) ** 2); ill = sst(.0, .40, g); skin = tone(.43 + .74 * (k - .46), 'weather') * [1., .95, .90]; skin = mix(skin, tone(k - .12, 'grizzle') * [1.10, .88, .88], .85 * ill)
+        skin = mix(skin, A([.19, .08, .12]) * (.5 + .8 * k)[:, None], np.maximum(.50 * vein(15, .022), .42 * vein(34, .040)) * sst(-.06, .12, g) * sst(.9, .5, g)); q = st + .05 * (noise(P, 60) - .5); th = .11 - .24 * sst(.0, .42, g); skin = mix(skin, tone(k - .10 + 1.1 * st, 'grizzle'), .80 * sst(th, th + .05, q) * sst(.02, .12, g))   # hair by hair, closer and closer together
+        c = mix(skin, c, sst(.15, .60, on + .9 * st)); tuft = spikes(P, SP) < bare(P) - .021 * h; return mix(c, pelt(k + .06, .5 * np.sin(u * 90 + v * 7), .6 + .4 * sst(.02, .09, d), o, streak=st), far * tuft)
+    lo, hi = around([U.at(-.3), El, F.at(1.0)], .215); add('arm', arm, lo, hi, 3000, Wt(UpperArm_L=lambda P: sst(.16, -.16, F(P)[0]) * sst(-.40, .0, U(P)[0]) + 1e-3, Forearm_L=lambda P: sst(-.16, .16, F(P)[0]) * sst(1.10, .92, F(P)[0]), Hand_L=lambda P: sst(.92, 1.10, F(P)[0]), Chest=lambda P: 1.4 * sst(.02, -.30, U(P)[0])), armp, h=.0058, res=1.25)
+    # ---- what is left of the sleeve: whole at the shoulder, and below that torn to strips that hang down over the arm
+    STRIPS = [(.35, .034, .44, .3), (1.55, .040, .60, 1.2), (2.75, .036, .38, 2.), (-1.25, .034, .32, .8), (-2.45, .032, .50, 2.6)]; PR = [(-.30, .078), (-.12, .104), (.06, .112), (.25, .120), (.9, .128)]   # where round the arm, half as wide, how far down, and a number of its own
+    def deep(P, t, a):
+        "how far inside the cloth, in metres"
+        i = (.10 + .035 * (np.abs(((a * 1.43 + .2) % 1) - .5) * 4 - 1) - t) * U.L
+        for a0, w, l, n in STRIPS: da = ((a - a0 + pi) % (2 * pi) - pi) * .115 - .018 * np.sin(t * 5 + n); i = np.maximum(i, np.minimum(w * np.clip(1 - np.maximum(t, 0) / l, 0, 1) ** .55 * (1 + .16 * np.sin(t * 43 + n * 5) + .12 * np.sin(t * 101 + n)) - np.abs(da), (l - t) * U.L))
+        return i
+    wav = lambda t, a: .005 * np.sin(a * 5 + 1) * sst(-.3, .1, t) + .004 * np.sin(t * 15 + a * 2) * sst(.1, .4, t)
+    def cloth(P, t, r, a): w = sst(-.02, .22, t); return (r - prof(t, PR)) * (1 - w) + (bare(P) / .9 - .019 - .012 * sst(.2, .6, t)) * w - wav(t, a)   # how far outside the cloth: it hangs round the shoulder, and its strips lie along the arm
+    def torn(P): t, r, a = U(P); return smax(np.abs(cloth(P, t, r, a)) * .85 - .0070, np.maximum((-.28 - t) * U.L, -deep(P, t, a)) * .8, .005)
+    def tornp(t): P = t['P']; u, r, a = U(P); k = value(t) - .07; inn = cloth(P, u, r, a) < -.003; c = tone(k, 'loden'); c = np.where(inn[:, None], tone(k - .14, 'hide'), c); return mix(c, tone(k + .18 + .2 * np.sin(a * 90 + u * 30), 'loden') * [1.1, 1.05, .9], .85 * sst(.0085, .002, deep(P, u, a)))
+    lo, hi = around([U.at(-.25), U.at(.75)], .165); add('torn', torn, lo, hi, 1050, Wt(UpperArm_L=lambda P: sst(-.40, .0, U(P)[0]) + 1e-3, Chest=lambda P: 1.4 * sst(.02, -.30, U(P)[0])), tornp, h=.0052, res=1.1)
     paw(K, 'L', 1, Wr, El, PAW, 1700)
 
 def legs(K):
@@ -403,7 +456,7 @@ def legs(K):
 
 LOCKWORK = 'steel'
 def gun(K):
-    "the blunderbuss: +Y toward the muzzle, +X up. The right hand holds it at 0, the left at HOLD"
+    "the blunderbuss: +Y toward the muzzle, +X up. The right hand holds it at 0, the left at HOLD (see ON)"
     add, value, metal = K.add, K.value, K.metal; hb = K.Wt(Weapon=1); brass, steel = metal('gold'), metal('steel', k0=-.08); AX = .034
     def stock(P):
         X, Y, Z = P.T; ax_ = prof(Y, [(-.37, -.098), (-.26, -.078), (-.12, -.036), (0, -.010), (.12, .004), (.6, .006)]); hx = prof(Y, [(-.37, .082), (-.32, .078), (-.18, .050), (-.03, .029), (.05, .030), (.14, .042), (.26, .038), (.34, .032), (.50, .026)]); hz = prof(Y, [(-.37, .036), (-.2, .034), (-.02, .026), (.12, .036), (.26, .034), (.36, .030), (.50, .025)])
@@ -422,5 +475,4 @@ def gun(K):
         X, Y, Z = P.T; d = smax(smax(np.hypot((X + .002) / .030, (Y - .13) / .105) * .030 - .030, np.abs(Z + .040) - .0065, .003), -9 + 0 * X, .001); d = np.minimum(d, smax(np.hypot(X - .004, Y - .120) - .0330, np.abs(Z + .048) - .0085, .005)); d = np.minimum(d, ell(P, (.004, .120, -.058), (.012, .012, .006)))
         d = np.minimum(d, blend(.006, cap(P, (.006, .200, -.050), (.046, .212, -.050), .0095, .0080), cap(P, (.046, .212, -.050), (.072, .176, -.046), .0080, .0100), cap(P, (.072, .176, -.046), (.060, .146, -.044), .0115, .0095))); d = np.minimum(d, rbox(P, (.040, .135, -.042), (.012, .026, .013), .004)); g = curve([(-.030, .01, 0), (-.070, .045, 0), (-.072, .120, 0), (-.040, .175, 0)], 12); T, O, D = along(P, g); d = np.minimum(d, np.sqrt((O * O).sum(1)) - .0075); return np.minimum(d, cap(P, (-.030, .085, 0), (-.058, .072, 0), .0050))
     add('lock', lock, (-.10, -.01, -.075), (.10, .26, .02), 760, hb, lambda t: mix(steel(t), brass(t), ((t['P'][:, 0] < -.034) | ((np.hypot(t['P'][:, 0] - .004, t['P'][:, 1] - .120) < .034) & (t['P'][:, 2] < -.0480))) * 1.), h=.0042, group=1)
-HOLD = .325   # where the wolf's hand takes the gun
 if __name__ == '__main__': finish('Wolfe', build, sys.argv[1], *((3072, 2048) if 'final' in sys.argv else (1536, 1024)))
