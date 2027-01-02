@@ -6,6 +6,7 @@ No code needs to change. Godot imports it the next time the project is opened.
 | File | What it is |
 | --- | --- |
 | `jacques.glb`, `augustine.glb`, `leshy.glb`, `kratt.glb`, `condamne.glb`, `osman.glb` | the heroes |
+| `greenman.glb` | a [planned hero](../docs/planned-heroes.md#the-green-man), who cannot be played yet. His animations are listed below |
 | `risen.glb`, `archer.glb`, `banner.glb` | the swordsmen Osman raises, the archers who shoot with him, and his banner |
 | `leshy_roots.glb`, `leshy_shrooms.glb` | the roots and mushrooms that Leshy's abilities grow, drawn by `scripts/growths.gd` |
 | `pike_0.glb`, `shot_0.glb`, `cannon_0.glb` | The Pantheon's troops |
@@ -28,6 +29,18 @@ Kratt's wheel is turned by the game, not by the animations, except in `whirl` an
 Towers and guardians have `idle`, `aim` and `attack`, and the second tower has `beam` instead of `attack`. The game turns every bone directly under `Root` to face the target, so weight whatever should stand still to `Root` itself.
 A bone called `Mirror` is also tipped down at the target, and shots leave from a bone called `Muzzle`. A bone called `Sun` is the shot itself: it vanishes when it is thrown and grows back.
 Any that are missing fall back to `attack` or `idle`, and a model with no animations simply stands still.
+
+The Green Man's animations are ready for abilities that are not written yet. Which key each one sits on was a guess, so rename them if it turns out otherwise:
+
+| Animation | What he does | When it lands |
+| --- | --- | --- |
+| `attack` | a swing of the fist with his whole body behind it | 0.24 s |
+| `ability_q` | digs his hand into the ground and hauls the brambles up | 0.34 s |
+| `ability_w` | throws the vines from both wrists | 0.25 s |
+| `charge` | is drawn through the air along his vines. It repeats for as long as that takes | |
+| `ability_e` | both fists over his head, and down on the ground | 0.40 s |
+| `ability_r` | sinks down, then opens his arms while a wind goes up through his leaves. For when his ultimate revives an ally, and it can be left out, because the ultimate goes off by itself | 0.55 s |
+| `rise` | gets up again from the last pose of `die`, in 1.6 seconds, for when his ultimate revives him | |
 
 Osman's swordsmen also have `aim`, `rise` (0.6 seconds, as long as `rise` in `OSMAN` in `scripts/data.gd`) and `die`. His archers have one clip, `volley`, in which they shoot at 0.4 seconds, when Osman does. His banner has `plant`, `idle` and `die`.
 
