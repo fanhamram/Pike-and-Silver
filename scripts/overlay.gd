@@ -148,7 +148,7 @@ func _bar(u: Unit) -> void:
 		draw_rect(Rect2(o - Vector2(3, 3), Vector2(w + 6, h + 6)), Color.WHITE, false, 2)
 	if u.sub == "banner":  # how long it still stands
 		draw_rect(Rect2(o + Vector2(-2, h), Vector2(w + 4, 6 * k)), Color("0a120d"))
-		draw_rect(Rect2(o + Vector2(0, h + 1), Vector2(w * u.life / Data.OSMAN.banner_time, 4 * k)), Risen.SOUL)
+		draw_rect(Rect2(o + Vector2(0, h + 1), Vector2(w * u.life / Data.OSMAN.banner_time, 4 * k)), Sides.mark(u.team, Risen.SOUL))
 	if not hero:
 		return
 	if u.shield > 0:

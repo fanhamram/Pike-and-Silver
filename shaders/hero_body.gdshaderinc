@@ -9,6 +9,7 @@ uniform float map_size = 10400.0;
 uniform float painted = 0.6; // how much of the light is already in the texture
 uniform vec3 rim : source_color = vec3(1.0, 0.92, 0.74); // which side the hero is on
 uniform vec3 magic : source_color = vec3(0.86, 0.9, 1.0); // the colour of the hero's own power
+uniform vec3 force : source_color = vec3(0.86, 0.9, 1.0); // the colour of their abilities: the same, or red for an enemy
 uniform float power = 0.0;  // 0 at rest, 1 when an ability goes off
 uniform float charge = 0.0; // how far a wind-up has come: light climbs the body
 uniform vec3 aura : source_color = vec3(1.0, 0.8, 0.25); // a blessing from someone else
@@ -74,11 +75,11 @@ void fragment() {
 	// Power: the marks on the hero light up, a rim of the same colour runs along the body, and a wind-up climbs from feet to head.
 	float beat = 0.5 + 0.5 * sin(TIME * 2.1);
 	e *= 1.0 - 0.35 * max(power, 0.6 * charge) - 0.2 * blessed; // room for the glow to show
-	e += magic * lit * (0.16 + 0.12 * beat + 2.0 * power + 1.3 * charge);
+	e += lit * (magic * (0.16 + 0.12 * beat) + force * (2.0 * power + 1.3 * charge));
 	float front = charge * 1.25 - high;
 	float climb = step(0.001, charge) * (smoothstep(0.0, 0.05, front) * exp(-front * 5.0) + 0.16 * smoothstep(0.0, 0.05, front));
 	float flow = power + blessed > 0.0 ? 0.6 + 0.4 * sin(from.y * 0.16 - TIME * 13.0 + cloud3(from * 0.05) * 5.0) : 0.0;
-	e += magic * (climb * (0.35 + 0.9 * edge) + power * (pow(edge, 1.6) * 1.1 * flow + 0.10));
+	e += force * (climb * (0.35 + 0.9 * edge) + power * (pow(edge, 1.6) * 1.1 * flow + 0.10));
 	e += aura * blessed * (pow(edge, 1.7) * 0.95 * flow + 0.07);
 	// A blow flashes white, then red.
 	e = mix(e, vec3(1.0, 0.88, 0.78), 0.55 * hit * hit) + vec3(0.9, 0.14, 0.05) * hit * pow(edge, 1.4);
