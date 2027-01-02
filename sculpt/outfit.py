@@ -19,6 +19,7 @@ FEEL['ice'] = (.16, 0); FEEL['snow'] = (.95, 0)
 RAMPS.update(snow=['24345e', '5672a8', '8fb0da', 'c2daf0', 'e2f0fb', 'f5fbff', 'ffffff'], ice=['0c2a58', '1c5c9c', '3c9cd4', '78ccf0', 'b4e8fc', 'e4f9ff', 'ffffff'], fir=['04101c', '0a2230', '123c40', '1e5a4c', '35785a', '68a47a', 'b4d8a8'], ember=['5a0c04', 'a82408', 'e84c0c', 'ff8420', 'ffb84c', 'ffe49a', 'ffffff'], berry=['2c0414', '64081c', 'a81020', 'dc2c24', 'f65a38', 'ff9c70', 'ffe0c8'])
 MATERIAL.update(snow='snow', ice='ice', fir='leaf', berry='ice', ember='leaf')
 RAMPS.update(silver=['23233f', '5a6284', '95a0ba', 'c4ccd8', 'e6eaee', 'f8fafa', 'ffffff'], crimson=['22061a', '520a26', '8c1430', 'be2636', 'de4a44', 'f48a70', 'ffd0b4'], jet=['06050c', '100e18', '1c1a26', '302c3a', '4c4858', '7c788a', 'c0bccc'], royal=['0a0d38', '131c6a', '1a34a0', '2450cc', '3f78e6', '86b2f6', 'd8e8ff'], cream=['4a3a44', '8a7464', 'bca888', 'e0d0ac', 'f4ead0', 'fdf8ea', 'ffffff'])
+RAMPS.setdefault('gilt', ['1c0c14', '4a2818', '8a5a22', 'c08a34', 'e6bc5c', 'fae6a0', 'fffbe0']); MATERIAL.setdefault('gilt', 'gold')
 MATERIAL.update(silver='gold', crimson='wool', jet='felt', royal='wool', cream='linen')
 
 class Names(tuple):
@@ -46,7 +47,10 @@ def over(K, names, f):
     for p in pick(K, names): p['paint'] = lambda t, old=p['paint']: f(t, old(t))
 def slim(K, names, by):
     "these pieces that much thinner, to keep them under what is now worn over them. by: a number, or a function of the place"
-    for p in pick(K, names): p['f'] = lambda P, old=p['f']: old(P) + (by(P) if callable(by) else by)
+    for p in pick(K, names): p['f'] = lambda P, old=p['f']: old(P) + (by(P) if callable(by) else by); K.kept = K.kept and K.kept - {p['name']}
+def clip(K, names, f, soft=.006):
+    "these pieces only where f is below 0, so that hair stays inside a hood"
+    for p in pick(K, names): p['f'] = lambda P, old=p['f']: smax(old(P), f(P), soft); K.kept = K.kept and K.kept - {p['name']}
 def knees(K, names, much=.45):
     "lets the front of a skirt ride on the knee behind it, so that no knee comes through on a long step"
     J = K.J; L, R = K.Wt(Thigh_L=1), K.Wt(Thigh_R=1)
@@ -55,6 +59,24 @@ def knees(K, names, much=.45):
     for p in pick(K, names):
         def w(P, old=p['w']): o = old(P); m, l = g(P); return o * (1 - m) + m * (l * L(P) + (1 - l) * R(P))
         p['w'] = w
+def girdle(f, L, out=.02, at=(0, 0), n=70, far=.60):
+    "a curve that lies on f: L is places round the body, (angle, height) or (angle, height, how far out), with 0 in front and a quarter turn on the left"
+    z = np.linspace(far, 0, 500); P = []
+    for q in L: a, y = q[:2]; d = A([np.sin(a), 0, np.cos(a)]); W = A([at[0], y, at[1]]) + z[:, None] * d; P.append(W[int(np.argmax(f(W) < 0))] + d * (q[2] if len(q) > 2 else out))
+    return curve(P, n)
+def sash(K, name, C, w, col, trim='gold', wide=.047, tris=900, stuff='damask', tails=None, tw=None, L=(.30, .24), to=None):
+    "a silk sash along a curve. tails: how far along it the bow with two fringed ends is tied. tw: what those move with"
+    rad = lambda P: nrm(P * [1, .25, 1] - [0, .25 * C[:, 1].mean(), 0]); k0 = K.cloth(col, k0=.04)
+    lo, hi = around(C, wide + .025); K.add(name, lambda P: (lambda d, T, s: d * .9 + .0035 * np.sin(s * 210 + 2.5 * np.sin(T * 40)) * sst(wide + .003, wide - .017, np.abs(s)))(*strip(P, C, rad, wide, .010)), lo, hi, tris, w, lambda t: mix(k0(t), tone(K.value(t) + .10, trim), sst(wide * .82, wide * .86, np.abs(strip(t['P'], C, rad, wide, .01)[2]))), h=.0058, res=1.1, stuff={col: stuff})
+    if tails is None: return
+    kn = C[int(tails * (len(C) - 1))]; out = nrm(to if to is not None else kn * [1, 0, 1]); kn = kn + out * .018; u = nrm(np.cross(A([0, 1., 0]), out))
+    def knot(P):
+        d = ell(P, kn, (.030, .030, .030))
+        for sg in (1, -1): d = np.minimum(d, ring(P, kn + u * sg * .050 + A([0, -.012, 0]), nrm(out * .5 + A([0, .75, 0]) + u * .3 * sg), .034, .0125, 1.5))
+        for sg, l in ((1, L[0]), (-.55, L[1])):
+            T, O, D = along(P, curve([kn, kn + u * sg * .03 + out * .045 + A([0, -l * .35, 0]), kn + u * sg * .05 + out * .060 + A([0, -l * .7, 0]), kn + u * sg * .055 + out * .050 + A([0, -l, 0])], 12)); x = O @ u; o = np.sqrt(np.maximum((O * O).sum(1) - x * x, 0)); d = np.minimum(d, smax(np.abs(x + .004 * np.sin(T * 9)) - .016 - .026 * T, o - .0065, .004))
+        return d
+    lo, hi = around([kn, kn + out * .05 + [0, -max(L), 0]], .09); ends = lambda P: np.where((P - kn) @ u > .004, kn[1] - L[0] * .74, kn[1] - L[1] * .74); K.add(name + 'knot', knot, lo, hi, 700, tw or w, lambda t: mix(k0(t), tone(K.value(t) + .10 + .10 * np.sin((t['P'] @ u) * 900), trim), sst(0, -.006, t['P'][:, 1] - ends(t['P']))), h=.005, stuff={col: stuff})
 def sec(P, f=.80): return np.arctan2(P[:, 0], P[:, 2] / f), np.hypot(P[:, 0], P[:, 2] / f)   # angle round the body (0 is the front) and how far out
 def side(P): X = P.copy(); X[:, 0] = np.abs(X[:, 0]); return X
 
@@ -125,6 +147,54 @@ def bough(K, name, pts, wd, w, tris=620, h=.0060, snow=.6, dens=26., col='fir', 
     def f(P): d, top, *_ = body(P); return smin(d, top, .006)
     def paint(t): d, top, T, a, comb, ph = body(t['P']); k = K.value(t); c = tone(k - .02 - .10 * comb - .30 * sst(.45, .95, np.abs((ph * 3.5) % 1 - .5) * 2) * sst(.08, .2, a) + .10 * sst(.3, 1., a) + .10 * T, col); return mix(c, tone(k + .18, 'snow'), sst(.0015, -.0015, top - d))
     lo, hi = around(cv, wd * 1.1 + .03); K.add(name, f, lo, hi, tris, w, paint, h=h)
+# kinds of flower: petals, how deep the clefts between them are, how much it is a cup, its colour, its heart's colour
+BLOOM = dict(daisy=(11, .34, .10, 'petal white', 'petal yellow'), rose=(5, .16, .45, 'petal pink', 'petal yellow'), corn=(8, .46, .55, 'petal blue', 'petal violet'), prim=(5, .26, .22, 'petal yellow', 'petal orange'), poppy=(4, .10, .75, 'petal red', 'jet'), haw=(5, .22, .30, 'petal white', 'petal pink'), violet=(5, .30, .25, 'petal violet', 'petal yellow'), marigold=(13, .22, .35, 'petal orange', 'petal red'))
+RAMPS.update({'petal white': ['4a5080', '9a9cc0', 'd2d2e2', 'f2f0f2', 'fffdf8', 'ffffff', 'ffffff'], 'petal pink': ['4c0a34', '981c58', 'd84484', 'f47ca8', 'ffacc6', 'ffd8e2', 'ffffff'], 'petal blue': ['0c0c50', '1a1e94', '2c40d4', '5274f4', '88a8ff', 'c4d6ff', 'f4f8ff'], 'petal yellow': ['5c3004', 'a86a08', 'e8a810', 'ffd028', 'ffe45c', 'fff4a4', 'fffce4'], 'petal orange': ['541404', 'a03408', 'e06010', 'ff8c20', 'ffb04c', 'ffd68c', 'fff2d4'], 'petal red': ['30040c', '780814', 'c0141c', 'ee3428', 'ff6450', 'ffa48c', 'ffe0d4'], 'petal violet': ['1c0840', '421480', '6c2cb8', '9654dc', 'bc8cf2', 'dcc2fc', 'f8f0ff']})
+MATERIAL.update({'petal ' + c: 'leaf' for c in ('white', 'pink', 'blue', 'yellow', 'orange', 'red', 'violet')})
+def flowers(K, name, L, w, each=90, h=.0046, res=1.5):
+    "flowers. L: [(the middle of each, which way it looks, how wide from the middle out, its kind)]. each: about how many triangles one gets"
+    from scipy.spatial import cKDTree
+    C = A([l[0] for l in L], float); N = nrm(A([l[1] for l in L], float)); R = A([l[2] for l in L], float); tree = cKDTree(C); u = nrm(np.cross(N, A([.31, .57, .76]))); v = np.cross(N, u); B = [BLOOM[l[3]] for l in L]; pe, cl, cu = [A([b[i] for b in B], float) for i in range(3)]; n = min(4, len(L))
+    def one(P, i):
+        q = P - C[i]; x, y, z = (q * u[i]).sum(1), (q * v[i]).sum(1), (q * N[i]).sum(1); ro = np.hypot(x, y); ph = np.arctan2(y, x) + i * 1.7; r = R[i]; lobe = np.abs(np.cos(ph * pe[i] / 2)); return ro, ph, z, r, lobe
+    def dist(P, i):
+        ro, ph, z, r, lobe = one(P, i); z0 = cu[i] * r * (np.minimum(ro / r, 1.1) ** 2 - .1) + .05 * r * lobe; d = smax(np.abs(z - z0) * .8 - .0052, (ro - r * (1 - cl[i] * (1 - lobe ** .7))) * .8, .003); return np.minimum(d, (np.sqrt((ro / .30) ** 2 + ((z - .02 * r) / .24) ** 2) - r) * .24)
+    def f(P): _, I = tree.query(P, k=n); I = np.reshape(I, (len(P), n)); return np.min([dist(P, I[:, j]) for j in range(n)], 0)
+    def paint(t):
+        P = t['P']; _, I = tree.query(P, k=n); I = np.reshape(I, (len(P), n)); i = I[np.arange(len(P)), np.argmin([dist(P, I[:, j]) for j in range(n)], 0)]; ro, ph, z, r, lobe = one(P, i); k = K.value(t) + .05; c = np.zeros((len(P), 3)); s_ = ro / r
+        for b in set(B):
+            m = A([q == b for q in B])[i]
+            if not m.any(): continue
+            a = tone(k - .16 * sst(.45, .15, s_) - .12 * sst(.35, .05, lobe) + .05 * np.sin(ph * pe[i] * 4), b[3]); c[m] = mix(a, tone(k + .04 + .08 * np.sin(ph * 9) * np.sin(s_ * 50), b[4]), sst(.33, .28, s_))[m]
+        return c
+    lo, hi = C.min(0) - R.max() * 1.2, C.max(0) + R.max() * 1.2; K.add(name, f, lo, hi, int(each * len(L)), w, paint, h=h, res=res)
+RAMPS.update({'barley': ['4a2410', '8c5216', 'cc8c22', 'f2be3c', 'ffdc6c', 'fff0a8', 'fffce4'], 'awn': ['6a4018', 'ac7a28', 'e0b040', 'fad868', 'ffee9c', 'fff8cc', 'fffdf0']}); MATERIAL.update(barley='straw', awn='straw')
+def ears(K, name, L, w, each=100, h=.0046, res=1.25, col='barley', k0=0.):
+    "ears of barley, with their long bristles. L: [(where its stalk begins, which way it grows, how long the ear is without the bristles, how it bends)]"
+    from scipy.spatial import cKDTree
+    B = A([l[0] for l in L], float); D = nrm(A([l[1] for l in L], float)); N = A([l[2] for l in L], float); G = A([l[3] for l in L], float); S_ = np.linspace(0, 1.5, 9); at = lambda i, t: B[i] + (D[i] * t[:, None] + G[i] * (t * t)[:, None]) * N[i][:, None]
+    Q = np.concatenate([at(np.full(9, i), S_) for i in range(len(L))]); own = np.repeat(np.arange(len(L)), 9); tree = cKDTree(Q); E1 = nrm(np.cross(D, A([.31, .57, .76]))); AW = [(np.sin(a), np.cos(a), t0) for a, t0 in zip(np.arange(7) * 2.4, (.45, .55, .62, .70, .78, .86, .94))]
+    def one(P, i):
+        t = np.einsum('ij,ij->i', P - B[i], D[i]) / N[i]
+        for _ in range(2): c = at(i, t); d = nrm(D[i] + 2 * G[i] * t[:, None]); t = t + np.einsum('ij,ij->i', P - c, d) / N[i]
+        t = np.clip(t, 0, 1.6); c = at(i, t); d = nrm(D[i] + 2 * G[i] * t[:, None]); o = P - c; e1 = nrm(E1[i] - d * np.einsum('ij,ij->i', E1[i], d)[:, None]); e2 = np.cross(d, e1); return t, np.einsum('ij,ij->i', o, e1), np.einsum('ij,ij->i', o, e2), np.sqrt((o * o).sum(1)), i
+    def dist(P, i):
+        t, x, y, r, i = one(P, i); n = N[i]; an = np.arctan2(x, y); row = np.cos(an * 3); g = np.abs(np.sin((t * n / .0155 + .5 * (row > 0)) * pi)); R = np.where(t < .32, .0055, prof(t, [(.30, .0055), (.38, .0155), (.55, .0205), (.80, .0180), (.97, .0090), (1.02, .0)])) * (1 + .16 * g * np.abs(row) * (t > .33)); d = np.where(t > 1.02, 9., r - R)
+        for a, b, t0 in AW: u = np.clip((t - t0) / (1.50 - t0), 0, 1); q = .014 + .034 * u; d = np.minimum(d, np.where((t > t0) & (t < 1.55), np.hypot(x - a * q, y - b * q) - .0040 * (1 - .6 * u), 9.))
+        return d * .8
+    def near(P): _, I = tree.query(P, k=5); I = own[I]; return I, np.stack([dist(P, I[:, j]) for j in range(5)], 1)
+    def paint(t): I, d = near(t['P']); i = I[np.arange(len(I)), d.argmin(1)]; u, x, y, r, i = one(t['P'], i); k = K.value(t) + .03 + k0 + .05 * np.sin(i * 7.); g = np.abs(np.sin((u * N[i] / .0155 + .5 * (np.cos(np.arctan2(x, y) * 3) > 0)) * pi)); c = tone(k - .10 + .20 * g, col); return mix(c, tone(k + .08, 'awn'), np.maximum(sst(.0215, .0235, r), u > 1.))
+    lo, hi = Q.min(0) - .06, Q.max(0) + .06; K.add(name, lambda P: near(P)[1].min(1), lo, hi, int(each * len(L)), w, paint, h=h, res=res)
+def straw(K, t, u, v, k0=0., col='barley'):
+    "the colour of straw that lies along v, u being across it, in metres"
+    a = np.sin(u * 900 + 2 * np.sin(v * 12)) ; b = noise(np.stack([u * 60, v * 2.5, 0 * u], 1), 3.); return tone(K.value(t) + k0 + .09 * a * .6 + .34 * (b - .5), col)
+def ribbon(K, name, pts, out, wide, col, w, tris=180, h=.0050, edge=None, twist=0.):
+    "a ribbon along these places, its flat side toward out, its end cut like a swallow's tail. wide: half its width. edge: another colour along both edges"
+    c = curve(A(pts, float), 24); out = A(out, float); ln = np.linalg.norm(np.diff(c, axis=0), axis=1).sum()
+    def at(P): T, O, D = along(P, c); o = nrm(out - D * (D @ out)[:, None]); s = np.cross(D, o); a = twist * (T - .3); wv = s * np.cos(a)[:, None] + o * np.sin(a)[:, None]; x = (O * wv).sum(1); return T, x, np.sqrt(np.maximum((O * O).sum(1) - x * x, 0)), (O * D).sum(1)
+    def f(P): T, x, n, e = at(P); L = 1 - .10 * (1 - np.abs(x) / wide); return smax(smax(np.abs(x) - wide * (.75 + .25 * sst(0, .3, T)), n - .0058, .004), np.where(np.abs(e) > .0015, np.abs(e), (T - L) * ln), .003)
+    def paint(t): T, x, n, e = at(t['P']); k = K.value(t) + .04; c = tone(k, col); return mix(c, tone(k + .04, edge), sst(wide * .62, wide * .68, np.abs(x))) if edge else c
+    lo, hi = around(c, wide + .03); K.add(name, f, lo, hi, tris, w, paint, h=h)
 def rapier(K, name, hilt, tip, w, grip='black', metal='steel', cup=True, tris=900, sheath='black'):
     "a sword in its sheath, with a hilt of bars. hilt: where the guard is"
     a, b = A(hilt, float), A(tip, float); B = Limb(a, b, (0, 0, 1.)); m = K.metal(metal)
@@ -148,13 +218,16 @@ def lily_cross(x, y, s):
 def _go(i): return _real(*_P[i])
 _real = common.mesh
 def make(name, out, quick=False):
-    "sculpts four pieces at a time, bakes, paints, and writes the file without animations"
+    "sculpts four pieces at a time, bakes, paints, and writes the file without animations. A piece is only sculpted once the outfit is done with it: see slim"
     global _P
-    import rig; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'outfits')); m = importlib.import_module(name); hero = name.split('_')[0]; pkl = os.path.join(os.environ.get('TMPDIR', '/tmp'), name + '.pkl'); size = (1536, 1024) if quick else (3072, 2048)
+    import rig; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'outfits')); m = importlib.import_module(name); hero = name.split('_')[0]; pkl = os.path.join(os.environ.get('TMPDIR', '/tmp'), name + '.pkl'); size = (1536, 1024) if quick else (3072, 2048); build = m.build
     if 'REPAINT' not in os.environ:
-        _P = []; common.mesh = lambda *q: (_P.append(q), (None, None))[1]; m.build()
-        with mp.get_context('fork').Pool(4) as pool: M = iter(pool.map(_go, range(len(_P)), 1))
-        common.mesh = lambda *q: next(M)
-    common.finish(hero.capitalize(), m.build, pkl, *size, moves=None); rig.write(pickle.load(open(pkl, 'rb')), out)
+        common.mesh = lambda *q: (q, q); later = lambda K: [p for p in K.parts if p['high'] and len(p['high']) == 5]; _P = [(p['f'],) + tuple(p['high'][1:]) for p in later(m.build())]
+        with mp.get_context('fork').Pool(4) as pool: M = pool.map(_go, range(len(_P)), 1)
+        def build():
+            K = m.build()
+            for p, r in zip(later(K), M): p['high'], p['low'] = r
+            return K
+    common.finish(hero.capitalize(), build, pkl, *size, moves=None); rig.write(pickle.load(open(pkl, 'rb')), out)
 if __name__ == '__main__':
     here = os.path.dirname(os.path.abspath(__file__)); make(sys.argv[1], os.path.join(here, '../models/%s.glb' % sys.argv[1]), 'quick' in sys.argv)

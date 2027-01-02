@@ -26,11 +26,10 @@ def main():
     for f in sorted(glob.glob(os.path.join(ROOT, "models", "*.jpg.import")) + glob.glob(os.path.join(ROOT, "scenery", "*.import"))):
         pic = f[:-len(".import")]
         name = os.path.basename(pic)
-        if not name.endswith((".jpg", ".webp")):
+        if not name.endswith((".jpg", ".webp")) or name.endswith("_0.jpg") and size(pic) >= LARGE:
             continue
-        large = name.endswith("_0.jpg") and size(pic) >= LARGE
         was = open(f).read()
-        now = re.sub(r"(?m)^compress/mode=\d", "compress/mode=1" if large else "compress/mode=2", was)
+        now = re.sub(r"(?m)^compress/mode=\d", "compress/mode=2", was)
         now = re.sub(r"(?m)^mipmaps/generate=\w+", "mipmaps/generate=true", now)
         if now != was:
             open(f, "w").write(now)

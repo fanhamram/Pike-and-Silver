@@ -184,6 +184,7 @@ func _init() -> void:
 	_corvino()
 	_wolfe()
 	_werewolf()
+	_golem()
 	_swan()
 	_green_man()
 	_jacinto()
@@ -1253,10 +1254,12 @@ func _softening() -> void:
 
 func _brush() -> void:
 	fresh(6)
-	var n := GameMap.brush_at(MID)
-	ok("brush grows at the centre of the map", n >= 0)
-	var out := MID + Vector2.from_angle(deg_to_rad(48 + 90)) * 330
-	put(a, MID)
+	var mid: Vector2 = GameMap.BRUSH_WILD.back()[0]
+	var along := Vector2.from_angle(deg_to_rad(GameMap.BRUSH_WILD.back()[1]))
+	var n := GameMap.brush_at(mid)
+	ok("brush grows in the river, in sight of the middle of the map", n >= 0 and mid.distance_to(MID) < 900)
+	var out := mid + along.orthogonal() * 330
+	put(a, mid)
 	put(j, out)
 	g.stop(a)
 	g.stop(j)
@@ -1271,7 +1274,7 @@ func _brush() -> void:
 	ok("an ability gives you away at once", g.sees(0, a))
 	run(Data.RULES.brush_stir + 0.2)
 	ok("and only for a moment", not g.sees(0, a))
-	put(j, MID + Vector2.from_angle(deg_to_rad(48)) * 110)
+	put(j, mid + along * 110)
 	run(0.2)
 	ok("two in the same brush see each other", g.sees(0, a) and g.sees(1, j))
 	var other := GameMap.brush_at(GameMap.brush_middle(n + 1 if n + 1 < GameMap.brush.size() else n - 1))
@@ -1863,7 +1866,8 @@ func _condamne() -> void:
 	c = _with_condamne(500)
 	g.use(c, "E", c.pos + Vector2(300, 0))
 	run(0.5)
-	ok("the wall stands across her aim, and hurts nobody beside it", g.zones.size() == 1 and absf(g.zones[0].ends[0].x - g.zones[0].ends[1].x) < 1 and absf(g.zones[0].ends[0].distance_to(g.zones[0].ends[1]) - A.E.w) < 1 and a.hp == full)
+	var wall: Dictionary = g.zones.filter(func(z): return z.look == "wall")[0]
+	ok("the wall stands across her aim, and hurts nobody beside it", absf(wall.ends[0].x - wall.ends[1].x) < 1 and absf(wall.ends[0].distance_to(wall.ends[1]) - A.E.w) < 1 and a.hp == full)
 	g.move(a, c.pos)
 	run(0.7)
 	ok("crossing it burns and slows him", a.fire and a.slow_t > 0 and a.slow == A.E.slow[2] and a.hp < full, a.slow)
@@ -2482,6 +2486,193 @@ func _werewolf() -> void:
 	ok("the howl stuns everyone around him for 0.2 seconds and breaks off what they do", a.stun > 0.1 and a.stun <= 0.2 and near_.stun > 0.1 and near_.cast.is_empty() and far_.stun <= 0, [a.stun, near_.stun, near_.cast, far_.stun])
 	run(0.24)
 	ok("and no longer", a.stun <= 0 and a.hp == a.max_hp, [a.stun, a.hp, a.max_hp])
+
+## The Golem with everything at its best, Augustine `far` to the right of him, and Jacques out of the way.
+func _with_golem(far := 170.0, level := 9) -> Unit:
+	fresh(6)
+	var m := g.add_hero("golem", 0, "", 0)
+	m.level = level
+	m.know(5)
+	g.recalc(m)
+	m.hp = m.max_hp
+	m.mana = m.max_mana
+	put(m, GameMap.at(1, GameMap.lengths[1] / 2))
+	m.face = 0
+	put(j, GameMap.HOME[0])
+	put(a, m.pos + Vector2(far, 0))
+	g.stop(a)
+	for h in [m, a]:
+		h.regen = 0
+	run(0.1)
+	g.events.clear()
+	return m
+
+func _golem() -> void:
+	var A: Dictionary = Data.HEROES.golem.abilities
+	var I: Dictionary = Data.HEROES.golem.innate
+	var G: Dictionary = Data.GOLEM
+
+	# he keeps growing
+	var m := _with_golem(900, 1)
+	ok("the Golem begins as he is written", m.max_hp == Data.HEROES.golem.hp and m.ms == Data.HEROES.golem.ms and m.attack_range == Data.HEROES.golem.range and Data.of(m).abilities.R.w == A.R.w)
+	var was := [m.max_hp, m.ms, m.attack_range, m.r]
+	m.level = 11
+	g.recalc(m)
+	ok("with every level he has more health than others would", is_equal_approx(m.max_hp, roundf(was[0] + (Data.HEROES.golem.hp_l + I.stout) * 10)), m.max_hp)
+	ok("walks slower", is_equal_approx(m.ms, was[1] - I.heavy * 10), m.ms)
+	ok("and reaches farther, with his fists and with everything he does", m.attack_range == roundf(was[2] * 1.18) and m.r > was[3] and ["Q", "W", "E"].all(func(k): return Data.of(m).abilities[k].range == roundf(A[k].range * 1.18)) and Game.wide(m, "R") == roundf(A.R.w * 1.18), [m.attack_range, m.r, Data.of(m).abilities.Q.range])
+	ok("nobody else grows", Data.of(a).abilities.E.range == Data.HEROES.augustine.abilities.E.range and Data.size("augustine", 20) == 1)
+	m.level = Data.RULES.levels.size()
+	g.recalc(m)
+	ok("and even at his biggest he fits through the gates", m.r <= 42 and m.ms > 280, [m.r, m.ms])
+
+	# the leap
+	m = _with_golem(500)
+	var near_ := _foe("kratt", a.pos + Vector2(0, 150))
+	var off := _foe("leshy", a.pos + Vector2(0, 330))
+	var from := m.pos
+	ok("the Golem can leap", g.use(m, "Q", a.pos))
+	run(A.Q.cast + 0.25)
+	ok("and is in the air for a moment", m.pos.x > from.x + 100 and a.hp == a.max_hp and not g.can_act(m), m.pos - from)
+	run(0.3)
+	ok("then he comes down on everyone there and slows them", a.hp < a.max_hp and near_.hp < near_.max_hp and off.hp == off.max_hp and is_equal_approx(a.slow, A.Q.slow[4]) and a.slow_t > 1 and off.slow_t <= 0, [a.slow, a.slow_t])
+	ok("where he was going", m.pos.distance_to(a.pos) < a.r + m.r + 30, m.pos.distance_to(a.pos))
+	m = _with_golem(500)
+	m.root = 2
+	ok("but not while something holds him", not g.use(m, "Q", a.pos) and m.cd.Q <= 0)
+
+	# he takes hold
+	m = _with_golem()
+	var t := _troop(1, m.pos + Vector2(100, 0))
+	ok("the Golem can reach for someone", g.use(m, "W", a.pos))
+	run(A.W.cast + 0.07)
+	ok("he takes a hero before the troop in front of them", m.grip.get("on") == a and a.held == m and t.held == null)
+	ok("and stuns them for a moment", a.stun > A.W.stun[4] - 0.15 and a.stun <= A.W.stun[4], a.stun)
+	ok("without hurting them", a.hp == a.max_hp)
+	run(1.0)
+	g.move(a, a.pos + Vector2(600, 0))
+	g.move(m, m.pos + Vector2(-700, 0))
+	from = m.pos
+	run(1.0)
+	var gone := from.distance_to(m.pos)
+	ok("he carries them along, and they can't get away", a.held == m and a.pos.distance_to(m.pos) < 80 and gone > 150, [a.pos.distance_to(m.pos), gone])
+	ok("a little slower than he walks alone", absf(g.speed(m) - m.ms * G.laden) < 1, g.speed(m))
+	a.mana = a.max_mana
+	a.know(3)
+	g.attack(a, m)
+	var hp := m.hp
+	run(1.2)
+	ok("they can fight back", m.hp < hp and a.held == m, hp - m.hp)
+	ok("but not charge out of his hand", not g.use(a, "E", a.pos + Vector2(400, 0)))
+	g.attack(m, a)
+	hp = a.hp
+	run(0.6)
+	ok("he has no hand free for anything else", a.hp == hp and not g.use(m, "Q", a.pos) and not g.use(m, "E", a.pos) and not g.use(m, "R", a.pos) and g.ready(m, "W"))
+	run(G.hold)
+	ok("after five seconds he has to let go", m.grip.is_empty() and a.held == null and a.root <= 0 and m.cd.W > 5, [m.grip, m.cd.W])
+	from = a.pos
+	g.move(a, a.pos + Vector2(300, 0))
+	run(0.5)
+	ok("and they can walk again", a.pos.distance_to(from) > 60, a.pos.distance_to(from))
+
+	# he throws
+	m = _with_golem()
+	near_ = _foe("kratt", m.pos + Vector2(0, -620))
+	g.use(m, "W", a.pos)
+	run(A.W.cast + 0.5)
+	ok("the same key throws them, and costs nothing more", g.use(m, "W", near_.pos + Vector2(60, 0)) and m.mana > m.max_mana - A.W.mana - 1, m.mana)
+	run(A.W.then.cast + 0.35)
+	ok("they fly", m.grip.is_empty() and a.shove.has("lands") and a.hp == a.max_hp and a.stun > 0 and not g.can_act(a))
+	run(0.35)
+	ok("and they and whoever they land on are hurt", a.hp + a.owed < a.max_hp and near_.hp < near_.max_hp and a.pos.distance_to(near_.pos) < 130, [a.hp, near_.hp, a.pos.distance_to(near_.pos)])
+	run(0.1)
+	ok("then they are on their feet again", a.shove.is_empty() and a.stun <= 0 and a.held == null)
+	ok("it starts to recharge when he throws, and comes back sooner if they hit someone", m.landed == 1 and m.cd.W < A.W.cd[4] * (1 - Data.RULES.skillshot_refund) and m.cd.W > A.W.cd[4] * (1 - Data.RULES.skillshot_refund) - 1, m.cd.W)
+	m = _with_golem()
+	g.use(m, "W", a.pos)
+	run(A.W.cast + 0.2)
+	g.use(m, "W", m.pos + Vector2(-5000, 0))
+	from = m.pos
+	run(1.2)
+	ok("no farther than he can throw", absf(from.distance_to(a.pos) - Data.of(m).abilities.W.range * A.W.then.range / A.W.range) < 60, from.distance_to(a.pos))
+
+	# what makes him let go
+	m = _with_golem()
+	near_ = _foe("kratt", m.pos + Vector2(300, 0))
+	g.use(m, "W", a.pos)
+	run(A.W.cast + 0.2)
+	m.stun = 0.5
+	run(0.1)
+	ok("he drops them when he is stunned", m.grip.is_empty() and a.held == null and m.cd.W > 5)
+	m = _with_golem()
+	g.use(m, "W", a.pos)
+	run(A.W.cast + 0.2)
+	g.damage(a, m, 99999, "phys")
+	run(0.1)
+	ok("and when he falls", m.dead and a.held == null and a.root <= 0)
+	m = _with_golem()
+	g.use(m, "W", a.pos)
+	run(A.W.cast + 0.2)
+	g.damage(m, a, 99999, "phys")
+	g.damage(m, a, 99999, "phys")
+	run(0.1)
+	ok("his hand is free when they die in it", m.grip.is_empty() and g.can_act(m) and a.held == null)
+	m = _with_golem(900)
+	var s := _foe("swan", m.pos + Vector2(170, 0))
+	s.brace = { dir = PI, t = 3.0, dur = 3.0, block = 1.0 }
+	g.use(m, "W", s.pos)
+	run(A.W.cast + 0.1)
+	ok("he can't take Swan from behind his shield", m.grip.is_empty() and s.held == null and not s.brace.is_empty())
+	m = _with_golem(900)
+	t = _troop(1, m.pos + Vector2(120, 0))
+	g.use(m, "W", t.pos)
+	run(A.W.cast + 0.1)
+	ok("a troop will do as well", m.grip.get("on") == t)
+	g.use(m, "W", a.pos)
+	run(1.0)
+	ok("and can be thrown at a hero", a.hp < a.max_hp, a.hp)
+
+	# the boulder
+	m = _with_golem(700)
+	t = _troop(1, m.pos + Vector2(350, 0))
+	var behind := _foe("kratt", a.pos + Vector2(150, 0))
+	g.use(m, "E", a.pos)
+	run(A.E.cast + 0.07)
+	ok("the Golem throws a boulder", g.projs.size() == 1 and g.projs[0].look == "boulder")
+	run(0.35)
+	ok("it bowls over a troop on its way", t.dead or t.hp < t.max_hp and t.stun > 0, t.stun)
+	run(0.3)
+	ok("stuns the first hero it meets", a.stun > A.E.stun[4] - 0.3 and a.hp < a.max_hp, a.stun)
+	run(0.3)
+	ok("and breaks there", behind.hp == behind.max_hp and behind.stun <= 0 and g.projs.is_empty() and g.events.filter(func(e): return e.k == "shatter").size() == 1)
+
+	# the ultimate
+	m = _with_golem(300)
+	near_ = _foe("kratt", m.pos + Vector2(-250, 0))
+	off = _foe("leshy", m.pos + Vector2(0, 480))
+	a.max_hp = 9000
+	a.hp = 9000
+	g.use(m, "R", m.pos)
+	run(A.R.cast + 0.04)
+	var first := a.max_hp - a.hp - a.owed
+	ok("the first blow comes at once", first >= 0 and a.hp < a.max_hp and near_.hp < near_.max_hp and off.hp == off.max_hp, first)
+	var free := [0]
+	run(G.beat * (A.R.slams[4] - 1), func():
+		if a.stun <= 0 or near_.stun <= 0 and not near_.dead:
+			free[0] += 1)
+	var blows: int = g.events.filter(func(e): return e.k == "tremor").size()
+	ok("as many blows as it says, one after another", blows == A.R.slams[4], blows)
+	ok("and nobody near him can do anything until they are over", free[0] == 0 and off.stun <= 0, free)
+	run(0.5)
+	ok("then he can walk again", g.can_act(m) and m.pound.is_empty())
+	run(0.5)
+	ok("and so can they", a.stun <= 0, a.stun)
+	m = _with_golem(300)
+	g.use(m, "R", m.pos)
+	run(A.R.cast + 0.5)
+	g.shove(a, m, a.pos, 100)
+	run(1.5)
+	ok("whoever stuns him puts an end to it", m.pound.is_empty() and g.events.filter(func(e): return e.k == "tremor").size() == 1)
 
 ## Jacques, carrying these, beside Augustine, out in the open with nobody else about.
 func _with(items: Array[String], level := 6, his: Array[String] = []) -> void:

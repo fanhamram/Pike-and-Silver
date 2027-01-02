@@ -22,7 +22,7 @@ const GRADE := { palm = Color(0.95, 0.94, 0.80), palm_twin = Color(0.95, 0.94, 0
 ## Each Greek piece and what stands in its place across the map.
 const TWIN := { olive = "palm", cypress = "palm_twin", rock_lime_a = "rock_sand_a", rock_lime_b = "rock_sand_b", column = "obelisk", temple = "hypostyle", lavender = "aloe", broom = "aloe", thyme = "tuft", stone_lime = "stone_sand", tuft = "tuft", bloom = "tuft", reed = "papyrus", lily = "lily", brush_greek = "brush_desert", menhir_0 = "menhir_0", menhir_1 = "menhir_1", menhir_2 = "menhir_2" }
 
-## The river between the two halves. It is only a look: everyone wades through it at full speed.
+## The river between the two halves. Everyone wades through it at full speed, except in the rain: then it carries them, see scripts/weather.gd.
 ## Its course bends round both shops and past the thick of the trees, and is the same seen from either side.
 ## It is written twice, here and in shaders/land.gdshaderinc. Change both together.
 const RIVER_HALF := 190.0
@@ -44,6 +44,14 @@ static func river_at(a: float) -> Vector2:
 	for b in BENDS:
 		mid += b[0] * sin(TAU / b[1] * a)
 	return Vector2(SIZE + (a + mid) * sqrt(2.0), SIZE + (a - mid) * sqrt(2.0)) / 2
+
+## Which way it flows at `p`: toward the south-east, along its bends.
+static func current(p: Vector2) -> Vector2:
+	var a := (p.x + p.y - SIZE) / sqrt(2.0)
+	var slope := 0.0
+	for b in BENDS:
+		slope += b[0] * TAU / b[1] * cos(TAU / b[1] * a)
+	return Vector2(1 + slope, 1 - slope).normalized()
 
 ## Above zero on The Balance's half.
 static func side(p: Vector2) -> float:
@@ -98,9 +106,10 @@ static func plan() -> Dictionary:
 			var greek := side(p) < 0
 			marks.append(p)
 			put.call("temple" if greek else ("hypostyle" if int(f * 100) % 4 == 0 else "sphinx"), p, 1.0, white, a if l == 0 else a + PI)
+	_sanctuaries(put)
 	for tr in GameMap.forest:
 		var p := Vector2(tr.x, tr.y)
-		var near := false
+		var near := behind(p)
 		for q in marks:
 			near = near or q.distance_to(p) < 300
 		if near or absf(river(p)) < RIVER_HALF + 70:
@@ -232,22 +241,56 @@ static func _brush(put: Callable, r: RandomNumberGenerator) -> void:
 				grow.call(b.a + d * (s + (24.0 if w == 0 else 0.0) + r.randf_range(-8, 8)) + d.orthogonal() * (w + r.randf_range(-7, 7)))
 			s += 46
 
+## The curved wall of a base, as angles seen from its corner: where it begins, both posts of each gate in turn, and where it ends.
+static func posts(team: int) -> Array[float]:
+	var first := -PI / 2 if team == 0 else PI / 2
+	var post := (GameMap.GATE_HALF + 45) / GameMap.BASE_R
+	var g: Array = Array(GameMap.gates[team]).map(func(a): return first + angle_difference(first, a))
+	g.sort()
+	var ends: Array[float] = [first]
+	for a: float in g:
+		ends.append_array([a - post, a + post])
+	ends.append(first + PI / 2)
+	return ends
+
+## Whether a spot belongs to the sanctuary behind a base, where no wild trees grow.
+static func behind(p: Vector2) -> bool:
+	for team in 2:
+		var q: Vector2 = (p - GameMap.CORNER[team]) * (1 if team == 0 else -1)   # the base lies at +x and -y of this
+		var long := GameMap.BASE_R + 80
+		if q.distance_to(TEMPLE) < 660 or (q.x < 0 and q.x > -330 and q.y > -long and q.y <= 0) or (q.y > 0 and q.y < 330 and q.x < long and q.x >= 0):
+			return true
+	return false
+
+## What stands outside the walls behind each base, where nobody walks: along both straight walls an avenue that leads to the temple in the corner (scripts/ramparts.gd).
+static func _sanctuaries(put: Callable) -> void:
+	for team in 2:
+		var c: Vector2 = GameMap.CORNER[team]
+		var turn := 1.0 if team == 0 else -1.0
+		var greek := team == 0
+		for i in 8:
+			for s in 2:   # the west and the south side of one base, the east and the north side of the other
+				var p := c + (Vector2(-150, -avenue(i)) if s == 0 else Vector2(avenue(i), 150)) * turn
+				if greek and i % 2 == 1:
+					for j in [-1, 1]:
+						put.call("cypress", p + Vector2(0, j * 62 if s == 0 else 0) + Vector2(j * 62 if s == 1 else 0, 0), 0.9, Color.WHITE, i + j)
+				elif not greek:
+					put.call("palm" if i % 2 else "sphinx", p, 0.85, Color.WHITE, float(i) if i % 2 else (PI / 2 if s == 0 else 0.0))
+
+## Where the temple stands, from the corner of a base: away from its floor in both directions.
+const TEMPLE := Vector2(-430, 430)
+
+## How far along a wall the `i`th thing in an avenue stands.
+static func avenue(i: int) -> float:
+	return 110.0 + i * 280
+
 static func _walls(put: Callable) -> void:
 	for team in 2:
 		var c: Vector2 = GameMap.CORNER[team]
 		var kind := "greek" if team == 0 else "desert"
-		var ends: Array[float] = []   # the angles of the gate posts, and of both ends of the wall
-		var first := -PI / 2 if team == 0 else PI / 2
-		var post := (GameMap.GATE_HALF + 45) / GameMap.BASE_R
-		var g: Array = Array(GameMap.gates[team]).map(func(a): return first + angle_difference(first, a))
-		g.sort()
-		ends.append(first)
-		for a: float in g:
-			for s in [-1, 1]:
-				ends.append(a + s * post)
-				var q := c + Vector2.from_angle(a + s * post) * GameMap.BASE_R
-				put.call("gate_" + kind, q, 1.0, Color.WHITE, -(a + s * post) + PI / 2)
-		ends.append(first + PI / 2)
+		var ends := posts(team)
+		for a: float in ends.slice(1, -1):
+			put.call("gate_" + kind, c + Vector2.from_angle(a) * GameMap.BASE_R, 1.0, Color.WHITE, -a + PI / 2)
 		for i in range(0, ends.size(), 2):
 			var span := (ends[i + 1] - ends[i]) * GameMap.BASE_R
 			var n := maxi(1, roundi(span / 196))

@@ -1,0 +1,171 @@
+extends SceneTree
+## Two copies of the game go through everything the map does by itself, and each saves what its player sees at the same moments. Start both at once:
+## xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-method gl_compatibility --resolution 1280x720 -s tests/online_events.gd -- out_folder host
+## xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-method gl_compatibility --resolution 1280x720 -s tests/online_events.gd -- out_folder guest
+
+var m: Main
+var out := ""
+var who := ""
+var shots := 0
+
+func snap(n: String) -> void:
+	shots += 1
+	RenderingServer.render_loop_enabled = true
+	for i in 2:
+		await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png(out.path_join("%02d_%s_%s.png" % [shots, n, who]))
+	RenderingServer.render_loop_enabled = false
+	print("%02d %s %s at %.1f: %s, %s" % [shots, n, who, m.g.t, " ".join(m.g.zones.map(func(z): return z.look)), " / ".join(m.hud.feed_box.get_children().map(func(l): return l.text))])
+
+func until(what: Callable, most := 25.0) -> void:
+	var end := Time.get_ticks_msec() + most * 1000
+	while Time.get_ticks_msec() < end:
+		await process_frame
+		if what.call():
+			return
+	print(who, ": waited too long")
+
+func wait(s: float) -> void:
+	await create_timer(s).timeout
+
+func there(look: String) -> bool:
+	return m.g.zones.any(func(z): return z.look == look)
+
+func the(look: String) -> Dictionary:
+	await until(func(): return there(look))
+	return m.g.zones.filter(func(z): return z.look == look)[0]
+
+func _init() -> void:
+	var a := OS.get_cmdline_user_args()
+	out = a[0]
+	who = a[1]
+	Engine.max_fps = 30
+	m = load("res://scenes/main.tscn").instantiate()
+	root.add_child.call_deferred(m)
+	await until(func(): return m.is_inside_tree() and m.hud.from_above != null)
+	for i in 4:
+		await process_frame
+	m.to_friends()
+	RenderingServer.render_loop_enabled = false
+	await call(who)
+	quit()
+
+## The two players, each on their side of a place.
+func meet(at: Vector2, mine: Vector2, theirs: Vector2) -> void:
+	for pair in [[m.me, mine], [m.g.heroes[m.net.seats[1].index], theirs]]:
+		var h: Unit = pair[0]
+		h.pos = at + pair[1]
+		h.prev = h.pos
+		h.order = ""
+		h.stun = 0
+		h.hp = h.max_hp
+
+## It only changes when the next thing is due, so that everything happens within a tick and is told to the other.
+func host() -> void:
+	m.net.host("Ann")
+	await until(func(): return m.net.seats.size() == 2 and m.net.seats[1].hero == "kratt")
+	m.net.choose("hero", "condamne")
+	await wait(0.5)
+	m.net.start()
+	var g := m.g
+	g.t = 236.0  # just before night
+	g.tick = roundi(g.t / Game.STEP)
+	for h in g.heroes:
+		h.level = 9
+		h.know(3)
+		g.recalc(h)
+		h.hp = h.max_hp
+		h.mana = h.max_mana
+	await wait(2.0)
+
+	g.next_ship = 0
+	var ship: Dictionary = await the("ship")
+	meet(Wilds.ship_at(ship, 0), Vector2(-60, 150), Vector2(420, 120))
+	ship.sail = 0.5
+	await wait(1.6)
+	await snap("ship")
+	await wait(2.5)
+	await snap("claimed")
+
+	g.zones.erase(ship)
+	meet(GameMap.rings[0], Vector2(-60, 30), Vector2(260, 60))
+	await wait(2.0)
+	await snap("stones")
+	meet(GameMap.rings[0], Vector2(-60, 30), GameMap.mir(GameMap.rings[0]) - GameMap.rings[0] + Vector2(260, 60))
+	await wait(3.6)
+	await snap("crossed")
+
+	g.next_bolt = 0
+	var bolt: Dictionary = await the("bolt")
+	meet(bolt.pos, Vector2(-330, 150), Vector2(330, 150))
+	await wait(1.6)
+	await snap("warned")
+	await wait(2.4)
+	await snap("fire")
+
+	g.next_serpent = 0
+	var stir: Dictionary = await the("stir")
+	var near := [Vector2(-260, 260), Vector2(260, 260)]
+	meet(stir.pos, near[0], near[1])
+	await wait(1.5)
+	await snap("stirs")
+	stir.t = 0.1
+	await until(func(): return g.serpent_up)
+	var s: Unit = g.units.filter(func(u): return u.sub == "serpent")[0]
+	await wait(1.3)
+	await snap("rises")
+	await wait(1.6)
+	meet(s.pos, near[0], near[1])
+	g.ignite(m.me, s, s.max_hp * 0.5, 1.0, {})
+	await the("surge")
+	await wait(0.9)
+	await snap("wave")
+	await wait(1.5)
+	meet(s.pos, near[0], near[1])
+	await the("venom")
+	await wait(1.5)
+	await snap("venom")
+	meet(s.pos, near[0], near[1])
+	g.ignite(m.me, s, s.max_hp * 9, 1.0, {})
+	await until(func(): return not g.serpent_up)
+	await wait(1.0)
+	await snap("falls")
+	await until(func(): return m.net.seats.size() == 1)
+
+func guest() -> void:
+	await wait(1.0)
+	m.net.join("127.0.0.1", "Ben")
+	await until(func(): return m.net.stage == "lobby")
+	m.net.choose("hero", "kratt")
+	await until(func(): return m.playing)
+	await the("ship")
+	await wait(1.7)
+	await snap("ship")
+	await wait(2.5)
+	await snap("claimed")
+	await until(func(): return not there("ship"))
+	await wait(2.0)
+	await snap("stones")
+	await wait(3.6)
+	await snap("crossed")
+	await the("bolt")
+	await wait(1.6)
+	await snap("warned")
+	await wait(2.4)
+	await snap("fire")
+	await the("stir")
+	await wait(1.5)
+	await snap("stirs")
+	await until(func(): return m.g.serpent_up)
+	await wait(1.3)
+	await snap("rises")
+	await the("surge")
+	await wait(0.9)
+	await snap("wave")
+	await the("venom")
+	await wait(1.5)
+	await snap("venom")
+	await until(func(): return not m.g.serpent_up)
+	await wait(1.0)
+	await snap("falls")
+	await wait(0.5)

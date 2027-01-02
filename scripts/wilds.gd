@@ -13,10 +13,6 @@ static func step(g: Game, dt: float) -> void:
 		launch(g)
 	if Hours.is_night(g.t):
 		_gather(g)
-	g.next_bolt -= dt
-	if g.next_bolt <= 0:
-		g.next_bolt = F.every + g.rng.randf() * F.more
-		storm(g)
 	if g.tick % 6 == 0:
 		for h in g.heroes:   # whoever is on fire sets it alight
 			if h.fire and h.brush >= 0 and not h.dead:
@@ -27,7 +23,7 @@ static func tick(g: Game, z: Dictionary, dt: float) -> void:
 		"ship": _ship(g, z, dt)
 		"crossing": _crossing(g, z)
 		"bolt": _bolt(g, z)
-		"wildfire": _wildfire(g, z)
+		"wildfire": _wildfire(g, z, dt)
 
 # ---------------------------------------------------------------- the ship of Isis
 
@@ -139,9 +135,9 @@ static func tick_boon(g: Game, h: Unit, dt: float) -> void:
 
 # ---------------------------------------------------------------- the rings of standing stones
 
-## Whether the stones would carry this hero now if they went on standing there.
+## Whether the stones would carry this hero now if they went on standing there. Nobody goes while the Golem holds them, and he not with his hand full.
 static func _waits(g: Game, h: Unit) -> bool:
-	return Hours.is_night(g.t) and g.can_act(h) and h.order == "" and h.cast.is_empty() and h.vel.length() < 12 and GameMap.ring_at(h.pos, Data.RING.r) >= 0
+	return Hours.is_night(g.t) and g.can_act(h) and not h.held and not h.grip and h.order == "" and h.cast.is_empty() and h.vel.length() < 12 and GameMap.ring_at(h.pos, Data.RING.r) >= 0
 
 ## By night a hero who stands still in one ring for a moment is carried to the other. Whoever is on the way is a zone of their own, so both rings can show it to everyone.
 static func _gather(g: Game) -> void:
@@ -174,7 +170,7 @@ static func _crossing(g: Game, z: Dictionary) -> void:
 # ---------------------------------------------------------------- lightning, and brush on fire
 
 ## Lightning gathers over a strip of brush and, to be fair, over the one at the mirrored spot. It leaves the rings round the shops alone.
-static func storm(g: Game) -> void:
+static func strike(g: Game) -> void:
 	var can := []
 	for n in GameMap.brush.size():
 		if not GameMap.brush[n].has("r") and not burning(g, n):
@@ -215,7 +211,9 @@ static func kindle(g: Game, n: int, from: Vector2) -> void:
 	g.zones.append({ id = g.uid, look = "wildfire", strip = n, pos = GameMap.brush_middle(n), r = 260.0, from = from, t = time, dur = time, team = -1 })
 	g.emit("kindled", { pos = from })
 
-static func _wildfire(g: Game, z: Dictionary) -> void:
+static func _wildfire(g: Game, z: Dictionary, dt: float) -> void:
+	if Weather.wet(g) > 0.5:
+		z.t -= dt * (F.rained - 1)
 	if g.ash.is_empty():
 		g.ash.resize(GameMap.brush.size())
 	var age: float = z.dur - z.t

@@ -13,9 +13,11 @@ const TIPS := {
 	beam = "The second tower's beam burns hotter the longer it stays on you. Step out of its reach and it starts over.",
 	brush = "You are in brush. Enemies outside it cannot see you until you attack or use an ability.",
 	night = "It is night. Heroes and troops see less far until dawn, but towers keep their fires lit. The moon by the clock shows how long it lasts.",
-	fire = "Brush burns when fire touches it, and sometimes lightning strikes it. Burnt brush hides nobody until it has grown back.",
+	fire = "Brush burns when fire touches it or lightning strikes it. Burnt brush hides nobody until it has grown back.",
+	storm = "While it rains the river runs fast, toward the south-east. Wade with it and it carries you, against it and it holds you back.",
 	ring = "At night the two stone rings on the river are open. Stand still inside one and it carries you to the other, across the map.",
 	ship = "The ship of Isis lands where the minimap shows. Stand by it, with no enemy hero near, and your whole side gets its gift.",
+	serpent = "Jörmungandr is up in the middle of the river. Fight it with others: the side that kills it gets offerings, and stronger troops for two minutes.",
 	shop = "You can afford an item. Walk to a jungle shop, or press B to recall.",
 }
 const SMOKE := Color("e8e4d6")
@@ -59,6 +61,7 @@ var told_mend := {}        ## health each hero has been given since it was last 
 var mend_t := 0.0
 var fallen := 0.0          ## how long ago a god died and the match was over
 var was_night := false      ## so that we notice when it changes
+var flashed := 0.0          ## how bright the last flash behind the clouds was, so that each is heard once
 var mouse := Vector2.ZERO  ## the cursor, on the ground
 
 func _ready() -> void:
@@ -496,6 +499,7 @@ func _process(delta: float) -> void:
 	world.pointed = _under() if me and not paused and not ended else null
 	world.frame(0.0 if still() else dt)
 	sounds.hum(world.beams.loud if me and not still() and not ended else 0.0, world.beams.heat, dt)
+	_storm()
 	_draw_ground(dt)
 	world.ink.end()
 	world.marks.end()
@@ -536,6 +540,14 @@ func _hours() -> void:
 		hud.feed("Night falls. Heroes see less far, and the stone rings open" if night else "Day breaks")
 		sounds.play("dusk" if night else "dawn", 1.2)
 
+## A storm follows from when it began, and so do the flashes behind its clouds.
+func _storm() -> void:
+	sounds.rain(Weather.wet(g) if playing and not still() and not ended else 0.0)
+	var f := Weather.flash(g)
+	if f > 0.5 and flashed <= 0.5 and playing:
+		sounds.play("rumble", 0.4, randf_range(0.85, 1.15))
+	flashed = f
+
 func _ship(e: Dictionary, seen: bool) -> void:
 	var gift: Dictionary = Data.GIFTS[e.gift]
 	match e.what:
@@ -559,6 +571,40 @@ func _ship(e: Dictionary, seen: bool) -> void:
 					if h.team == e.team and not h.dead and world.shown(h) and h.pos.distance_to(e.pos) < 1400:
 						for i in 3:
 							world.growths.flow(e.pos, h, gift.c)
+
+func _serpent(e: Dictionary, seen: bool) -> void:
+	match e.what:
+		"stirs":
+			sounds.play("deep", 1.2)
+			if me:
+				hud.feed("The river stirs in the middle of the map")
+		"comes":
+			sounds.play("roar", 1.2 if seen else 0.7)
+			if me:
+				hud.feed("%s has come up. The side that kills it gets stronger troops" % Data.SERPENT.name)
+		"wakes":
+			sounds.play("roar", 1.1 if seen else 0.5, 1.12)
+			if me and e.team == 1 - me.team:
+				hud.feed("%s roars: the enemy is fighting it" % Data.SERPENT.name)
+		"attack", "spit", "wave":
+			world.brine.acts[e.id] = [e.what, world.clock]
+			if seen:
+				sounds.play({ attack = "snarl", spit = "hiss", wave = "roar" }[e.what], 1.1, { attack = 0.6, spit = 0.8, wave = 1.25 }[e.what])
+		"splash":
+			if seen:
+				world.brine.splash(e.pos, false)
+				sounds.play("splash", 0.8, 1.3)
+		"crash":
+			if seen:
+				world.brine.splash(e.pos, true)
+				world.shake = maxf(world.shake, 15)
+				sounds.play("splash", 1.5, 0.75)
+				sounds.play("boom", 1.0, 0.8)
+		"falls":
+			sounds.play("roar", 1.0 if seen else 0.5, 0.8)
+			if me:
+				sounds.play("horn" if e.team == me.team else "bad")
+				hud.feed(("Your side killed %s. Your new troops are stronger for %d minutes" if e.team == me.team else "The enemy killed %s. Their new troops are stronger for %d minutes") % [Data.SERPENT.name, roundi(Data.SERPENT.time / 60)])
 
 ## The match is decided, but first everyone sees the god come down.
 func _last_look(dt: float) -> bool:
@@ -599,7 +645,7 @@ func _draw_ground(dt: float) -> void:
 		ink.ring(r.p, r.r * (1.1 - k * 0.8), 18 * k + 2, r.c, k, 7)
 	rings = rings.filter(func(r): return r.l > 0)
 	for h in g.heroes:
-		if h.cast and h != me and world.shown(h) and not h.dead and not h.cast.lock and (Data.of(h).abilities[h.cast.key].range > 0 or h.cast.key == "Q" or h.sub == "leshy" or h.shape() + h.cast.key in ["krattR", "greenmanE", "werewolfE"]):
+		if h.cast and h != me and world.shown(h) and not h.dead and not h.cast.lock and (Data.of(h).abilities[h.cast.key].range > 0 or h.cast.key == "Q" or h.sub == "leshy" or h.shape() + h.cast.key in ["krattR", "greenmanE", "werewolfE", "golemR"]):
 			_aim(h, h.cast.key, h.cast.to, me != null and h.team != me.team)
 	if me == null or me.dead:
 		return
@@ -654,7 +700,7 @@ func _aim(h: Unit, key: String, to: Vector2, foe: bool) -> void:
 		on.lane(q - d.orthogonal() * wide / 2, q + d.orthogonal() * wide / 2, Data.CONDAMNE.wall_half, c, 1, 0, done)
 	elif a.get("aim") == "guard":
 		world.bulwark.cover(p, d.angle(), c, 0.6 + 0.4 * done)
-	elif h.shape() + key in ["swanQ", "werewolfW"]:
+	elif h.shape() + key in ["swanQ", "werewolfW"] or h.sub + key == "golemW":
 		on.lane(p, p + d * a.range, wide / 2, c, 1, 1, done)
 	elif h.sub == "augustine" and key == "E":
 		on.lane(p, p + d * a.range, Data.CHARGE_WIDE, c, 1, 1, done)
@@ -841,6 +887,34 @@ func _events() -> void:
 				if seen:
 					world.hunt.bite(e)
 					sounds.play("snarl", 0.9, 1.3)
+			"crash":
+				if seen:
+					_ring(e.pos, e.r, 0.35, Sides.mark(e.team, Tremors.EMBER))
+					world.tremors.crash(e)
+					sounds.play("boom", 1.1 if e.id >= 0 else 0.8, 0.85 if e.id >= 0 else 1.1)
+					sounds.play("thud", 1.3, 0.7)
+					world.shake = maxf(world.shake, 9 if e.id >= 0 else 6)
+			"tremor":
+				if seen:
+					world.tremors.tremor(e)
+					sounds.play("boom", 1.0, 0.72 + 0.05 * (e.left % 2))
+					sounds.play("drum", 0.9, 0.8)
+					world.shake = maxf(world.shake, 9)
+			"grab":
+				if seen:
+					world.puff(e.pos, 90, null, 7, Tremors.DUST, 120, 14, 0.5, true)
+					sounds.play("thud", 1.3, 0.9)
+					sounds.strike("heavy", 0.8)
+			"hurl":
+				if seen:
+					sounds.play("scythe", 1.2, 0.6)
+					sounds.play("wind", 0.7, 0.9)
+			"shatter":
+				if seen:
+					world.tremors.shatter(e)
+					sounds.play("boom", 0.8, 1.35)
+					sounds.strike("stone", 1.0)
+					world.shake = maxf(world.shake, 5)
 			"quake":
 				if seen:
 					world.thickets.quake(e.pos, e.r, e.a, e.team)
@@ -938,8 +1012,14 @@ func _events() -> void:
 			"say":
 				if me:
 					hud.feed(e.s)
+			"storm":
+				sounds.play("rumble", 0.8)
+				if me:
+					hud.feed("A storm gathers. Lightning strikes brush, and the rain will make the river run fast")
 			"ship":
 				_ship(e, seen)
+			"serpent":
+				_serpent(e, seen)
 			"bolt":
 				world.wildfire.strike(e.pos)
 				if seen:
@@ -965,7 +1045,7 @@ func _events() -> void:
 		told_mend.clear()
 
 ## What a blow sounds like where it lands, by who struck it. Anyone not named here sounds like a blade up close and like a shot from afar.
-const LANDS := { swan = "heavy", greenman = "heavy", jacinto = "shot", augustine = "blade", kratt = "blade", pike = "blade", leshy = "soft", condamne = "sear", jacques = "shot", corvino = "shot", sprite = "blade", stump = "blade", risen = "blade", wolfe = "shot", werewolf = "blade" }
+const LANDS := { swan = "heavy", greenman = "heavy", golem = "heavy", jacinto = "shot", augustine = "blade", kratt = "blade", pike = "blade", leshy = "soft", condamne = "sear", jacques = "shot", corvino = "shot", sprite = "blade", stump = "blade", risen = "blade", wolfe = "shot", werewolf = "blade" }
 
 func _lands(who: String) -> String:
 	return LANDS.get(who, "blade" if Data.HEROES.has(who) and Data.HEROES[who].proj <= 0 else "shot")
@@ -1049,6 +1129,8 @@ func _attack_seen(e: Dictionary) -> void:
 		sounds.play("bang", 0.75, 1.0 if e.get("again") else 1.1)
 	elif e.sub == "greenman":
 		sounds.play("roots", 0.3, 1.6)
+	elif e.sub == "golem":
+		sounds.play("wind", 0.35, 0.7)
 	elif e.sub == "jacinto":
 		_pistol(e, g.heroes.any(func(h): return h.id == e.id and not h.left), false)
 	elif e.sub == "risen":
@@ -1130,6 +1212,15 @@ func _ability_seen(e: Dictionary) -> void:
 			if e.key == "W":
 				sounds.play("scythe", 0.9, 0.8)
 		return
+	if e.sub == "golem":  # what lands has an event of its own
+		if e.key == "Q":
+			world.puff(e.pos, 10, null, 14, Tremors.DUST, 220, 20, 0.7, true)
+			world.tremors.chips(e.pos, 8, 8, e.team, 260, 0.8)
+			sounds.play("thud", 1.2, 0.75)
+			sounds.play("wind", 0.6, 0.7)
+		elif e.key == "E":
+			sounds.play("scythe", 1.0, 0.55)
+		return
 	if e.sub == "swan":
 		if e.key == "Q":
 			world.bulwark.bash(e.pos, e.a, e.team)
@@ -1200,9 +1291,11 @@ func _tip_due(k: String) -> bool:
 		"beam": return g.structs[1 - me.team].any(func(l): return not l.tower2.dead and l.tower2.burning and l.tower2.target == me)
 		"brush": return me.brush >= 0
 		"night": return Hours.is_night(g.t)
+		"storm": return Weather.wet(g) > 0.5 and absf(Scenery.river(me.pos)) < 900
 		"fire": return g.zones.any(func(z): return z.look in ["bolt", "wildfire"] and z.pos.distance_to(me.pos) < 1100)
 		"ring": return Hours.is_night(g.t) and GameMap.ring_at(me.pos, 1500) >= 0
 		"ship": return g.zones.any(func(z): return z.look == "ship" and z.won < 0)
+		"serpent": return g.serpent_up
 		"shop":
 			var id := g.next_buy(me)
 			return id != "" and me.offerings >= g.quote(me, id).price and g.t > 60 and not g.at_shop(me)
