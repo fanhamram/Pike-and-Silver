@@ -837,7 +837,7 @@ func friends_screen() -> void:
 	friends.setup(main, portraits)
 
 ## The player's heroes, feats and matches, and the accounts on this computer.
-func profile_screen(tab := "heroes") -> void:
+func profile_screen(tab := "orders") -> void:
 	clear_start()
 	var p := Profile.new()
 	start.add_child(p)
@@ -896,6 +896,7 @@ func first_screen() -> void:
 	var help := Look.shadowed(Look.label("Click to move and attack. Press Q, W, E or R to see where an ability lands, then left-click to cast it. A attack-moves, B recalls, P opens the shop.", 17))
 	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(help)
+	v.add_child(Profile.orders_line())
 	var plate := Profile.plate(self)
 	start.add_child(plate)
 	_pin(plate, Control.PRESET_TOP_RIGHT, Vector2(-16, 16))

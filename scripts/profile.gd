@@ -6,19 +6,19 @@ extends Control
 
 const WIDE := 1240.0
 const TALL := 470.0
-const TABS := { heroes = "Heroes", feats = "Feats", matches = "Matches", accounts = "Accounts" }
+const TABS := { orders = "Orders", heroes = "Heroes", feats = "Feats", matches = "Matches", accounts = "Accounts" }
 const FEW := 3             ## feats named after a match. A first one can bring many, and the screen is only so tall
 const DARK := Color("14231b")
 
 var hud: Hud
-var tab := "heroes"
+var tab := "orders"
 var page := VBoxContainer.new()
 var body := Control.new()
 var crest := ""            ## the picture picked for an account that is being made
 var typed := ""            ## and its name so far
 var sure := ""             ## the account that the next click on Delete removes
 
-func setup(h: Hud, first := "heroes") -> void:
+func setup(h: Hud, first := "orders") -> void:
 	hud = h
 	tab = first
 	crest = hud.main.pick
@@ -179,6 +179,14 @@ static func plate(h: Hud) -> Control:
 			h.profile_screen.call_deferred())
 	return p
 
+## The orders on one line, for under the heroes on the first screen.
+static func orders_line() -> Control:
+	var row := line([Look.shadowed(Look.label("Your orders", 18, Look.GOLD, Look.bold))], 22)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	for o in Accounts.orders():
+		row.add_child(Look.shadowed(Look.label(Orders.text(o) + (": %s of %s" % [num(o.have), num(o.n)] if o.n > 1 else ""), 17)))
+	return row
+
 ## How well a hero is known, in the corner of their picture. Nothing for one never played.
 static func mark(pic: Control, hero: String) -> void:
 	if Accounts.hero_xp(hero) <= 0:
@@ -216,7 +224,11 @@ static func gains(h: Hud, got: Dictionary) -> Control:
 	var parts: Array = got.parts.map(func(x): return "%s %d" % [x[0], x[1]])
 	if got.feats:
 		parts.append("Feats %d" % got.feats.reduce(func(n, f): return n + Feats.LIST[f].xp, 0))
+	if got.orders:
+		parts.append("Orders %d" % (got.orders.size() * Orders.XP))
 	v.add_child(Look.wrap(Look.label(".  ".join(parts), 15, Look.DIM), 640))
+	if got.orders:
+		v.add_child(line([Look.label("Order%s done" % ("" if got.orders.size() == 1 else "s"), 21, Look.GOOD, Look.title), Look.label(". ".join(got.orders.map(func(o): return Orders.text(o))), 15)], 10))
 	for f in got.feats.slice(0, FEW):
 		v.add_child(line([Look.label(Feats.LIST[f].name, 21, Look.GOOD, Look.title), Look.label("%s. New title: %s" % [Feats.LIST[f].about, Feats.LIST[f].title], 15)], 10))
 	if got.feats.size() > FEW:
@@ -289,6 +301,26 @@ func _table(tops: Array, wide: Array, rows: Array) -> Control:
 		var p := PanelContainer.new()
 		p.add_theme_stylebox_override("panel", Look.flat(Color("20362b"), 8, Color.TRANSPARENT, 0, 12))
 		p.add_child(line(cells, 14))
+		v.add_child(p)
+	return v
+
+func _orders() -> Control:
+	var v := stack([Look.label("Three at a time. Each gives %d experience when it is done, and another takes its place. They wait for as long as you like." % Orders.XP, 18, Look.DIM)], 12)
+	v.alignment = BoxContainer.ALIGNMENT_BEGIN
+	var all := Accounts.orders()
+	for i in all.size():
+		var o: Dictionary = all[i]
+		var words := stack([Look.label(Orders.text(o), 27, Look.INK, Look.title), line([_wide(bar(o.have / o.n, Look.GOLD, 12)), Look.label("%s of %s" % [num(o.have), num(o.n)], 16, Look.DIM)])], 8)
+		words.size_flags_horizontal = SIZE_EXPAND_FILL
+		var b := Look.button("Another one", func():
+			Accounts.swap_order(i)
+			paint.call_deferred())
+		b.size_flags_vertical = SIZE_SHRINK_CENTER
+		b.tooltip_text = "Gives you a different order. What you have done for this one is lost."
+		var p := PanelContainer.new()
+		p.custom_minimum_size.y = 104
+		p.add_theme_stylebox_override("panel", Look.flat(Color("20362b"), 10, Look.LINE, 1, 18))
+		p.add_child(line(([framed(face(hud, o.hero, Vector2(62, 68)), Look.LINE)] if o.hero else []) + [words, b], 20))
 		v.add_child(p)
 	return v
 
@@ -408,7 +440,7 @@ func _accounts() -> Control:
 		if Accounts.create(s, crest):
 			typed = ""
 			hud.main.take_likes()
-			tab = "heroes"
+			tab = "orders"
 		paint.call_deferred(), true))
 	v.add_child(_crests(crest, func(id):
 		crest = id
