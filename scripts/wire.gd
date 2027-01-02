@@ -9,7 +9,7 @@ enum { NULL, FALSE, TRUE, ZERO, ONE, BYTE, SHORT, INT, FLOAT, DOWN, UP, WORD, SP
 ## What an event or an effect is often described with. Only to save bytes.
 const COMMON := ["k", "id", "pos", "team", "sub", "kind", "key", "src", "a", "to", "n", "r", "s", "c", "by", "from", "at", "with", "share", "crit", "cast", "echo", "dot", "burn", "fire", "beam", "head", "own", "assist", "bounty",
 	"big", "god", "wood", "lane", "level", "rank", "hero", "look", "homing", "lock", "sp", "left", "vel", "pierce", "fall", "hold", "slow", "splash", "done", "t", "dur", "arm", "beat", "host", "heal", "dps", "ends", "melt", "dir",
-	"turn", "block", "hit", "atk", "dmg", "mend", "coin", "die", "text", "say", "use", "summon", "landed", "gold", "bad", "deny", "troop", "neutral", "struct", "winner", "camps", "alive", "on", "far", "bite"]
+	"turn", "block", "hit", "atk", "dmg", "mend", "coin", "die", "text", "say", "use", "summon", "landed", "gold", "bad", "deny", "troop", "neutral", "struct", "winner", "camps", "alive", "on", "far", "bite", "slain", "raised", "helpers"]
 
 static var words: PackedStringArray = []
 static var number := {}
