@@ -21,6 +21,7 @@ No code needs to change. Godot imports it the next time the project is opened.
 | `tower1_0.glb`, `tower2_0.glb`, `guardian_0.glb`, `circle_0.glb`, `throne_0.glb` | The Pantheon's structures (`_1` for The Balance) |
 | `rubble_0.glb`, `rubble_1.glb` | what is left of a fallen tower or guardian |
 | `circle_ruin_0.glb`, `circle_ruin_1.glb` | what is left of a broken summoning circle. Any structure can have a ruin of its own this way: one unit of the model is 100 in the game |
+| `spring_0.glb`, `spring_1.glb` | the kerb and lamps of each side's healing spring, at 100 game units to one unit of the model. The water is drawn by `scripts/springs.gd`, which also lights the lamps |
 | `draugr.glb`, `dwarf.glb` | the neutral camps beside the first lane, Norse: one big, two small |
 | `boar.glb`, `reborn.glb` | beside the second lane, Celtic |
 | `idol.glb`, `domovoi.glb` | beside the third lane, Slavic |
