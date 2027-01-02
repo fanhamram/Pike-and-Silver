@@ -140,6 +140,8 @@ var fray := 0.0           ## seconds until it starts to fade
 var cheat_cd := 0.0
 var combat := 0.0
 var loot := 0.0           ## Kratt: the attack damage he has stolen and still holds
+var crowd := 0            ## Augustine: how many enemy heroes stand near him, as far as his side can see
+var doomed := {}          ## Osman after a killing blow, fighting on: t, dur, by
 var tally := 0            ## Jacques: attacks since his last headshot
 var respawn := 0.0
 var last_hero: Unit = null
@@ -180,6 +182,7 @@ func forget() -> void:  # drop links to other units so they can be freed
 	carried = null
 	owed_to = null
 	lent_by = null
+	doomed = {}
 	poisons.clear()
 	fire = {}
 	burn = {}

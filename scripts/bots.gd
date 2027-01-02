@@ -104,7 +104,7 @@ func _ward(h: Unit) -> Unit:
 	var b: Unit = null
 	var best := -1e9
 	for o in g.heroes:
-		if o == h or o.team != h.team or o.dead or _supports(o) or o.recall > 0 or GameMap.in_base(o.pos) == h.team:
+		if o == h or o.team != h.team or o.dead or o.doomed or _supports(o) or o.recall > 0 or GameMap.in_base(o.pos) == h.team:
 			continue
 		var v := -0.12 * h.pos.distance_to(o.pos) + 500 * (1 - o.hp / o.max_hp)
 		if o.combat > 0:
@@ -144,7 +144,7 @@ func think(h: Unit, dt: float) -> void:
 	var foe: Unit = null
 	var fd := 9999.0
 	for u in g.heroes:
-		if u.team != h.team and not u.dead and g.sees(h.team, u):
+		if u.team != h.team and not u.dead and not u.doomed and g.sees(h.team, u):  # Osman past his killing blow cannot be hurt any more
 			if u.whirl:  # get clear of the storm, nothing can be done to him now
 				if h.whirl.is_empty() and h.pos.distance_to(u.pos) < Data.HEROES.kratt.abilities.R.w + 80 and g.rng.randf() < 0.3 + skill.dodge:
 					g.move(h, h.pos + (h.pos - u.pos + Vector2(1, 0)).normalized() * 350)
@@ -164,7 +164,7 @@ func think(h: Unit, dt: float) -> void:
 		h.lane = GameMap.nearest_lane(ward.pos)
 	var l := h.lane
 	var home: Vector2 = GameMap.HOME[h.team]
-	var hpf := h.hp / h.max_hp
+	var hpf := h.hp / h.max_hp if h.doomed.is_empty() else 1.0  # nothing left to lose
 	var next := shop(h) if g.at_shop(h) else g.next_buy(h)
 
 	# sidestep what is coming
@@ -206,6 +206,8 @@ func think(h: Unit, dt: float) -> void:
 	# home, hurt or shopping
 	if h.pos.distance_to(home) < 340 and hpf < 0.92:
 		g.stop(h)
+		return
+	if hpf < 0.75 and h.cast.is_empty() and _forage(h, foe):
 		return
 	if hpf < 0.3:
 		h.flee = true
@@ -281,9 +283,9 @@ func think(h: Unit, dt: float) -> void:
 					ours += (o.hp + o.dmg * 4) * 0.7
 				elif g.sees(h.team, o):
 					theirs += (o.hp + o.dmg * 4) * 0.7
-		brave = ours * skill.aggr > theirs * 0.85
+		brave = ours * skill.aggr > theirs * 0.85 or not h.doomed.is_empty()
 		var bait := tower != null and h.pos.distance_to(tower.pos) < tower.attack_range + h.r + 20  # troops are no shield for whoever hits a hero there
-		covered = tower != null and foe.pos.distance_to(tower.pos) < tower.attack_range + 40 and (soak < 2 or bait) and not (foe.hp < h.dmg * 1.6 and hpf > 0.7 and fd < h.attack_range + 60)
+		covered = tower != null and foe.pos.distance_to(tower.pos) < tower.attack_range + 40 and (soak < 2 or bait) and not (foe.hp < h.dmg * 1.6 and hpf > 0.7 and fd < h.attack_range + 60) and h.doomed.is_empty()
 		if h.cast.is_empty() and not (covered and bait) and g.rng.randf() < skill.abil and _cast(h, foe, fd, brave, covered, skill):
 			return
 	if h.sub == "leshy" and h.cast.is_empty() and g.rng.randf() < skill.abil and _mend(h):
@@ -296,7 +298,7 @@ func think(h: Unit, dt: float) -> void:
 		var away := tower.pos + (h.pos - tower.pos).normalized() * (tower.attack_range + 260)
 		_go(h, away.lerp(_at(h.team, l, _prog(h.team, l, tower.pos) - tower.attack_range - 260), 0.5))
 		return
-	if h.attack_range > 300 and foe and fd < 400 and h.atk_cd > 0.3:  # keep the halberd at arm's length
+	if h.attack_range > 300 and foe and fd < 400 and h.atk_cd > 0.3 and h.doomed.is_empty():  # keep the halberd at arm's length
 		g.move(h, h.pos + ((h.pos - foe.pos).normalized() + (home - h.pos).normalized()) * 130)
 		return
 	if h.sub in ["augustine", "kratt"] and h.veil <= 0 and g.ready(h, "Q") and h.mana > (h.max_mana * 0.55 if h.sub == "augustine" else 230.0):  # Kratt keeps enough for an ambush
@@ -362,6 +364,17 @@ func think(h: Unit, dt: float) -> void:
 		return
 	_hold(h, l, goal, tower, soak, skill)
 
+## A healing mushroom close by, nearer to h than to the enemy and out of reach of their towers.
+func _forage(h: Unit, foe: Unit) -> bool:
+	for z in g.zones:
+		if z.look != "mushroom" or z.team != h.team or z.pos.distance_to(h.pos) > 450 or foe and z.pos.distance_to(foe.pos) < z.pos.distance_to(h.pos) + 100:
+			continue
+		if g.near(z.pos, 760).any(func(u): return u.kind == "struct" and u.team != h.team and u.dmg > 0):
+			continue
+		_go(h, z.pos)
+		return true
+	return false
+
 ## Call the gods from inside the nearest brush, when there is some close by.
 func _slip_home(h: Unit) -> void:
 	if h.recall > 0:
@@ -420,7 +433,7 @@ func _shut_out(h: Unit, friend: Unit, foe: Unit) -> bool:
 ## Swan: an ally about to fall gets the wagon fort.
 func _rescue(h: Unit) -> bool:
 	for o in g.heroes:
-		if o == h or o.team != h.team or o.dead or o.hp > o.max_hp * 0.35 or o.combat <= 3 or o.pos.distance_to(h.pos) > 800:
+		if o == h or o.team != h.team or o.dead or o.doomed or o.hp > o.max_hp * 0.35 or o.combat <= 3 or o.pos.distance_to(h.pos) > 800:
 			continue
 		var foes := g.near(o.pos, 750).filter(func(u): return u.kind == "hero" and u.team != h.team and g.sees(h.team, u))
 		foes.sort_custom(func(a, b): return a.pos.distance_squared_to(o.pos) < b.pos.distance_squared_to(o.pos))

@@ -5,7 +5,8 @@ extends Ink
 ## done: how much of the cast is over, 0 to 1. It fills the marker.
 
 const HEM := 9.0                      ## the same as in the shader
-const YOURS := Color("2fb0ff")
+const YOURS := Color("2fb0ff")        ## the player's own
+const OURS := Color("f4f8fc")         ## a teammate's
 const THEIRS := Color("ff3d22")
 
 func _init() -> void:
