@@ -186,7 +186,7 @@ const JACINTO := {
 ## aim: what it covers when that is not a line. spot: a circle of w round the cursor. cone: out to its range. wall: a line of length w across the aim. guard: what the planted shield covers.
 ##
 ## innate: a passive every hero is to have besides those four. It works from the start, has no key and no ranks, and takes no points.
-## A number in it that is a list has one entry for each of `innate_levels`, so it grows with the hero's own level. Read them with Game.gift. Its icon is ui/<hero>_innate.svg.
+## A number in it that is a list has one entry for each of `innate_levels`, so it grows with the hero's own level. Read them with Game.gift. Its picture is ui/abilities/<hero>_innate.png (scripts/ability_icon.gd).
 ## `reach` in it is added to the hero's attack range.
 const HEROES := {
 	jacques = {

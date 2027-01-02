@@ -74,6 +74,8 @@ The match runs on the host's computer, so it ends if the host leaves, and nobody
 | How many item slots there are | `slots` and `bonus_slots_max` in `scripts/data.gd` |
 | What builds into what | `from` in `ITEMS` in `scripts/data.gd`. The shop's tiles, paths and descriptions follow from it |
 | What an item looks like | `sculpt/icons/<id>.glsl`, one small file for each. See "The items' pictures" below |
+| What an ability looks like in the bar and on the hero screen | `sculpt/icons/abilities/<hero>_<key>.glsl`, one small file for each. See "The abilities' pictures" below |
+| Whether abilities have painted pictures or the older white line drawings | `PAINTED` in `scripts/ability_icon.gd` |
 | What the computer buys, and the shop suggests | `BUILD` in `scripts/data.gd` |
 | The lanes, gates, camps, shops and trees | `scripts/map.gd` |
 | The footpaths through the forest, and the glades outside the outer lanes | `TRAILS` and `GLADES` in `scripts/map.gd`; each also leads through the mirrored spot |
@@ -156,6 +158,9 @@ To change only how a hero moves, edit their `_moves.py` and run `python move.py 
 **The items' pictures.** Each of the 46 is a small sculpture in `sculpt/icons/<id>.glsl`, written as distance formulas like the heroes. `sculpt/icons.gd` lights it, draws a dark line round it, turns it into brush strokes and saves it as `ui/items/<id>.png`. It needs only Godot, and all 46 take about a minute without a graphics card:
 `xvfb-run -s "-screen 0 640x480x24" godot --rendering-method gl_compatibility -s sculpt/icons.gd` (on a computer with a screen, leave out `xvfb-run` and what belongs to it). Put ids behind a `--` to make only those, and `size=512 out=folder` there to look at them large. After adding one, turn on `mipmaps/generate` in its `.import` file, or it flickers when drawn small.
 `kit.glsl` explains at its top what an item's file may hold, and has the shapes, the materials, the light and the background. The background has the category's colour: amber to red for steel, green to teal for health, violet to blue or pink for magic. It glows more with each step, and the strongest have rays. Shared pieces are in `hourglass.glsl`, `cuirass.glsl`, `skull.glsl`, `heater.glsl`, `leaf.glsl`, `drops.glsl` and `boots.glsl`, so that an upgrade looks like what it is made from. An item without a picture shows its first letters instead (`scripts/item_icon.gd`).
+
+**The abilities' pictures.** They are made the same way, from `sculpt/icons/abilities/<hero>_<key>.glsl` (`q`, `w`, `e`, `r` and `innate`; the werewolf has his own four, and `recall` is for everyone), and saved as `ui/abilities/<hero>_<key>.png`. The same command makes them: put `osman_q` and the like behind the `--`. Each shows one big thing that says what the ability does, in front of a background in the colour of the hero's magic (`MAGIC` in `scripts/figures.gd`), and the ultimate has rays. An ability may also paint behind and in front of its sculpture, for flames, shots and sweeps: see `behind` and `before` at the top of `kit.glsl`. Files without a `_` in their name hold what one hero's pictures share, such as Kratt's straw or the wolf's head.
+The white line drawings that were there before are still in `ui/` as `<hero>_<key>.svg`. An ability nobody has painted yet shows its drawing, and `PAINTED = false` in `scripts/ability_icon.gd` brings them all back. `tests/ability_pictures.gd` saves every hero's bar and hero screen to look at.
 
 **New heroes.** [docs/making-a-hero.md](docs/making-a-hero.md) goes through making one, from references to testing, and [docs/planned-heroes.md](docs/planned-heroes.md) lists who is still to come and what is undecided about them.
 
