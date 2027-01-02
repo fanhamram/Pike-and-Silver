@@ -459,27 +459,17 @@ func _slots(me: Unit) -> void:
 		var boot := n == most
 		var id := me.boots if boot else me.items[n] if n < me.items.size() else ""
 		var shut := not boot and n >= main.g.slots_of(me)
-		var p := Panel.new()
-		p.custom_minimum_size = Vector2(42, 42)
-		var c: Color = Data.CAT_COLOR[Data.ITEMS[id].cat] if id else Color("26352c") if shut else Look.DEEP
-		p.add_theme_stylebox_override("panel", Look.flat(c, 5 if not boot else 12, Color("35503f"), 1))
+		var p := ItemIcon.framed(id, 42) if id else Panel.new()
+		p.mouse_filter = Control.MOUSE_FILTER_STOP
 		p.tooltip_text = Data.ITEMS[id].name + "\n" + Data.item_text(id) if id else "Boot slot" if boot else "Unlocks each time you destroy a second tower" if shut else "Empty item slot"
-		var short := ""
-		if id:
-			for w in Data.ITEMS[id].name.split(" ").slice(0, 2):
-				short += w[0]
-		var t := Look.label("B" if boot and id else "x" if shut else short, 15, Look.LINE if shut else Color("10170f"), Look.bold)
-		t.set_anchors_preset(Control.PRESET_FULL_RECT)
-		t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		t.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		p.add_child(t)
-		for k in Data.tier(id) if id else 0:  # a dot for each step it has been built up
-			var dot := ColorRect.new()
-			dot.color = Color("10170f")
-			dot.size = Vector2(5, 5)
-			dot.position = Vector2(6 + k * 8, 33)
-			dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			p.add_child(dot)
+		if not id:
+			p.custom_minimum_size = Vector2(42, 42)
+			p.add_theme_stylebox_override("panel", Look.flat(Color("26352c") if shut else Look.DEEP, 5 if not boot else 12, Color("35503f"), 1))
+			var t := Look.label("x" if shut else "", 15, Look.LINE, Look.bold)
+			t.set_anchors_preset(Control.PRESET_FULL_RECT)
+			t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			t.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			p.add_child(t)
 		(boot_slot if boot else slots).add_child(p)
 
 # ---------------------------------------------------------------- sheets
@@ -510,7 +500,7 @@ func close() -> void:
 	sheet.visible = false
 	sheet_is = ""
 
-const TILE := Vector2(112, 50)
+const TILE := Vector2(112, 86)
 const PANE := 380.0
 const TIERS := ["Parts", "Upgrades", "Strongest"]
 
@@ -601,16 +591,19 @@ func _tile(id: String) -> Control:
 	var n := Look.label(Data.ITEMS[id].name, 14, Look.INK, Look.bold)
 	n.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	n.add_theme_constant_override("line_spacing", -4)
-	n.position = Vector2(6, 2)
+	n.position = Vector2(6, 54)
 	n.size = Vector2(TILE.x - 10, 32)
 	p.add_child(n)
+	var pic := ItemIcon.framed(id, 46)
+	pic.position = Vector2(6, 6)
+	p.add_child(pic)
 	var c := Look.label("", 14, Look.GOLD, Look.bold)
-	c.position = Vector2(6, TILE.y - 19)
+	c.position = Vector2(58, 8)
 	p.add_child(c)
 	var tag: Label = null
 	if Data.is_boots(id):
 		tag = Look.label("Boots", 13, Look.DIM)
-		tag.position = Vector2(TILE.x - 38, TILE.y - 19)
+		tag.position = Vector2(58, 30)
 		p.add_child(tag)
 	p.gui_input.connect(func(e):
 		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
@@ -678,8 +671,16 @@ func _shop_about(id: String) -> void:
 		c.queue_free()
 	var i: Dictionary = Data.ITEMS[id]
 	var tint: Color = Data.CAT_COLOR[i.cat]
-	shop_pane.add_child(Look.label(i.name, 30, tint, Look.title))
-	shop_pane.add_child(Look.label("%s%s, %d in all" % [i.cat.capitalize(), " boots, in their own slot" if Data.is_boots(id) else "", i.cost], 15, Look.DIM))
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 14)
+	head.add_child(ItemIcon.framed(id, 92, 7))
+	var words := VBoxContainer.new()
+	words.alignment = BoxContainer.ALIGNMENT_CENTER
+	words.add_theme_constant_override("separation", 0)
+	words.add_child(Look.wrap(Look.label(i.name, 30, tint, Look.title), PANE - 106))
+	words.add_child(Look.wrap(Look.label("%s%s, %d in all" % [i.cat.capitalize(), " boots, in their own slot" if Data.is_boots(id) else "", i.cost], 15, Look.DIM), PANE - 106))
+	head.add_child(words)
+	shop_pane.add_child(head)
 	var had := {}
 	for p in Data.parts(id):
 		had.merge(Data.ITEMS[p].s)
@@ -731,6 +732,9 @@ func _chips(title: String, ids: Array) -> void:
 		var tint: Color = Data.CAT_COLOR[Data.ITEMS[id].cat]
 		var b := Look.button(Data.ITEMS[id].name, func(): _look_at.call_deferred(id))
 		b.custom_minimum_size.x = (PANE - 4) / 2
+		b.icon = ItemIcon.of(id)
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.add_theme_constant_override("icon_max_width", 26)
 		b.add_theme_font_size_override("font_size", 14)
 		b.add_theme_stylebox_override("normal", Look.flat(tint if own else Color("2a463a"), 7, tint, 1, 6))
 		if own:
