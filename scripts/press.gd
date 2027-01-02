@@ -39,7 +39,7 @@ func fire(k: String, at: Vector2) -> bool:
 func would(k: String, at: Vector2) -> bool:
 	if h.dead or h.brace and k == "W" or busy(k) and soon(k):
 		return true
-	return g.can_act(h) and h.cast.is_empty() and g.ready(h, k) and not (Data.HEROES[h.sub].abilities[k].has("lock") and g.lock_target(h, at) == null)
+	return g.can_act(h) and h.cast.is_empty() and g.ready(h, k) and not (Data.HEROES[h.sub].abilities[k].has("lock") and g.lock_target(h, at) == null) and not (Data.HEROES[h.sub].abilities[k].has("prey") and g.single_out(h, at, Data.HEROES[h.sub].abilities[k].range) == null)
 
 ## It goes off on the first tick that allows it, at the spot it was aimed at.
 func tick(dt: float) -> void:

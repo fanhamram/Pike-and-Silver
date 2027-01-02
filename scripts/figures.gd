@@ -4,8 +4,11 @@ class_name Figures
 ## Each figure looks for a sculpted model first: res://models/<name>.glb (see models/README.md for the names).
 ## When there is none it builds a plain stand-in from a few blocks, so the game always runs.
 
-const HEIGHT := { jacques = 150.0, augustine = 160.0, leshy = 190.0, kratt = 252.0, condamne = 160.0, osman = 190.0, corvino = 172.0, swan = 168.0, greenman = 184.0, kalthoff = 180.0, kalthoff_turret = 96.0, wolfe = 165.0, werewolf = 190.0, risen = 100.0, banner = 250.0, pike = 100.0, shot = 104.0, cannon = 60.0, sprite = 60.0, stump = 120.0,
+const HEIGHT := { jacques = 150.0, augustine = 160.0, leshy = 190.0, kratt = 252.0, condamne = 160.0, osman = 190.0, corvino = 172.0, swan = 168.0, greenman = 184.0, kalthoff = 180.0, turret = 96.0, wolfe = 165.0, werewolf = 190.0, risen = 100.0, banner = 250.0, pike = 100.0, shot = 104.0, cannon = 60.0, sprite = 60.0, stump = 120.0,
 	tower1 = 300.0, tower2 = 390.0, guardian = 430.0, circle = 80.0, throne = 390.0 }
+
+## Models that are not called what the rules call them.
+const MODEL := { turret = "kalthoff_turret" }
 
 ## How tall each sculpted troop is from foot to crown, where that differs from the height its health bar needs (putti and ba-birds hover, the scarab rears up).
 const SIZE := { pike_0 = 100.0, pike_1 = 105.0, shot_0 = 72.0, shot_1 = 64.9, guardian_1 = 335.0 }
@@ -31,7 +34,7 @@ static func setup(sight: Texture2D) -> void:
 	bright = _mat(0.0, 1.0)
 	for m in sight_mats:
 		m.set_shader_parameter("sight", sight)
-	for k in ["pike", "shot", "risen", "archer", "banner"] + CAMPS.stump + CAMPS.sprite:
+	for k in ["pike", "shot", "risen", "archer", "banner", "kalthoff_turret"] + CAMPS.stump + CAMPS.sprite:
 		for t in 2:
 			var f := file_for(k, t)
 			if f and not scenes.has(f):
@@ -277,7 +280,7 @@ static func make(u: Unit) -> Figure:
 		f.stride = Figure.CREATURE_STRIDE[beast]
 		f.sculpt(_sculpted(file_for(beast, u.team), f.height))
 		return f
-	var file := file_for(u.sub, u.team)
+	var file := file_for(MODEL.get(u.sub, u.sub), u.team)
 	if file:
 		if u.kind == "hero":
 			f.who = u.sub
@@ -287,7 +290,9 @@ static func make(u: Unit) -> Figure:
 			f.sculpt(_sculpted(file, SIZE.get("%s_%d" % [u.sub, u.team], f.height), f.mats, Beams.GLOW[u.team], true))
 			f.stand()
 		else:
-			f.sculpt(_sculpted(file, SIZE.get("%s_%d" % [u.sub, u.team], f.height), null, Color.WHITE, u.sub == "banner"))  # a banner stands on its pole, not on the middle of its flag
+			f.sculpt(_sculpted(file, SIZE.get("%s_%d" % [u.sub, u.team], f.height), null, Color.WHITE, u.sub in ["banner", "turret"]))  # a banner stands on its pole, not on the middle of its flag
+			if u.sub == "turret":
+				f.stand()
 		return f
 	f.body = Node3D.new()
 	f.add_child(f.body)
@@ -310,6 +315,16 @@ static func archer() -> Figure:
 	f.sub = "archer"
 	f.height = HEIGHT.risen
 	f.sculpt(_sculpted(file_for("archer", 0), HEIGHT.risen * 1.1))
+	return f
+
+## A turret with its legs folded together, as Kalthoff carries it.
+static func folded(team: int) -> Figure:
+	var f := Figure.new()
+	f.sub = "turret"
+	f.sculpt(_sculpted(file_for(MODEL.turret, team), HEIGHT.turret * 1.1, null, Color.WHITE, true))
+	f.player.play(f._find("plant"))
+	f.player.speed_scale = 0.0
+	dye(f, team)
 	return f
 
 static func _legs(f: Figure, key: String, col: String, top: float, w: float) -> void:
@@ -473,6 +488,10 @@ static func shot(p: Dictionary) -> Node3D:
 		return n
 	if look == "flame":
 		part(n, "shot_flame", func(): return [P(ball(8, 7, 4), "ff7a1f", Vector3(-3, 0, 0), Vector3.ZERO, Vector3(1.7, 1, 1)), P(ball(6.2, 7, 4), "ffc53a", Vector3(3, 1.5, 0), Vector3.ZERO, Vector3(1.3, 1, 1.15)), P(ball(4.2, 6, 3), "fff3b0", Vector3(8, 2.5, 0))], bright)
+		return n
+	if look in ["slug", "pellet"]:  # Kalthoff's and his turrets': small, hot from the barrel, one right behind the other
+		var c: String = dye.call("ffe9b0")
+		part(n, "shot_%s%s" % [look, c], func(): return [P(ball(5.6 if look == "slug" else 4.4, 8, 5), c, Vector3.ZERO, Vector3.ZERO, Vector3(1.5, 1, 1))], bright)
 		return n
 	var col: String = { ball = "4a3c2c", head = "fff6d8", cannonball = "2b2a2a", pierce = "fff2bd", wound = "ffb0a0", pact = "f6f8ff", spore = "b6ffd6" }[look]
 	if look in ["head", "pierce", "wound", "pact", "spore"]:

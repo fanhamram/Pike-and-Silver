@@ -384,6 +384,8 @@ func _fire(k: String) -> void:
 	sounds.play("bad")
 	if Data.HEROES[me.sub].abilities[k].has("lock"):
 		hud.overlay.word(me.pos, "No enemy hero in sight", Look.BAD)
+	elif Data.HEROES[me.sub].abilities[k].has("prey"):
+		hud.overlay.word(me.pos, "No enemy in reach", Look.BAD)
 
 func _order(first: bool) -> void:
 	var u := _under() if first else null
@@ -561,6 +563,11 @@ func _aim(h: Unit, key: String, to: Vector2, foe: bool) -> void:
 		if t:  # anyone in this line takes the bullet instead
 			on.lane(p + (world.at(t) - p).normalized() * Game.MUZZLE, world.at(t), wide / 2, c, 0.8)
 			on.sight(world.at(t), 84, c, 1, turn * 8)
+	elif a.has("prey"):
+		on.reach(p, a.range, c, 0.8)
+		var t := g.single_out(h, to, a.range)
+		if t:
+			on.sight(world.at(t), t.r + 34, c, 1, turn * 8)
 	elif a.has("pick"):
 		on.reach(p, a.range, c, 0.7)
 		var t := g.pick_target(h, to, a.range)
@@ -570,6 +577,12 @@ func _aim(h: Unit, key: String, to: Vector2, foe: bool) -> void:
 		on.area(p, wide, c, 1, done, turn)
 	elif h.sub == "kratt" and key == "Q":
 		on.sweep(p, Data.KRATT.tip, a.range, d.angle() - Data.KRATT.sweep_arc / 2, Data.KRATT.sweep_arc, c, 1, done)
+	elif h.sub == "kalthoff" and key == "W":  # where the turret will stand, and how far it will shoot
+		var q := p + d * minf(a.range, p.distance_to(to))
+		if not foe:
+			on.reach(p, a.range, c, 0.5)
+			on.reach(q, Data.TURRET.range, c, 0.8, 40, turn * 0.3)
+		on.area(q, Data.TURRET.r * 1.8, c, 1, done, turn)
 	elif a.get("aim") == "spot":
 		if not foe:
 			on.reach(p, a.range, c, 0.7)
@@ -801,6 +814,29 @@ func _events() -> void:
 					world.risen.dig(e.pos, 52, e.team, true)
 					sounds.play("drum", 1.5)
 					world.shake = maxf(world.shake, 6)
+			"rapid":
+				world.last_hit[e.id] = world.clock
+				if seen:
+					world.clockwork.fire(e, 0.55)
+					sounds.play("bang", 0.6 if mine else 0.4, randf_range(1.35, 1.5))
+			"setup":
+				if seen:
+					world.clockwork.setup(e)
+					sounds.play("ratchet", 1.1)
+			"keg":
+				if seen:
+					_ring(e.pos, e.r, 0.3, Sides.mark(e.team, Powder.FIRE))
+					world.clockwork.blow(e)
+					world.puff(e.pos, 30, null, 12, Clockwork.WOOD, 420, 7, 0.7)
+					sounds.play("burst", 1.5, 0.8)
+					sounds.play("boom", 1.3)
+					world.shake = maxf(world.shake, 9)
+			"die" when e.sub == "turret":
+				if seen:
+					world.puff(e.pos, 50, null, 9, Sides.of(e.team, Clockwork.BRASS), 190, 4, 0.7)
+					world.puff(e.pos, 30, null, 5, SMOKE, 80, 15, 0.8, true)
+					sounds.play("ratchet", 0.9, 1.6)
+					sounds.play("bones", 0.9, 0.8)
 			"die" when e.sub in ["risen", "banner"]:
 				if seen:
 					world.puff(e.pos, 30, null, 5, Color("e8dcc0"), 110, 5, 0.6)
@@ -831,7 +867,7 @@ func _events() -> void:
 		told_mend.clear()
 
 ## What a blow sounds like where it lands, by who struck it. Anyone not named here sounds like a blade up close and like a shot from afar.
-const LANDS := { swan = "heavy", greenman = "heavy", augustine = "blade", kratt = "blade", pike = "blade", leshy = "soft", condamne = "sear", jacques = "shot", corvino = "shot", sprite = "blade", stump = "blade", risen = "blade" }
+const LANDS := { swan = "heavy", greenman = "heavy", augustine = "blade", kratt = "blade", pike = "blade", leshy = "soft", condamne = "sear", jacques = "shot", corvino = "shot", kalthoff = "shot", sprite = "blade", stump = "blade", risen = "blade" }
 
 func _lands(who: String) -> String:
 	return LANDS.get(who, "blade" if Data.HEROES.has(who) and Data.HEROES[who].proj <= 0 else "shot")
@@ -908,6 +944,13 @@ func _attack_seen(e: Dictionary) -> void:
 	elif e.sub == "corvino":
 		world.powder.fire(e)
 		sounds.play("bang", 0.75, 1.0 if e.get("again") else 1.1)
+	elif e.sub == "kalthoff":
+		world.clockwork.fire(e)
+		sounds.play("bang", 0.65, randf_range(1.2, 1.3))
+		sounds.play("clink", 0.25, 0.7)
+	elif e.sub == "turret":
+		world.clockwork.fire(e, 0.42)
+		sounds.play("bang", 0.22, randf_range(1.7, 1.9))
 	elif e.sub == "greenman":
 		sounds.play("roots", 0.3, 1.6)
 	elif e.sub == "risen":
@@ -965,6 +1008,16 @@ func _ability_seen(e: Dictionary) -> void:
 			sounds.play("bang", 1.4, 0.85)
 			sounds.play("bell", 1.2, 0.75)
 			world.shake = maxf(world.shake, 8)
+		return
+	if e.sub == "kalthoff":  # the shots and the keg have events of their own
+		if e.key in ["W", "E"]:
+			sounds.play("wind", 0.45, 1.5 if e.key == "W" else 1.1)
+		elif e.key == "R":
+			world.clockwork.wind(e)
+			sounds.play("ratchet", 1.4, 0.8)
+			sounds.play("ratchet", 1.2, 1.3)
+			sounds.play("bell", 0.5, 1.5)
+			world.shake = maxf(world.shake, 4)
 		return
 	if e.sub == "greenman":
 		if e.key != "E":  # the slam has an event of its own

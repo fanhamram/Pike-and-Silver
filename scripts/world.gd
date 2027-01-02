@@ -18,6 +18,7 @@ var flames := Flames.new(self)    ## and Condamne's fire
 var risen := Risen.new(self)      ## and Osman's dead
 var bulwark := Bulwark.new(self)  ## and Swan's shield and wagons
 var powder := Powder.new(self)    ## and Corvino's musket and smoke
+var clockwork := Clockwork.new(self)  ## and Kalthoff's gun, turrets and keg
 var thickets := Thickets.new(self)  ## and what the Green Man makes grow
 var beams := Beams.new(self)      ## and the towers'
 var impacts := Impacts.new(self)  ## what a blow does to whoever it hits
@@ -73,6 +74,7 @@ func _ready() -> void:
 	add_child(risen)
 	add_child(bulwark)
 	add_child(powder)
+	add_child(clockwork)
 	add_child(thickets)
 	add_child(beams)
 	add_child(impacts)
@@ -436,6 +438,7 @@ func set_game(game: Game, hero: Unit) -> void:
 	risen.clear()
 	bulwark.clear()
 	powder.clear()
+	clockwork.clear()
 	thickets.clear()
 	beams.clear()
 	impacts.clear()
@@ -551,7 +554,7 @@ func frame(dt: float) -> void:
 				fading.append(figures[id])
 			elif figures[id].mats and figures[id].visible and _slipped(id):
 				slipping.append(figures[id])
-			elif figures[id].sub in ["risen", "banner"] and figures[id].visible and not g.units.any(func(u): return u.id == id and not u.dead):
+			elif figures[id].sub in ["risen", "banner", "turret"] and figures[id].visible and not g.units.any(func(u): return u.id == id and not u.dead):
 				risen.drop(figures[id])
 			else:
 				figures[id].queue_free()
@@ -839,6 +842,14 @@ func _shots() -> void:
 			"lead", "stray", "pair", "blessed":
 				p.node.rotation.y = -p.a
 				powder.ball(p, q, h, back)
+			"slug":
+				p.node.rotation.y = -p.a
+				_tail(q, back, 84, 9, Sides.of(p.team, Powder.FIRE), 0.55, h)
+				_tail(q, back, 46, 5, Sides.of(p.team, Powder.CREAM), 0.9, h)
+			"pellet":
+				p.node.rotation.y = -p.a
+				_tail(q, back, 62, 7, Sides.of(p.team, Powder.FIRE), 0.5, h)
+				_tail(q, back, 34, 4, Sides.of(p.team, Powder.CREAM), 0.85, h)
 			"ball": _tail(q, back, 40, 6, Color("fff0c8"), 0.7, h)
 			"head":
 				_tail(q, back, 150, 22, Sides.of(p.team, Color("ffb52e")), 0.5, h)

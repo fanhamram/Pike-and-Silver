@@ -7,7 +7,7 @@ const CLIPS := {
 	idle = ["idle"], walk = ["walk", "run"], attack = ["attack", "attack1"], Q = ["ability_q", "attack"], E = ["ability_e", "attack"],
 	R = ["ability_r", "attack"], W = ["ability_w", "attack"], stun = ["stun", "idle"], charge = ["charge", "ability_e", "run", "walk"],
 	beam = ["beam", "aim"], aim = ["aim", "idle"], ready = ["ready", "idle"], stalk = ["stalk", "walk"], whirl = ["whirl", "ability_r"], die = ["die", "stun"], rise = ["rise", "idle"], plant = ["plant", "idle"],
-	guard = ["guard", "ability_w"], lift = ["lift", "idle"],
+	press = ["walk_aim", "walk"], guard = ["guard", "ability_w"], lift = ["lift", "idle"],
 }
 ## The speed at which the feet in a hero's walk keep hold of the ground. It is the speed the clip was made for, see sculpt/.
 const STRIDE := { jacques = 325.0, augustine = 345.0, leshy = 330.0, kratt = 342.0, condamne = 328.0, osman = 330.0, corvino = 325.0, swan = 330.0, greenman = 340.0, kalthoff = 325.0, wolfe = 330.0, werewolf = 375.0 }
@@ -43,6 +43,9 @@ var sub := ""
 var quirks: Quirks
 var turret: Turret  # on towers and guardians: what turns toward the target
 var hurt := 0.0
+var backward := false    ## he walks backward, to keep his gun on someone behind him
+var pressing := 0.0      ## how far he has turned at the waist for that, 0 to 1
+var planted := -1.0      ## how long a turret has been there, as it is drawn
 var lifted := 9.0        ## how long ago a planted shield was taken up
 var drawn := 0.0  # how far into a wind-up the clip is
 var winding := false
@@ -63,6 +66,10 @@ func head() -> Vector3:
 			return s.global_transform * s.get_bone_global_pose(b).origin
 	return global_transform * Vector3(0, height * 0.85, 0)
 
+## The bone that whatever they hold hangs on. Its mesh has the same name, so the import adds a number to it.
+static func weapon(s: Skeleton3D) -> int:
+	return maxi(s.find_bone("Weapon"), s.find_bone("Weapon_2"))
+
 func sculpt(model: Node3D) -> void:
 	body = model
 	add_child(model)
@@ -76,7 +83,7 @@ func sculpt(model: Node3D) -> void:
 	var found := model.find_children("*", "AnimationPlayer", true, false)
 	if found:
 		player = found[0]
-		for a in ["idle", "walk", "run", "stun", "stalk", "ready", "charge", "beam", "guard"]:
+		for a in ["idle", "walk", "walk_aim", "run", "stun", "stalk", "ready", "charge", "beam", "guard"]:
 			var n := _find(a)
 			if n:
 				player.get_animation(n).loop_mode = Animation.LOOP_LINEAR
@@ -129,6 +136,7 @@ const REST := {
 	condamne = { Q = 0.42, W = 0.48, E = 0.5, R = 1.4 }, osman = { Q = 0.55, E = 0.5, R = 0.9 },
 	corvino = { Q = 0.6, W = 0.45, E = 0.5, R = 0.7 },
 	swan = { Q = 0.48, W = 0.3, R = 0.64 }, greenman = { Q = 0.64, W = 0.66, E = 0.7, R = 1.6 },
+	kalthoff = { Q = 0.25, W = 0.45, E = 0.5, R = 0.55 },
 }
 ## And how long after a blow, standing still.
 const FOLLOW := { leshy = 0.6 }
@@ -149,7 +157,7 @@ func glow(u: Unit, side: String, pointed: bool, dt: float, near := 0.0) -> void:
 		flash = 1.0
 	casting = key
 	flash = move_toward(flash, 0.0, dt / 0.55)
-	_fx("power", maxf(flash * flash, 0.55 if u.spin or u.dash or u.whirl else 0.7 if u.doomed else 0.5 if u.quick > 0 else maxf(u.fervor * (0.34 + 0.12 * sin(Time.get_ticks_msec() * 0.006)), 0.3 if u.tally > 0 and u.tally >= Game.gift(u, "every") else 0.0)), dt, 30.0)
+	_fx("power", maxf(flash * flash, 0.55 if u.spin or u.dash or u.whirl else 0.7 if u.doomed else 0.5 if u.quick > 0 or u.wound > 0 else maxf(u.fervor * (0.34 + 0.12 * sin(Time.get_ticks_msec() * 0.006)), 0.3 if u.tally > 0 and u.tally >= Game.gift(u, "every") else 0.0)), dt, 30.0)
 	_fx("charge", clampf(1 - u.cast.t / u.cast.dur, 0.02, 1) if u.cast else 0.0, dt, 60.0 if u.cast else 9.0)
 	_fx("blessed", 1.0 if u.rally > 0 or u.waking or u.immune > 0 and not u.doomed else 0.0, dt, 6.0)
 	_veil(u.hid, side, near, dt)
@@ -226,6 +234,10 @@ func _hero(u: Unit, sp: float, moving: bool, dt: float, since: float) -> void:
 	if casts or u.spin or u.dash:
 		kick = 0.0
 	lifted = 0.0 if u.brace else lifted + dt
+	var presses := moving and _aims_at(u) != null
+	if u.burst and not moving:  # he goes on hammering until the last ball is out
+		kick = 0.0
+		was_cast = "Q"
 	if u.whirl:  # kept in step with the rules: he has to be whole again when it ends
 		var t: float = Data.KRATT.whirl_time - u.whirl.t
 		storm = t if clip != "whirl" or absf(storm + dt - t) > 0.08 else storm + dt
@@ -246,9 +258,9 @@ func _hero(u: Unit, sp: float, moving: bool, dt: float, since: float) -> void:
 	var struck: bool = since < (0.3 if moving else FOLLOW.get(who, 0.45)) and kick > since + 0.05
 	var after: bool = kick < REST[who].get(was_cast, 0.0) and not moving and not (unasked and (u.wind > 0 or struck))
 	var wary: bool = (u.target != null or minf(since, kick) < WARY) and _find("ready") != ""
-	_play("stun" if u.stun > 0 else "charge" if u.dash else was_cast if casts or u.sweep or u.spin or after else "guard" if u.brace else "lift" if lifted < 0.42 and not moving else "attack" if u.wind > 0 or struck
+	_play("stun" if u.stun > 0 else "charge" if u.dash else was_cast if casts or u.sweep or u.spin or after or u.burst and not moving else "press" if presses else "guard" if u.brace else "lift" if lifted < 0.42 and not moving else "attack" if u.wind > 0 or struck
 		else ("stalk" if u.hid > 0.5 else "walk") if moving else "ready" if wary else "idle")
-	player.speed_scale = clampf(sp / STRIDE[who] / (1 + Data.KRATT.stalk_speed * u.hid if clip == "stalk" else 1.0), 0.5, 2.0) if clip in ["walk", "stalk"] else 1.0
+	player.speed_scale = clampf(sp / STRIDE[who] / (1 + Data.KRATT.stalk_speed * u.hid if clip == "stalk" else 1.0), 0.5, 2.0) * (-1.0 if clip == "press" and backward else 1.0) if clip in ["walk", "stalk", "press"] else Data.KALTHOFF.twice if u.burst and u.wound > 0 else 1.0
 	if clip == "attack":
 		_strike(u, since)
 	else:
@@ -260,6 +272,47 @@ func _hero(u: Unit, sp: float, moving: bool, dt: float, since: float) -> void:
 	if quirks.wheel >= 0:
 		# walking turns it no faster than standing does, or it would run smoothly instead of catching on every spoke
 		quirks.spin(lerpf(2.2, 9.0 + sp / 55.0, u.hid) if u.veil > 0 else 9.0 if clip == "E" else 5.0 if clip in ["Q", "attack", "R"] else -2.0 if clip == "stun" else 2.2, dt)
+
+## Whoever Kalthoff's gun is on while his legs do something else.
+func _aims_at(u: Unit) -> Unit:
+	return u.burst.at if u.burst else u.mark if u.aims else null
+
+## Which way his hips face. While he walks and shoots, his gun stays on the enemy: he turns at the waist, and from someone behind him he walks away backward.
+func _bearing(u: Unit, moving: bool) -> float:
+	var tg := _aims_at(u)
+	if not moving or tg == null:
+		backward = false
+		return u.face
+	var way := (tg.pos - u.pos).angle()
+	backward = absf(angle_difference(u.face, way)) > (1.35 if backward else 1.85)
+	var legs := u.face + (PI if backward else 0.0)
+	return legs + 0.4 * angle_difference(legs, way)
+
+func _waist(u: Unit, moving: bool, dt: float) -> void:
+	var tg := _aims_at(u) if moving else null
+	pressing = move_toward(pressing, 1.0 if tg else 0.0, dt * 6)
+	if tg:
+		quirks.twist = clampf(-angle_difference(-rotation.y, (tg.pos - u.pos).angle()), -1.4, 1.4) * pressing
+	else:
+		quirks.twist *= exp(-dt * 12)
+
+const THROWN := 0.28   ## how long one of Kalthoff's turrets is in the air
+
+## One of Kalthoff's turrets. He throws it to its place folded up. From then on its legs stay where they bit into the ground, and the gun turns on them.
+func _gun(u: Unit, dt: float, since: float) -> void:
+	var t: float = Data.KALTHOFF.setup - maxf(u.rise, 0.0)
+	planted = t if planted < 0 or absf(planted + dt - t) > 0.08 else planted + dt  # the rules tick less often than the screen
+	var k := clampf(planted / THROWN, 0, 1) if u.rise > 0 else 1.0
+	var from := u.maker.pos + (u.pos - u.maker.pos).normalized() * 60 if u.maker else u.pos
+	var p := from.lerp(u.pos, k)
+	position = Vector3(p.x + jolt.x, lerpf(95, 0, k) + 300 * k * (1 - k), p.y + jolt.y)
+	scale = Vector3.ONE * 1.1 * (1.05 if u.hurt > 0 else 1.0)
+	light(clampf(u.hurt / 0.12, 0, 1), dt)
+	_play("plant" if u.rise > 0 else "attack" if since < 0.5 else "aim" if u.target else "idle")
+	if clip == "attack" and since < dt * 1.5:
+		player.seek(since)
+	player.speed_scale = Data.KALTHOFF.twice if Game.overwound(u) and clip != "plant" else 1.0
+	turret.aim(-rotation.y - u.face, 0.0, dt, 18.0)
 
 func _wear(s: Shader) -> void:
 	for m in mats:
@@ -343,16 +396,26 @@ func light(to: float, dt: float) -> void:
 		m.set_instance_shader_parameter("hit", lit)
 
 func pose(u: Unit, at: Vector2, clock: float, dt: float, since: float) -> void:
+	if turret and u.sub == "turret":
+		_gun(u, dt, since)
+		return
 	var sp := u.vel.length()
 	var moving := (sp > 25 or u.turning) and u.carried == null  # the feet keep stepping through a turn
 	position = Vector3(at.x + jolt.x, 0, at.y + jolt.y)
 	rotation.x = 0
 	rotation.z = 0
 	var hero := u.kind == "hero"
-	rotation.y = lerp_angle(rotation.y, -u.face, 1 - exp(-dt * (30.0 if hero else 16.0)))  # the rules already take their time to turn a hero
+	var waisted: bool = quirks != null and not quirks.waist.is_empty()
+	rotation.y = lerp_angle(rotation.y, -_bearing(u, moving) if waisted else -u.face, 1 - exp(-dt * (30.0 if hero and pressing == 0 else 16.0)))  # the rules already take their time to turn a hero
+	if waisted:
+		_waist(u, moving, dt)
 	scale = Vector3.ONE * (1.18 if hero else 1.1) * (1.05 if u.hurt > 0 else 1.0)
 	if tilt > 0.002:
 		basis = Basis(Vector3(jolt.y, 0, -jolt.x).normalized(), tilt) * basis
+	if u.shove:  # blown off their feet
+		var k: float = 1 - clampf(u.shove.t / u.shove.dur, 0, 1)
+		position.y = 42 * sin(PI * k)
+		basis = Basis(Vector3(u.shove.v.y, 0, -u.shove.v.x).normalized(), 0.35 * sin(PI * k)) * basis
 	if not hero:
 		light(clampf(u.hurt / 0.12, 0, 1), dt)
 	if quirks:

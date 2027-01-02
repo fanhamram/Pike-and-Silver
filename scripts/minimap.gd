@@ -107,7 +107,9 @@ func _marks() -> void:
 		if u.dead or not g.sees(me.team, u):  # what the others see is on it even while smoke hides it from you
 			continue
 		var c := own if u.team == me.team else foe
-		if u.kind == "troop":
+		if u.sub == "turret":
+			square.call(u.pos, 2.0, c)
+		elif u.kind == "troop":
 			marks.draw_circle(u.pos * k, 1.5, c)
 		elif u.sub == "circle":
 			dot.call(u.pos, 3.4, c)
