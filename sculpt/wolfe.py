@@ -73,7 +73,7 @@ def paw(K, s, x, Wr, El, hs, tris=1500, fur=True):
         return (d - (.014 * hair(q)[0] if fur else 0)) * hs * .9
     def paint(t):
         q = loc(t['P']); k = value(t); h, a, sd, own, on = hair(q); skin = tone(k + .02, 'pad'); kn = np.min([np.linalg.norm((q - finger(i)[j]) * [1, 1, .5], axis=1) for i in range(4) for j in (1, 2)], 0); skin = mix(skin, skin * [1.25, 1.12, 1.10], .5 * sst(.022, .010, kn) * (q[:, 2] < 0)); skin = mix(skin, skin * [.66, .60, .66], .6 * (q[:, 2] > .012) * sst(.02, .05, q[:, 0]))
-        return mix(skin, pelt(k + .01, a, sd, own, streak=.8 * hairs(.5 + q[:, 1] / .34, q[:, 0] / .05)), sst(.10, .32, on + .35 * (h - .5) * (on > 0)))
+        return mix(skin, pelt(k + .05, a, sd, own, streak=.8 * hairs(.5 + q[:, 1] / .34, q[:, 0] / .05)), sst(.10, .32, on + .35 * (h - .5) * (on > 0)))
     value = K.value
     def w_(P): q = loc(P); f, th = parts(q); m = sst(-.004, .004, th - f) * sst(.074, .096, q[:, 0]); return m, q[:, 0]
     W = K.Wt(**{'Hand_' + s: lambda P: 1.001 - w_(P)[0], 'Fing' + s: lambda P: (lambda m, a: m * sst(.142, .122, a))(*w_(P)), 'Tip' + s: lambda P: (lambda m, a: m * sst(.122, .142, a))(*w_(P))})
@@ -192,6 +192,10 @@ def horn(C, r=.046):
         def g(t): T, O, D = along(t['P'], C); k = K.value(t); c = mix(tone(k + .08, 'bone'), tone(k - .02, 'hide'), sst(.55, .15, T + .20 * (noise(t['P'], 22) - .5))); c = mix(c, c * [1.1, 1.02, .9], .5 * noise(t['P'] * [1, 1, 1], 90)); c = mix(c, tone(k - .25, 'hide'), (T > .90) * (np.sqrt((O * O).sum(1)) < prof(T, R) - .004)); return mix(c, gold(t), np.maximum.reduce([np.abs(T - c_) < w for c_, w in ((.07, .032), (.46, .022), (.955, .042))]) * (np.sqrt((O * O).sum(1)) > prof(T, R) - .003) + (T < .012))
         return g
     return f, paint
+def tied(K, w, C):
+    "a cord moves with the body, but its two ends with the horn they are tied to"
+    def f(P): T = along(P, C)[0]; e = np.maximum(sst(.085, .010, T), sst(.915, .990, T))[:, None]; return w(P) * (1 - e) + K.Wt(Horn=1)(P) * e
+    return f
 def buckle(P, c, w, h, R=None):
     "a square brass buckle with its tongue; +z faces out"
     q = P - c; q = q if R is None else q @ R; x, y = np.abs(q[:, 0]), np.abs(q[:, 1]); o = np.hypot(np.maximum(x - w + .012, 0), np.maximum(y - h + .012, 0)) - .012 + np.minimum(np.maximum(x - w + .012, y - h + .012), 0); return np.minimum(np.hypot(o, q[:, 2] - .004) - .0068, cap(q, (-w, 0, .006), (w, .002, .010), .0052, .0040))
@@ -209,7 +213,7 @@ def belt(K):
     def onto(x, y, out=.012, back=False): Z = z * (-1 if back else 1); q = np.stack([0 * Z + x, 0 * Z + y + dy, Z], 1); th, r = sec(q); d = np.minimum((r - prof(q[:, 1], cp_)) * .8, K.mantle(q) if y > 1.33 else 9.); i = int(np.argmax(d < out)); return A([x, y + dy, Z[i]])
     ST = curve([HN[3] + [0, .01, 0], py(.222, 1.10, .150)] + [onto(x, y) for x, y in ((.150, 1.185), (.060, 1.285), (-.040, 1.385), (-.125, 1.470))] + [py(-.170, 1.592, .030), py(-.172, 1.588, -.060)] + [onto(x, y, .012, True) for x, y in ((-.120, 1.47), (-.030, 1.36), (.070, 1.245), (.160, 1.13))] + [py(.262, 1.03, -.060), HN[18] + [0, .03, 0]], 84)
     def cord(P): T, O, D = along(P, ST); ref = nrm(np.cross(D, A([.31, .2, .93]))); a = np.arctan2((O * np.cross(D, ref)).sum(1), (O * ref).sum(1)); return np.sqrt((O * O).sum(1)) - .0125 * (.90 + .16 * np.abs(np.cos(1.5 * (a + T * 190.))))
-    lo, hi = around(ST, .03); add('cord', cord, lo, hi, 900, Wt(Hips=lambda P: sst(1.10 + dy, .98 + dy, P[:, 1]), Spine=lambda P: sst(.98 + dy, 1.10 + dy, P[:, 1]) * sst(1.32 + dy, 1.18 + dy, P[:, 1]) + 1e-4, Chest=lambda P: sst(1.18 + dy, 1.32 + dy, P[:, 1])), lambda t: tone(value(t) + .05 + .10 * np.clip(t['cv'], -1, 1), 'blood'), h=.0050)
+    lo, hi = around(ST, .03); add('cord', cord, lo, hi, 900, tied(K, Wt(Hips=lambda P: sst(1.10 + dy, .98 + dy, P[:, 1]), Spine=lambda P: sst(.98 + dy, 1.10 + dy, P[:, 1]) * sst(1.32 + dy, 1.18 + dy, P[:, 1]) + 1e-4, Chest=lambda P: sst(1.18 + dy, 1.32 + dy, P[:, 1])), ST), lambda t: tone(value(t) + .05 + .10 * np.clip(t['cv'], -1, 1), 'blood'), h=.0050)
     # ---- the hanger: a stag's antler for a grip, a brass shell, a black scabbard
     b0, b1 = py(.246, 1.045, -.050), py(.300, .560, -.420); BL = Limb(b0, b1, (1., 0, 0)); AN = curve([BL.at(-.03), BL.at(-.12, .004), BL.at(-.205, .018), BL.at(-.265, .044)], 16)
     def blade(P):

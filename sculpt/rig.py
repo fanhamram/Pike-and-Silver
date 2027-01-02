@@ -23,7 +23,7 @@ class Rig:
         for n, p, _ in s.B:   # a hero's own hanging pieces, such as a cape
             if n not in R and p in ('Hips', 'Chest', 'Head', 'Cape', 'WingL', 'WingR'): kid(n, p, R[p] @ turn(*k.get(n, (0, 0, 0))))
         for sd, x in (('L', 1), ('R', -1)):
-            n = [b + '.' + sd for b in ('Thigh', 'Shin', 'Foot')]; fp, yaw, pitch = k['foot' + sd]; X[n[0]] = X['Hips'] + R['Hips'] @ (J[n[0]] - J['Hips']); s.limb(R, X, n, A([fp[0], fp[1], fp[2]], float) + J[n[2]], A([.12 * x, 0, 1.]), A([0, 0, 1.])); R[n[2]] = turn(yaw, pitch)
+            n = [b + '.' + sd for b in ('Thigh', 'Shin', 'Foot')]; fp, yaw, pitch = k['foot' + sd]; X[n[0]] = X['Hips'] + R['Hips'] @ (J[n[0]] - J['Hips']); s.limb(R, X, n, A([fp[0], fp[1], fp[2]], float) + J[n[2]], A(k.get('knee' + sd, (.12 * x, 0, 1.)), float), A([0, 0, 1.])); R[n[2]] = turn(yaw, pitch)   # knee: which way it points, if not ahead
         # the weapon, placed against the chest, and both hands on it
         g, dr, bl = [A(v, float) for v in k['hal']]; at = X['Chest'] + c @ (g + up - J['Chest']); y = nrm(c @ dr); b = c @ bl; xx = nrm(b - y * (y @ b)); R['Weapon'] = np.stack([xx, y, np.cross(xx, y)], 1); X['Weapon'] = at - y * k['rg']
         if 'pavise' in k: q, r = k['pavise']; R['Shield'], X['Shield'] = turn(*r), A(q, float)   # a shield that is placed by itself, wherever he stands, so that it can rest on the ground

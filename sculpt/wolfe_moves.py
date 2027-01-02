@@ -49,8 +49,9 @@ def idle(t):   # the gun on his shoulder; the arm comes up by itself, he looks a
 def ready(t):
     w = t / 1.3 * 2 * pi; b = np.sin(w); c = np.cos(2 * w); k = dict(READY); add(k, 'hip', .014 * b, -.010 + .010 * c, .010 * b); add(k, 'chestR', .03 * b, .014 * c, .010 * b); add(k, 'headR', .03 * b, -.01 * c, 0); shift(k, 'pole', (.008 * b, .010 * c, .010 * b), (.03 * b, .015 * c, 0)); k['claw'] = (.95 + .05 * b, .9 + .07 * c); k['plume'] = (.06 * c, .05 * b); return drape(k, .03 + .02 * c, .03 * b, .04 * b, .03 * c)
 RUN = MAN.time('run', PACE)
+def sole(f): (_, y, _), _, p = f; a = J['Foot.L'][1]; return max(0., -(y + a + min(-a * np.cos(p) - z * np.sin(p) for z in (-.08, .17, .275))))   # how far the foot would sink into the ground
 def walk(t):   # he runs bent forward with the gun across him
-    u = t / RUN; p = human.at('run', u); ph = 2 * pi * u; s2, c2, s1 = np.sin(2 * ph + .6), np.cos(2 * ph), np.sin(ph); k = dict(PORT); k.update(MAN.legs(p, wide=1.25, ahead=.02, lift=.92, low=.06)); h = k['hip']; k['hip'] = (.018 * np.sin(ph + .5), -.07 + .85 * (h[1] + .07), 0); h = k['hipR']; k['hipR'] = (1.25 * h[0], h[1] + .08, h[2])
+    u = t / RUN; p = human.at('run', u); ph = 2 * pi * u; s2, c2, s1 = np.sin(2 * ph + .6), np.cos(2 * ph), np.sin(ph); k = dict(PORT); k.update(MAN.legs(p, wide=1.25, ahead=.02, lift=.92, low=.06)); h = k['hip']; [k.update({n: ((k[n][0][0], k[n][0][1] + sole(k[n]), k[n][0][2]), *k[n][1:])}) for n in ('footL', 'footR')]; k['hip'] = (.018 * np.sin(ph + .5), -.07 + .85 * (h[1] + .07), 0); h = k['hipR']; k['hipR'] = (1.25 * h[0], h[1] + .08, h[2])
     k['chestR'] = (-.14 + .9 * p['chestR'][0], .24 + .8 * (p['chestR'][1] - .2), .8 * p['chestR'][2]); k['headR'] = (.02 * s1, .01 + .03 * c2, .02 * s1); y = k['hip'][1] + .07; sway = p['chestR'][0]; shift(k, 'pole', (.10 * sway + .012 * s1, y + .022 * s2, .05 * np.cos(ph)), (.16 * s1, .05 * s2, .10 * np.cos(ph)))
     k['plume'] = (-.22 + .12 * s2, .06 * s1); return drape(k, .20 + .12 * s2, .10 * s1, .16 * np.sin(2 * ph - .4), .25 + .15 * s2)
 def attack(t):   # it goes off at .20

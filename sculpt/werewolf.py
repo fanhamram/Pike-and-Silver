@@ -8,7 +8,7 @@ It is modelled half bent, between standing and running on all fours, so that nei
 from wolfe import *
 from wolfe import S as MANS
 HAND = 1.78   # how big the hands are
-S = dict(hand=1., head=1.0, leg=1.05, wide=1.0, tris=.70, grip=dict(L=HAND * .98, R=HAND * .98), place=dict(hips=(0, 1.03, -.14), spine=(0, 1.20, -.11), chest=(0, 1.40, -.01), neck=(0, 1.62, .15), head=(0, 1.73, .29), shoulder=(.325, 1.55, .06), elbow=(.550, 1.25, -.03), wrist=(.625, .88, .15), thigh=(.135, .99, -.13), knee=(.215, .60, .11), ankle=(.215, .25, -.13)))
+S = dict(hand=1., head=1.0, leg=1.05, wide=1.0, tris=.66, grip=dict(L=HAND * .98, R=HAND * .98), place=dict(hips=(0, 1.03, -.14), spine=(0, 1.20, -.11), chest=(0, 1.40, -.01), neck=(0, 1.62, .15), head=(0, 1.73, .29), shoulder=(.325, 1.55, .06), elbow=(.550, 1.25, -.03), wrist=(.625, .88, .15), thigh=(.135, .99, -.13), knee=(.215, .60, .11), ankle=(.215, .25, -.13)))
 BALL = A([.222, .060, .040])   # where the toes begin
 FS = 1.2   # how big the feet are
 HS, HW = 1.40, A([0, 1.80, .37])   # how big the head is, and where its middle is
@@ -43,7 +43,7 @@ def own(J, HC):
 TAIL = curve([(0, 1.07, -.25), (0, 1.03, -.37), (0, .92, -.50), (0, .74, -.58), (0, .56, -.60), (0, .42, -.57)], 26)
 
 def build():
-    K = kit(S, own); K.leather = leather(K); J, Wt = K.J, K.Wt
+    K = kit(S, own); J, Wt, lit = K.J, K.Wt, K.value; K.value = lambda t: lit(t) + .07 * sst(1.35, .25, t['P'][:, 1]); K.leather = leather(K)   # its dark legs and hands would be lost against the ground
     K.wT = Wt(Hips=lambda P: sst(1.17, 1.03, un(P)[0]), Spine=lambda P: (lambda s: sst(1.03, 1.17, s) * sst(1.42, 1.25, s) + 1e-4)(un(P)[0]), Chest=lambda P: (lambda s: sst(1.25, 1.42, s) * sst(1.84, 1.70, s))(un(P)[0]), Neck=lambda P: (lambda s: sst(1.70, 1.84, s) * sst(1.98, 1.88, s))(un(P)[0]), Head=lambda P: sst(1.88, 1.98, un(P)[0]))
     body(K); coat(K); mantle(K); mane(K); scarf(K); gear(K); head(K); tail(K)
     for s, x in (('L', 1), ('R', -1)): arm(K, s, x); leg(K, s, x)
@@ -95,21 +95,30 @@ def mantle(K):
     "the leather cape, split at the front and torn to points, lying on the shoulders"
     add, Wt, value = K.add, K.Wt, K.value; Sh = K.J['shoulder']; U = Limb(Sh, K.J['elbow'])
     def under(P): X = P.copy(); X[:, 0] = np.abs(X[:, 0]); th, r, R, s = rad(P); return smin((r - R) * .85, cap(X, Sh + [-.06, .01, 0], U.at(.10), .165, .196), .07), th, s
-    def inside(P, th, s): a = th / (2 * pi); e = np.sqrt((P[:, 0] / .485) ** 2 + (np.maximum(1.72 - s, 0) / .335) ** 2); i = (1 - .10 - .11 * tri(a, 9, .15) - .05 * tri(a, 23, .4) - e) * .32; fr = s - 1.615 - .016 * tri(a, 15) + .5 * sst(.30, -.25, np.cos(th)); return np.minimum(np.minimum(i, fr), 1.745 - s), e
+    def inside(P, th, s): a = th / (2 * pi); e = np.sqrt((P[:, 0] / .485) ** 2 + (np.maximum(1.72 - s, 0) / .335) ** 2); i = (1 - .10 - .11 * tri(a, 9, .15) - .05 * tri(a, 23, .4) - e) * .32; c = np.cos(th); fr = s - 1.632 - .014 * tri(a, 15) + .5 * sst(.30, -.25, c); mid = np.abs(P[:, 0]) - .050 - .45 * np.maximum(1.745 - s, 0) - .006 * tri(s, 19) + .5 * (c < 0); return np.minimum(np.minimum(np.minimum(i, fr), np.minimum(mid, .455 - np.abs(P[:, 0]))), 1.745 - s), e
     def f(P): d, th, s = under(P); i, e = inside(P, th, s); return smax(np.abs(d - .019 - .022 * sst(.5, 1., e) - .012 * np.sin(th * 7 + 1) * sst(.4, .9, e)) - .0090, -i * .85, .006)
     def paint(t): P = t['P']; d, th, s = under(P); i, e = inside(P, th, s); k = value(t) - .01; c = tone(k, 'hide'); c = mix(c, tone(k + .04, 'deer'), .8 * sst(.010, .002, i)); return np.where((d < .012)[:, None], tone(k - .18, 'hide'), c)
     sh = lambda x: lambda P: .8 * sst(.16, .42, P[:, 0] * x)
     add('mantle', f, (-.53, 1.25, -.38), (.53, 1.90, .42), 1700, Wt(Chest=1, UpperArm_L=sh(1), UpperArm_R=sh(-1)), paint, h=.0078, res=1.05, soft=.004); K.mantle = f
+    # ---- both brass discs of the clasp are still there, but the chain between them has snapped
+    v = np.linspace(.42, .05, 200); D = [(lambda Q: Q[int(np.argmax(f(Q) < .002))])(np.stack([re(x * .118, 1.678, a) for a in v])) for x in (1, -1)]; nn = nrm(re(0, 1.678, 1.) - re(0, 1.678, 0))
+    def clasp(P):
+        d = np.full(len(P), 9.)
+        for c, x, links in zip(D, (1, -1), (4, 2)):
+            q = P - c; n = nrm(nn + [x * .35, 0, 0]); h = q @ n; r = np.linalg.norm(q - h[:, None] * n, axis=1); d = np.minimum(d, smax(r - .0250, np.abs(h - .003 + .25 * np.maximum(r - .004, 0)) - .0064, .004)); d = np.minimum(d, ell(P, c + n * .008, (.009, .009, .008)))
+            for i in range(links): d = np.minimum(d, ring(P, c + n * .010 + down(1.66) * (.012 + .0165 * i) + [-x * .003 * i, 0, 0], ((0, .2, 1.), (1., .1, .2))[i % 2], .0112, .0040, 1.5))
+        return d
+    lo, hi = around(D + [D[0] + down(1.66) * .07], .045); add('clasp', clasp, lo, hi, 520, Wt(Chest=1), K.metal('gold'), h=.0042, res=1.1)
 
 def mane(K):
     "long hair from the back of the head down between the shoulders, over the cape; paler and shorter on the throat"
     add, value = K.add, K.value; rg = np.random.default_rng(8); SP = []
-    for s0, n, r0, ln, lo in ((1.93, 9, .120, .150, 1.2), (1.86, 11, .135, .175, .0), (1.79, 12, .165, .195, .0), (1.71, 9, .248, .190, 1.55), (1.64, 5, .272, .170, 2.35)):
+    for s0, n, r0, ln, lo in ((1.93, 10, .120, .135, 1.1), (1.86, 13, .135, .150, .0), (1.79, 14, .165, .165, .0), (1.72, 11, .240, .150, 1.5), (1.66, 9, .262, .145, 2.0), (1.59, 5, .272, .135, 2.45)):
         for i in range(n):
-            th = lo + (2 * pi - 2 * lo) * (i + .5 + rg.uniform(-.2, .2)) / n; b = .5 - .5 * np.cos(th); p = re(np.sin(th) * r0, s0, np.cos(th) * r0); o = nrm(p - re(0, s0, 0)); d = down(s0); SP.append((spike(p - o * .02, o * (.62 + .25 * rg.random()) + d * .8, ln * (.72 + .55 * b) * rg.uniform(.85, 1.15), d * .42, 8), .034 + .010 * b))
+            th = lo + (2 * pi - 2 * lo) * (i + .5 + rg.uniform(-.2, .2)) / n; b = .5 - .5 * np.cos(th); p = re(np.sin(th) * r0, s0, np.cos(th) * r0); o = nrm(p - re(0, s0, 0)); d = down(s0); SP.append((spike(p - o * .02, o * (.62 + .25 * rg.random()) + d * .8, ln * (.72 + .55 * b) * rg.uniform(.85, 1.15), d * .50 + A([rg.uniform(-.25, .25), 0, 0]), 8), .041 + .012 * b))
     lo, hi = around(np.vstack([c for c, _ in SP]), .045)
     def paint(t):
-        P = t['P']; th, r, R, s = rad(P); b = .5 - .5 * np.cos(th); k = value(t) + .10 - .17 * b; u = th / (2 * pi) + .5; h = hairs(u, (2.0 - s) / .11, 190); own = noise(np.stack([np.sin(th) * 6, np.cos(th) * 6, s * 16], 1), 1.); return tone(k - .04 + 1.5 * h + .22 * (own - .5) + .10 * sst(.05, .16, r - R + .03), 'pelt')
+        P = t['P']; th, r, R, s = rad(P); b = .5 - .5 * np.cos(th); k = value(t) + .10 - .17 * b; u = th / (2 * pi) + .5; h = hairs(u, (2.0 - s) / .11, 190); own = noise(np.stack([np.sin(th) * 6, np.cos(th) * 6, s * 16], 1), 1.); return tone(k - .04 + 1.5 * h + .22 * (own - .5) + .16 * sst(-.02, .10, r - R + .02) * (.4 + .6 * own), 'pelt')
     add('mane', lambda P: spikes(P, SP, .30), lo, hi, 3000, K.wT, paint, h=.0078, res=.95)
 
 def scarf(K):
@@ -122,7 +131,7 @@ def scarf(K):
         for C in EN: T, O, D = along(P, C); h = O @ nn; w = .018 + .030 * T ** .8; s_ = np.sqrt(np.maximum((O * O).sum(1) - h * h, 0)); q = np.minimum(q, smax(smax(s_ - w, np.abs(h + .007 * np.cos(s_ * 110)) - .0080, .006), np.where(T > .985, np.sqrt((O * O).sum(1)) - .006, -1.), .004))
         return q
     clothp = lambda k0: lambda t: tone(value(t) + k0 + .03 * np.sin((t['P'][:, 0] * .6 + t['P'][:, 1]) * 90), 'blood')
-    add('scarf', ringf, (-.29, 1.42, -.24), (.29, 1.92, .50), 900, Wt(Neck=.35, Chest=.65), clothp(-.01), h=.0062, res=1.1); lo, hi = around(np.vstack(EN), .055); far = lambda P: sst(.05, .15, (P - KN) @ d); add('scarfend', ends, lo, hi, 560, Wt(Chest=lambda P: 1.02 - far(P), Scarf=far), clothp(.02), h=.0054, res=1.1)
+    add('scarf', ringf, (-.29, 1.42, -.24), (.29, 1.92, .50), 900, Wt(Neck=.35, Chest=.65), clothp(-.01), h=.0062, res=1.1); lo, hi = around(np.vstack(EN), .055); far = lambda P: sst(.05, .15, (P - KN) @ d); add('scarfend', ends, lo, hi, 560, Wt(Chest=lambda P: .65 * (1.02 - far(P)), Neck=lambda P: .35 * (1.02 - far(P)), Scarf=far), clothp(.02), h=.0054, res=1.1)
 
 def gear(K):
     "the belt, the horn and its cord"
@@ -139,7 +148,7 @@ def gear(K):
         return Q[int(np.argmax(d < o))]
     ST = curve([HN[3] + [0, .01, 0]] + [onto(x, s) for x, s in ((.165, 1.215), (.085, 1.31), (.0, 1.41), (-.085, 1.51), (-.165, 1.61))] + [re(-.262, 1.700, .020)] + [onto(x, s, -1) for x, s in ((-.165, 1.60), (-.075, 1.48), (.02, 1.36), (.115, 1.235))] + [re(.222, 1.12, -.09), HN[18] + [0, .03, 0]], 90)
     def cord(P): T, O, D = along(P, ST); ref = nrm(np.cross(D, A([.31, .2, .93]))); a = np.arctan2((O * np.cross(D, ref)).sum(1), (O * ref).sum(1)); return np.sqrt((O * O).sum(1)) - .0135 * (.90 + .16 * np.abs(np.cos(1.5 * (a + T * 190.))))
-    lo, hi = around(ST, .03); add('cord', cord, lo, hi, 900, K.wT, lambda t: tone(value(t) + .05 + .10 * np.clip(t['cv'], -1, 1), 'blood'), h=.0056)
+    lo, hi = around(ST, .03); add('cord', cord, lo, hi, 900, tied(K, K.wT, ST), lambda t: tone(value(t) + .05 + .10 * np.clip(t['cv'], -1, 1), 'blood'), h=.0056)
 
 def tail(K):
     R = [(0, .040), (.15, .058), (.45, .088), (.70, .080), (.90, .040), (1, .010)]; add, value = K.add, K.value; L = .95; rg = np.random.default_rng(3); SP = []
@@ -154,7 +163,7 @@ def arm(K, s, x):
     "a man's arm, but longer, as thick as another man's leg, and covered in hair"
     add, Wt, value = K.add, K.Wt, K.value; m = A([x, 1, 1]); Sh, El, Wr = [K.J[n] * m for n in ('shoulder', 'elbow', 'wrist')]; U, F = Limb(Sh, El), Limb(El, Wr); ROW = .135; rg = np.random.default_rng(4 + x); ou = lambda L: nrm(A([x, 0, 0]) - L.y * (x * L.y[0])); SP = []
     def at(P): t, r, a = U(P); t2, r2, a2 = F(P); far = sst(-.16, .16, t2); return t, r, t2, r2, ((a * (1 - far) + a2 * far) / (2 * pi)) % 1, ((t * U.L) * (1 - far) + (U.L + t2 * F.L) * far) / ROW
-    for i in range(13): a = i * .483 + rg.uniform(-.1, .1); o = U.x * np.sin(a) + U.z * np.cos(a); SP.append((spike(U.at(.20 + .09 * (i % 2)) + o * .112, o * .40 + U.y * .88, .135 + .04 * rg.random(), U.y * .25), .038))
+    for i in range(13): a = i * .483 + rg.uniform(-.1, .1); o = U.x * np.sin(a) + U.z * np.cos(a); SP.append((spike(U.at(.20 + .09 * (i % 2)) + o * .094, o * .40 + U.y * .88, .135 + .04 * rg.random(), U.y * .25), .038))
     for i in range(6): SP.append((spike(F.at(.0 + .07 * i) + (ou(F) * (.3 * (i % 2 * 2 - 1)) - F.z) * .084, -F.z * .9 + F.y * .55 + ou(F) * .2 * (i % 2 * 2 - 1), .150 - .012 * i, F.y * .4), .038))
     for i in range(5): SP.append((spike(F.at(.40 + .12 * i) + (ou(F) * .5 - F.z * .7) * .080, ou(F) * .35 - F.z * .55 + F.y * .9, .115, F.y * .2), .032))
     def bare(P):
