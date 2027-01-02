@@ -636,7 +636,19 @@ func _hero_marks(u: Unit, p: Vector2) -> void:
 		var n := int(Game.gift(u, "every"))
 		for i in u.tally:
 			ink.arc(p, u.r * 1.5 + 11, u.r * 1.5 + 17, -PI / 2 + TAU * (i + 0.08) / n, TAU * 0.84 / n, Color("ffd257") if u.tally >= n else Color("fff0c8"), 0.95 if u.tally >= n else 0.6, 5)
-	if u.immune > 0:
+	if u.crowd > 0:  # Augustine, set against each of those around him
+		for o in g.heroes:
+			if o.team != u.team and not o.dead and shown(o) and o.pos.distance_to(u.pos) < Game.gift(u, "near"):
+				ink.arc(p, u.r * 1.5 + 14, u.r * 1.5 + 25, (at(o) - p).angle() - 0.3, 0.6, Sides.of(u.team, Winds.STEEL), 0.9, 6)
+	if u.doomed:
+		var k := fmod(clock * 1.6, 1.0)
+		var soul := Sides.mark(u.team, Risen.SOUL)
+		ink.disc(p, 66, soul, 0.35, 6)
+		ink.ring(p, 40 + k * 50, 6, soul, 0.9 * (1 - k), 6)
+		for i in 5:
+			var q := fmod(clock * 0.8 + i / 5.0, 1.0)
+			ink.disc(p + Vector2.from_angle(i * 2.4 + clock) * 34, 9 * (1 - q * 0.6), soul, 0.9 * (1 - q), 20 + q * height_of(u))
+	elif u.immune > 0:
 		ink.disc(p, 70, Color("fff6c8"), 0.45, 6)
 	if u.stun > 0:
 		for i in 4:

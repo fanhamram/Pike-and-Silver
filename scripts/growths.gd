@@ -74,6 +74,8 @@ func frame(dt: float) -> void:
 			_cloud(z)
 		elif z.look == "bloom" and _lit(z.pos):
 			_bloom(z)
+		elif z.look == "mushroom" and _lit(z.pos):
+			_sprig(z)
 	for id in clouds.keys():
 		if not on.has(id):  # the last spores drift away
 			var c: CPUParticles3D = clouds[id]
@@ -197,6 +199,17 @@ func _bloom(z: Dictionary) -> void:
 		z.puffed = true
 		for i in 9:
 			w.puff(z.pos + Vector2.from_angle(i * TAU / 9) * z.r * 0.55, 30, null, 7, Sides.of(z.team, MINT if i % 2 else ROT), 210, 8, 0.9)
+
+## The one mushroom that Leshy's poison leaves behind. It sinks away at the end of its time.
+func _sprig(z: Dictionary) -> void:
+	var age: float = z.dur - z.t
+	var size := 120.0 if z.big else 84.0
+	var edge := Sides.mark(z.team, MINT)
+	var a := clampf(z.t, 0, 1)
+	_stand("m%d" % z.id, "shrooms", z.pos, z.id * 1.9, size * (1 + 0.05 * sin(w.clock * 4)), minf(1.25, _spring(age)) * clampf(z.t * 3, 0, 1), z.team)
+	w.marks.reach(z.pos, z.r, edge, 0.8 * a, 0, 0, 5)
+	var k := fmod(w.clock * 0.8 + z.id * 0.3, 1.0)
+	w.ink.ring(z.pos, z.r * k, 5, edge, 0.7 * (1 - k) * a, 4)
 
 ## Roots break the ground one after another as the line runs out.
 func _furrow(p: Dictionary) -> void:
