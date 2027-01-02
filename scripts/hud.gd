@@ -417,9 +417,7 @@ func feed(s: String) -> void:
 	feed_box.add_child(l)
 	if feed_box.get_child_count() > 3:
 		feed_box.get_child(0).free()
-	get_tree().create_timer(4.5).timeout.connect(func():
-		if is_instance_valid(l):
-			l.queue_free())
+	get_tree().create_timer(4.5).timeout.connect(l.queue_free)
 
 func _fill(b: Dictionary, v: float, most: float) -> void:
 	b.fill.anchor_right = clampf(v / most, 0, 1)
