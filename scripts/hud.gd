@@ -2,7 +2,7 @@ class_name Hud
 extends CanvasLayer
 ## Panels: the hero's bar at the bottom, the shop, the pause menu, the first screen and the last.
 
-const KEYS := [["Click", "Move, or attack what you click. Right-click works too"], ["Q W E R", "Show where an ability will land, then left-click to cast or right-click to cancel. Abilities centred on you fire at once"], ["Ctrl or Shift + Q W E R", "Spend a point on that ability. So does the + above it. You get a point with each level"], ["A", "Move toward the cursor and attack on the way. So does a left click right after it"], ["G", "Call your side to the cursor, or to that spot on the minimap: to attack a hero, to take or hold a tower, or just to come. Up to three computer players come"], ["S", "Stop"], ["Minimap", "Hold to look somewhere else, right-click to move there"], ["Y", "Lock the camera to your hero, or free it"], ["Space", "Hold to centre on your hero"], ["Edges, arrows", "Move the free camera"], ["Wheel", "Zoom in and out"], ["B", "Recall to base, 10 seconds"], ["P", "Shop"], ["M", "Sound on or off"], ["Esc", "Pause"]]
+const KEYS := [["Click", "Move, or attack what you click. Right-click works too"], ["Q W E R", "Show where an ability will land, then left-click to cast or right-click to cancel. Abilities centred on you fire at once"], ["Ctrl or Shift + Q W E R", "Spend a point on that ability. So does the + above it. You get a point with each level"], ["A", "Move toward the cursor and attack on the way. So does a left click right after it"], ["G", "Call your side to the cursor, or to that spot on the minimap: to attack a hero, to take or hold a tower, or just to come. Up to three computer players come"], ["S", "Stop"], ["D", "Put the golden urn down"], ["Minimap", "Hold to look somewhere else, right-click to move there"], ["Y", "Lock the camera to your hero, or free it"], ["Space", "Hold to centre on your hero"], ["Edges, arrows", "Move the free camera"], ["Wheel", "Zoom in and out"], ["B", "Recall to base, 10 seconds"], ["P", "Shop"], ["M", "Sound on or off"], ["Esc", "Pause"]]
 const GOALS := { tower1 = "destroy the first tower", tower2 = "destroy the second tower to unlock an item slot", guardian = "destroy the base guardian to open the gate", circle = "flood the base and destroy the summoning circle", throne = "destroy the god's throne to win" }
 
 var main: Main
@@ -397,7 +397,7 @@ func _middle() -> void:
 	gift.add_theme_stylebox_override("panel", Look.flat(Color(Look.PANEL, 0.92), 8, Look.LINE, 2, 12))
 	gift.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var both := VBoxContainer.new()
-	both.add_theme_constant_override("separation", -3)
+	both.add_theme_constant_override("separation", 0)
 	both.add_child(gift_name)
 	both.add_child(gift_text)
 	gift.add_child(both)
@@ -502,8 +502,15 @@ func refresh() -> void:
 	var k := [0, 0]
 	for h in g.heroes:
 		k[0 if h.team == me.team else 1] += h.kills
-	gift.visible = me.boon_t > 0 and not me.dead
-	if gift.visible:
+	gift.visible = (me.boon_t > 0 or me.urn) and not me.dead
+	if me.urn:
+		var z := Urn.the(g)
+		gift_name.text = "The golden urn"
+		gift_name.modulate = Data.URN.c
+		if z:
+			var fresh: float = z.left - Data.URN.fades
+			gift_text.text = "Worth %d offerings%s\nCarry it to the other altar. D puts it down" % [Urn.pays(g, z, me.team), " for %d more seconds" % ceili(fresh) if fresh > 0 else ", and fading. Empty in %d" % ceili(z.left)]
+	elif gift.visible:
 		gift_name.text = "%s  %d" % [Data.GIFTS[me.boon].name, ceili(me.boon_t)]
 		gift_name.modulate = Wonders.colour(me.boon)
 		gift_text.text = gift_says(me.boon)

@@ -57,6 +57,8 @@ static func current(p: Vector2) -> Vector2:
 static func side(p: Vector2) -> float:
 	return river(p)
 
+const ALTAR := 135.0      ## how far from the middle of an altar no scenery stands
+
 ## Everything to draw: piece name -> list of { p, a (turn), s (size), t (stretch upward), c (tint), far (too far out for its shadow to matter) }
 static func plan() -> Dictionary:
 	var out := {}
@@ -64,9 +66,12 @@ static func plan() -> Dictionary:
 	r.seed = 1622
 	var white := Color.WHITE
 	var put := func(n: String, p: Vector2, s := 1.0, c := white, a := INF, t := 1.0, far := false) -> void:
+		var turn := r.randf() * TAU if a == INF else a
+		if GameMap.altars.any(func(at): return at.distance_to(p) < ALTAR):   # the slabs of the altars lie bare
+			return
 		if not out.has(n):
 			out[n] = []
-		out[n].append({ p = p, a = r.randf() * TAU if a == INF else a, s = PIECES[n][0] * s, t = t, c = c, far = far })
+		out[n].append({ p = p, a = turn, s = PIECES[n][0] * s, t = t, c = c, far = far })
 	var shade := func(lo: float) -> Color:
 		var k := r.randf_range(lo, 1.0)
 		return Color(k, k, k * r.randf_range(0.94, 1.0))

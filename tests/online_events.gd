@@ -2,6 +2,7 @@ extends SceneTree
 ## Two copies of the game go through everything the map does by itself, and each saves what its player sees at the same moments. Start both at once:
 ## xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-method gl_compatibility --resolution 1280x720 -s tests/online_events.gd -- out_folder host
 ## xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-method gl_compatibility --resolution 1280x720 -s tests/online_events.gd -- out_folder guest
+## With the word urn behind host and guest it is only the golden urn.
 
 const ANN := Vector2(-776, -390)   ## where she stands while her signal fire is taken over, from the fire
 
@@ -109,6 +110,9 @@ func host() -> void:
 		if h.bot:
 			h.stun = 600   # the computer players stay at home and don't interfere
 	await wait(2.0)
+	if OS.get_cmdline_user_args().size() > 2:
+		await host_urn()
+		return
 
 	g.next_ship = 0
 	var ship: Dictionary = await the("ship")
@@ -179,6 +183,39 @@ func host() -> void:
 	await until(func(): return not g.serpent_up)
 	await wait(1.0)
 	await snap("falls")
+	await host_urn()
+
+## Ann takes the golden urn, Ben hears it and knocks it out of her hands, and she brings it home after all.
+func host_urn() -> void:
+	var g := m.g
+	var ben: Unit = g.heroes[m.net.seats[1].index]
+	g.next_urn = 0
+	var z: Dictionary = await the("urn")
+	z.falls = 2.0
+	meet(z.pos, Vector2(-300, 100), Vector2(320, 90))
+	await wait(1.2)
+	await snap("urn_comes")
+	await until(func(): return z.falls <= 0)
+	meet(z.pos, Vector2(-90, 40), Vector2(600, 90))
+	await until(func(): return m.me.urn)
+	meet(z.pos, Vector2(0, 260), Vector2(1100, 260))   # out of his sight, but not of his hearing
+	z.sings = 0.2
+	await wait(1.0)
+	await snap("urn_sings")
+	meet(m.me.pos, Vector2.ZERO, Vector2(160, 30))
+	g.damage(ben, m.me, 10, "phys", { atk = true })
+	z.rests = 3.0
+	await wait(1.0)
+	await snap("urn_falls")
+	ben.stun = 30
+	var to: Vector2 = GameMap.altars[z.to]
+	Urn.give(g, z, m.me)
+	meet(to, Vector2(-90, 40), Vector2(330, 120))
+	await wait(1.0)
+	await snap("urn_pours")
+	await until(func(): return z.done)
+	await wait(0.8)
+	await snap("urn_home")
 	await until(func(): return m.net.seats.size() == 1)
 
 func guest() -> void:
@@ -187,6 +224,9 @@ func guest() -> void:
 	await until(func(): return m.net.stage == "lobby")
 	m.net.choose("hero", "kratt")
 	await until(func(): return m.playing)
+	if OS.get_cmdline_user_args().size() > 2:
+		await guest_urn()
+		return
 	await the("ship")
 	await wait(1.7)
 	await snap("ship")
@@ -225,4 +265,22 @@ func guest() -> void:
 	await until(func(): return not m.g.serpent_up)
 	await wait(1.0)
 	await snap("falls")
+	await guest_urn()
+
+func guest_urn() -> void:
+	var z: Dictionary = await the("urn")
+	await wait(1.2)
+	await snap("urn_comes")
+	await until(func(): return not m.world.altars.songs.is_empty())
+	await wait(0.6)
+	await snap("urn_sings")
+	await until(func(): return Urn.the(m.g).host == null)
+	await wait(1.0)
+	await snap("urn_falls")
+	await until(func(): return Urn.the(m.g).host != null)
+	await wait(1.0)
+	await snap("urn_pours")
+	await until(func(): return Urn.the(m.g).is_empty() or Urn.the(m.g).done)
+	await wait(0.8)
+	await snap("urn_home")
 	await wait(0.5)

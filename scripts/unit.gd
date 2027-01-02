@@ -187,6 +187,8 @@ var thrown := 0
 var healed := 0.0         ## health given to allies and to itself by its abilities
 var boon := ""            ## the ship of Isis's gift to this hero, one of `GIFTS`, while boon_t runs
 var boon_t := 0.0
+var urn := false          ## the golden urn is in this hero's hands
+var blest := { steel = 0, health = 0, magic = 0 }  ## the blessings it has left on this hero for good
 var crossed := 0.0        ## seconds until the standing stones carry this hero again
 # the computer player's notes
 var think := 0.0
