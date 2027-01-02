@@ -131,7 +131,7 @@ func begin() -> void:
 	playing = true
 	bound = true
 	told = {}
-	hud.face.texture = hud.portraits.get(pick)
+	hud.face.texture = hud.faces.get(pick)
 	for k in ["Q", "W", "E", "R"]:
 		hud.skills[k].b.icon = load("res://ui/%s_%s.svg" % [pick, k.to_lower()])
 		var passive: bool = Data.HEROES[pick].abilities[k].has("passive")

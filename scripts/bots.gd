@@ -222,7 +222,7 @@ func think(h: Unit, dt: float) -> void:
 			g.use(h, "W", h.pos)
 		if h.sub == "condamne" and foe and fd < 600 and h.cast.is_empty() and g.rng.randf() < skill.abil:
 			g.use(h, "E", h.pos.lerp(foe.pos, 0.6))
-		if h.sub == "kratt" and foe and fd > 250 and fd < 1000 and h.veil <= 0 and g.rng.randf() < skill.abil:
+		if h.sub == "kratt" and foe and fd > 250 and fd < 1000 and h.combat <= 3.5 and h.veil <= 0 and g.rng.randf() < skill.abil:
 			g.use(h, "W", h.pos)
 		if fd > 1150 and threat == 0:
 			_slip_home(h)
@@ -299,7 +299,7 @@ func think(h: Unit, dt: float) -> void:
 			return
 	if h.sub == "condamne" and g.ready(h, "Q") and h.mana > h.max_mana * 0.55 and g.rng.randf() < skill.abil and _burn_wave(h):
 		return
-	if h.veil > 0 and h.hid < 1 and foe and fd < 1400 and h.combat <= 4:  # out of reach until he has faded
+	if h.veil > 0 and h.hid < 1 and foe and fd < 1400:  # out of reach until he has faded
 		g.move(h, h.pos + ((h.pos - foe.pos).normalized() + (home - h.pos).normalized()) * 130) if fd < 750 else g.stop(h)
 		return
 	if h.hid >= 1 and foe and brave and not covered:  # unseen, so walk right up
@@ -422,7 +422,7 @@ func _burn_wave(h: Unit) -> bool:
 
 func _cast(h: Unit, foe: Unit, fd: float, brave: bool, covered: bool, skill: Dictionary) -> bool:
 	var lead := func(sp: float, delay: float) -> Vector2:
-		return foe.pos + foe.vel * (delay + fd / sp) * skill.aim + Vector2(g.rng.randf_range(-1, 1), g.rng.randf_range(-1, 1)) * skill.noise
+		return foe.pos + foe.vel * (delay + g.turn_left(h, foe.pos) + fd / sp) * skill.aim + Vector2(g.rng.randf_range(-1, 1), g.rng.randf_range(-1, 1)) * skill.noise
 	if h.sub == "jacques":
 		if fd < 900 and (brave or fd < 350) and g.ready(h, "E") and g.use(h, "E", lead.call(1900.0, 0.2)):
 			return true

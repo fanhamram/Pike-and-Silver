@@ -11,6 +11,7 @@ var pos := Vector2.ZERO
 var prev := Vector2.ZERO  ## where it was last tick, so drawing can blend between ticks
 var vel := Vector2.ZERO
 var face := 0.0
+var turning := false      ## a hero about to walk who has to turn round first
 var r := 20.0
 var hp := 1.0
 var max_hp := 1.0

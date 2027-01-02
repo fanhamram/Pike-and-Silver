@@ -302,8 +302,10 @@ func kratt() -> void:
 	print("  fading: ", m.me.hid, " enemy sees him=", m.g.sees(1, m.me))
 	m.g.damage(foes[1], m.me, 40, "phys")
 	await frames(12)
-	await snap("kratt_set_back")
-	print("  set back: ", m.me.hid)
+	await snap("kratt_cancelled")
+	print("  cancelled: ", m.me.hid, " ", m.me.veil)
+	m.me.cd.W = 0
+	key(KEY_W)
 	await frames(175)
 	await snap("kratt_unseen")
 	print("  unseen: enemy sees him=", m.g.sees(1, m.me), " left=", m.me.veil)

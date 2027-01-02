@@ -6,6 +6,7 @@ const RULES := {
 	wave_every = 28.0, first_wave = 8.0, cannon_every = 3,
 	lane_time = 120.0,  # how long the computer players keep to the lanes the lane screen showed, before they go wherever they are needed
 	camp_respawn = 85.0, camp_first = 35.0, camp_timer_shown = 60.0,
+	turn = 0.18, facing = 0.2,   # seconds a hero takes to turn right round, unless they have a `turn` of their own, and how nearly they must face something to act, in radians. Dota 2: 0.15 to 0.19, and 11.5 degrees
 	recall_time = 10.0, recall_hit_stun = 1.0,
 	slots = 4, bonus_slots_max = 4,   # item slots to start with, and how many more second towers can open; boots have a slot of their own
 	skillshot_refund = 0.3, skillshot_mana = 0.5, skillshot_offerings = 15,
@@ -67,7 +68,7 @@ const LESHY := {
 const KRATT := {
 	sweep_time = 0.22, sweep_arc = 2.2,         # Scythe Sweep: how long the blade takes, and how wide it swings, in radians
 	tip = 205.0, near = 0.6,                   # past this far the blade does full damage, and closer in only this much of it
-	fade_time = 2.5,                           # On the Wind: how long he takes to fade from sight. A hit, or a blow of his own, starts it over
+	fade_time = 2.5,                           # On the Wind: how long he takes to fade from sight. A hit, or a blow of his own, cancels it
 	stalk_time = 8.0, stalk_speed = 0.3,       # how long he can stay unseen after that, and the move speed it adds, which grows as he fades
 	haste_time = 3.0,                          # how long he attacks faster once it ends, however it ends
 	seen_from = 420.0,                         # enemy heroes and towers this close see him all the same; troops and creatures never notice
@@ -97,7 +98,7 @@ const HEROES := {
 	jacques = {
 		name = "Jacques", role = "Ranged skirmisher",
 		hp = 590.0, hp_l = 86.0, dmg = 58.0, dmg_l = 5.0, rate = 0.68, rate_l = 0.025, mana = 300.0, mana_l = 28.0, mana_regen = 3.2,
-		range = 610.0, ms = 325.0, armor = 20.0, armor_l = 3.0, mres = 25.0, regen = 1.6, r = 28.0, proj = 1900.0, wind = 0.2,
+		range = 610.0, ms = 325.0, armor = 20.0, armor_l = 3.0, mres = 25.0, regen = 1.6, r = 28.0, proj = 1900.0, turn = 0.17, wind = 0.2,
 		abilities = {
 			Q = { name = "Long Shot", cd = [9.0, 8.5, 8.0, 7.5, 7.0], mana = 45, range = 1350.0, w = 46.0, cast = 0.55,
 				dmg = [60, 105, 150, 195, 240], share = 0.7,
@@ -116,7 +117,7 @@ const HEROES := {
 	augustine = {
 		name = "Augustine", role = "Melee vanguard",
 		hp = 735.0, hp_l = 110.0, dmg = 62.0, dmg_l = 4.5, rate = 0.7, rate_l = 0.022, mana = 280.0, mana_l = 24.0, mana_regen = 3.0,
-		range = 150.0, ms = 345.0, armor = 32.0, armor_l = 4.0, mres = 32.0, regen = 4.0, r = 32.0, proj = 0.0, wind = 0.24,
+		range = 150.0, ms = 345.0, armor = 32.0, armor_l = 4.0, mres = 32.0, regen = 4.0, r = 32.0, proj = 0.0, turn = 0.18, wind = 0.24,
 		abilities = {
 			Q = { name = "Halberd Spin", cd = [8.0, 7.5, 7.0, 6.5, 6.0], mana = 40, range = 0.0, w = 290.0, cast = 0.12,
 				dmg = [80, 135, 190, 245, 300], share = 0.8,
@@ -135,7 +136,7 @@ const HEROES := {
 	leshy = {
 		name = "Leshy", role = "Support, heals and poisons", support = true, shot = "spore",
 		hp = 610.0, hp_l = 88.0, dmg = 48.0, dmg_l = 3.0, rate = 0.66, rate_l = 0.018, mana = 340.0, mana_l = 34.0, mana_regen = 4.2,
-		range = 525.0, ms = 330.0, armor = 22.0, armor_l = 3.0, mres = 30.0, regen = 2.5, r = 30.0, proj = 1200.0, wind = 0.22,
+		range = 525.0, ms = 330.0, armor = 22.0, armor_l = 3.0, mres = 30.0, regen = 2.5, r = 30.0, proj = 1200.0, turn = 0.23, wind = 0.22,
 		abilities = {
 			Q = { name = "Draining Rot", cd = [8.0, 7.5, 7.0, 6.5, 6.0], mana = 50, range = 950.0, w = 60.0, cast = 0.3,
 				dmg = [20, 34, 48, 62, 76], dps = [15, 23, 31, 39, 47],
@@ -154,14 +155,14 @@ const HEROES := {
 	kratt = {
 		name = "Kratt", role = "Melee ambusher",
 		hp = 690.0, hp_l = 102.0, dmg = 62.0, dmg_l = 4.8, rate = 0.66, rate_l = 0.022, mana = 290.0, mana_l = 26.0, mana_regen = 3.2,
-		range = 225.0, ms = 342.0, armor = 29.0, armor_l = 3.5, mres = 28.0, regen = 3.0, r = 30.0, proj = 0.0, wind = 0.24,
+		range = 225.0, ms = 342.0, armor = 29.0, armor_l = 3.5, mres = 28.0, regen = 3.0, r = 30.0, proj = 0.0, turn = 0.15, wind = 0.24,
 		abilities = {
 			Q = { name = "Scythe Sweep", cd = [8.0, 7.5, 7.0, 6.5, 6.0], mana = 45, range = 330.0, w = 330.0, cast = 0.3,
 				dmg = [85, 140, 195, 250, 305], share = 0.8,
 				text = "Sweep the scythe in a long arc, damaging every enemy it crosses. The outer end of the blade does full damage, closer in it does 60%." },
 			W = { name = "On the Wind", cd = [20.0, 18.0, 16.0, 14.0, 12.0], mana = 60, range = 0.0, w = 420.0, cast = 0.12,
 				haste = [0.3, 0.35, 0.4, 0.45, 0.5],
-				text = "Kratt fades away over 2.5 seconds and speeds up by 30%. Attacking or being hit before then starts the fade over. Once faded, he is invisible to enemies outside the dashed ring for up to 8 seconds. Attacking or being attacked ends it, and he then attacks {haste} faster for 3 seconds." },
+				text = "Kratt fades away over 2.5 seconds and speeds up by 30%. Once faded, he is invisible to enemies outside the dashed ring for 8 seconds. Attacking or being attacked ends it at any time. If he had faded, he then attacks {haste} faster for 3 seconds." },
 			E = { name = "Drawing Wind", cd = [15.0, 14.0, 13.0, 12.0, 11.0], mana = 60, range = 800.0, w = 120.0, cast = 0.38,
 				dmg = [45, 75, 105, 135, 165], share = 0.3,
 				text = "A gust blows back along a line and drags every enemy in it toward Kratt. They cannot act while they are dragged." },
@@ -173,7 +174,7 @@ const HEROES := {
 	condamne = {
 		name = "Condamne", role = "Ranged mage, burns wide areas", shot = "ember",
 		hp = 565.0, hp_l = 82.0, dmg = 50.0, dmg_l = 3.2, rate = 0.66, rate_l = 0.018, mana = 360.0, mana_l = 36.0, mana_regen = 4.6,
-		range = 550.0, ms = 328.0, armor = 18.0, armor_l = 2.8, mres = 28.0, regen = 1.6, r = 28.0, proj = 1250.0, wind = 0.22,
+		range = 550.0, ms = 328.0, armor = 18.0, armor_l = 2.8, mres = 28.0, regen = 1.6, r = 28.0, proj = 1250.0, turn = 0.19, wind = 0.22,
 		abilities = {
 			Q = { name = "Firebrand", cd = [9.0, 8.5, 8.0, 7.5, 7.0], mana = 50, range = 900.0, w = 165.0, cast = 0.28, aim = "spot",
 				dmg = [65, 85, 105, 125, 145], dps = [12, 15.5, 19, 22.5, 26],

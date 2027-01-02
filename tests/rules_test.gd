@@ -52,6 +52,7 @@ func _init() -> void:
 	ok("charge moved the victim, then let go", j.pos.distance_to(from) > 200 and j.carried == null and j.stun <= 0)
 
 	_reaches()
+	_turning()
 	fresh()
 	var h0 := a.hp
 	g.damage(j, a, 200, "pure")
@@ -681,7 +682,7 @@ func _kratt() -> void:
 	ok("it lasts nearly 8 seconds more", k.hid >= 1)
 	run(1.0)
 	ok("and then ends", k.veil <= 0 and g.sees(1, k) and g.speed(k) == ms)
-	for what in ["hitting someone", "casting", "being hit", "burning"]:
+	for what in ["hitting someone", "casting", "being hit"]:
 		k = _with_kratt()
 		g.use(k, "W", k.pos)
 		run(K.fade_time * 0.8)
@@ -690,23 +691,19 @@ func _kratt() -> void:
 			"hitting someone":
 				put(a, k.pos + Vector2(200, 0))
 				g.attack(k, a)
-				run(0.4)
-			"casting": g.use(k, "E", k.pos - Vector2(300, 0))  # away from her, or it drags her close enough to see him
+				run(0.5)
+			"casting": g.use(k, "E", a.pos)
 			"being hit": g.damage(a, k, 10, "phys")
-			"burning": g.damage(a, k, 10, "magic", { dot = true })
-		ok(what + " before he has faded starts it over", got > 0.6 and k.hid < 0.15 and k.veil > 0 and k.haste <= 0 and g.sees(1, k), [got, k.hid])
-		g.stop(k)
-		put(a, k.pos + Vector2(700, 0))
-		run(K.fade_time * 0.8)
-		ok("and he needs the whole time again", k.hid < 1 and g.sees(1, k))
-		run(K.fade_time * 0.4 + 0.5)
-		ok("but gets there", k.hid >= 1 and not g.sees(1, k), [what, k.hid, k.veil, k.order])
+		ok(what + " before he has faded cancels it", got > 0.6 and k.hid == 0 and k.veil <= 0 and g.speed(k) == ms, [got, k.hid, k.veil])
+		ok("with no faster attacks", k.haste <= 0)
 	k = _with_kratt()
 	g.use(k, "W", k.pos)
-	for i in 24:
-		g.damage(a, k, 1, "phys")
-		run(0.5)
-	ok("kept in a fight he never fades, and it runs out", k.veil <= 0 and k.haste <= 0 and g.sees(1, k))
+	run(K.fade_time * 0.8)
+	g.damage(a, k, 10, "magic", { dot = true })
+	ok("a burn only starts the fade over", k.hid == 0 and k.veil > 0)
+	put(a, k.pos + Vector2(700, 0))
+	run(K.fade_time + 0.2)
+	ok("and then he gets there", k.hid >= 1 and not g.sees(1, k))
 	k = _with_kratt()
 	g.use(k, "W", k.pos)
 	run(K.fade_time + 0.3)
@@ -1122,3 +1119,52 @@ func _items() -> void:
 	x = a.hp
 	run(1.5)
 	ok("walking into an enemy hurts it once", absf(x - a.hp + a.owed - j.max_hp * 0.03 * 100 / (100 + a.armor)) < 20, [x - a.hp + a.owed, j.max_hp * 0.03, j.pos - a.pos, a.regen])
+
+## Heroes have to turn toward what they walk to, strike or cast at.
+func _turning() -> void:
+	var ticks := func(until: Callable) -> int:
+		for i in 60:
+			if until.call():
+				return i
+			g.step()
+		return 99
+	for id in Data.HEROES:
+		g = Game.new([{ id = id, team = 0 }, { id = "augustine", team = 1 }], 1)
+		var h := g.heroes[0]
+		put(h, GameMap.at(1, GameMap.lengths[1] / 2))
+		g.step()
+		h.face = 0
+		var from := h.pos
+		g.move(h, h.pos + Vector2(-400, 0))
+		var n: int = ticks.call(func(): return h.pos.distance_to(from) > 1)
+		ok("%s turns right round before walking back" % id, absf(n / 30.0 - Game.turn_of(h)) <= 0.04, "%.2f s" % (n / 30.0))
+	fresh(6)
+	j.face = (a.pos - j.pos).angle()
+	g.attack(j, a)
+	var facing: int = ticks.call(func(): return g.projs.size() > 0)
+	fresh(6)
+	j.face = (j.pos - a.pos).angle()
+	g.attack(j, a)
+	var away: int = ticks.call(func(): return g.projs.size() > 0)
+	ok("a shot at someone behind comes later by a turn", away - facing >= 4 and away - facing <= 6, [facing, away])
+	fresh(6)
+	j.face = (j.pos - a.pos).angle()
+	g.use(j, "Q", a.pos)
+	run(0.1)
+	ok("an aimed ability waits for the turn", j.cast.turn and j.cast.t == j.cast.dur)
+	var at: float = j.cast.dir
+	g.move(j, j.pos + Vector2(0, 400))
+	var cast: int = 3 + ticks.call(func(): return g.projs.size() > 0)
+	ok("then goes off where it was aimed, whatever else was ordered", absf(cast / 30.0 - Game.turn_of(j) - Data.HEROES.jacques.abilities.Q.cast) < 0.07 and is_equal_approx(g.projs[0].a, at), "%.2f s" % (cast / 30.0))
+	fresh(6)
+	a.face = 0
+	g.use(a, "Q", a.pos + Vector2(-100, 0))
+	g.step()
+	ok("one centred on the hero needs no turn", not a.cast.turn and a.cast.t < a.cast.dur)
+	fresh(6)
+	put(j, GameMap.at(1, GameMap.lengths[1] / 2))
+	j.face = 0
+	g.move(j, j.pos + Vector2.from_angle(0.6) * 300)
+	var was := j.pos
+	run(0.07)
+	ok("a small change of course costs nothing", j.pos.distance_to(was) > 15)

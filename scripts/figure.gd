@@ -46,6 +46,14 @@ var lit := 0.0  # how white a troop flashes
 var stung := 1.0  # how hard the last blow was: a tap hardly flashes
 var skins: Array[GeometryInstance3D] = []
 
+## Where their head is now: the model's `Head` bone, or near the top of one that has none.
+func head() -> Vector3:
+	for s: Skeleton3D in find_children("*", "Skeleton3D", true, false):
+		var b := s.find_bone("Head")
+		if b >= 0:
+			return s.global_transform * s.get_bone_global_pose(b).origin
+	return global_transform * Vector3(0, height * 0.85, 0)
+
 func sculpt(model: Node3D) -> void:
 	body = model
 	add_child(model)
@@ -191,9 +199,10 @@ func _strike(u: Unit, since: float) -> void:
 ## What a sculpted hero is doing. sp: how fast they go.
 func _hero(u: Unit, sp: float, moving: bool, dt: float, since: float) -> void:
 	kick += dt
-	if u.cast:
+	var casts: bool = not u.cast.is_empty() and not u.cast.get("turn", false)  # while they still turn toward it the gesture has not begun
+	if casts:
 		was_cast = u.cast.key
-	if u.cast or u.spin or u.dash:
+	if casts or u.spin or u.dash:
 		kick = 0.0
 	if u.whirl:  # kept in step with the rules: he has to be whole again when it ends
 		var t: float = Data.KRATT.whirl_time - u.whirl.t
@@ -212,7 +221,7 @@ func _hero(u: Unit, sp: float, moving: bool, dt: float, since: float) -> void:
 	var after: bool = kick < REST[who].get(was_cast, 0.0) and not moving
 	var struck: bool = since < (0.3 if moving else FOLLOW.get(who, 0.45)) and kick > since + 0.05
 	var wary: bool = (u.target != null or minf(since, kick) < WARY) and _find("ready") != ""
-	_play("stun" if u.stun > 0 else "charge" if u.dash else was_cast if u.cast or u.sweep or u.spin or after else "attack" if u.wind > 0 or struck
+	_play("stun" if u.stun > 0 else "charge" if u.dash else was_cast if casts or u.sweep or u.spin or after else "attack" if u.wind > 0 or struck
 		else ("stalk" if u.hid > 0.5 else "walk") if moving else "ready" if wary else "idle")
 	player.speed_scale = clampf(sp / STRIDE[who] / (1 + Data.KRATT.stalk_speed * u.hid if clip == "stalk" else 1.0), 0.5, 2.0) if clip in ["walk", "stalk"] else 1.0
 	if clip == "attack":
@@ -283,12 +292,12 @@ func light(to: float, dt: float) -> void:
 
 func pose(u: Unit, at: Vector2, clock: float, dt: float, since: float) -> void:
 	var sp := u.vel.length()
-	var moving := sp > 25 and u.carried == null
+	var moving := (sp > 25 or u.turning) and u.carried == null  # the feet keep stepping through a turn
 	position = Vector3(at.x + jolt.x, 0, at.y + jolt.y)
 	rotation.x = 0
 	rotation.z = 0
-	rotation.y = lerp_angle(rotation.y, -u.face, minf(1, dt * 16))
 	var hero := u.kind == "hero"
+	rotation.y = lerp_angle(rotation.y, -u.face, 1 - exp(-dt * (30.0 if hero else 16.0)))  # the rules already take their time to turn a hero
 	scale = Vector3.ONE * (1.18 if hero else 1.1) * (1.05 if u.hurt > 0 else 1.0)
 	if tilt > 0.002:
 		basis = Basis(Vector3(jolt.y, 0, -jolt.x).normalized(), tilt) * basis
