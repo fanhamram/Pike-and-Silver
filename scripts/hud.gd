@@ -11,6 +11,7 @@ var overlay := Overlay.new()
 var minimap := Minimap.new()
 var play := Control.new()          ## everything shown during a match
 var skills := {}
+var innate := {}            ## the box of the hero's innate passive
 var bars := {}
 var face := TextureRect.new()
 var level := Look.label("", 20, Look.GOLD, Look.bold)
@@ -151,6 +152,7 @@ func _deck() -> void:
 	var line := HBoxContainer.new()
 	line.add_theme_constant_override("separation", 7)
 	mid.add_child(line)
+	line.add_child(_innate_box())
 	for k in ["Q", "W", "E", "R", "B"]:
 		line.add_child(_skill(k))
 	var bag := HBoxContainer.new()
@@ -222,6 +224,34 @@ func _skill(k: String) -> Control:
 	skills[k] = { b = b, shade = shade, n = n, key = key, armed = armed, pips = pips }
 	return b
 
+## The innate passive: smaller than what has a key, and nothing to press.
+func _innate_box() -> Control:
+	var p := PanelContainer.new()
+	p.custom_minimum_size = Vector2(48, 48)
+	p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	p.add_theme_stylebox_override("panel", Look.flat(Color("2f5040"), 24, Look.LINE, 1, 7))
+	p.get_theme_stylebox("panel").set_content_margin_all(7)
+	var pic := TextureRect.new()
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_child(pic)
+	var n := Look.shadowed(Look.label("", 22, Look.INK, Look.bold))
+	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	n.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	p.add_child(n)
+	p.mouse_entered.connect(func(): _tell("innate"))
+	p.mouse_exited.connect(_hush)
+	innate = { box = p, pic = pic, n = n }
+	return p
+
+## Puts the picked hero's innate passive in its box. One who has none yet shows no box.
+func show_innate(id: String) -> void:
+	innate.box.visible = Data.HEROES[id].has("innate")
+	innate.pic.texture = load("res://ui/%s_innate.svg" % id) if innate.box.visible else null
+
+func _refresh_innate(me: Unit) -> void:
+	innate.box.modulate = Color(0.55, 0.55, 0.55) if me.dead else Color.WHITE
+
 ## The + that floats above an ability while there is a point to spend on it.
 func _plus(k: String) -> void:
 	var b := Look.button("+", func(): main.learn(k), true)
@@ -244,11 +274,16 @@ func _hush() -> void:
 func _tell(k: String) -> void:
 	var me := main.me
 	telling = k
-	info_ranks.visible = k != "B"
+	info_ranks.visible = not k in ["B", "innate"]
 	info_note.visible = k != "B"
 	if k == "B":
 		info_name.text = "Recall"
 		info_text.text = "Stand still for %d seconds to return to base. Any hit breaks it and stuns you for 1 second." % (Data.RULES.recall_time - me.s.recall)
+	elif k == "innate":
+		var a: Dictionary = Data.HEROES[me.sub].innate
+		info_name.text = a.name + ", innate passive"
+		info_text.text = Data.ability_text(a, Data.innate_step(me.level))
+		info_note.text = "Always on, and never needs a point." + (" Grows at levels %s." % " and ".join(Data.RULES.innate_levels.slice(1).map(func(l): return str(l))) if Data.growing(a) else "")
 	else:
 		var a: Dictionary = Data.HEROES[me.sub].abilities[k]
 		info_name.text = a.name + (", passive" if a.has("passive") else ": %s s, %d mana" % [String.num(Data.at_rank(a, "cd", me.ranks[k]) * (1 - me.s.cdr), 1).trim_suffix(".0"), Data.at_rank(a, "mana", me.ranks[k])])
@@ -373,6 +408,8 @@ func refresh() -> void:
 		s.shade.material.set_shader_parameter("left", wait)
 		s.n.text = text
 		s.armed.visible = main.armed == k
+	if innate.box.visible:
+		_refresh_innate(me)
 	shop_button.text = "%d\nShop (P)" % me.offerings
 	shop_button.pivot_offset = shop_button.size / 2
 	shop_button.modulate = Color(1.35, 1.2, 0.8) if g.at_shop(me) else Color.WHITE
@@ -835,10 +872,14 @@ func _card(id: String) -> Control:
 func _abilities(id: String) -> Control:
 	var p := PanelContainer.new()
 	p.add_theme_stylebox_override("panel", Look.flat(Look.PANEL, 14, Look.LINE, 2, 18))
+	var all := VBoxContainer.new()
+	all.add_theme_constant_override("separation", 10)
+	p.add_child(all)
+	all.add_child(_innate(id))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 26)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	p.add_child(row)
+	all.add_child(row)
 	var wide := (ROW - 16 - 36 - 26 * 3) / 4
 	for k in Data.HEROES[id].abilities:
 		var a: Dictionary = Data.HEROES[id].abilities[k]
@@ -859,6 +900,26 @@ func _abilities(id: String) -> Control:
 		v.add_child(text)
 		row.add_child(v)
 	return p
+
+## Their innate passive, on a line of its own above the four. The line keeps its height for a hero who has none yet.
+func _innate(id: String) -> Control:
+	var row := HBoxContainer.new()
+	row.custom_minimum_size.y = 44
+	row.add_theme_constant_override("separation", 10)
+	if not Data.HEROES[id].has("innate"):
+		return row
+	var a: Dictionary = Data.HEROES[id].innate
+	var pic := TextureRect.new()
+	pic.texture = load("res://ui/%s_innate.svg" % id)
+	pic.custom_minimum_size = Vector2(44, 44)
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	row.add_child(pic)
+	row.add_child(Look.label(a.name + " (innate)", 18, Look.INK, Look.bold))
+	var text := Look.wrap(Look.label(Data.ability_text(a), 15, Look.DIM), 100)
+	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	row.add_child(text)
+	return row
 
 ## How each hero's face is framed at the bottom of the screen, close enough that it fills the picture, as in Dota.
 ## `up` and `side` go from the model's `Head` bone to the middle of the picture, `tall` is how much of the hero fits in it from top to bottom,

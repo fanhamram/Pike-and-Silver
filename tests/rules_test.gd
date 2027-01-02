@@ -181,6 +181,7 @@ func _init() -> void:
 	_kratt()
 	_condamne()
 	_osman()
+	_innates()
 	_items()
 	print("%d failed" % failed)
 	quit(1 if failed else 0)
@@ -287,6 +288,23 @@ func _learning() -> void:
 			if n == 3 and h.ranks.values().max() > 1 or h.points() > 0:
 				odd.append([id, n, h.ranks])
 	ok("the computer spends every point as it comes", odd.is_empty(), odd)
+
+## The passives heroes have from the start, besides the four they learn.
+func _innates() -> void:
+	ok("an innate passive moves on at levels 1, 7 and 13", [1, 6, 7, 12, 13, 20].map(Data.innate_step) == [1, 1, 2, 2, 3, 3])
+	var odd := []
+	for id in Data.HEROES:
+		var I: Dictionary = Data.HEROES[id].get("innate", {})
+		if I.is_empty():
+			continue
+		for what in I:
+			if I[what] is Array and (I[what].size() != Data.RULES.innate_levels.size() or not what in Data.RANKED):
+				odd.append("%s %s" % [id, what])
+		if not I.get("name") or "{" in Data.ability_text(I) or "{" in Data.ability_text(I, 1):
+			odd.append("%s text" % id)
+		if not FileAccess.file_exists("res://ui/%s_innate.svg" % id):
+			odd.append("%s has no icon for it" % id)
+	ok("every innate passive has a name, a text and an icon", odd.is_empty(), odd)
 
 func _brush() -> void:
 	fresh(6)

@@ -196,7 +196,7 @@ func recalc(h: Unit) -> void:
 		h.hp = clampf(h.hp + h.max_hp - old, 1, h.max_hp)
 	h.dmg = (d.dmg + d.dmg_l * l + s.dmg) * (1 + scale_of(h, "steel"))
 	h.rate = minf(2.2, d.rate * (1 + d.rate_l * l + s.aspd))
-	h.attack_range = d.range
+	h.attack_range = d.range + gift(h, "reach")
 	h.proj = d.proj
 	h.ms = d.ms + s.ms
 	h.armor = d.armor + d.armor_l * l + s.armor
@@ -1017,7 +1017,11 @@ func next_learn(h: Unit) -> String:
 func num(h: Unit, k: String, what: String) -> float:
 	return Data.at_rank(Data.HEROES[h.sub].abilities[k], what, h.ranks[k]) if h.ranks[k] > 0 else 0.0
 
-## The same for damage and healing, which grow with the hero's attack damage and ability power too.
+## A number of a hero's innate passive at their level, and 0 when they have no such thing.
+static func gift(h: Unit, what: String) -> float:
+	return Data.at_rank(Data.HEROES[h.sub].get("innate", {}), what, Data.innate_step(h.level)) if h.kind == "hero" else 0.0
+
+## What `num` gives for damage and healing, which grow with the hero's attack damage and ability power too.
 func worth(h: Unit, k: String, what := "dmg") -> float:
 	return (num(h, k, what) + (num(h, k, "share") * might(h) if what == "dmg" else 0.0)) * h.power
 
