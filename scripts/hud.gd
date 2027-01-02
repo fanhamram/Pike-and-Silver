@@ -947,12 +947,14 @@ func first_screen() -> void:
 	for l in [Look.label("Pike and Silver", 76, Look.INK, Look.title), Look.label("Four lanes. Break three towers and the summoning circle in each, then the god's throne.", 20)]:
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		v.add_child(Look.shadowed(l))
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 16)
-	v.add_child(row)
+	var rows := GridContainer.new()
+	rows.columns = across()
+	rows.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	rows.add_theme_constant_override("h_separation", GAP)
+	rows.add_theme_constant_override("v_separation", GAP)
+	v.add_child(rows)
 	for id in Data.HEROES:
-		row.add_child(_card(id))
+		rows.add_child(_card(id))
 	v.add_child(_abilities(main.pick))
 	var opts := HBoxContainer.new()
 	opts.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -987,8 +989,14 @@ func _choice(row: Control, title: String, picks: Dictionary, field: String) -> v
 				b.add_theme_color_override(c, Color("14231b"))
 		row.add_child(b)
 
-## How wide the row of heroes is. Their cards share it out, so there is room for more of them.
+## How wide the two rows of heroes are. Their cards share it out, so there is room for more of them.
 const ROW := 1400.0
+const GAP := 10
+const PIC := 58.0     ## how wide the picture on a card is
+
+## How many of them stand side by side.
+static func across() -> int:
+	return ceili(Data.HEROES.size() / 2.0)
 
 static func _long(words: String) -> float:
 	return Look.title.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x
@@ -997,32 +1005,38 @@ func _card(id: String) -> Control:
 	var d: Dictionary = Data.HEROES[id]
 	var p := PanelContainer.new()
 	var on := main.pick == id
-	var wide := minf(ROW / Data.HEROES.size() - 16 - 24, 250)
-	p.add_theme_stylebox_override("panel", Look.flat(Look.PANEL, 14, Look.GOLD if on else Look.LINE, 4 if on else 2, 12))
+	var wide := (ROW - 16) / across() - GAP - 16 - PIC - 8   # of the words beside the picture
+	p.add_theme_stylebox_override("panel", Look.flat(Look.PANEL, 12, Look.GOLD if on else Look.LINE, 4 if on else 2, 8))
 	p.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	var v := VBoxContainer.new()
-	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	v.add_theme_constant_override("separation", 2)
-	p.add_child(v)
+	var h := HBoxContainer.new()
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_theme_constant_override("separation", 8)
+	p.add_child(h)
 	var pic := TextureRect.new()
-	pic.texture = portraits.get(id)
-	pic.custom_minimum_size = Vector2(wide, wide * 0.8)
+	pic.texture = faces.get(id)
+	pic.custom_minimum_size = Vector2(PIC, 88)
 	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	Profile.mark(pic, id)
-	v.add_child(pic)
+	h.add_child(pic)
+	var v := VBoxContainer.new()
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_theme_constant_override("separation", 0)
+	h.add_child(v)
 	var lines: Array = [d.name]  # a name too long for one line of readable letters goes on two
 	if _long(d.name) > wide * 1.8 and " " in d.name:
 		var words: PackedStringArray = d.name.split(" ")
 		var splits := range(1, words.size()).map(func(i): return [" ".join(words.slice(0, i)), " ".join(words.slice(i))])
 		lines = splits.reduce(func(a, b): return a if maxf(_long(a[0]), _long(a[1])) <= maxf(_long(b[0]), _long(b[1])) else b)
-	var named := Look.label("\n".join(lines), mini(30 if lines.size() == 1 else 17, floori(30 * wide / lines.map(_long).max())), Look.GOLD if on else Look.INK, Look.title)  # a long name gets smaller letters, so that every card is as wide as the next
+	var named := Look.label("\n".join(lines), mini(24 if lines.size() == 1 else 16, floori(30 * wide / lines.map(_long).max())), Look.GOLD if on else Look.INK, Look.title)  # a long name gets smaller letters, so that every card is as wide as the next
 	named.add_theme_constant_override("line_spacing", -4)
-	named.custom_minimum_size.y = Look.title.get_height(30)
+	named.custom_minimum_size.y = Look.title.get_height(22)
 	named.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	v.add_child(named)
-	v.add_child(Look.wrap(Look.label(d.role, 15, Look.DIM), wide))
+	var role := Look.wrap(Look.label(d.role, 14, Look.DIM), wide)
+	role.add_theme_constant_override("line_spacing", -2)
+	v.add_child(role)
 	p.gui_input.connect(func(e):
 		if e is InputEventMouseButton and e.pressed:
 			main.pick = id
@@ -1083,6 +1097,7 @@ const FACES := {
 	kratt = { up = 5.0, side = 3.0, tall = 78.0 },  # he has no face, only the blade of a spade
 	golem = { up = 8.0, side = 2.0, tall = 88.0 },  # the word on his brow belongs to it
 	werewolf = { up = 3.5, side = 10.0, tall = 72.0, turn = 35.0 },  # a muzzle needs room too
+	ruthven = { up = 9.5, side = 2.0, tall = 46.0 },  # the collar belongs to him, and the anchor
 }
 
 ## Pictures of every hero in what they wear now, and of the map.
@@ -1120,7 +1135,7 @@ func picture(id: String, skin: String) -> Array:
 		vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 		var env := Environment.new()
 		env.background_mode = Environment.BG_COLOR
-		env.background_color = { jacques = Color("35604a"), leshy = Color("4a4060"), kratt = Color("5e4a34"), condamne = Color("3a3148"), osman = Color("4b3a36"), corvino = Color("6e4247"), swan = Color("3d4a66"), greenman = Color("33483a"), wolfe = Color("3f4a38"), golem = Color("2f5058"), werewolf = Color("4a3a34"), jacinto = Color("453a5e"), kalthoff = Color("5a4c3a") }.get(id, Color("44566a"))
+		env.background_color = { jacques = Color("35604a"), leshy = Color("4a4060"), kratt = Color("5e4a34"), condamne = Color("3a3148"), osman = Color("4b3a36"), corvino = Color("6e4247"), swan = Color("3d4a66"), greenman = Color("33483a"), wolfe = Color("3f4a38"), golem = Color("2f5058"), werewolf = Color("4a3a34"), jacinto = Color("453a5e"), kalthoff = Color("5a4c3a"), ruthven = Color("46506e") }.get(id, Color("44566a"))
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 		env.ambient_light_color = Color("c8d6f0")
 		env.ambient_light_energy = 0.95

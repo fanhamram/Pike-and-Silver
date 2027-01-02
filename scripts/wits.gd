@@ -31,7 +31,7 @@ func look(team: int) -> void:
 
 ## How much it takes to bring someone down: their health, and what armor makes of it.
 func toughness(u: Unit) -> float:
-	return (u.hp + u.shield) * (1 + (u.armor + u.mres) / 200.0) * (1 + (u.s.ls if u.s.has("ls") else 0.0))
+	return (u.hp + u.shield) * (1 + (u.armor + u.mres) / 200.0) * (1 + (u.s.ls if u.s.has("ls") else 0.0) + Game.gift(u, "thirst"))
 
 ## Roughly what a hero does each second to whoever they fight. A friend's abilities count when they are ready; an enemy's are anyone's guess.
 func bite(u: Unit, known: bool) -> float:

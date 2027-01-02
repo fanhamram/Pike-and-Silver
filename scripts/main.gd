@@ -425,7 +425,9 @@ func _fire(k: String) -> void:
 	if hands.would(k, mouse) and give("use", [k, mouse]) if net.guest() else hands.fire(k, mouse):
 		return
 	sounds.play("bad")
-	if Data.of(me).abilities[k].has("lock"):
+	if Data.of(me).abilities[k].has("richer"):
+		hud.overlay.word(me.pos, "Nobody in reach has more", Look.BAD)
+	elif Data.of(me).abilities[k].has("lock"):
 		hud.overlay.word(me.pos, "No enemy hero in sight", Look.BAD)
 	elif Data.of(me).abilities[k].has("prey"):
 		hud.overlay.word(me.pos, "No enemy in reach", Look.BAD)
@@ -796,7 +798,9 @@ func _aim(h: Unit, key: String, to: Vector2, foe: bool) -> void:
 	if a.has("lock"):
 		on.reach(p, a.range, c, 0.8)
 		var t := g.lock_target(h, to)
-		if t:  # anyone in this line takes the bullet instead
+		if t and a.has("richer"):
+			on.sight(world.at(t), 84, c, 1, turn * 8)
+		elif t:  # anyone in this line takes the bullet instead
 			on.lane(p + (world.at(t) - p).normalized() * Game.MUZZLE, world.at(t), wide / 2, c, 0.8)
 			on.sight(world.at(t), 84, c, 1, turn * 8)
 	elif a.has("prey"):
@@ -832,6 +836,8 @@ func _aim(h: Unit, key: String, to: Vector2, foe: bool) -> void:
 			on.reach(p, a.range, c, 0.7)
 		var q := p + d * minf(a.range, p.distance_to(to))
 		on.lane(q - d.orthogonal() * wide / 2, q + d.orthogonal() * wide / 2, Data.CONDAMNE.wall_half, c, 1, 0, done)
+	elif h.sub + key == "ruthvenW":
+		on.sweep(p, 52, a.range, d.angle() - Data.RUTHVEN.arc / 2, Data.RUTHVEN.arc, c, 1, done)
 	elif a.get("aim") == "guard":
 		world.bulwark.cover(p, d.angle(), c, 0.6 + 0.4 * done)
 	elif h.shape() + key in ["swanQ", "werewolfW"] or h.sub + key == "golemW":
@@ -1101,6 +1107,49 @@ func _events() -> void:
 			"lift":
 				if seen:
 					world.puff(e.pos, 10, null, 4, Bulwark.DUST, 90, 12, 0.5, true)
+			"drink":
+				var who: Unit = g.heroes.filter(func(h): return h.id == e.id)[0]
+				if seen and world.shown(who):
+					world.crimson.drink(who, e.pos, e.n)
+				if mine:
+					told_mend[e.id] = told_mend.get(e.id, 0.0) + e.n
+			"stab":
+				if seen:
+					world.crimson.cut(e.pos, e.a, e.team, 210, true)
+					sounds.strike("heavy", 0.7)
+			"turned":
+				if seen:
+					world.crimson.turned(e.pos, (e.pos - g.heroes.filter(func(h): return h.id == e.id)[0].pos).angle(), e.team)
+					sounds.play("parry", 0.9, randf_range(0.94, 1.06))
+			"riposte":
+				if seen:
+					if e.id in world.figures:
+						world.figures[e.id].gesture("riposte")
+					world.crimson.cut(e.pos, e.a, e.team, 260, true)
+					sounds.play("scythe", 1.1, 1.8)
+					sounds.strike("heavy", 0.9)
+					world.shake = maxf(world.shake, 4)
+			"duel":
+				if seen:
+					_ring(e.pos, 130, 0.45, Sides.mark(e.team, Crimson.MOON))
+					world.crimson.challenge(e.pos, e.team)
+					sounds.play("slap", 1.3)
+					sounds.play("duel", 0.9)
+			"satisfied":
+				if seen:
+					_ring(e.pos, 120, 0.5, Sides.mark(e.team, Crimson.MOON))
+					sounds.play("parry", 0.8, 0.8)
+			"trade":
+				var both := g.heroes.filter(func(h): return h.id in [e.id, e.on])
+				if both.size() == 2 and (seen or world.in_view(e.at)):
+					var he: Unit = both[0] if both[0].id == e.id else both[1]
+					if world.shown(he) or world.shown(both[0] if he == both[1] else both[1]):
+						world.crimson.trade(he, both[0] if he == both[1] else both[1], e.team, e.share)
+						hud.overlay.word(e.pos + Vector2(0, -60), "-%d" % e.n, Look.BAD if e.on == (me.id if me else -1) else Sides.of(e.team, Crimson.MOON), 30)
+						hud.overlay.word(e.at + Vector2(0, -60), "+%d" % e.got, Growths.MINT, 30)
+						sounds.play("exchange", 1.5)
+						sounds.play("bats", 1.1, 0.9)
+						world.shake = maxf(world.shake, 7)
 			"rain":
 				if seen:
 					_ring(e.pos, e.r, 0.35, Sides.mark(e.team, Risen.SOUL))
@@ -1214,7 +1263,7 @@ func _events() -> void:
 		told_mend.clear()
 
 ## What a blow sounds like where it lands, by who struck it. Anyone not named here sounds like a blade up close and like a shot from afar.
-const LANDS := { swan = "heavy", greenman = "heavy", golem = "heavy", jacinto = "shot", augustine = "blade", kratt = "blade", pike = "blade", leshy = "soft", condamne = "sear", jacques = "shot", corvino = "shot", kalthoff = "shot", sprite = "blade", stump = "blade", risen = "blade", wolfe = "shot", werewolf = "blade" }
+const LANDS := { swan = "heavy", greenman = "heavy", golem = "heavy", jacinto = "shot", augustine = "blade", kratt = "blade", pike = "blade", leshy = "soft", condamne = "sear", jacques = "shot", corvino = "shot", kalthoff = "shot", sprite = "blade", stump = "blade", risen = "blade", wolfe = "shot", werewolf = "blade", ruthven = "blade" }
 
 func _lands(who: String) -> String:
 	return LANDS.get(who, "blade" if Data.HEROES.has(who) and Data.HEROES[who].proj <= 0 else "shot")
@@ -1246,6 +1295,9 @@ func _hit_seen(e: Dictionary) -> void:
 func _death_seen(e: Dictionary) -> void:
 	var ours: bool = me != null and e.by == me.id
 	if e.kind == "hero":
+		if e.sub == "ruthven":
+			world.crimson.flock(e.pos, 9, e.team, null, 300, 70)
+			sounds.play("bats", 1.0)
 		if ours:
 			sounds.play("triumph", 1.3)
 			world.shake = maxf(world.shake, 8)
@@ -1303,6 +1355,8 @@ func _attack_seen(e: Dictionary) -> void:
 	elif e.sub == "turret":
 		world.clockwork.fire(e, 0.42)
 		sounds.play("bang", 0.22, randf_range(1.7, 1.9))
+	elif e.sub == "ruthven":
+		sounds.play("scythe", 0.45 if me and e.id == me.id else 0.28, 1.7)
 	elif e.sub == "greenman":
 		sounds.play("roots", 0.3, 1.6)
 	elif e.sub == "golem":
@@ -1340,6 +1394,15 @@ func _ability_seen(e: Dictionary) -> void:
 		elif e.key == "E":
 			sounds.play("hush", 1.5)
 			world.puff(e.pos + Vector2.from_angle(e.a) * 40, 115, e.a, 8, Sides.of(e.team, Edicts.PALE), 420, 6, 0.35)
+		return
+	if e.sub == "ruthven":  # whoever the point, the glove or the hand reaches has an event of their own
+		if e.key == "Q":
+			sounds.play("scythe", 1.2, 1.45)
+			sounds.play("bats", 0.9)
+		elif e.key == "W":
+			sounds.play("parry", 0.45, 1.3)
+		elif e.key == "E":
+			sounds.play("wind", 0.4, 1.7)
 		return
 	if e.sub == "leshy":
 		if e.key in ["Q", "W"]:

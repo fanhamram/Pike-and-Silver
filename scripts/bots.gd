@@ -244,6 +244,8 @@ func think(h: Unit, dt: float) -> void:
 	if h.pos.distance_to(home) < 340 and hpf < 0.92:
 		g.stop(h)
 		return
+	if h.sub == "ruthven" and hpf < 0.45 and h.cast.is_empty() and g.ready(h, "R") and _claw_back(h, hpf):
+		return
 	if hpf < 0.75 and h.cast.is_empty() and _forage(h, foe):
 		return
 	if hpf < MIND.flee:
@@ -291,6 +293,9 @@ func think(h: Unit, dt: float) -> void:
 				return
 		if h.sub == "wolfe" and foe and fd < 700 and h.cast.is_empty() and g.rng.randf() < skill.abil and _break_away(h, foe, fd, home):
 			return
+		if h.sub == "ruthven" and foe and fd < 700 and h.cast.is_empty() and g.rng.randf() < skill.abil:
+			if _trade(h) or _parry(h, foe, fd, skill) or g.use(h, "Q", h.pos + (home - h.pos).normalized() * Data.of(h).abilities.Q.range):
+				return
 		if h.sub == "golem" and foe and fd < 700 and h.cast.is_empty() and g.rng.randf() < skill.abil:  # away in one leap, or else a stone in their way
 			if g.use(h, "Q", h.pos + (home - h.pos).normalized() * Data.of(h).abilities.Q.range) or fd > 250 and g.use(h, "E", foe.pos):
 				return
@@ -404,7 +409,9 @@ func think(h: Unit, dt: float) -> void:
 		return
 	if h.sub in ["condamne", "osman", "greenman"] and g.ready(h, "Q") and h.mana > h.max_mana * 0.55 and g.rng.randf() < skill.abil and _burn_wave(h):
 		return
-	if h.sub == "golem" and g.ready(h, "E") and h.mana > h.max_mana * 0.6 and g.rng.randf() < skill.abil and _bowl(h, around):
+	if h.sub == "golem" and g.ready(h, "E") and h.mana > h.max_mana * 0.6 and g.rng.randf() < skill.abil and _bowl(h, around, "E"):
+		return
+	if h.sub == "ruthven" and (not foe or fd > 800) and not tower and g.ready(h, "Q") and h.mana > h.max_mana * 0.55 and hpf > 0.5 and g.rng.randf() < skill.abil and _bowl(h, around, "Q"):
 		return
 	if h.sub == "wolfe" and not h.form and g.ready(h, "W") and h.mana > h.max_mana * 0.6 and g.rng.randf() < skill.abil and _blow_wave(h, around):
 		return
@@ -662,14 +669,14 @@ func _post(h: Unit, around: Array[Unit], goal: Unit, soak: int) -> bool:
 		return _turret(h, foes[0].pos)
 	return goal != null and soak >= 2 and h.pos.distance_to(goal.pos) < goal.attack_range + 200 and _turret(h, goal.pos)
 
-## The Golem's boulder along a line that takes three or more enemy troops with it.
-func _bowl(h: Unit, around: Array[Unit]) -> bool:
-	var a: Dictionary = Data.of(h).abilities.E
+## The Golem's boulder, or Ruthven himself, along a line that takes three or more enemy troops with it.
+func _bowl(h: Unit, around: Array[Unit], key: String) -> bool:
+	var a: Dictionary = Data.of(h).abilities[key]
 	var them := around.filter(func(u): return u.kind == "troop" and u.team != h.team and u.pos.distance_to(h.pos) < a.range and g.sees(h.team, u))
 	for u in them:
 		var end: Vector2 = h.pos + (u.pos - h.pos).normalized() * a.range
 		if them.filter(func(o): return Geometry2D.get_closest_point_to_segment(o.pos, h.pos, end).distance_to(o.pos) < o.r + a.w / 2).size() > 2:
-			return g.use(h, "E", u.pos)
+			return g.use(h, key, u.pos)
 	return false
 
 ## The Golem has somebody in his hand. He throws them at their friends if there are any close enough, else he takes them along toward his own side and throws them
@@ -710,6 +717,58 @@ func _break_away(h: Unit, foe: Unit, fd: float, home: Vector2) -> bool:
 	if fd < Game.wide(h, "E") and g.ready(h, "E") and g.use(h, "E", foe.pos):
 		return true
 	return fd < 480 and g.ready(h, "W") and g.use(h, "W", foe.pos) or foe.slow_t < 0.3 and g.ready(h, "Q") and g.use(h, "Q", h.pos.lerp(foe.pos, 0.75))
+
+## Ruthven trades health with whoever it pays most to trade with: when he is nearly done for, or when as much as can change hands does.
+func _trade(h: Unit) -> bool:
+	if not g.ready(h, "R"):
+		return false
+	var a: Dictionary = Data.of(h).abilities.R
+	var most := g.num(h, "R", "trade")
+	var b: Unit = null
+	var best := 0.0
+	for u in g.heroes:
+		if u.team == h.team or u.dead or u.whirl or not g.makes_out(h, u) or not Game.better_off(u, h) or u.pos.distance_to(h.pos) > a.range - 10 or g.guards(u, h.pos) or g.walled(h.team, h.pos, u.pos):
+			continue
+		var n := minf(u.hp / u.max_hp - h.hp / h.max_hp, most) + (0.15 if u.hp / u.max_hp - most < 0.2 else 0.0)   # and it all but kills them
+		if n > best:
+			best = n
+			b = u
+	return b != null and best > (0.15 if h.hp < h.max_hp * 0.25 else most * 0.7) and g.use(h, "R", b.pos)
+
+## Badly hurt, Ruthven does not run as long as somebody healthy is within his reach: he goes and takes their health instead, with a lunge if it is too far to walk.
+func _claw_back(h: Unit, hpf: float) -> bool:
+	if _trade(h):
+		return true
+	var A: Dictionary = Data.of(h).abilities
+	var leaps: bool = g.ready(h, "Q") and h.mana >= A.Q.mana + A.R.mana
+	var b: Unit = null
+	var best := 0.3
+	for u in g.heroes:
+		if u.team == h.team or u.dead or u.whirl or not g.makes_out(h, u) or u.pos.distance_to(h.pos) > A.R.range + (A.Q.range if leaps else 120.0) or g.guards(u, h.pos) or g.walled(h.team, h.pos, u.pos):
+			continue
+		if g.near(u.pos, 900).any(func(s): return s.kind == "struct" and s.team != h.team and s.dmg > 0 and not s.dead and s.pos.distance_to(u.pos) < s.attack_range + 60):
+			continue
+		if u.hp / u.max_hp - hpf > best:
+			best = u.hp / u.max_hp - hpf
+			b = u
+	if b == null:
+		return false
+	if not (leaps and b.pos.distance_to(h.pos) > A.R.range * 0.7 and g.use(h, "Q", b.pos)):
+		_go(h, b.pos)
+	return true
+
+## Ruthven on guard, when somebody close is about to strike him, or something that would stop him is on its way.
+func _parry(h: Unit, foe: Unit, fd: float, skill: Dictionary) -> bool:
+	if not g.ready(h, "W") or g.rng.randf() > 0.35 + skill.dodge:
+		return false
+	for u in g.heroes:
+		if u.team == h.team or u.dead or not g.makes_out(h, u):
+			continue
+		var d := u.pos.distance_to(h.pos)
+		var strikes: bool = u.target == h and u.attack_range < 300 and d < 230 and (u.wind > 0 or u.atk_cd < 0.15)
+		if strikes or u.cast and d < 700 and u.cast.t < 0.4 and (u.cast.lock == h or absf(angle_difference(u.cast.dir, (h.pos - u.pos).angle())) < 0.3):
+			return g.use(h, "W", u.pos)
+	return false
 
 ## Whether anyone else would catch what is thrown at `foe`.
 func _in_the_way(h: Unit, foe: Unit, wide: float) -> bool:
@@ -839,6 +898,18 @@ func _cast(h: Unit, foe: Unit, fd: float, brave: bool, covered: bool, skill: Dic
 		if fd < 860 and foe.mana > foe.max_mana * 0.15 and h.mana > h.max_mana * 0.25 and g.ready(h, "W") and g.use(h, "W", lead.call(1800.0, A.W.cast)):
 			return true
 		return fd < A.E.range - 40 and foe.mute <= 0 and (brave or fd < 320) and h.mana > h.max_mana * 0.2 and g.ready(h, "E") and g.use(h, "E", order)
+	if h.sub == "ruthven":
+		var A: Dictionary = Data.of(h).abilities
+		if _trade(h) or _parry(h, foe, fd, skill):
+			return true
+		if covered:
+			return false
+		var ends: bool = foe.hp < foe.max_hp * 0.35
+		var side := func(team: int) -> int: return g.near(foe.pos, 750).filter(func(u): return u.kind == "hero" and u.team == team and (u.team == h.team or g.sees(h.team, u))).size()
+		var fresh: bool = h.hp > h.max_hp * 0.55 and h.mana > h.max_mana * 0.4 and side.call(1 - h.team) <= maxi(1, side.call(h.team))   # a quarrel costs him little when nobody else joins in, he drinks most of it back
+		if fd < A.E.range - 40 and (brave or ends or fresh) and h.duel.is_empty() and g.ready(h, "E") and g.use(h, "E", lead.call(Data.RUTHVEN.flight, A.E.cast)):
+			return true
+		return fd < A.Q.range + foe.r and (brave or ends or fresh and (h.duel or fd < 300)) and g.ready(h, "Q") and g.use(h, "Q", lead.call(Data.RUTHVEN.lunge, A.Q.cast))
 	if covered:
 		return false
 	if h.sub == "kratt":

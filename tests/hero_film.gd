@@ -29,6 +29,8 @@ func _init() -> void:
 	m.pick = a[1]
 	m.size = 1
 	m.begin()
+	while m.pick == "ruthven" and m.g.heroes[1].sub in ["golem", "greenman", "osman"]:  # too big. He fights so close that they would hide him
+		m.begin()
 	spot = GameMap.at(1, GameMap.lengths[1] * 0.44)
 	m.hud.visible = false
 	m.g.next_wave = 1e9
@@ -121,7 +123,28 @@ func do_attack(_a) -> void:
 	m.g.attack(m.me, foe)
 	await film(3.2)
 
+## Nobody sees Ruthven's riposte unless somebody strikes him, nor his exchange unless he is hurt.
+func ruthven(key: String) -> void:
+	for u in [m.me, foe]:
+		u.max_hp = 1000
+		u.hp = 1000
+	if key == "R":
+		m.me.hp = 250
+	look = (-way).angle() - 1.7   # from his side, so that neither his back nor the enemy's is all there is to see
+	put(foe, spot - way * { Q = 380, W = 170, E = 320, R = 240 }[key])
+	for i in 12:
+		await process_frame
+	if key == "W":
+		foe.attack_range = 220
+		m.g.attack(foe, m.me)
+		await film(0.15)
+	m.g.use(m.me, key, foe.pos)
+	await film({ Q = 1.5, W = 2.0, E = 3.0, R = 2.4 }[key])
+
 func cast(key: String) -> void:
+	if m.me.sub == "ruthven":
+		await ruthven(key)
+		return
 	var r: float = Data.HEROES[m.me.sub].abilities[key].range
 	put(foe, spot - way * (minf(r, 460.0) * 0.75 if r else 240.0))
 	for i in 12:

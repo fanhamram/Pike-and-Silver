@@ -35,6 +35,7 @@ var terraces := Terraces.new(self)  ## where heroes arrive, heal and shop
 var springs := Springs.new(self)  ## and the water where heroes come back
 var impacts := Impacts.new(self)  ## what a blow does to whoever it hits
 var edicts := Edicts.new(self)    ## and what Jacinto orders
+var crimson := Crimson.new(self)  ## and Ruthven's blade, bats and blood
 var sun := DirectionalLight3D.new()
 var look_at_point := Vector2.ONE * GameMap.SIZE / 2
 var zoom := 1.0
@@ -116,6 +117,7 @@ func _ready() -> void:
 	altars.build()
 	add_child(impacts)
 	add_child(edicts)
+	add_child(crimson)
 
 func _light() -> void:
 	var e := Environment.new()
@@ -511,6 +513,7 @@ func set_game(game: Game, hero: Unit) -> void:
 	idols.clear()
 	impacts.clear()
 	edicts.clear()
+	crimson.clear()
 	wonders.clear()
 	pyres.clear()
 	altars.clear()
@@ -688,6 +691,7 @@ func frame(dt: float) -> void:
 	terraces.frame(dt)
 	impacts.frame(dt)
 	edicts.frame(dt)
+	crimson.frame(dt)
 	wonders.frame(dt)
 	pyres.frame(dt)
 	altars.frame(dt)
@@ -992,6 +996,10 @@ func _shots() -> void:
 				edicts.bullet(p, q, back, h)
 			"boulder":
 				tremors.roll(p, q)
+			"glove":
+				p.node.rotation = Vector3(clock * 11, -p.a, clock * 7)
+				_tail(q, back, 130, 26, Sides.of(p.team, Crimson.NIGHT), 0.5, h)
+				_tail(q, back, 80, 10, Sides.of(p.team, Crimson.MOON), 0.95, h)
 			"pact":
 				_tail(q, back, 340, 64, Sides.of(p.team, Color("9fb8e8")), 0.35, h)
 				_tail(q, back, 210, 26, Sides.of(p.team, Color("f2f6ff")), 0.8, h)

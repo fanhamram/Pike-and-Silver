@@ -647,6 +647,10 @@ func damage(src: Unit, tg: Unit, amt: float, type: String, opt := {}) -> float:
 		amt *= 1 + gift(src, "caught")
 	if by_hero:
 		amt *= 1 + Wilds.boon(src, "might")
+	if src and src.duel and src.duel.on == tg:
+		amt *= 1 + src.duel.scorn
+	if tg.duel and _meddles(src, tg):
+		amt *= 1 - tg.duel.ward
 	if on_hero:
 		if by_ability and tg.s.ward > 0:
 			amt *= 100.0 / (100.0 + tg.s.ward)
@@ -696,8 +700,13 @@ func damage(src: Unit, tg: Unit, amt: float, type: String, opt := {}) -> float:
 	tg.hurt = 0.04 if opt.has("dot") or opt.has("beam") else 0.12
 	if by_hero:
 		var cast: Dictionary = opt.get("cast", {})
-		if opt.has("atk") and src.s.ls > 0 and tg.kind != "struct":
-			_lifesteal(src, amt * src.s.ls)
+		var thirst := gift(src, "thirst") if tg.kind != "struct" else 0.0
+		if opt.has("atk") and src.s.ls + thirst > 0 and tg.kind != "struct":
+			_lifesteal(src, amt * (src.s.ls + thirst))
+		elif thirst > 0 and opt.has("cast"):
+			_ability_lifesteal(src, amt * thirst)
+		if thirst > 0 and on_hero and (opt.has("atk") or opt.has("cast")):
+			emit("drink", { id = src.id, on = tg.id, pos = tg.pos, n = amt * thirst })
 		if opt.has("atk"):
 			_attack_landed(src, tg, raw, opt.has("again"))
 			if on_hero and passes >= 1 and gift(src, "steal") > 0:
@@ -1085,6 +1094,7 @@ func _hero_down(h: Unit, by: Unit) -> void:
 	h.shove = {}
 	h.tangled = 0
 	h.brace = {}
+	h.duel = {}
 	if h.form:
 		change(h, "")
 	h.vine = {}
@@ -1337,15 +1347,15 @@ func ready(h: Unit, k: String) -> bool:
 
 func use(h: Unit, key: String, at: Vector2) -> bool:
 	var a: Dictionary = Data.of(h).abilities[key]
-	if h.brace and key == "W" and h.stun <= 0 and h.brace.dur - h.brace.t > 0.25:  # the same key takes the shield up again
+	if h.brace and key == "W" and h.stun <= 0 and not h.brace.has("parry") and h.brace.dur - h.brace.t > 0.25:  # the same key takes the shield up again
 		lift(h)
 		return true
 	if not can_act(h) or h.mute > 0 or h.cast or not ready(h, key):
 		return false
-	if h.shape() + key in ["augustineE", "greenmanW", "werewolfQ", "golemQ"]:   # these take them somewhere
+	if h.shape() + key in ["augustineE", "greenmanW", "werewolfQ", "golemQ", "ruthvenQ"]:   # these take them somewhere
 		if h.root > 0:  # held fast, they can't go anywhere
 			return false
-		var ends: Vector2 = h.pos + ((at - h.pos).normalized() * a.range if h.shape() + key == "augustineE" else (at - h.pos).limit_length(a.range))
+		var ends: Vector2 = h.pos + ((at - h.pos).normalized() * a.range if h.shape() + key in ["augustineE", "ruthvenQ"] else (at - h.pos).limit_length(a.range))
 		if h.bot and GameMap.at_home(1 - h.team, ends):  # computer players don't throw themselves into the enemy's spring
 			return false
 	if h.form and key == "R":  # the same key turns them back
@@ -1393,13 +1403,18 @@ func use(h: Unit, key: String, at: Vector2) -> bool:
 func lock_target(h: Unit, at: Vector2) -> Unit:
 	var b: Unit = null
 	var bd := 1e9
+	var R_: Dictionary = Data.of(h).abilities.R
 	for u in heroes:
-		if u.team != h.team and not u.dead and not u.whirl and makes_out(h, u) and u.pos.distance_to(h.pos) < Data.of(h).abilities.R.range:
+		if u.team != h.team and not u.dead and not u.whirl and makes_out(h, u) and u.pos.distance_to(h.pos) < R_.range and (not R_.has("richer") or better_off(u, h)):
 			var d := u.pos.distance_to(at)
 			if d < bd:
 				bd = d
 				b = u
 	return b
+
+## Whether an enemy has a larger share of their health left than h, and it can be taken from them.
+static func better_off(u: Unit, h: Unit) -> bool:
+	return u.hp / u.max_hp > h.hp / h.max_hp and u.doomed.is_empty() and h.doomed.is_empty() and u.immune <= 0
 
 ## The enemy a shot at that place is meant for: the visible hero in reach nearest the cursor, or a troop or creature that the cursor is right beside.
 func single_out(h: Unit, at: Vector2, reach: float) -> Unit:
@@ -1575,6 +1590,16 @@ func _release(h: Unit, c: Dictionary) -> void:
 			h.wound = num(h, "R", "lasts")
 			for u in turrets(h):
 				u.life = Data.KALTHOFF.turret_time
+		"ruthvenQ":
+			h.dash = { v = d * Data.RUTHVEN.lunge, t = a.range / Data.RUTHVEN.lunge, lunge = a.w, ran = [], cast = cast, dmg = dmg }
+		"ruthvenW":
+			cast.paid = true   # it is no shot, so there is nothing to reward
+			h.brace = { t = num(h, "W", "guard"), dur = num(h, "W", "guard"), dir = c.dir, block = 1.0, parry = true, arc = Data.RUTHVEN.arc, stun = num(h, "W", "stun"), cast = cast, dmg = dmg }
+		"ruthvenE":
+			shot.merge({ look = "glove", heroes = true, vel = d * Data.RUTHVEN.flight, dares = true, dmg = dmg }, true)
+			projs.append(shot)
+		"ruthvenR":
+			_exchange(h, lock)
 		"swanQ":
 			_bash(h, d, a, dmg, cast)
 		"swanW":
@@ -2259,6 +2284,8 @@ func _tick_hero(h: Unit, dt: float) -> void:
 		_tick_vine(h, dt)
 	if h.grip:
 		_tick_grip(h, dt)
+	if h.duel:
+		_tick_duel(h, dt)
 	_tick_items(h, dt)
 	_lend(h)
 	if h.veil > 0:
@@ -2316,9 +2343,11 @@ func _tick_hero(h: Unit, dt: float) -> void:
 	if h.second and _second(h, dt):
 		return
 	if h.brace:
+		if h.brace.has("foe"):
+			_riposte(h)
 		h.face = h.brace.dir
 		h.brace.t -= dt
-		if h.brace.t <= 0 or h.bot and bots.take_up(h):
+		if h.brace.t <= 0 or h.bot and not h.brace.has("parry") and bots.take_up(h):
 			lift(h)
 		return
 	if h.pound:
@@ -2732,7 +2761,7 @@ func _tick_shot(p: Dictionary, dt: float) -> void:
 	var hits := near((from + p.pos) / 2, from.distance_to(p.pos) / 2 + p.r)
 	hits.sort_custom(func(a, b): return a.pos.distance_squared_to(from) < b.pos.distance_squared_to(from))
 	for u in hits:
-		if u.dead or u.team == p.team or u.kind == "struct" or u.whirl or u in p.hit:
+		if u.dead or u.team == p.team or u.kind == "struct" or u.whirl or u in p.hit or p.has("heroes") and u.kind != "hero":
 			continue
 		if Geometry2D.get_closest_point_to_segment(u.pos, from, p.pos).distance_to(u.pos) > u.r + p.r:
 			continue
@@ -2768,6 +2797,8 @@ func _tick_shot(p: Dictionary, dt: float) -> void:
 			_expose(p.src, u)
 		if p.has("weaken"):
 			weaken(u, p.weaken[0], p.weaken[1])
+		if p.has("dares"):
+			_challenge(p.src, u)
 		if p.has("reveal"):
 			u.revealed = p.reveal
 			if u.kind == "hero":
@@ -3153,9 +3184,9 @@ func lift(h: Unit) -> void:
 	h.brace = {}
 	emit("lift", { id = h.id, pos = h.pos })
 
-## Whether `u` has a planted shield between them and that place.
+## Whether `u` has a planted shield, or Ruthven's blade, between them and that place.
 func guards(u: Unit, from: Vector2) -> bool:
-	return not u.brace.is_empty() and absf(angle_difference(u.brace.dir, (from - u.pos).angle())) <= Data.SWAN.arc / 2
+	return not u.brace.is_empty() and absf(angle_difference(u.brace.dir, (from - u.pos).angle())) <= u.brace.get("arc", Data.SWAN.arc) / 2
 
 ## Whether someone else's wagon fort stands between two places, for whoever is on `team`.
 func walled(team: int, a: Vector2, b: Vector2) -> bool:
@@ -3185,7 +3216,11 @@ func _past_shields(src: Unit, tg: Unit, opt: Dictionary) -> float:
 			emit("clank", { pos = from.move_toward(tg.pos, from.distance_to(tg.pos) / 2), wood = true })
 		return 0.0
 	if guards(tg, from):
-		if not opt.has("beam"):
+		if tg.brace.has("parry"):
+			if opt.has("beam"):   # no blade turns a ray of the sun aside
+				return 1.0
+			_turn_aside(src, tg, from)
+		elif not opt.has("beam"):
 			emit("clank", { pos = tg.pos + Vector2.from_angle(tg.brace.dir) * Data.SWAN.plate_at, id = tg.id })
 		return 1 - tg.brace.block
 	return 1.0
@@ -3197,7 +3232,7 @@ func _stopped(p: Dictionary, from: Vector2, to: Vector2) -> bool:
 		emit("clank", { pos = from, wood = true })
 		return true
 	for h in heroes:
-		if h.brace.is_empty() or h.team == p.team or h.dead or p.get("homing") == h or p.get("hop") == h or h in p.get("hit", []):
+		if h.brace.is_empty() or h.brace.has("parry") or h.team == p.team or h.dead or p.get("homing") == h or p.get("hop") == h or h in p.get("hit", []):
 			continue
 		var d := Vector2.from_angle(h.brace.dir)
 		var mid: Vector2 = h.pos + d * Data.SWAN.plate_at
@@ -3322,6 +3357,8 @@ func _tick_glide(h: Unit, dt: float) -> void:
 	var from := h.pos
 	var go: Vector2 = d.v * minf(dt, d.t)
 	d.t -= dt
+	if d.has("lunge") and _run_through(h, d, go):
+		return
 	h.pos += go
 	collide(h)
 	if d.t > 0.001 and h.pos.distance_to(from) >= go.length() * 0.35:
@@ -3361,6 +3398,116 @@ func _foremost(h: Unit, d: Vector2, a: Dictionary) -> Unit:
 			b = u
 	return b
 
+# ---------------------------------------------------------------- Ruthven
+
+## One step of his lunge. He goes through foot soldiers, and stops at the first hero or beast his point meets to go on at them.
+func _run_through(h: Unit, d: Dictionary, go: Vector2) -> bool:
+	var way := go.normalized()
+	var b: Unit = null
+	var far := 1e9
+	var through: Array[Unit] = []
+	for u in near(h.pos + go / 2, go.length() / 2 + h.r + d.lunge / 2 + 20):
+		if u.team == h.team or u.kind == "struct" or u.whirl or u.id in d.ran or walled(h.team, h.pos, u.pos):
+			continue
+		var on := (u.pos - h.pos).dot(way)
+		if on <= 0 or on - u.r - h.r - 14 > go.length() or absf((u.pos - h.pos).cross(way)) > d.lunge / 2 + u.r:
+			continue
+		if u.kind == "troop":
+			through.append(u)
+		elif on < far:
+			far = on
+			b = u
+	var from := h.pos
+	for u in through:
+		if (u.pos - from).dot(way) < far:
+			d.ran.append(u.id)
+			_stab(h, u, d, from)
+	if b == null:
+		return false
+	h.dash = {}
+	h.pos += way * clampf(far - b.r - h.r - 14, 0, go.length())
+	h.face = (b.pos - h.pos).angle()
+	collide(h)
+	_stab(h, b, d, from)
+	if b.kind == "hero" and d.cast.paid:
+		h.cd.Q = maxf(0, h.cd.Q - h.cd_max.Q * Data.RUTHVEN.back)
+	if not b.dead and (b.kind == "hero" or h.target == null):
+		attack(h, b)
+	return true
+
+func _stab(h: Unit, u: Unit, d: Dictionary, from: Vector2) -> void:
+	emit("stab", { id = h.id, on = u.id, pos = u.pos, a = d.v.angle(), team = h.team })
+	damage(h, u, d.dmg, "phys", { cast = d.cast, from = from })
+
+## His blade has turned a blow aside. A hero who struck it from close by is answered for it, on his next step.
+func _turn_aside(src: Unit, h: Unit, from: Vector2) -> void:
+	emit("turned", { id = h.id, pos = h.pos + (from - h.pos).limit_length(46), team = h.team })
+	if src.kind == "hero" and not h.brace.has("foe") and not h.brace.has("done") and src.pos.distance_to(h.pos) - src.r <= Data.HEROES.ruthven.abilities.W.range:
+		h.brace.foe = src
+
+func _riposte(h: Unit) -> void:
+	var b := h.brace
+	var u: Unit = b.foe
+	b.erase("foe")
+	if u.dead or u.whirl or walled(h.team, h.pos, u.pos):
+		return
+	b.done = true
+	b.t = minf(b.t, Data.RUTHVEN.stands)
+	b.dir = (u.pos - h.pos).angle()
+	emit("riposte", { id = h.id, on = u.id, pos = u.pos, a = b.dir, team = h.team })
+	if u.immune <= 0 and not guards(u, h.pos):
+		interrupt(u)
+		u.stun = maxf(u.stun, b.stun)
+		fought(h, u)
+	damage(h, u, b.dmg, "phys", { cast = b.cast })
+
+## The glove has hit them. Until it is settled he hurts them more, and everyone else hurts him less.
+func _challenge(h: Unit, u: Unit) -> void:
+	if h.dead:
+		return
+	h.duel = { on = u, t = num(h, "E", "lasts"), dur = num(h, "E", "lasts"), scorn = num(h, "E", "scorn"), ward = num(h, "E", "ward") }
+	emit("duel", { id = h.id, on = u.id, pos = u.pos, team = h.team })
+
+## Whether a blow against h comes from someone who has no part in his duel. Towers ask nobody's leave.
+func _meddles(src: Unit, h: Unit) -> bool:
+	if src == null or src == h.duel.on or src.maker == h.duel.on:
+		return false
+	return src.kind != "struct" or src.maker != null
+
+func _tick_duel(h: Unit, dt: float) -> void:
+	h.duel.t -= dt
+	if h.duel.on.dead:
+		h.cd.E = 0
+		emit("satisfied", { id = h.id, on = h.duel.on.id, pos = h.pos, team = h.team })
+		h.duel = {}
+	elif h.duel.t <= 0 or h.pos.distance_to(h.duel.on.pos) > Data.RUTHVEN.apart:
+		h.duel = {}
+
+## His hand is at their throat, and the shares of health they have left change places, as far as `trade` goes. It never kills.
+func _exchange(h: Unit, u: Unit) -> void:
+	if u.whirl or not better_off(u, h) or h.pos.distance_to(u.pos) > Data.HEROES.ruthven.abilities.R.range + Data.RUTHVEN.slips or guards(u, h.pos) or walled(h.team, h.pos, u.pos):
+		h.cd.R = minf(h.cd.R, Data.RUTHVEN.again)
+		if guards(u, h.pos):
+			emit("clank", { pos = (h.pos + u.pos) / 2, id = u.id })
+		else:
+			emit("text", { id = h.id, pos = h.pos, s = "Out of his reach" if better_off(u, h) else "Nothing to gain", c = "bad" })
+		return
+	var n := minf(u.hp / u.max_hp - h.hp / h.max_hp, num(h, "R", "trade"))
+	_unveil(u)
+	fought(h, u)
+	u.combat = 5
+	h.combat = 5
+	u.last_hero = h
+	u.last_hero_t = t
+	if u.recall > 0:
+		u.recall = 0
+		u.stun = maxf(u.stun, R.recall_hit_stun)
+	var lost := minf(u.hp - 1, n * u.max_hp)
+	u.hp -= lost
+	h.hp = minf(h.max_hp, h.hp + n * h.max_hp)
+	emit("trade", { id = h.id, on = u.id, pos = u.pos, at = h.pos, team = h.team, n = roundi(lost), got = roundi(n * h.max_hp), share = n })
+	_saves(u)
+
 # ---------------------------------------------------------------- the Golem
 
 ## He takes hold of somebody. While he has them they cannot walk, but once they have their breath back they can fight.
@@ -3369,7 +3516,10 @@ func _seize(h: Unit, d: Vector2, a: Dictionary) -> void:
 	if u == null:
 		return
 	if u.immune > 0 or u.sub in ["banner", "turret", "serpent"] or u.held or guards(u, h.pos):
-		emit("clank", { pos = (h.pos + u.pos) / 2, id = u.id })
+		if u.brace.has("parry"):
+			_turn_aside(h, u, h.pos)
+		else:
+			emit("clank", { pos = (h.pos + u.pos) / 2, id = u.id })
 		return
 	fought(h, u)
 	interrupt(u)

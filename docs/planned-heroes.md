@@ -24,6 +24,18 @@ The rest was **chosen by Claude**, every name and number included, so it changes
 
 All of it is in his entry in `HEROES` in `scripts/data.gd`, with `KALTHOFF` and `TURRET` there for what does not grow.
 
+## Ruthven, and what the designer decided about him
+
+The designer asked for "a British naval officer who is a vampire as a duelist, ult swaps health bars (up to a point)", and "Passive is lifesteal". The rest was **chosen by Claude** and changes as soon as the designer says otherwise, his name too:
+
+| Key | Name | What it does |
+| --- | --- | --- |
+| innate | The Thirst | a part of the damage he does comes back to him as health |
+| Q | Lunge | across a gap in no time, through foot soldiers, up to the first hero. A hit gives half of the recharge back |
+| W | Riposte | turns aside everything from the front for a moment, and stuns whoever struck him from close by |
+| E | Satisfaction | throws his glove at somebody. For a few seconds he hurts them more, and everyone else hurts him less |
+| R | A Fair Exchange | trades health bars with an enemy. "Up to a point" was taken to mean that only so much of a bar can change hands |
+
 ## How many there are
 
-The design document names eleven heroes. Corvino and Golem, whom the designer added later, make thirteen, and a match of six on each side has room for twelve. So everybody in it is somebody else, and one hero sits out.
+The design document names eleven heroes. Corvino, Golem and Ruthven, whom the designer added later, make fourteen, and a match of six on each side has room for twelve. So everybody in it is somebody else, and two heroes sit out.

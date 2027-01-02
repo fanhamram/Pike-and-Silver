@@ -189,6 +189,7 @@ func _init() -> void:
 	_swan()
 	_green_man()
 	_jacinto()
+	_ruthven()
 	_innates()
 	_items()
 	print("%d failed" % failed)
@@ -701,6 +702,224 @@ func _green_man() -> void:
 	run(3.1)
 	ok("as good as anyone else", not o.dead and absf(o.hp / o.max_hp - 0.5) < 0.01 and g.vulnerable(o) and o.immune <= 0)
 	ok("the recharge is 90 seconds, and 80 at its best", A.R.cd == [90.0, 90.0, 90.0, 90.0, 80.0])
+
+## Ruthven facing Augustine, who stands `far` to the right of him, both with everything learned.
+func _with_ruthven(far := 130.0) -> Unit:
+	fresh(6)
+	var h := g.add_hero("ruthven", 0, "", 0)
+	h.level = 9
+	h.know(5)
+	g.recalc(h)
+	h.hp = h.max_hp
+	h.mana = h.max_mana
+	put(h, GameMap.at(1, GameMap.lengths[1] / 2))
+	h.face = 0
+	put(j, GameMap.HOME[0])
+	put(a, h.pos + Vector2(far, 0))
+	a.face = PI
+	a.ranks.W = 0   # so that none of the damage is delayed
+	g.stop(a)
+	for u in [h, a, j]:
+		u.regen = 0
+		u.mana_regen = 0
+	run(0.1)
+	return h
+
+func _ruthven() -> void:
+	var K := Data.RUTHVEN
+	var A: Dictionary = Data.HEROES.ruthven.abilities
+	var I: Dictionary = Data.HEROES.ruthven.innate
+
+	# The Thirst
+	var h := _with_ruthven()
+	h.hp = 200.0
+	var n := g.damage(h, a, 100, "phys", { atk = true })
+	ok("what his attacks do comes back to him in part", absf(h.hp - 200 - n * I.thirst[1]) < 0.01, [h.hp, n])
+	h.hp = 200.0
+	n = g.damage(h, a, 100, "phys", { cast = { key = "Q", form = "", paid = true } })
+	ok("and so does what his abilities do", absf(h.hp - 200 - n * I.thirst[1]) < 0.01, [h.hp, n])
+	ok("it is seen", g.events.filter(func(e): return e.k == "drink" and e.id == h.id and e.on == a.id).size() == 2)
+	h.hp = 200.0
+	g.damage(h, a, 100, "phys", { echo = true })
+	ok("but not what an item does by itself", h.hp == 200)
+	g.damage(h, g.structs[1][1].tower1, 100, "phys", { atk = true })
+	ok("and there is nothing to drink in a tower", h.hp == 200)
+	h.level = 1
+	n = g.damage(h, a, 100, "phys", { atk = true })
+	ok("it is less at level 1", absf(h.hp - 200 - n * I.thirst[0]) < 0.01)
+	h.hp = h.max_hp - 1
+	g.damage(h, a, 100, "phys", { atk = true })
+	ok("and never more than he can hold", h.hp == h.max_hp)
+
+	# Lunge
+	h = _with_ruthven(400)
+	var hp := a.hp
+	var from := h.pos
+	g.use(h, "Q", a.pos)
+	run(0.5)
+	ok("he lunges up to them and no farther", h.dash.is_empty() and h.pos.x > from.x + 300 and h.pos.distance_to(a.pos) < h.attack_range + a.r and h.pos.x < a.pos.x - a.r, a.pos.x - h.pos.x)
+	ok("and runs them through", absf(hp - a.hp - g.mitigate(h, a, g.worth(h, "Q"), "phys")) < 1 or a.hp < hp - 100, hp - a.hp)
+	ok("a hit gives half of the recharge back", h.cd.Q < h.cd_max.Q * 0.5 and h.cd.Q > h.cd_max.Q * 0.5 - 0.6, [h.cd.Q, h.cd_max.Q])
+	ok("and he goes on at them", h.target == a and h.order == "attack")
+	h = _with_ruthven(700)
+	from = h.pos
+	g.use(h, "Q", a.pos)
+	run(0.5)
+	ok("with nobody in the way he goes the whole way", absf(h.pos.distance_to(from) - A.Q.range) < 15, h.pos.distance_to(from))
+	ok("and gets nothing back", h.cd.Q / h.cd_max.Q > 0.9)
+	h = _with_ruthven(400)
+	var t_ := _troop(1, h.pos + Vector2(200, 0))
+	hp = a.hp
+	g.use(h, "Q", a.pos)
+	run(0.5)
+	ok("he runs a foot soldier through on the way, and the hero behind them", a.hp < hp and (t_.dead or t_.hp < t_.max_hp) and h.pos.x > t_.pos.x and h.target == a, [a.hp, hp])
+	h = _with_ruthven(700)
+	var foot := [_troop(1, h.pos + Vector2(120, 0)), _troop(1, h.pos + Vector2(180, 20)), _troop(1, h.pos + Vector2(330, -20))]
+	g.use(h, "Q", a.pos)
+	run(0.5)
+	ok("all of them in his way", foot.all(func(u): return u.dead or u.hp < u.max_hp))
+	ok("a troop gives nothing back", h.cd.Q / h.cd_max.Q > 0.9)
+	h = _with_ruthven(400)
+	h.root = 1.0
+	ok("held fast he can't lunge", not g.use(h, "Q", a.pos))
+	h = _with_ruthven(400)
+	hp = a.hp
+	a.brace = { t = 5.0, dur = 5.0, dir = PI, block = 1.0 }
+	g.use(h, "Q", a.pos)
+	run(0.4)
+	ok("a planted shield stops his point, and there is no reward", a.hp == hp and h.cd.Q / h.cd_max.Q > 0.9)
+
+	# Riposte
+	h = _with_ruthven(130)
+	hp = h.hp
+	g.use(h, "W", a.pos)
+	run(0.15)
+	ok("he is on guard", h.brace.has("parry") and not g.can_act(h))
+	var life := a.hp
+	g.events.clear()
+	g.damage(a, h, 300, "phys", { atk = true })
+	ok("a blow from the front does nothing", h.hp == hp)
+	run(0.07)
+	ok("and is answered", a.hp < life and a.stun > 0.8 and g.events.any(func(e): return e.k == "riposte" and e.on == a.id), [life - a.hp, a.stun])
+	life = a.hp
+	g.damage(a, h, 300, "phys", { atk = true })
+	run(0.1)
+	ok("but only once", h.hp == hp and a.hp == life)
+	run(0.3)
+	ok("and then his guard is over", h.brace.is_empty())
+	g.damage(a, h, 100, "phys", { atk = true })
+	ok("and blows land again", h.hp < hp)
+	h = _with_ruthven(130)
+	g.use(h, "W", h.pos + Vector2(-100, 0))
+	run(0.5)
+	hp = h.hp
+	g.damage(a, h, 100, "phys", { atk = true })
+	run(0.07)
+	ok("from behind they get him", h.hp < hp and a.stun <= 0 and h.brace.has("parry"))
+	h = _with_ruthven(600)
+	hp = h.hp
+	g.use(h, "W", a.pos)
+	run(0.15)
+	g.damage(a, h, 100, "phys", { cast = { key = "Q", form = "", paid = true } })
+	run(0.07)
+	ok("from afar it is turned aside, and not answered", h.hp == hp and a.stun <= 0 and h.brace.has("parry"))
+	g.silence(a, h, 2.0, a.pos)
+	ok("no silence gets through", h.mute <= 0)
+	ok("a tower's ray does", g.damage(a, h, 10, "phys", { beam = true }) > 0)
+	ok("and the same key does not end it early", not g.use(h, "W", a.pos) and h.brace.has("parry"))
+	run(float(A.W.guard[4]))
+	ok("with nobody to answer it lasts as long as it says", h.brace.is_empty())
+	h = _with_ruthven(260)
+	g.use(h, "W", a.pos)
+	run(0.2)
+	hp = h.hp
+	a.cd.E = 0
+	g.use(a, "E", h.pos)
+	run(0.7)
+	ok("a charge ends at his blade", h.carried == null and h.hp == hp and a.stun > 0, [h.hp - hp, a.stun])
+
+	# Satisfaction
+	h = _with_ruthven(600)
+	t_ = _troop(1, h.pos + Vector2(250, 0))
+	hp = a.hp
+	g.use(h, "E", a.pos)
+	run(0.9)
+	ok("the glove flies past troops to the first hero", a.hp < hp and t_.hp == t_.max_hp and h.duel and h.duel.on == a, [hp - a.hp, h.duel.is_empty()])
+	var part := func(src: Unit, tg: Unit) -> float: return g.damage(src, tg, 100, "phys") / g.mitigate(src, tg, 100, "phys")
+	ok("he hurts them more", absf(part.call(h, a) - 1 - A.E.scorn[4]) < 0.001, part.call(h, a))
+	ok("they hurt him as ever", absf(part.call(a, h) - 1) < 0.001, part.call(a, h))
+	ok("a troop hurts him less", absf(part.call(t_, h) - 1 + A.E.ward[4]) < 0.001, part.call(t_, h))
+	ok("a tower does not ask", absf(part.call(g.structs[1][1].tower1, h) - 1) < 0.001, part.call(g.structs[1][1].tower1, h))
+	h.cd.E = 9.0
+	g.kill(a, h)
+	run(0.1)
+	ok("if they fall he can throw it again at once", h.duel.is_empty() and h.cd.E <= 0)
+	h = _with_ruthven(600)
+	g.use(h, "E", a.pos)
+	run(0.9)
+	run(float(A.E.lasts[4]))
+	ok("it is over in time", h.duel.is_empty() and h.cd.E > 0)
+	h = _with_ruthven(600)
+	g.use(h, "E", a.pos)
+	run(0.9)
+	put(a, GameMap.HOME[1])
+	run(0.1)
+	ok("or when they have run far enough", h.duel.is_empty())
+
+	# A Fair Exchange
+	h = _with_ruthven(200)
+	h.hp = h.max_hp * 0.2
+	a.hp = a.max_hp * 0.6
+	g.use(h, "R", a.pos)
+	run(0.7)
+	ok("the shares of health they had left change places", absf(h.hp / h.max_hp - 0.6) < 0.01 and absf(a.hp / a.max_hp - 0.2) < 0.01, [h.hp / h.max_hp, a.hp / a.max_hp])
+	h = _with_ruthven(200)
+	h.ranks.R = 1
+	h.hp = h.max_hp * 0.1
+	g.use(h, "R", a.pos)
+	run(0.7)
+	ok("but only so much of a bar", absf(h.hp / h.max_hp - 0.1 - A.R.trade[0]) < 0.01 and absf(a.hp / a.max_hp - 1 + A.R.trade[0]) < 0.01, [h.hp / h.max_hp, a.hp / a.max_hp])
+	ok("whoever kills them later has him to thank", a.fought_by.has(h.id) and a.last_hero == h)
+	h = _with_ruthven(200)
+	h.hp = h.max_hp * 0.5
+	a.hp = a.max_hp * 0.4
+	ok("there is nothing to gain from someone worse off", not g.use(h, "R", a.pos) and h.cd.R <= 0)
+	h = _with_ruthven(200)
+	h.hp = 1.0
+	a.hp = a.max_hp * 0.3
+	g.use(h, "R", a.pos)
+	run(0.7)
+	ok("it never kills", not a.dead and a.hp >= 1 and a.hp < 20, a.hp)
+	h = _with_ruthven(200)
+	h.hp = h.max_hp * 0.2
+	g.use(h, "R", a.pos)
+	run(0.2)
+	hp = a.hp
+	put(a, h.pos + Vector2(900, 0))
+	run(0.6)
+	ok("out of his reach nothing happens, and he can soon try again", a.hp == hp and h.cd.R <= K.again and h.cd.R > 3, h.cd.R)
+	h = _with_ruthven(200)
+	h.hp = h.max_hp * 0.2
+	a.brace = { t = 5.0, dur = 5.0, dir = PI, block = 0.9 }
+	hp = a.hp
+	g.use(h, "R", a.pos)
+	run(0.7)
+	ok("a planted shield keeps his hand away", a.hp == hp and h.cd.R <= K.again)
+	h = _with_ruthven(200)
+	h.hp = h.max_hp * 0.2
+	g.use(h, "R", a.pos)
+	run(0.2)
+	g.interrupt(h)
+	h.stun = 0.5
+	run(0.6)
+	ok("and a stun breaks it off", a.hp == a.max_hp and h.hp < h.max_hp * 0.3)
+	g.kill(h, a)
+	ok("nothing stays with him when he falls", h.duel.is_empty() and h.brace.is_empty() and h.dash.is_empty())
+	h = _with_ruthven(560)
+	h.hp = h.max_hp * 0.25
+	ok("played by the computer he goes for the health of whoever has more", g.bots._claw_back(h, 0.25) and h.cast.get("key") == "Q")
+	run(0.5)
+	ok("and takes it", g.bots._claw_back(h, h.hp / h.max_hp) and h.cast.get("key") == "R", h.pos.distance_to(a.pos))
 
 ## The passives heroes have from the start, besides the four they learn.
 ## Jacinto facing Augustine, who stands `far` to the right of him, both with everything learned.

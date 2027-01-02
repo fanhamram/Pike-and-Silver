@@ -25,6 +25,8 @@ const TAKES := {
 	swan = [["Spine", Vector3(-1, 0.3, 0), 0.09, 2.6, 9.0, 0.0], ["Head", Vector3(-0.4, -0.8, 0.3), 0.17, 3.2, 8.0, 0.03]],
 	wolfe = [["Spine", Vector3(-0.9, 0.5, 0), 0.13, 2.6, 8.5, 0.0], ["Head", Vector3(-0.5, 0.8, 0.3), 0.2, 3.2, 8.0, 0.03], ["Plume", Vector3(1, 0, 0.4), 0.45, 4.0, 5.5, 0.05], ["Horn", Vector3(1, 0, 0.6), 0.4, 3.4, 4.5, 0.05], ["Forearm_L", Vector3(1, 0, 0.5), 0.3, 7.0, 6.0, 0.02]],   # the wolf's arm takes it worst
 	werewolf = [["Spine", Vector3(-0.8, 0.7, 0), 0.10, 3.2, 8.0, 0.0], ["Head", Vector3(-0.6, 0.9, 0.4), 0.24, 4.2, 7.0, 0.02], ["Jaw", Vector3.RIGHT, 0.3, 5.0, 6.0, 0.02], ["Tail1", Vector3(0, 1, 0), 0.35, 2.6, 4.0, 0.05], ["Horn", Vector3(1, 0, 0.6), 0.4, 3.2, 4.5, 0.05]],
+	# he does not show it, except that his lip curls and his hat slips a little
+	ruthven = [["Spine", Vector3(-1, 0.4, 0), 0.07, 3.0, 9.5, 0.0], ["Head", Vector3(-0.3, 0.9, 0.3), 0.18, 3.4, 8.0, 0.02], ["Hat", Vector3(1, 0, 0.5), 0.09, 4.2, 6.0, 0.04], ["Feather", Vector3(1, 0.3, 0), 0.3, 3.8, 4.5, 0.05], ["Lock", Vector3(1, 0, 0.5), 0.3, 3.2, 4.5, 0.05]],
 	jacques = [["Spine", Vector3(-1, 0.5, 0), 0.2, 3.2, 8.0, 0.0], ["Head", Vector3(0.9, -0.5, 0.2), 0.3, 3.6, 7.5, 0.05], ["Cape", Vector3.RIGHT, 0.4, 3.0, 5.0, 0.05]],
 }
 const SPOKE := TAU / 10
