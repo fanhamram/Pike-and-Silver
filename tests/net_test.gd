@@ -103,6 +103,7 @@ func _init() -> void:
 	for h in g.heroes:  # far enough on for everyone's ultimate
 		g.pay(h, 6000)
 	g.next_serpent = 10.0   # early, so that it is fought within this short match
+	g.next_storm = 20.0     # and it rains
 	while g.t < minutes * 60 and g.winner < 0:
 		var a := Time.get_ticks_usec()
 		g.step()
@@ -136,6 +137,9 @@ func _init() -> void:
 							var o: Unit = m.units.get(u.id)
 							if o and not Feed._close(u.pos, me, me.pos) and o.pos.distance_to(u.pos) < 130:
 								o.pos = u.pos
+						for p in g.projs:
+							if m.shots.has(p.nr) and not Feed._close(p.pos, me, me.pos):  # and the shots that follow them
+								m.shots[p.nr].pos = p.pos
 						var now := {}
 						for d in differs(g, m, team):
 							now[d.get_slice(":", 0) if ":" in d else " ".join(d.split(" ").slice(0, 2)) + (" off" if d.ends_with("off") else "")] = d

@@ -131,7 +131,8 @@ The match runs on the host's computer, so it ends if the host leaves, and nobody
 | The colours of dusk and moonlight | `GLOW` and `MOON` in `scripts/hours.gd` |
 | When the ship of Isis comes, how fast it sails, and what it gives | `SHIP` and `GIFTS` in `scripts/data.gd`. Its rules are in `scripts/wilds.gd` and its looks in `scripts/wonders.gd` |
 | How long the standing stones take to carry a hero across the map, and how long they rest | `RING` in `scripts/data.gd`. Where they stand is `RING_AT` and `RING_STONES` in `scripts/map.gd` |
-| How often lightning strikes brush, how long it burns and when it has grown back | `WILDFIRE` in `scripts/data.gd` |
+| How long brush burns and when it has grown back | `WILDFIRE` in `scripts/data.gd` |
+| How often it storms, for how long, how often lightning strikes brush and how fast the river runs in the rain | `STORM` in `scripts/data.gd` |
 | When the great serpent comes, how strong it is, what it does and what it is worth | `SERPENT` in `scripts/data.gd`. Its rules are in `scripts/serpent.gd`, its water and venom in `scripts/brine.gd` |
 | When the computer players leave their lane for any of these | `scripts/errands.gd` |
 | The wind and the cloud shadows | `shaders/land.gdshaderinc` |
@@ -200,7 +201,7 @@ What has to carry on from one animation to the next, such as Kratt's wheel, and 
 A walk is made for the hero's speed in `scripts/data.gd` (`PACE` in the `_moves.py` file, `STRIDE` in `figure.gd`), and a blow lands at the hero's `wind`, so change them together.
 
 The Pantheon's half of the map is a rocky, grassy Greek landscape and The Balance's half is desert. Only the look differs: every tree, rock or ruin
-that blocks the way has a twin of the same size at the mirrored spot. The river between them is only a look too: everyone wades through it at full speed. The pieces are sculpted and painted by `sculpt/scenery_props.py`
+that blocks the way has a twin of the same size at the mirrored spot. The river between them is only a look too, except in the rain: everyone wades through it at full speed. The pieces are sculpted and painted by `sculpt/scenery_props.py`
 (shapes and colours, with the shared steps in `scenery_kit.py`), and the ground by `sculpt/scenery_ground.py`. To rebuild some, inside `sculpt/`:
 `python scenery_props.py ../scenery palm olive` or `python scenery_ground.py ../scenery sand` (also needs pymeshlab). Leave the names out to rebuild everything.
 The mosaics in the floors of the two bases, and the pictures at the bottom of their springs, are painted by `sculpt/scenery_bands.py`. Where each strip lies is in `base_floor` in `shaders/ground.gdshader`.
@@ -229,7 +230,10 @@ It bites at the place where its target stood when it drew back, spits venom that
 Every hero of the side that deals the last blow gets offerings, and for two minutes the troops that side summons have 35% more health and damage, and glow. Five minutes later it is back. Its health grows with the size of the teams and with the match, so it takes several heroes.
 It is a unit of the kind `neutral` whose rules are in `scripts/serpent.gd`. The runes along its body are real ones and say what a poem of the Edda calls it, and the ox's head hangs from the hook that Thor caught it with: see `sculpt/serpent.py`.
 
-**Fire.** Brush burns. Condamne's fires set it alight, and so does anyone who runs into it burning. Besides, lightning strikes a strip every two minutes or so, always together with the one at the mirrored spot, and the place is marked for 2.6 seconds first. It leaves the rings round the shops alone.
+**Storms.** Every three or four minutes clouds gather over the whole map for 14 seconds, with lightning under them, and then it rains for 46. While it rains the river runs fast toward the south-east: heroes who wade with it move 80 faster, those who wade against it 80 slower, and nobody who stands still is moved. Marks on the minimap show which way it runs. Burnt brush grows back twice as fast.
+The rules only keep when the last storm began (`storm` of `Game`). `scripts/weather.gd` works out everything else from that, on every player's computer alike, and `scripts/showers.gd` shows it: it sets four shader globals that the ground, the river and the plants read.
+
+**Fire.** Brush burns. Condamne's fires set it alight, and so does anyone who runs into it burning. Besides, lightning strikes a strip a few times in every storm, always together with the one at the mirrored spot, and the place is marked for 2.6 seconds first. It leaves the rings round the shops alone.
 Fire runs along the whole strip and hurts whoever is in it. Then only ashes are left, which hide nobody, and after about 50 seconds the plants have grown back. A burning strip is a zone with the look `wildfire`. In the rules ask `brush_at` and `brush_near` of `Game`, which leave out what has burnt down, not those of `GameMap`.
 
 Brush hides heroes and troops from every enemy outside that strip, towers included. Attacking or using an ability from it shows you for a moment, and so does anything that reveals you.

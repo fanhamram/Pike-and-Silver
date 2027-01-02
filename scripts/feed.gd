@@ -14,7 +14,7 @@ const PUBLIC := ["hidden", "dead", "respawn", "level", "kills", "deaths", "assis
 ## Notes inside an ability's own description that only the rules use.
 const NOTES := ["hit", "cast", "trampled"]
 ## What else of `Game` everybody has to know. Add the name of a variable here when something new about the whole match or the map can change. Plain values only.
-const SHARED := ["winner", "wave", "next_wave", "serpent_up"]
+const SHARED := ["winner", "wave", "next_wave", "serpent_up", "storm"]
 const CLOSE := 1750.0      ## how far from the middle of their screen a player hears of every move and blow
 const AROUND := 1000.0     ## and how far from their hero
 const LOUD := ["hit", "atk", "dmg", "clank", "boom"]   ## events that matter only to those who are looking

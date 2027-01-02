@@ -508,6 +508,8 @@ func refresh() -> void:
 		gift_name.modulate = Wonders.colour(me.boon)
 		gift_text.text = gift_says(me.boon)
 	clock.text = "%d    %d:%02d    %d" % [k[0], int(g.t / 60), int(g.t) % 60, k[1]]
+	dial.sky = Weather.dull(g)
+	dial.wet = Weather.wet(g)
 	dial.t = g.t
 	var l := main.going if main.bound else GameMap.nearest_lane(me.pos)
 	var nt := g.next_target(me.team, l)
