@@ -100,9 +100,9 @@ func _draw() -> void:
 		_say(p, t.s, t.size, t.c, clampf(t.l * 2, 0, 1))
 	var me := world.me
 	if me and me.dead and world.g.winner < 0:
-		draw_rect(Rect2(Vector2.ZERO, size), Color(0.05, 0.08, 0.06, 0.55))
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.05, 0.08, 0.06, 0.2 if me.waking else 0.55))  # so that you can watch yourself get up
 		_say(Vector2(size.x / 2, size.y * 0.4), "You have fallen", 44, Look.INK)
-		_say(Vector2(size.x / 2, size.y * 0.4 + 38), "Back in %d. You can shop while you wait" % ceili(me.respawn), 24, Look.GOLD)
+		_say(Vector2(size.x / 2, size.y * 0.4 + 38), "You rise again in %d" % ceili(me.waking.t) if me.waking else "Back in %d. You can shop while you wait" % ceili(me.respawn), 24, Look.GOLD)
 
 const SILENCED := preload("res://ui/silenced.svg")
 func _silenced(at: Vector2, k: float, c: Color, a: float, left: float) -> void:

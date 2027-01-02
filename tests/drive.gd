@@ -14,7 +14,7 @@ func _init() -> void:
 	root.add_child.call_deferred(m)
 	await frames(20)
 	RenderingServer.render_loop_enabled = false  # only draw the frames that are saved; needs --fixed-fps 60
-	for s in ["start", "lanes", "lane", "fight", "jacques", "leshy", "kratt", "condamne", "osman", "swan", "jacinto", "silenced", "innates", "innates_more", "learn", "base", "enemy", "shop", "end"]:
+	for s in ["start", "lanes", "lane", "fight", "jacques", "leshy", "kratt", "condamne", "osman", "swan", "greenman", "jacinto", "silenced", "innates", "innates_more", "learn", "base", "enemy", "shop", "end"]:
 		if want.is_empty() or s in want:
 			var t := Time.get_ticks_msec()
 			await call(s)
@@ -522,6 +522,72 @@ func swan() -> void:
 	while m.g.forts and m.g.forts[0].t > 0.2:
 		await process_frame
 	await snap("swan_R_leave")
+
+## The Green Man: his three abilities as you aim and use them, leaving the brush, and getting up again, himself and a friend.
+func greenman() -> void:
+	await new_match("greenman", 4)
+	ff(24)
+	var at := GameMap.at(1, 5300)
+	var foes := m.g.heroes.slice(4)
+	for h in m.g.heroes:
+		h.bot = ""
+		h.level = 9
+		h.know(5 if h == m.me else 3)
+		m.g.recalc(h)
+		h.mana = h.max_mana
+		h.max_hp = 20000
+		h.hp = h.max_hp
+		h.regen = 0
+		put(h, GameMap.HOME[h.team])
+	var along := (GameMap.at(1, 5700) - at).normalized()
+	var side := along.orthogonal()
+	for u in m.g.units:
+		if u.kind == "troop":
+			put(u, u.pos + along * 2600)
+	m.me.hp = 9000
+	for k in ["Q", "W", "E"]:
+		for h in m.g.heroes:
+			m.g.stop(h)
+		put(m.me, at)
+		m.me.face = along.angle()
+		var far := 210 if k == "E" else 520
+		for i in 2:
+			put(foes[i], at + along * (far + 60 * i) + side * (-90 + 190 * i) * (0.0 if k == "W" and i == 0 else 1.0))
+			foes[i].face = along.angle() + PI
+		await frames(30)
+		var to := m.world.on_screen(foes[0].pos)
+		key(OS.find_keycode_from_string(k))
+		aim(to)
+		await frames(3)
+		await snap("greenman_%s_aim" % k)
+		click(to)
+		for i in [22, 8, 14, 60] if k != "E" else [26, 5, 10, 24]:
+			await frames(i)
+			await snap("greenman_%s_%d" % [k, n])
+			n += 1
+		await frames(200 if k == "Q" else 130)
+	var bush := Array(range(GameMap.brush.size())).map(GameMap.brush_middle).reduce(func(a, b): return a if at.distance_to(a) < at.distance_to(b) else b) as Vector2  # out of the brush, with the time left on his passive
+	put(m.me, bush)
+	for i in 4:
+		put(foes[i], GameMap.HOME[1])
+	await frames(30)
+	m.g.move(m.me, bush.move_toward(at, 900))
+	while m.me.quick <= 0:
+		await process_frame
+	await frames(24)
+	await snap("greenman_quick")
+	put(m.g.heroes[2], at + along * 260)
+	put(m.me, at)
+	m.g.stop(m.me)
+	for h in [m.g.heroes[2], m.me]:
+		m.me.cd.R = 0.0
+		put(foes[0], h.pos + side * 300)
+		await frames(20)
+		m.g.damage(foes[0], h, 1e6, "true")
+		for i in [20, 50, 50, 45, 14, 14]:
+			await frames(i)
+			await snap("greenman_R_%d" % n)
+			n += 1
 
 ## Jacinto: what he aims and fires, his ring round someone who has just used an ability, and what it looks like to be silenced by another one.
 func jacinto() -> void:
