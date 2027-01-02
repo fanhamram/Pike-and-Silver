@@ -33,6 +33,7 @@ func _init() -> void:
 	_paths()
 	_ship()
 	_rings()
+	_fires()
 	print("%d failed" % failed)
 	quit(1 if failed else 0)
 
@@ -105,6 +106,60 @@ func _ship() -> void:
 	g.t = 600
 	Wilds.give(g, 0, "wealth")
 	ok("riches grow with the match", absf(j.earned - had - 200) < 0.5, j.earned - had)
+
+## Brush on fire: what starts it, that nobody hides in the ashes, and that it grows back.
+func _fires() -> void:
+	var F := Data.WILDFIRE
+	fresh([{ id = "jacques", team = 0 }, { id = "condamne", team = 1 }])
+	var j := g.heroes[0]
+	var c := g.heroes[1]
+	var even := true
+	var rings := 0
+	for i in 60:
+		g.zones.clear()
+		Wilds.storm(g)
+		var z: Dictionary = g.zones[0]
+		rings += int(GameMap.brush[z.strip].has("r"))
+		even = even and GameMap.brush_gap(z.strip, z.pos) < 0 and (g.zones.size() == 2 and GameMap.mir(z.pos).distance_to(g.zones[1].pos) < 1 and GameMap.brush_gap(g.zones[1].strip, g.zones[1].pos) < 0 or g.zones.size() == 1 and GameMap.mir(GameMap.brush_middle(z.strip)).distance_to(GameMap.brush_middle(z.strip)) < 1)
+	ok("lightning strikes mirrored strips, and no ring round a shop", even and rings == 0, rings)
+	g.zones.clear()
+	g.next_bolt = 0.01
+	run(0.1)
+	ok("it comes when it is time, and is announced", g.zones.any(func(z): return z.look == "bolt") and g.next_bolt > F.every - 1, g.next_bolt)
+	var n: int = g.zones[0].strip
+	var p := GameMap.brush_middle(n)
+	g.zones[0].pos = p
+	put(j, p)
+	put(c, p + Vector2(0, 400))
+	c.dmg = 0
+	j.dmg = 0
+	run(1)
+	ok("brush hides whoever waits in it", not g.sees(1, j) and j.hp > j.max_hp - 1)
+	run(F.warns - 1)
+	ok("the bolt hurts them and sets it alight", j.hp < j.max_hp - 50 and Wilds.burning(g, n), j.max_hp - j.hp)
+	j.hp = j.max_hp
+	run(F.gone + 0.2)
+	ok("soon they hide no more, and burn", g.sees(1, j) and g.brush_at(p) == -1 and GameMap.brush_at(p) == n and j.hp < j.max_hp - 20, j.max_hp - j.hp)
+	ok("and a computer player looks for other brush", g.brush_near(p, 300) != n)
+	run(F.burns + 2)
+	j.hp = j.max_hp
+	run(3)
+	ok("ashes hurt nobody", j.hp >= j.max_hp - 1)
+	run(F.bare + F.grows - 6)
+	ok("once it has grown back it hides them again", not g.sees(1, j) and g.brush_at(p) == n and not Wilds.burning(g, n))
+	g.next_bolt = INF
+	g.zones.clear()
+	g.uid += 1
+	g.zones.append({ id = g.uid, look = "cinders", pos = p + Vector2(0, 60), r = 120.0, t = 1.0, dur = 1.0, src = c, team = 1, dps = 1.0, cast = {} })
+	run(0.4)
+	ok("fire on the ground spreads to it", Wilds.burning(g, n))
+	g.zones.clear()
+	run(0.1)
+	g.ash.fill(0)
+	run(0.1)
+	g.ignite(c, j, 1, 3, {})
+	run(0.5)
+	ok("and so does whoever is on fire", Wilds.burning(g, n))
 
 ## The rings of standing stones: when they carry a hero, what breaks it, and that both sides can walk in.
 func _rings() -> void:
