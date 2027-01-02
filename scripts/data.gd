@@ -11,6 +11,8 @@ const RULES := {
 	slots = 4, bonus_slots_max = 4,   # item slots to start with, and how many more second towers can open; boots have a slot of their own
 	skillshot_refund = 0.3, skillshot_mana = 0.5, skillshot_offerings = 15,
 	sight_hero = 1100.0, sight_troop = 700.0, sight_struct = 950.0, brush_stir = 1.2,
+	day = 240.0, night = 150.0, dusk = 16.0,  # how long the day and the night last, and how long the light takes to go or come back. See scripts/hours.gd
+	night_hero = 800.0, night_troop = 550.0,  # how far they see in the dark. Towers and guardians have fires and see as far as ever
 	bounty = 200, bounty_per_level = 20,      # what a fallen hero is worth
 	final_blow = 0.5, took_part = 10.0,       # the final blow's own share; the rest is split evenly between all who took part in these last seconds
 	backdoor_cut = 0.6, sell_back = 0.6,
@@ -101,12 +103,33 @@ const OSMAN := {
 const DEAD := { range = 75.0, rate = 0.85, r = 20.0, ms = 350.0, armor = 12.0, pay = 10 }  # a raised swordsman; his health and damage come with the ability
 const BANNER := { armor = 20.0, r = 26.0 }
 
+## Corvino. Each of his attacks is two shots, and what is about to hit someone by a bounce cannot miss them.
+const CORVINO := {
+	gap = 0.16, part = 0.55,                   # the second shot of an attack: how long after the first, and how much of his attack damage each of the two does
+	stray = 1500.0,                            # how fast a ball flies on after a bounce
+	behind = 480.0, spread = 1.1,              # Both Barrels: how far behind the first enemy the next may be, and how far off the line to either side, in radians
+	flight = 0.4,                              # Smoke Pot: how long it is in the air
+	blind_sight = 190.0,                       # Flash in the Pan: how far a blinded enemy can still see
+	balls = 5, leap = 650.0, climb = 0.2,      # Blessed Ball: how many it can hit, how far it jumps from one to the next, and how much harder it hits after each jump
+}
+
 ## Swan. Distances are from his own middle.
 const SWAN := {
 	flail_time = 1.0,                          # Long Flail: how long his blows slow
 	arc = 2.1,                                 # the planted shield: how wide it covers him, in radians
 	plate = 58.0, plate_at = 52.0,             # half its width and how far in front of him it stands, for shots that were meant for someone behind it
 	wagons = 8, wagon = 44.0,                  # the wagon fort: how many stand in the ring, and half the thickness of the wall they make
+}
+
+## The Green Man.
+const GREENMAN := {
+	quick_time = 3.0,                          # Out of the Greenwood: how long he stays quick after leaving brush
+	bramble_time = 4.0, bramble_beat = 0.5,    # the brambles: how long they stand, and how often their thorns hurt whoever is among them
+	bramble_linger = 0.4,                      # how long they still slow someone who got out
+	vine_speed = 1700.0, haul = 1150.0,        # the vines: how fast they fly, and how fast they pull him along
+	vine_time = 3.0, vine_beat = 0.5,          # how long they drain, and how often
+	leash = 480.0,                             # how far away someone must get to tear loose, once he has been pulled in
+	wake_time = 3.0, wake_health = 0.5,        # Second Spring: how long until the fallen stand up again, and with how much of their health
 }
 
 ## Three basic abilities and an ultimate each. A passive takes the place of a basic.
@@ -210,8 +233,8 @@ const HEROES := {
 		name = "Condamne", role = "Ranged mage, burns wide areas", shot = "ember",
 		hp = 565.0, hp_l = 82.0, dmg = 50.0, dmg_l = 3.2, rate = 0.66, rate_l = 0.018, mana = 360.0, mana_l = 36.0, mana_regen = 4.6,
 		range = 550.0, ms = 328.0, armor = 18.0, armor_l = 2.8, mres = 28.0, regen = 1.6, r = 28.0, proj = 1250.0, turn = 0.19, wind = 0.22,
-		innate = { name = "Softened Steel", shred = 0.03, most = 0.24, time = 4.0,
-			text = "Everything Condamne does that hurts an enemy also softens their armor by 3% for 4 seconds, up to 24%. Each beat of her fire counts. They take more damage from everyone, and Melt Armor comes on top." },
+		innate = { name = "Softened Steel", shred = 0.03, most = [0.24, 0.3, 0.36], time = 4.0,
+			text = "Everything Condamne does that hurts an enemy also softens their armor by 3% for 4 seconds, up to {most}. Each beat of her fire counts. They take more damage from everyone, and Melt Armor comes on top." },
 		abilities = {
 			Q = { name = "Firebrand", cd = [9.0, 8.5, 8.0, 7.5, 7.0], mana = 50, range = 900.0, w = 165.0, cast = 0.28, aim = "spot",
 				dmg = [65, 85, 105, 125, 145], dps = [12, 15.5, 19, 22.5, 26],
@@ -248,6 +271,27 @@ const HEROES := {
 				text = "Plant a banner for 12 seconds. It slows enemies around it by {slow} and raises a skeleton every 2 seconds to fight for it. Enemy heroes can attack the banner to break it." },
 		},
 	},
+	corvino = {
+		name = "Corvino", role = "Ranged skirmisher, blinds enemies", shot = "lead",
+		hp = 595.0, hp_l = 88.0, dmg = 57.0, dmg_l = 4.6, rate = 0.66, rate_l = 0.023, mana = 300.0, mana_l = 28.0, mana_regen = 3.3,
+		range = 560.0, ms = 325.0, armor = 21.0, armor_l = 3.1, mres = 26.0, regen = 1.7, r = 28.0, proj = 1900.0, turn = 0.17, wind = 0.2,
+		innate = { name = "Ricochet", chance = [0.2, 0.3, 0.4], keeps = 0.6, leap = 420.0,
+			text = "Each attack is two shots, one right after the other. Each shot has a {chance} chance to bounce off whoever it hits to the nearest other enemy, for 60% of its damage." },
+		abilities = {
+			Q = { name = "Both Barrels", cd = [9.0, 8.5, 8.0, 7.5, 7.0], mana = 45, range = 900.0, w = 64.0, cast = 0.32,
+				dmg = [60, 100, 140, 180, 220], share = 0.75, rebound = [0.6, 0.7, 0.8, 0.9, 1.0],
+				text = "Fire both barrels at once at the first enemy in a line. The shots bounce on to the enemy behind them, a hero if there is one, for {rebound} of the damage." },
+			W = { name = "Smoke Pot", cd = [18.0, 17.0, 16.0, 15.0, 14.0], mana = 55, range = 750.0, w = 260.0, cast = 0.26, aim = "spot",
+				slow = [0.15, 0.2, 0.25, 0.3, 0.35], lasts = [3.0, 3.5, 4.0, 4.5, 5.0],
+				text = "Throw a pot of burning pitch that smokes for {lasts}. Enemies inside can't see out of the smoke and are slowed by {slow}. Corvino's side sees and moves through it freely." },
+			E = { name = "Flash in the Pan", cd = [15.0, 14.0, 13.0, 12.0, 11.0], mana = 50, range = 430.0, w = 430.0, cast = 0.2, aim = "cone", arc = 1.1,
+				dmg = [50, 80, 110, 140, 170], share = 0.3, blind = 1.0,
+				text = "Set off loose powder in a blinding flash. Enemies in front of Corvino are hurt and blinded for 1 second. They see only what is right beside them, and lose their minimap." },
+			R = { name = "Blessed Ball", cd = [100.0, 92.5, 85.0, 77.5, 70.0], mana = 100, range = 1300.0, w = 76.0, cast = 0.8,
+				dmg = [190, 235, 280, 325, 370], share = 0.6,
+				text = "Bless a single ball, then fire it. It bounces between up to 5 enemies, heroes first, and hits 20% harder with each bounce." },
+		},
+	},
 	swan = {
 		name = "Swan", role = "Support, shields allies and holds the line", support = true,
 		hp = 700.0, hp_l = 104.0, dmg = 54.0, dmg_l = 3.6, rate = 0.64, rate_l = 0.018, mana = 300.0, mana_l = 27.0, mana_regen = 3.6,
@@ -269,6 +313,26 @@ const HEROES := {
 				text = "Hussite war wagons close into a ring for {lasts}. Enemies can't cross it or shoot through it, in or out. Allies can." },
 		},
 	},
+	greenman = {
+		name = "The Green Man", role = "Melee brawler, drains and revives",
+		hp = 715.0, hp_l = 106.0, dmg = 58.0, dmg_l = 4.3, rate = 0.68, rate_l = 0.022, mana = 300.0, mana_l = 26.0, mana_regen = 3.2,
+		range = 140.0, ms = 340.0, armor = 30.0, armor_l = 3.6, mres = 30.0, regen = 3.6, r = 32.0, proj = 0.0, turn = 0.18, wind = 0.24,
+		innate = { name = "Out of the Greenwood", quick = [0.2, 0.25, 0.3], gives = [0.2, 0.3, 0.4], near = 900.0,
+			text = "For 3 seconds after leaving tall brush, the Green Man moves and attacks {quick} faster. {gives} of what his vines and attacks heal him also goes to the most wounded ally near him." },
+		abilities = {
+			Q = { name = "Bramble Thicket", cd = [12.0, 11.25, 10.5, 9.75, 9.0], mana = 55, range = 650.0, w = [200, 220, 240, 260, 280], cast = 0.34, aim = "spot",
+				dps = [22, 36, 50, 64, 78], slow = [0.3, 0.35, 0.4, 0.45, 0.5],
+				text = "A mass of brambles bursts from the ground and stands for 4 seconds. Enemies among the thorns are slowed by {slow} and take {dps} damage per second." },
+			W = { name = "Hungry Vines", cd = [15.0, 14.0, 13.0, 12.0, 11.0], mana = 60, range = 750.0, w = 80.0, cast = 0.25,
+				dps = [30, 48, 66, 84, 102],
+				text = "Throw out vines that latch onto the first enemy in the way and pull the Green Man to them. For 3 seconds they drain {dps} health per second and give it to him, unless the victim gets far enough away to tear loose." },
+			E = { name = "Ground Slam", cd = [16.0, 15.0, 14.0, 13.0, 12.0], mana = 70, range = 0.0, w = 270.0, cast = 0.4,
+				dmg = [60, 100, 140, 180, 220], share = 0.5, stun = [0.8, 0.9, 1.0, 1.1, 1.2],
+				text = "Bring both fists down on the ground. Every enemy around the Green Man is hurt and stunned for {stun}." },
+			R = { name = "Second Spring", passive = true, cd = [90.0, 90.0, 90.0, 90.0, 80.0], mana = 0, range = 0.0, w = [500, 600, 700, 800, 900], cast = 0.0,
+				text = "When an allied hero falls within {w} of the Green Man, or he falls himself, they stand up again after 3 seconds with half their health. It happens by itself, for one hero, and then has to recharge." },
+		},
+	},
 }
 
 ## How the numbers that grow are named to the player. pct shows a share as a percentage, unit follows the number.
@@ -276,9 +340,14 @@ const RANKED := {
 	reach = { label = "Weapon reach" },
 	more = { label = "Headshot damage", pct = true },
 	steal = { label = "Attack damage stolen", pct = true },
+	most = { label = "Most armor softened", pct = true },
 	tough = { label = "Armor for each enemy hero" },
 	mushroom = { label = "Mushroom's healing" },
 	last = { label = "Fights on", unit = " seconds" },
+	chance = { label = "Chance to bounce", pct = true },
+	rebound = { label = "Damage after the bounce", pct = true },
+	quick = { label = "Move and attack speed", pct = true },
+	gives = { label = "Healing shared", pct = true },
 	w = { label = "Radius" },
 	archers = { label = "Archers" },
 	men = { label = "Swordsmen" },
@@ -314,7 +383,9 @@ const LEARN := {
 	kratt = ["Q", "E", "W"],
 	condamne = ["Q", "W", "E"],
 	osman = ["Q", "W", "E"],
+	corvino = ["Q", "E", "W"],
 	swan = ["Q", "E", "W"],
+	greenman = ["W", "Q", "E"],
 }
 
 static func most_rank(key: String) -> int:
@@ -535,5 +606,7 @@ const BUILD := {
 	kratt = ["dmg1", "boot1", "pen", "finish", "boot2", "over", "weaken", "boot6", "reset", "cheat"],
 	condamne = ["mana", "boot1", "ap1", "burn", "boot4", "huge", "boot8", "save", "reset"],
 	osman = ["dmg1", "boot1", "ls1", "ramp", "boot2", "over", "boot6", "crit", "save", "finish"],
+	corvino = ["dmg1", "boot1", "ls1", "finish", "boot2", "over", "boot6", "crit", "save", "reset"],
 	swan = ["hp1", "boot1", "arm", "boot5", "weaken", "boot9", "ref", "reset", "save", "cheat"],
+	greenman = ["hp1", "boot1", "arm", "als", "boot5", "share", "weaken", "boot9", "save", "burn"],
 }

@@ -181,7 +181,9 @@ func _init() -> void:
 	_kratt()
 	_condamne()
 	_osman()
+	_corvino()
 	_swan()
+	_green_man()
 	_innates()
 	_items()
 	print("%d failed" % failed)
@@ -272,7 +274,7 @@ func _learning() -> void:
 		for k in Data.HEROES[id].abilities:
 			var A: Dictionary = Data.HEROES[id].abilities[k]
 			for what in A:
-				if A[what] is Array and (A[what].size() != Data.most_rank(k) or what in ["range", "cast"] or what == "w" and not id + k in ["osmanQ"] or not what in Data.RANKED):
+				if A[what] is Array and (A[what].size() != Data.most_rank(k) or what in ["range", "cast"] or what == "w" and not id + k in ["osmanQ", "greenmanQ", "greenmanR"] or not what in Data.RANKED):
 					odd.append("%s %s %s" % [id, k, what])
 			if Data.growing(A).is_empty() or "{" in Data.ability_text(A) or "{" in Data.ability_text(A, 1):
 				odd.append("%s %s text" % [id, k])
@@ -468,6 +470,227 @@ func _swan() -> void:
 	s.brace = { t = 1.0, dur = 1.0, dir = 0.0, block = 0.9 }
 	g.kill(s, gun)
 	ok("nothing of it stays with him when he falls", s.brace.is_empty())
+
+## The Green Man at level 9 with everything at its best, Augustine `far` to the right of him, and Jacques, who is on his side, out of the way.
+func _with_green_man(far := 150.0) -> Unit:
+	fresh(6)
+	var s := g.add_hero("greenman", 0, "", 0)
+	s.level = 9
+	s.know(5)
+	g.recalc(s)
+	s.hp = s.max_hp
+	s.mana = s.max_mana
+	put(s, GameMap.at(1, GameMap.lengths[1] / 2))
+	s.face = 0
+	put(j, GameMap.HOME[0])
+	put(a, s.pos + Vector2(far, 0))
+	a.face = PI
+	g.stop(a)
+	for h in [s, a, j]:
+		h.regen = 0
+		h.ranks.W = 0 if h == a else h.ranks.W  # he shrugs nothing off
+	run(0.1)
+	return s
+
+func _green_man() -> void:
+	var A: Dictionary = Data.HEROES.greenman.abilities
+	var I: Dictionary = Data.HEROES.greenman.innate
+	var K := Data.GREENMAN
+
+	# Out of the Greenwood
+	var s := _with_green_man(700)
+	var n := GameMap.brush_near(s.pos, 3000)
+	var plain := g.speed(s)
+	put(s, GameMap.brush_middle(n))
+	run(0.3)
+	ok("standing in brush does not make him quick", s.brush >= 0 and s.quick <= 0 and g.speed(s) == plain)
+	put(s, GameMap.at(1, GameMap.lengths[1] / 2))
+	run(0.2)
+	ok("leaving it does", s.quick > 2.7 and absf(g.speed(s) / plain - 1 - I.quick[1]) < 0.001, g.speed(s) / plain)
+	put(a, s.pos + Vector2(120, 0))
+	a.hp = 1e5
+	a.max_hp = 1e5
+	var swings := [0, 0]
+	for i in 2:
+		s.quick = 9.0 if i == 0 else 0.0
+		s.atk_cd = 0
+		g.attack(s, a)
+		for x in 300:
+			g.events.clear()
+			g.step()
+			swings[i] += g.events.filter(func(e): return e.k == "atk" and e.id == s.id).size()
+	ok("and he attacks faster too", swings[0] > swings[1], swings)
+	s = _with_green_man(700)
+	put(s, GameMap.brush_middle(n))
+	run(0.3)
+	put(s, GameMap.at(1, GameMap.lengths[1] / 2))
+	run(3.2)
+	ok("for 3 seconds", s.quick <= 0 and g.speed(s) == plain)
+	s.level = 13
+	s.quick = 1.0
+	ok("and it grows at level 13", absf(g.speed(s) / plain - 1 - I.quick[2]) < 0.001)
+	put(s, GameMap.brush_middle(n))
+	run(0.3)
+	s.quick = 0
+	g._teleport(s, s.home)
+	run(0.3)
+	ok("going home is not leaving brush", s.quick <= 0)
+
+	s = _with_green_man(200)
+	put(j, s.pos - Vector2(I.near - 20, 0))
+	s.hp = 300
+	j.hp = 100
+	s.vine = { on = a, t = K.vine_time, beat = 0.01, bite = 100.0, cast = { key = "W", paid = true }, far = 500.0 }
+	g._tick_vine(s, 0.02)
+	var part: float = I.gives[1]  # at level 9
+	ok("a share of what he drains goes to a wounded ally", absf(j.hp - 100 - (s.hp - 300) * part) < 0.01 and s.hp > 350, [s.hp, j.hp])
+	s.s.ls = 0.2
+	s.hp = 300
+	j.hp = 100
+	g._lifesteal(s, 50)
+	ok("and of what his attacks heal him, and he keeps all of his own", absf(j.hp - 100 - 50 * part) < 0.01 and absf(s.hp - 350) < 0.01, [s.hp, j.hp])
+	s.hp = s.max_hp
+	g._lifesteal(s, 50)
+	ok("also when he is not hurt himself", absf(j.hp - 100 - 100 * part) < 0.01, j.hp)
+	var w2 := g.add_hero("osman", 0, "", 0)
+	put(w2, s.pos - Vector2(300, 0))
+	w2.hp = w2.max_hp * 0.9
+	g._lifesteal(s, 50)
+	ok("only to the one who needs it most", absf(j.hp - 100 - 150 * part) < 0.01 and absf(w2.hp - w2.max_hp * 0.9) < 0.01)
+	put(j, s.pos - Vector2(I.near + 20, 0))
+	g._lifesteal(s, 50)
+	ok("and only to someone near him", absf(j.hp - 100 - 150 * part) < 0.01 and w2.hp > w2.max_hp * 0.9)
+
+	# Bramble Thicket
+	s = _with_green_man(500)
+	g.use(s, "Q", a.pos)
+	run(A.Q.cast + 0.3)
+	ok("brambles slow whoever is among them", a.slow == A.Q.slow[4] and a.slow_t > 0 and g.speed(a) < a.ms * 0.55, a.slow)
+	run(K.bramble_time - 0.1)
+	var hurt := a.max_hp - a.hp
+	var firm := a.mres + Game.gift(a, "tough")  # Augustine holds out better with an enemy near him
+	var whole: float = A.Q.dps[4] * K.bramble_time * s.power * 100 / (100 + firm)
+	ok("and their thorns do what they say", absf(hurt - whole) < 2, [hurt, whole])
+	ok("then they wither", g.zones.is_empty())
+	run(0.5)
+	ok("and the slow is over", a.slow_t <= 0)
+	for off in [-4.0, 4.0]:
+		s = _with_green_man(500)
+		g._release(s, { key = "Q", lock = null, dir = 0.0, to = a.pos + Vector2(0, A.Q.w[4] + a.r + off) })
+		run(0.1)
+		ok("they %s someone 4 %s their marker" % (["catch", "inside"] if off < 0 else ["miss", "outside"]), (a.slow_t > 0) == (off < 0))
+
+	# Hungry Vines
+	s = _with_green_man(650)
+	s.hp = 200
+	var was := s.pos
+	var there := a.pos
+	g.use(s, "W", a.pos)
+	run(1.3)
+	ok("the vines pull him to whoever they catch, not them to him", s.pos.distance_to(a.pos) < 110 and a.pos.distance_to(there) < 5 and s.pos.distance_to(was) > 500, [s.pos - was, a.pos - there])
+	ok("and he goes on to fight them", s.target == a and s.dash.is_empty())
+	g.stop(s)
+	a.hp = a.max_hp
+	s.hp = 200
+	s.vine = {}
+	g._latch(s, a, { dmg = A.W.dps[4] * K.vine_beat, cast = { key = "W", paid = true } })
+	g.stop(s)
+	run(K.vine_time + 0.2)
+	whole = A.W.dps[4] * K.vine_time * 100 / (100 + firm)
+	ok("they drain as much as they say", absf(a.max_hp - a.hp - whole) < 2, [a.max_hp - a.hp, whole])
+	ok("and all of it is his", absf(s.hp - 200 - whole) < 2 and s.vine.is_empty(), s.hp - 200)
+	s = _with_green_man(650)
+	var t := Unit.new()
+	t.kind = "troop"
+	t.sub = "pike"
+	t.team = 1
+	t.pos = s.pos + Vector2(300, 0)
+	t.hp = 5000
+	t.max_hp = 5000
+	g.add(t)
+	g.use(s, "W", a.pos)
+	run(1.0)
+	ok("they catch the first enemy in the way", s.vine.on == t and a.hp == a.max_hp)
+	s = _with_green_man(300)
+	g.use(s, "W", a.pos)
+	run(0.9)
+	put(a, s.pos + Vector2(K.leash + a.r + 60, 0))
+	run(0.1)
+	ok("someone who gets far enough away tears loose", s.vine.is_empty())
+	s = _with_green_man(500)
+	s.root = 2.0
+	ok("rooted, he cannot use them", not g.use(s, "W", a.pos))
+	s = _with_green_man(500)
+	put(j, s.pos + Vector2(0, 300))
+	var w := g.add_hero("swan", 1, "", 0)
+	w.know(5)
+	put(a, GameMap.HOME[1])
+	put(w, s.pos + Vector2(500, 0))
+	w.brace = { t = 9.0, dur = 9.0, dir = PI, block = 0.95 }
+	g._release(s, { key = "W", lock = null, dir = 0.0, to = w.pos })
+	run(0.6)
+	ok("a planted shield stops them", s.vine.is_empty() and s.pos.distance_to(w.pos) > 480)
+	s = _with_green_man(650)
+	g._release(a, { key = "E", lock = null, dir = PI, to = s.pos })
+	g._latch(s, a, { dmg = 1.0, cast = { key = "W", paid = true } })
+	run(1.5)
+	ok("he and a charging enemy come to rest", s.dash.is_empty() and a.dash.is_empty() and s.carried == null and not GameMap.is_outside(s.pos))
+
+	# Ground Slam
+	s = _with_green_man(200)
+	var b := g.add_hero("kratt", 1, "", 0)
+	put(b, s.pos - Vector2(180, 60))
+	g.use(a, "R", a.pos)
+	g.use(s, "E", s.pos)
+	run(A.E.cast + 0.05)
+	ok("the slam stuns everyone around him", a.stun > 1.0 and b.stun > 1.0 and a.hp < a.max_hp and b.hp < b.max_hp, [a.stun, b.stun])
+	for off in [-4.0, 4.0]:
+		s = _with_green_man(A.E.w + 32.0 + off)
+		g._release(s, { key = "E", lock = null, dir = 0.0, to = s.pos })
+		ok("it %s someone 4 %s its marker" % (["hits", "inside"] if off < 0 else ["misses", "outside"]), (a.stun > 0) == (off < 0))
+
+	# Second Spring
+	s = _with_green_man(900)
+	put(j, GameMap.at(1, GameMap.along(1, s.pos) - A.R.w[4] + 40))
+	g.kill(j, a)
+	var at := j.pos
+	ok("an ally who falls near him is about to rise", j.dead and not j.waking.is_empty() and s.cd.R == 80.0, s.cd.R)
+	run(2.9)
+	ok("not before 3 seconds", j.dead)
+	run(0.2)
+	ok("then with half their health, where they fell", not j.dead and absf(j.hp / j.max_hp - 0.5) < 0.01 and j.pos.distance_to(at) < 5, j.hp / j.max_hp)
+	ok("the one who felled them keeps the kill", a.kills == 1 and j.deaths == 1)
+	g.kill(j, a)
+	ok("it is one at a time", j.waking.is_empty())
+	g.kill(s, a)
+	ok("for him too", s.waking.is_empty())
+	s = _with_green_man(300)
+	g.kill(s, a)
+	g.kill(j, a)
+	run(3.1)
+	ok("he raises himself, and then nobody else", not s.dead and j.dead and absf(s.hp / s.max_hp - 0.5) < 0.01)
+	s = _with_green_man(300)
+	put(j, s.pos + Vector2(-A.R.w[4] - 20, 0))
+	g.kill(j, a)
+	ok("nobody further away than his reach", j.waking.is_empty() and s.cd.R <= 0)
+	s = _with_green_man(300)
+	g.kill(a, s)
+	ok("and no enemy", a.waking.is_empty() and s.cd.R <= 0)
+	s = _with_green_man(300)
+	s.ranks.R = 0
+	g.kill(s, a)
+	ok("nor anyone before it is learned", s.waking.is_empty())
+	s = _with_green_man(900)
+	var o := g.add_hero("osman", 0, "", 0)
+	put(o, s.pos - Vector2(200, 0))
+	o.hp = 1
+	g.damage(a, o, 500, "true")
+	ok("Osman fights on before he falls", not o.dead and not o.doomed.is_empty() and o.waking.is_empty() and s.cd.R <= 0)
+	run(Game.gift(o, "last") + 0.1)
+	ok("and only then is brought back", o.dead and not o.waking.is_empty() and o.doomed.is_empty())
+	run(3.1)
+	ok("as good as anyone else", not o.dead and absf(o.hp / o.max_hp - 0.5) < 0.01 and g.vulnerable(o) and o.immune <= 0)
+	ok("the recharge is 90 seconds, and 80 at its best", A.R.cd == [90.0, 90.0, 90.0, 90.0, 80.0])
 
 ## The passives heroes have from the start, besides the four they learn.
 func _innates() -> void:
@@ -778,10 +1001,17 @@ func _softening() -> void:
 	ok("each beat of her fire does it again", absf(a.shred - 0.09) < 0.001, a.shred)
 	for i in 12:
 		g.damage(c, a, 1, "magic", { burn = true, dot = true })
-	ok("up to 24%", is_equal_approx(a.shred, I.most), a.shred)
+	ok("up to 24%", is_equal_approx(a.shred, I.most[0]), a.shred)
 	g.melt(c, a, 0.5, 5)
 	a.crowd = 0
 	ok("on top of what Melt Armor takes", absf(g.mitigate(j, a, 100, "phys") - 10000 / (100 + a.armor * 0.5 * 0.76)) < 0.01)
+	for at in [[7, 0.3], [13, 0.36]]:
+		c.level = at[0]
+		g.damage(c, a, 1, "magic", { burn = true, dot = true })
+		ok("from level %d it goes on past that, still 3%% at a time" % at[0], is_equal_approx(a.shred, at[1] - 0.03), a.shred)
+		for i in 4:
+			g.damage(c, a, 1, "magic", { burn = true, dot = true })
+		ok("up to %d%%" % roundi(at[1] * 100), is_equal_approx(a.shred, at[1]), a.shred)
 	a.melt_t = 0
 	g.damage(j, a, 10, "phys", { atk = true })
 	run(I.time - 0.2)
@@ -1058,19 +1288,21 @@ func _leshy() -> void:
 	ok("no side of four has the same hero twice, and you never meet yourself alone", sides)
 	sides = true
 	var apart := true
+	var unlike := 0
 	for pick in Data.HEROES:
 		for roll in 5:
 			var both := Game.line_up(pick, 6, roll)
 			for k in Data.HEROES:
 				var n: Array = both.map(func(s): return s.count(k))
-				sides = sides and (n[0] + n[1] == 1 if k in helpers else n[0] == n[1] and n[0] > 0 and n[0] <= ceili(5.0 / (Data.HEROES.size() - helpers.size())))
+				sides = sides and (n[0] + n[1] == 1 if k in helpers else n[0] + n[1] > 0 and maxi(n[0], n[1]) <= ceili(5.0 / (Data.HEROES.size() - helpers.size())))
+			unlike = maxi(unlike, both[0].filter(func(k): return not k in helpers and not k in both[1]).size())
 			for team in 2:
 				var post := Game.posts(team, 6)
 				for i in 6:
 					for n in i:
 						apart = apart and (both[team][i] != both[team][n] or post[i] != post[n])
 	ok("and the two of a kind start in different lanes", apart)
-	ok("six a side means everyone plays, and both sides have the same fighters", sides)
+	ok("six a side means everyone plays, and the sides share as many fighters as they can", sides and unlike <= maxi(0, Data.HEROES.size() - helpers.size() - 5), unlike)
 	for team in 2:
 		var lanes := Game.posts(team, 6)
 		ok("six watch every lane, two in each middle one", [0, 1, 2, 3].map(func(x): return lanes.count(x)) == [1, 2, 2, 1], lanes)
@@ -1588,6 +1820,242 @@ func _osman() -> void:
 	g.use(o, "R", o.pos + Vector2(300, 0))
 	run(A.R.cast + K.banner_time + 0.2)
 	ok("it comes down by itself after 12 seconds", not g.units.any(func(u): return u.sub in ["banner", "risen"]))
+
+## Corvino with every ability learned, in the middle of a lane, and Augustine that far in front of him.
+func _with_corvino(far := 400.0, level := 9) -> Unit:
+	fresh(6)
+	var v := g.add_hero("corvino", 0, "", 0)
+	v.level = level
+	v.know(5)
+	g.recalc(v)
+	v.hp = v.max_hp
+	v.mana = v.max_mana
+	put(v, GameMap.at(1, GameMap.lengths[1] / 2))
+	put(j, GameMap.HOME[0])
+	put(a, v.pos + Vector2(far, 0))
+	g.stop(a)
+	a.regen = 0
+	run(0.1)
+	g.events.clear()
+	return v
+
+## Another enemy there, out of the fight.
+func _foe(id: String, p: Vector2) -> Unit:
+	var h := g.add_hero(id, 1, "", 0)
+	put(h, p)
+	h.regen = 0
+	return h
+
+## A pikeman there who stays where he is put.
+func _troop(team: int, p: Vector2) -> Unit:
+	var u := Unit.new()
+	u.kind = "troop"
+	u.sub = "pike"
+	u.team = team
+	u.lane = 1
+	u.pos = p
+	u.hp = 440
+	u.max_hp = 440
+	u.armor = 8
+	g.add(u)
+	g.rehash()
+	return u
+
+func _shots() -> Array:
+	return g.events.filter(func(e): return e.k == "atk" and e.sub == "corvino")
+
+func _bounces() -> Array:
+	return g.events.filter(func(e): return e.k == "bounce")
+
+func _corvino() -> void:
+	var K := Data.CORVINO
+	var D: Dictionary = Data.HEROES.corvino
+	var A: Dictionary = D.abilities
+	# two shots, and then the wait
+	var v := _with_corvino()
+	var times := []
+	g.attack(v, a)
+	run(0.9, func():
+		if _shots().size() > times.size():
+			times.append(g.t))
+	ok("an attack is two shots, a moment apart", times.size() == 2 and absf(times[1] - times[0] - K.gap) < 0.04, times)
+	run(1.4)
+	ok("then he waits for the next two", _shots().size() == 4 and 1 / v.rate > 1.2, [_shots().size(), 1 / v.rate])
+	v = _with_corvino()
+	var hp := a.hp + a.owed
+	g.attack(v, a)
+	run(0.8)
+	ok("together they do a little more than his attack damage", absf((hp - a.hp) / 0.6 / g.mitigate(v, a, v.dmg * 2 * K.part, "phys") - 1) < 0.15 or a.owed > 0, [hp - a.hp, a.owed])
+	v = _with_corvino()
+	g.attack(v, a)
+	run(0.3)
+	var at := v.pos
+	g.move(v, v.pos - Vector2(300, 0))
+	g.step()
+	ok("he stands still between the two", _shots().size() == 1 and v.pos == at)
+	run(0.5)
+	ok("walking away in between does not cost him the second", _shots().size() == 2 and v.pos.distance_to(at) > 60, v.pos.distance_to(at))
+	v = _with_corvino()
+	g.attack(v, a)
+	run(0.3)
+	v.stun = 0.5
+	run(0.4)
+	ok("a stun does", _shots().size() == 1 and v.second.is_empty())
+	v = _with_corvino()
+	var pike := _troop(1, v.pos + Vector2(300, 0))
+	pike.hp = g.mitigate(v, pike, v.dmg, "phys")
+	ok("a white bar counts both shots", g.one_hit(v, pike))
+	pike.hp *= 1.2
+	ok("and no more than both", not g.one_hit(v, pike))
+
+	# Ricochet
+	var seen := [0, 0, 0]
+	for step in 3:
+		v = _with_corvino(400, [1, 7, 13][step])
+		var by := _foe("jacques", a.pos + Vector2(100, 150))
+		for i in 400:
+			g.projs.append({ homing = a, pos = a.pos - Vector2(20, 0), sp = 1900.0, dmg = 0.0, crit = false, src = v, team = 0, r = 6.0, look = "lead", a = 0.0, done = false, splash = 0.0 })
+		g.step()
+		seen[step] = _bounces().size() / 400.0
+		if step == 0:
+			ok("a bounced ball goes for the nearest other enemy", g.projs.size() > 20 and g.projs.all(func(p): return p.hop == by))
+	ok("one shot in five bounces, more as he grows", absf(seen[0] - 0.2) < 0.06 and absf(seen[1] - 0.3) < 0.07 and absf(seen[2] - 0.4) < 0.07, seen)
+	v = _with_corvino()
+	for i in 200:
+		g.projs.append({ homing = a, pos = a.pos - Vector2(20, 0), sp = 1900.0, dmg = 0.0, crit = false, src = v, team = 0, r = 6.0, look = "lead", a = 0.0, done = false, splash = 0.0 })
+	g.step()
+	ok("with nobody else near, nothing bounces", _bounces().is_empty())
+	v = _with_corvino()
+	var tower: Unit = g.structs[1][1].tower1
+	put(a, tower.pos + Vector2(0, 300))
+	put(v, tower.pos + Vector2(0, 600))
+	tower.target = null
+	g.damage(v, a, 10, "phys", { stray = true, echo = true })
+	ok("a tower does not hold a stray ball against him", tower.grudge == null)
+	g.damage(v, a, 10, "phys", { atk = true })
+	ok("but it does a shot he aimed", tower.grudge == v)
+
+	# Both Barrels
+	v = _with_corvino()
+	var behind := _foe("jacques", a.pos + Vector2(300, 60))
+	var near_ := _foe("kratt", a.pos + Vector2(-60, 250))
+	var full := [a.hp, behind.hp, near_.hp]
+	g.use(v, "Q", a.pos)
+	run(1.2)
+	ok("both barrels bounce to the enemy behind", a.hp < full[0] and behind.hp < full[1] and near_.hp == full[2], [full[0] - a.hp, full[1] - behind.hp])
+	ok("that counts as one shot landed", v.landed == 1 and v.thrown == 1)
+	v = _with_corvino()
+	pike = _troop(1, a.pos + Vector2(-200, 0))
+	var other := _troop(1, a.pos + Vector2(-120, 40))
+	full = [a.hp, other.hp]
+	g.use(v, "Q", a.pos)
+	run(1.0)
+	ok("off a troop they go for a hero before a nearer troop", a.hp < full[0] and other.hp == full[1] and v.landed == 1)
+	for rank in [1, 5]:
+		v = _with_corvino()
+		v.ranks.Q = rank
+		behind = _foe("augustine", a.pos + Vector2(300, 0))
+		behind.level = a.level
+		for h in [a, behind]:
+			h.ranks.W = 0
+			g.recalc(h)
+			h.max_hp = 5000
+			h.hp = 5000
+		g.use(v, "Q", a.pos)
+		run(1.2)
+		ok("at rank %d the second takes %d%%" % [rank, A.Q.rebound[rank - 1] * 100], absf((5000 - behind.hp) / (5000 - a.hp) - A.Q.rebound[rank - 1]) < 0.06, (5000 - behind.hp) / (5000 - a.hp))
+
+	# Smoke Pot
+	v = _with_corvino(500)
+	behind = _foe("jacques", v.pos + Vector2(1000, 0))
+	run(0.2)
+	ok("before the smoke he sees them", g.makes_out(a, v))
+	g.use(v, "W", a.pos)
+	run(A.W.cast + 0.1)
+	ok("the pot is in the air", g.zones.size() == 1 and g.zones[0].look == "pot" and a.smoke_t <= 0)
+	run(K.flight + 0.1)
+	ok("whoever stands in the smoke is slowed and cannot see out", a.smoke_t > 0 and a.slow == A.W.slow[4] and a.slow_t > 0 and not g.makes_out(a, v))
+	ok("though their friends outside still see", g.sees(1, v) and g.makes_out(behind, v))
+	ok("catching a hero counts as landed", v.landed == 1)
+	put(v, a.pos + Vector2(60, 0))
+	run(0.1)
+	ok("inside it they can see each other, and it does nothing to him", g.makes_out(a, v) and v.smoke_t <= 0 and v.slow_t <= 0 and g.makes_out(v, behind))
+	put(v, a.pos - Vector2(500, 0))
+	g.attack(a, v)
+	run(0.1)
+	ok("they cannot strike at what they cannot see", a.target == null and a.order == "move")
+	g.stop(a)
+	put(a, a.pos + Vector2(0, 330))
+	run(0.2)
+	ok("out of the smoke they see again", a.smoke_t <= 0 and a.smoke.is_empty() and g.makes_out(a, v))
+	run(A.W.lasts[4])
+	ok("and then it is gone", g.zones.is_empty())
+
+	# Flash in the Pan
+	v = _with_corvino(300)
+	behind = _foe("jacques", v.pos + Vector2(900, 0))
+	near_ = _foe("kratt", v.pos + Vector2(-200, 0))
+	var friend := _foe("leshy", a.pos + Vector2(0, 600))
+	g.attack(a, v)
+	g.use(v, "E", a.pos)
+	run(A.E.cast + 0.07)
+	ok("the flash blinds whoever is in front of him", a.blind_t > 0.9 and a.blind_t <= 1.0 and behind.blind_t <= 0 and near_.blind_t <= 0 and v.landed == 1, a.blind_t)
+	ok("they know of nobody any more, friend or foe", not g.makes_out(a, v) and not g.makes_out(a, friend) and g.sees(1, v))
+	put(v, a.pos - Vector2(K.blind_sight, 0))
+	ok("but for those right beside them", g.makes_out(a, v))
+	put(v, a.pos - Vector2(300, 0))
+	at = a.pos
+	run(0.3)
+	ok("they wait for it to pass and keep their target", a.pos == at and a.target == v and a.order == "attack")
+	run(0.8)
+	ok("after a second it has", a.blind_t <= 0 and g.makes_out(a, v))
+	v = _with_corvino(500)
+	put(a, v.pos + Vector2(300, 0))
+	a.blind_t = 1.0
+	put(j, GameMap.HOME[0])
+	run(0.2)
+	ok("a side sees nothing through blinded eyes", not g.sees(1, v))
+
+	# Blessed Ball
+	v = _with_corvino(500)
+	var line := [a]
+	for i in 6:
+		line.append(_foe("jacques", a.pos + Vector2(150 + 80 * i, 250 * (i % 2))))
+	for h in line:
+		h.ranks.W = 0
+		h.armor = 0
+		h.mres = 0
+		h.max_hp = 9000
+		h.hp = 9000
+	g.use(v, "R", a.pos)
+	run(A.R.cast + 2)
+	var took := line.map(func(h): return 9000 - h.hp)
+	var won := took.filter(func(n): return n > 1)
+	ok("the blessed ball hits five enemies and no more", won.size() == K.balls and took[0] > 1, took)
+	won.sort()  # Augustine first, and then whoever was nearest
+	ok("harder each time", won[0] == took[0] and range(1, 5).all(func(i): return absf(won[i] / won[1] - (1 + K.climb * i) / (1 + K.climb)) < 0.01), won.map(func(n): return n / won[1]))
+	v = _with_corvino(500)
+	pike = _troop(1, a.pos + Vector2(-150, 0))
+	other = _troop(1, a.pos + Vector2(-100, 60))
+	pike.hp = 1
+	full = [a.hp, other.hp]
+	g.use(v, "R", a.pos)
+	run(A.R.cast + 0.35)
+	ok("it goes on to a hero before a nearer troop", pike.dead and a.hp < full[0])
+	run(0.5)
+	ok("and then to the troop", other.dead or other.hp < full[1])
+	v = _with_corvino(500)
+	g.use(v, "R", a.pos)
+	run(A.R.cast + 0.5)
+	ok("alone, they are hit once", g.projs.is_empty() and g.events.filter(func(e): return e.k == "hit" and e.id == a.id and not e.dot).size() == 1)
+	v = _with_corvino(400)
+	var wall := _foe("swan", a.pos + Vector2(300, 0))
+	behind = _foe("jacques", a.pos + Vector2(600, 0))
+	wall.brace = { t = 5.0, dur = 5.0, dir = PI, block = 0.9 }
+	full = [behind.hp]
+	g.use(v, "R", a.pos)
+	run(A.R.cast + 1)
+	ok("a planted shield ends its way", behind.hp == full[0] and wall.hp < wall.max_hp)
 
 ## Jacques, carrying these, beside Augustine, out in the open with nobody else about.
 func _with(items: Array[String], level := 6, his: Array[String] = []) -> void:

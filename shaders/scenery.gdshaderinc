@@ -11,6 +11,7 @@ uniform sampler2D noise : hint_default_black, filter_linear_mipmap, repeat_enabl
 uniform vec3 grade = vec3(1.0);   // shifts one piece's colour
 uniform float tall = 2.0;          // how high it stands
 #include "res://shaders/land.gdshaderinc"
+#include "res://shaders/hours.gdshaderinc"
 #ifdef BRUSH
 // Brush remembers which strip it belongs to. A strip opens up, half see-through, while someone you can see stands in it.
 uniform float open_up[40];
@@ -63,7 +64,8 @@ void fragment() {
 	c *= mix(vec3(0.72, 0.76, 0.86), vec3(1.10, 1.06, 0.98), smoothstep(0.0, 0.7, up));
 	c += c * vec3(0.22, 0.17, 0.0) * leaf * up;
 	c *= shade(noise, where.xz, TIME, river(where.xz).x);
-	c *= mix(vec3(0.34, 0.4, 0.46), vec3(1.0), texture(sight, where.xz / map_size).r);
+	vec4 s = texture(sight, where.xz / map_size);
+	c *= hour(s) * mix(vec3(0.34, 0.4, 0.46), vec3(1.0), s.r);
 #ifdef BRUSH
 	c *= mix(0.88, 1.12, opened);   // a strip nobody of yours stands in keeps its secret, and looks it
 #endif

@@ -12,9 +12,11 @@ func _init() -> void:
 	var want := a.slice(1)
 	m = load("res://scenes/main.tscn").instantiate()
 	root.add_child.call_deferred(m)
-	await frames(20)
+	while m.hud.from_above == null:  # the pictures of the heroes are being taken, and until then nothing can be clicked
+		await process_frame
+	await frames(4)
 	RenderingServer.render_loop_enabled = false  # only draw the frames that are saved; needs --fixed-fps 60
-	for s in ["start", "lanes", "lane", "fight", "jacques", "leshy", "kratt", "condamne", "osman", "swan", "innates", "innates_more", "learn", "base", "enemy", "shop", "end"]:
+	for s in ["start", "lanes", "lane", "fight", "jacques", "leshy", "kratt", "condamne", "osman", "corvino", "swan", "greenman", "innates", "innates_more", "learn", "base", "enemy", "shop", "end", "account"]:
 		if want.is_empty() or s in want:
 			var t := Time.get_ticks_msec()
 			await call(s)
@@ -468,6 +470,62 @@ func osman() -> void:
 	await frames(16)
 	await snap("osman_fallen")
 
+## His abilities against three who stand one behind the other, then what you see yourself in an enemy Corvino's smoke and flash.
+func corvino() -> void:
+	await new_match("corvino", 4)
+	ff(24)
+	var at := GameMap.at(1, 5300)
+	var foes := m.g.heroes.slice(4)
+	var theirs := Unit.new()
+	for h in m.g.heroes:
+		h.bot = ""
+		h.level = 9
+		h.know(5 if h == m.me else 3)
+		m.g.recalc(h)
+		h.mana = h.max_mana
+		h.max_hp = 20000
+		h.hp = h.max_hp
+		h.regen = 0
+		put(h, GameMap.HOME[h.team])
+		if h in foes and h.sub == "corvino":
+			theirs = h
+	var along := (GameMap.at(1, 5700) - at).normalized()
+	var side := along.orthogonal()
+	for u in m.g.units:
+		if u.kind == "troop":
+			put(u, u.pos + along * 2600)
+	put(m.me, at)
+	m.me.face = along.angle()
+	for i in 3:
+		put(foes[i], at + along * (330 + 210 * i) + side * 110 * (i % 2))
+		m.g.stop(foes[i])
+		foes[i].face = along.angle() + PI
+	await frames(40)
+	await snap("corvino_stand")
+	for k in ["Q", "W", "E", "R"]:
+		key(OS.find_keycode_from_string(k))
+		var to := m.world.on_screen(foes[0].pos)
+		aim(to)
+		await frames(3)
+		await snap("corvino_%s_aim" % k)
+		click(to)
+		for i in { Q = [20, 6, 6, 14], W = [22, 14, 40, 60], E = [12, 4, 6, 20], R = [30, 20, 6, 8, 8, 8, 20] }[k]:
+			await frames(i)
+			await snap("corvino_%s_%d" % [k, n])
+			n += 1
+		await frames(60)
+		m.g.zones.assign(m.g.zones.filter(func(z): return z.look != "smoke"))
+	if not theirs.sub:
+		theirs = foes[0]
+		theirs.sub = "corvino"
+	put(theirs, at + along * 330)
+	for k in ["W", "E"]:
+		m.g._release(theirs, { key = k, lock = null, dir = along.angle() + PI, to = at })
+		for i in [8, 24, 30, 40]:
+			await frames(i)
+			await snap("corvino_at_you_%s_%d" % [k, n])
+			n += 1
+
 func swan() -> void:
 	await new_match("swan", 4)
 	ff(24)
@@ -522,6 +580,72 @@ func swan() -> void:
 	while m.g.forts and m.g.forts[0].t > 0.2:
 		await process_frame
 	await snap("swan_R_leave")
+
+## The Green Man: his three abilities as you aim and use them, leaving the brush, and getting up again, himself and a friend.
+func greenman() -> void:
+	await new_match("greenman", 4)
+	ff(24)
+	var at := GameMap.at(1, 5300)
+	var foes := m.g.heroes.slice(4)
+	for h in m.g.heroes:
+		h.bot = ""
+		h.level = 9
+		h.know(5 if h == m.me else 3)
+		m.g.recalc(h)
+		h.mana = h.max_mana
+		h.max_hp = 20000
+		h.hp = h.max_hp
+		h.regen = 0
+		put(h, GameMap.HOME[h.team])
+	var along := (GameMap.at(1, 5700) - at).normalized()
+	var side := along.orthogonal()
+	for u in m.g.units:
+		if u.kind == "troop":
+			put(u, u.pos + along * 2600)
+	m.me.hp = 9000
+	for k in ["Q", "W", "E"]:
+		for h in m.g.heroes:
+			m.g.stop(h)
+		put(m.me, at)
+		m.me.face = along.angle()
+		var far := 210 if k == "E" else 520
+		for i in 2:
+			put(foes[i], at + along * (far + 60 * i) + side * (-90 + 190 * i) * (0.0 if k == "W" and i == 0 else 1.0))
+			foes[i].face = along.angle() + PI
+		await frames(30)
+		var to := m.world.on_screen(foes[0].pos)
+		key(OS.find_keycode_from_string(k))
+		aim(to)
+		await frames(3)
+		await snap("greenman_%s_aim" % k)
+		click(to)
+		for i in [22, 8, 14, 60] if k != "E" else [26, 5, 10, 24]:
+			await frames(i)
+			await snap("greenman_%s_%d" % [k, n])
+			n += 1
+		await frames(200 if k == "Q" else 130)
+	var bush := Array(range(GameMap.brush.size())).map(GameMap.brush_middle).reduce(func(a, b): return a if at.distance_to(a) < at.distance_to(b) else b) as Vector2  # out of the brush, with the time left on his passive
+	put(m.me, bush)
+	for i in 4:
+		put(foes[i], GameMap.HOME[1])
+	await frames(30)
+	m.g.move(m.me, bush.move_toward(at, 900))
+	while m.me.quick <= 0:
+		await process_frame
+	await frames(24)
+	await snap("greenman_quick")
+	put(m.g.heroes[2], at + along * 260)
+	put(m.me, at)
+	m.g.stop(m.me)
+	for h in [m.g.heroes[2], m.me]:
+		m.me.cd.R = 0.0
+		put(foes[0], h.pos + side * 300)
+		await frames(20)
+		m.g.damage(foes[0], h, 1e6, "true")
+		for i in [20, 50, 50, 45, 14, 14]:
+			await frames(i)
+			await snap("greenman_R_%d" % n)
+			n += 1
 
 ## The innate passives: how they are told to you, Jacques's count and headshots, and armor going soft under Condamne.
 func innates() -> void:
@@ -788,3 +912,74 @@ func end() -> void:
 	m.begin()
 	await frames(3)
 	print("  play again: t=", m.g.t, " ended=", m.ended)
+
+## Presses the first button on the screen that begins with `what`.
+func press(what: String) -> void:
+	for b in m.hud.root.find_children("*", "Button", true, false):
+		if b.is_visible_in_tree() and b.text.begins_with(what):
+			click(b.get_global_rect().get_center())
+			await frames(4)
+			return
+	print("  FAIL  there is no button ", what)
+
+## A guest plays, makes an account that keeps the match, plays again and looks at every page. Nothing of it is written to the disk.
+func account() -> void:
+	Accounts.leave()
+	await new_match("swan", 6)
+	_win()
+	await frames(200)
+	await snap("account_guest_end")
+	await press("Make an account")
+	for c in "Zizka":
+		var e := InputEventKey.new()
+		e.unicode = c.unicode_at(0)
+		e.keycode = OS.find_keycode_from_string(c.to_upper())
+		e.pressed = true
+		root.push_input(e)
+	await frames(2)
+	await snap("account_make")
+	m.to_start(true)  # the match behind the menus ended and began again
+	await frames(2)
+	await press("Make it")
+	print("  the account is made, with the match in it: ", Accounts.title_name() == "Zizka" and Accounts.total(Accounts.now(), "played") == 1)
+	var likely := [["swan", true], ["leshy", false], ["jacques", true], ["swan", true], ["kratt", false]]
+	for i in 17:
+		var l: Array = likely[i % 5]
+		Accounts.record({ hero = l[0], won = l[1], time = 900.0 + i * 47, level = 12.0 + i % 8, kills = float(i * 7 % 13), deaths = float(i * 3 % 7), assists = float(i * 5 % 11), denies = 12.0 + i, healed = 14000.0 if l[0] == "leshy" else 0.0, landed = 40.0 + i, thrown = 90.0, earned = 12000.0, size = 6, skill = ["easy", "normal", "hard"][i % 3], lane = i % 4 })
+	Accounts.create("Mathilde of Kent", "condamne")
+	m.hud.profile_screen("feats")
+	await frames(2)
+	await snap("account_new")
+	Accounts.choose(Accounts.all().filter(func(a): return a.name == "Zizka")[0].id)
+	Accounts.set_title("won1")
+	for t in ["Accounts", "Heroes", "Feats", "Matches"]:
+		await press(t)
+		await snap("account_" + t.to_lower())
+	key(KEY_ESCAPE)
+	await frames(3)
+	print("  Escape goes back: ", m.hud.start.find_children("*", "Profile", true, false).is_empty())
+	await snap("account_start")
+	await new_match("jacques", 6)
+	_win()
+	await frames(200)
+	await snap("account_end")
+	var n := Accounts.total(Accounts.now(), "played")
+	await new_match("jacques", 1)
+	m.cheat("gold")
+	_win()
+	await frames(4)
+	print("  a match with testing tools does not count: ", Accounts.total(Accounts.now(), "played") == n)
+	await snap("account_tested")
+	Accounts.leave()
+	m.to_start()
+
+func _win() -> void:
+	for h in m.g.heroes:
+		h.kills = h.id % 9
+		h.deaths = h.id % 4
+	m.me.kills = 11
+	m.me.assists = 6
+	m.me.landed = 45
+	m.me.thrown = 60
+	m.g.t = 1100
+	m.g.winner = m.me.team

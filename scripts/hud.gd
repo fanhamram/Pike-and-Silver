@@ -20,6 +20,7 @@ var boot_slot := CenterContainer.new()
 var gold := Look.label("", 22, Look.INK, Look.bold)
 var shop_button := Button.new()
 var clock := Look.shadowed(Look.label("", 26, Look.INK, Look.bold))
+var dial := Dial.new()
 var goal := Look.shadowed(Look.label("", 19, Look.INK))
 var feed_box := VBoxContainer.new()
 var tip := PanelContainer.new()
@@ -96,7 +97,12 @@ func _top() -> void:
 	p.add_theme_stylebox_override("panel", Look.flat(Color(Look.PANEL, 0.88), 10, Look.LINE, 1, 22))
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_pin(p, Control.PRESET_CENTER_TOP, Vector2(0, 6))
-	p.add_child(v)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(dial)
+	row.add_child(v)
+	p.add_child(row)
 	play.add_child(p)
 	_pin(feed_box, Control.PRESET_CENTER_TOP, Vector2(0, 92))
 	feed_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -253,9 +259,10 @@ func _refresh_innate(me: Unit) -> void:
 	var every := int(Game.gift(me, "every"))
 	var full := every > 0 and me.tally >= every
 	var held := me.loot if me.loot > 0 else me.crowd * Game.gift(me, "tough")
-	# attacks left until the next headshot, what Kratt has stolen, the armor Augustine has for now, or the seconds Osman has left
-	innate.n.text = str(every - me.tally) if every > 0 and not full else "%.1f" % me.doomed.t if me.doomed else "+%d" % roundi(held) if held > 0 else ""
-	innate.pic.modulate = Look.GOLD if full else Color(1, 1, 1, 0.45) if innate.n.text else Color.WHITE
+	# attacks left until the next headshot, what Kratt has stolen, the armor Augustine has for now, or the seconds that Osman has left or the Green Man stays quick
+	innate.n.text = str(every - me.tally) if every > 0 and not full else "%.1f" % me.doomed.t if me.doomed else "%.1f" % me.quick if me.quick > 0 else "+%d" % roundi(held) if held > 0 else ""
+	full = full or me.quick > 0  # its frame is gold while it lasts
+	innate.pic.modulate = Look.GOLD if full and not innate.n.text else Color(1, 1, 1, 0.45) if innate.n.text else Color.WHITE
 	innate.box.get_theme_stylebox("panel").border_color = Look.GOLD if full else Look.LINE
 	innate.box.modulate = Color(0.55, 0.55, 0.55) if me.dead else Color.WHITE
 
@@ -293,7 +300,9 @@ func _tell(k: String) -> void:
 		info_note.text = "Always on, and never needs a point." + (" Grows at levels %s." % " and ".join(Data.RULES.innate_levels.slice(1).map(func(l): return str(l))) if Data.growing(a) else "")
 	else:
 		var a: Dictionary = Data.HEROES[me.sub].abilities[k]
-		info_name.text = a.name + (", passive" if a.has("passive") else ": %s s, %d mana" % [String.num(Data.at_rank(a, "cd", me.ranks[k]) * (1 - me.s.cdr), 1).trim_suffix(".0"), Data.at_rank(a, "mana", me.ranks[k])])
+		var wait: float = Data.at_rank(a, "cd", me.ranks[k]) * (1 - me.s.cdr)
+		var costs := "%s s, %d mana" % [String.num(wait, 1).trim_suffix(".0"), Data.at_rank(a, "mana", me.ranks[k])]
+		info_name.text = a.name + ((", passive" + (": %s s" % String.num(wait, 1).trim_suffix(".0") if wait > 0 else "")) if a.has("passive") else ": " + costs)
 		info_text.text = Data.ability_text(a, me.ranks[k])
 		_tell_ranks(a, k)
 	info.visible = true
@@ -437,6 +446,7 @@ func refresh() -> void:
 	for h in g.heroes:
 		k[0 if h.team == me.team else 1] += h.kills
 	clock.text = "%d    %d:%02d    %d" % [k[0], int(g.t / 60), int(g.t) % 60, k[1]]
+	dial.t = g.t
 	var l := main.lane if main.bound else GameMap.nearest_lane(me.pos)
 	var nt := g.next_target(me.team, l)
 	var left := 0
@@ -766,7 +776,8 @@ func pause() -> void:
 	v.add_child(row)
 	sheet.reset_size()
 
-func finish() -> void:
+## `got` is what the match brought the player, see `Accounts.record`.
+func finish(got := {}) -> void:
 	var g := main.g
 	var me := main.me
 	var won := g.winner == me.team
@@ -784,6 +795,7 @@ func finish() -> void:
 				for t in [h.name + (" (you)" if h == me else ""), h.level, h.kills, h.deaths, h.assists, h.denies, int(h.healed), "%d of %d" % [h.landed, h.thrown], int(h.earned)]:
 					grid.add_child(Look.label(str(t), 19, c, Look.bold))
 	v.add_child(grid)
+	v.add_child(Profile.gains(self, got))
 	var row := HBoxContainer.new()
 	row.add_child(Look.button("Play again", func(): main.begin(), true))
 	row.add_child(Look.button("Change lane", func(): main.to_lanes()))
@@ -798,6 +810,13 @@ func lane_screen() -> void:
 	lanes = LaneSelect.new()
 	start.add_child(lanes)
 	lanes.setup(main, portraits, from_above)
+
+## The player's heroes, feats and matches, and the accounts on this computer.
+func profile_screen(tab := "heroes") -> void:
+	clear_start()
+	var p := Profile.new()
+	start.add_child(p)
+	p.setup(self, tab)
 
 func clear_start() -> void:
 	lanes = null
@@ -838,6 +857,9 @@ func first_screen() -> void:
 	var help := Look.shadowed(Look.label("Click to move and attack. Press Q, W, E or R to see where an ability lands, then left-click to cast it. A attack-moves, B recalls, P opens the shop.", 17))
 	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(help)
+	var plate := Profile.plate(self)
+	start.add_child(plate)
+	_pin(plate, Control.PRESET_TOP_RIGHT, Vector2(-16, 16))
 
 func _choice(row: Control, title: String, picks: Dictionary, field: String) -> void:
 	row.add_child(Look.shadowed(Look.label(title, 18, Look.INK, Look.bold)))
@@ -872,8 +894,13 @@ func _card(id: String) -> Control:
 	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	Profile.mark(pic, id)
 	v.add_child(pic)
-	v.add_child(Look.label(d.name, 30, Look.GOLD if on else Look.INK, Look.title))
+	var long := Look.title.get_string_size(d.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x
+	var named := Look.label(d.name, mini(30, floori(30 * wide / long)), Look.GOLD if on else Look.INK, Look.title)  # a long name gets smaller letters, so that every card is as wide as the next
+	named.custom_minimum_size.y = Look.title.get_height(30)
+	named.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	v.add_child(named)
 	v.add_child(Look.wrap(Look.label(d.role, 15, Look.DIM), wide))
 	p.gui_input.connect(func(e):
 		if e is InputEventMouseButton and e.pressed:
@@ -953,7 +980,7 @@ func take_portraits() -> void:
 		vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 		var env := Environment.new()
 		env.background_mode = Environment.BG_COLOR
-		env.background_color = { jacques = Color("35604a"), leshy = Color("4a4060"), kratt = Color("5e4a34"), condamne = Color("3a3148"), osman = Color("4b3a36"), swan = Color("3d4a66") }.get(id, Color("44566a"))
+		env.background_color = { jacques = Color("35604a"), leshy = Color("4a4060"), kratt = Color("5e4a34"), condamne = Color("3a3148"), osman = Color("4b3a36"), corvino = Color("6e4247"), swan = Color("3d4a66"), greenman = Color("33483a") }.get(id, Color("44566a"))
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 		env.ambient_light_color = Color("c8d6f0")
 		env.ambient_light_energy = 0.95
