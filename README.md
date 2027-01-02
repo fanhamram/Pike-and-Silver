@@ -90,6 +90,8 @@ To rebuild one, inside `sculpt/`: `python jacques.py out.pkl final`, then `pytho
 (needs numpy, scipy, scikit-image, fast_simplification, trimesh, embreex, xatlas and Pillow, and pymeshlab for the towers and guardians).
 To change only how a hero moves, edit their `_moves.py` and run `python move.py ../models/jacques.glb`, which leaves the shape and the paint alone and takes seconds.
 
+**New heroes.** [docs/making-a-hero.md](docs/making-a-hero.md) goes through making one, from references to testing, and [docs/planned-heroes.md](docs/planned-heroes.md) lists who is still to come and what is undecided about them.
+
 Every hero moves in a way of their own, and a new hero needs one too. Kratt twitches, freezes and lurches, with a calmer, limping walk. Leshy is slow and heavy. Augustine swaggers. Jacques is upright and alert, his musket ready across him.
 Condamne survived her own hanging: she carries her head a little crooked and now and then cracks it straight. She goes barefoot, holding her skirt clear with one hand, and throws fire with her whole body, without hurry.
 Her skirt follows her legs (`dress` in `condamne_moves.py`), and the fire basket on her staff always hangs straight down (the `Basket` bone in `rig.py`).
