@@ -107,6 +107,10 @@ var burn := {}            ## what its burn does: src, n a beat, t, beat
 var soak_cd := 0.0
 var save_cd := 0.0
 var spent := { steel = 0, health = 0, magic = 0 }
+var mute := 0.0           ## silenced: a hero can use no ability, but keeps its passives, attacks and whatever it had already started
+var mute_most := 1.0      ## how long it was silenced for
+var acted := -99.0        ## when it last used an ability, for Jacinto's innate passive
+var left := false         ## Jacinto: whether his next attack comes from the left hand
 var cd := { Q = 0.0, W = 0.0, E = 0.0, R = 0.0 }
 var cd_max := { Q = 1.0, W = 1.0, E = 1.0, R = 1.0 }
 var mana := 0.0

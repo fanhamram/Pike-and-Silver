@@ -22,6 +22,7 @@ var powder := Powder.new(self)    ## and Corvino's musket and smoke
 var thickets := Thickets.new(self)  ## and what the Green Man makes grow
 var beams := Beams.new(self)      ## and the towers'
 var impacts := Impacts.new(self)  ## what a blow does to whoever it hits
+var edicts := Edicts.new(self)    ## and what Jacinto orders
 var sun := DirectionalLight3D.new()
 var look_at_point := Vector2.ONE * GameMap.SIZE / 2
 var zoom := 1.0
@@ -78,6 +79,7 @@ func _ready() -> void:
 	add_child(thickets)
 	add_child(beams)
 	add_child(impacts)
+	add_child(edicts)
 
 func _light() -> void:
 	var e := Environment.new()
@@ -442,6 +444,7 @@ func set_game(game: Game, hero: Unit) -> void:
 	thickets.clear()
 	beams.clear()
 	impacts.clear()
+	edicts.clear()
 	for f in falling:
 		f.node.queue_free()
 	falling.clear()
@@ -595,6 +598,7 @@ func frame(dt: float) -> void:
 	thickets.frame(dt)
 	beams.frame(dt)
 	impacts.frame(dt)
+	edicts.frame(dt)
 
 func arrive(id: int) -> void:
 	arrived[id] = clock
@@ -800,6 +804,10 @@ func _shots() -> void:
 			p.off = Vector2.ZERO
 			p.born = clock
 			p.d0 = maxf(1, p.pos.distance_to(p.homing.pos)) if p.has("homing") else 1.0
+			if p.look == "silver" and figures.get(p.src.id) is Figure:  # from the pistol that was fired
+				var from: Vector3 = figures[p.src.id].muzzle(not p.src.left)
+				p.h0 = from.y
+				p.off = Vector2(from.x, from.z) - p.pos
 			add_child(p.node)
 		keep[p.node] = true
 		shots[p.node] = p.node
@@ -868,6 +876,8 @@ func _shots() -> void:
 			"wound":
 				_tail(q, back, 150, 32, Sides.of(p.team, Color("e0282c")), 0.5, h)
 				_tail(q, back, 90, 13, Sides.of(p.team, Color("ff9a86")), 0.9, h)
+			"silver", "penance", "tithe":
+				edicts.bullet(p, q, back, h)
 			"pact":
 				_tail(q, back, 340, 64, Sides.of(p.team, Color("9fb8e8")), 0.35, h)
 				_tail(q, back, 210, 26, Sides.of(p.team, Color("f2f6ff")), 0.8, h)

@@ -19,11 +19,11 @@ func soon(k: String) -> bool:
 	h.cd[k] = minf(left, 0.0)
 	var yes := left <= EARLY and g.ready(h, k)
 	h.cd[k] = left
-	return yes
+	return yes and h.mute <= EARLY
 
 ## Whether something that will soon be over keeps an ability from going off now.
 func busy(k: String) -> bool:
-	return not h.cast.is_empty() or not h.dash.is_empty() or h.brace or h.carried != null or h.stun > 0 or h.cd[k] > 0
+	return not h.cast.is_empty() or not h.dash.is_empty() or h.brace or h.carried != null or h.stun > 0 or h.mute > 0 or h.cd[k] > 0
 
 ## Uses it now or as soon as it can. False when it will not happen.
 func fire(k: String, at: Vector2) -> bool:
@@ -39,7 +39,7 @@ func fire(k: String, at: Vector2) -> bool:
 func would(k: String, at: Vector2) -> bool:
 	if h.dead or h.brace and k == "W" or busy(k) and soon(k):
 		return true
-	return g.can_act(h) and h.cast.is_empty() and g.ready(h, k) and not (Data.of(h).abilities[k].has("lock") and g.lock_target(h, at) == null)
+	return g.can_act(h) and h.mute <= 0 and h.cast.is_empty() and g.ready(h, k) and not (Data.of(h).abilities[k].has("lock") and g.lock_target(h, at) == null)
 
 ## It goes off on the first tick that allows it, at the spot it was aimed at.
 func tick(dt: float) -> void:

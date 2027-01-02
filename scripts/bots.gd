@@ -203,6 +203,11 @@ func think(h: Unit, dt: float) -> void:
 				g.move(h, from + (h.pos - from + (home - h.pos).normalized() * 30).normalized() * (clear + 90))
 				return
 
+	for z in g.zones:  # out from under the ban, unless there is nothing to say anyway
+		if z.look == "interdict" and z.team != h.team and z.t > 0.8 and h.pos.distance_to(z.pos) < z.r + h.r and g.rng.randf() < skill.dodge * 0.5 and ["Q", "W", "E", "R"].any(func(k): return g.ready(h, k)):
+			g.move(h, z.pos + (h.pos - z.pos + (home - h.pos).normalized() * 60).normalized() * (z.r + 110))
+			return
+
 	# home, hurt or shopping
 	if h.pos.distance_to(home) < 340 and hpf < 0.92:
 		g.stop(h)
@@ -224,7 +229,7 @@ func think(h: Unit, dt: float) -> void:
 		elif u.team == 1 - h.team and u.dmg > 0 and u.kind != "hero":
 			threat += 1
 	if h.flee:
-		if foe and fd < 450 and h.sub in ["jacques", "leshy", "osman"] and g.rng.randf() < skill.abil:
+		if foe and fd < 450 and h.sub in ["jacques", "leshy", "osman", "jacinto"] and g.rng.randf() < skill.abil:
 			g.use(h, "E", foe.pos)
 		if h.sub == "leshy" and foe and fd < 900 and h.cast.is_empty():
 			g.use(h, "W", h.pos)
@@ -232,6 +237,9 @@ func think(h: Unit, dt: float) -> void:
 			g.use(h, "E", h.pos.lerp(foe.pos, 0.6))
 		if h.sub == "kratt" and foe and fd > 250 and fd < 1000 and h.combat <= 3.5 and h.veil <= 0 and g.rng.randf() < skill.abil:
 			g.use(h, "W", h.pos)
+		if h.sub == "jacinto" and foe and h.cast.is_empty() and g.rng.randf() < skill.abil:  # whoever is after him has nothing left to stop him with
+			if fd < 500 and g.use(h, "E", foe.pos) or fd < 850 and g.use(h, "Q", foe.pos):
+				return
 		if h.sub == "corvino" and foe and h.cast.is_empty() and g.rng.randf() < skill.abil:
 			if fd < 440 and g.use(h, "E", foe.pos) or fd < 700 and g.use(h, "W", foe.pos):
 				return
@@ -599,6 +607,19 @@ func _cast(h: Unit, foe: Unit, fd: float, brave: bool, covered: bool, skill: Dic
 		if fd < A.Q.range + 60 and h.mana > h.max_mana * 0.25 and foe.slow_t < 0.5 and g.ready(h, "Q") and g.use(h, "Q", lead.call(1e6, A.Q.cast + Data.WOLFE.flight)):
 			return true
 		return fd < A.W.range - 30 and g.ready(h, "W") and g.use(h, "W", lead.call(1e6, A.W.cast))
+	if h.sub == "jacinto":
+		var A: Dictionary = Data.HEROES.jacinto.abilities
+		var order := lead.call(Data.JACINTO.voice, A.E.cast) as Vector2
+		var near_by := g.near(foe.pos, A.R.w * 0.85).filter(func(u): return u.kind == "hero" and u.team != h.team and g.sees(h.team, u)).size()
+		if foe.cast and foe.mute <= 0 and fd < A.E.range - 30 and g.ready(h, "E") and g.use(h, "E", order):  # before they have finished
+			return true
+		if not covered and brave and fd < A.R.range and foe.mute <= 0.3 and (near_by > 1 or foe.hp > foe.max_hp * 0.3 and foe.hp < foe.max_hp * 0.75) and g.ready(h, "R") and g.use(h, "R", lead.call(1e6, A.R.cast * 0.6)):
+			return true
+		if fd < 900 and g.ready(h, "Q") and g.use(h, "Q", lead.call(2000.0, A.Q.cast)):
+			return true
+		if fd < 860 and foe.mana > foe.max_mana * 0.15 and h.mana > h.max_mana * 0.25 and g.ready(h, "W") and g.use(h, "W", lead.call(1800.0, A.W.cast)):
+			return true
+		return fd < A.E.range - 40 and foe.mute <= 0 and (brave or fd < 320) and h.mana > h.max_mana * 0.2 and g.ready(h, "E") and g.use(h, "E", order)
 	if covered:
 		return false
 	if h.sub == "kratt":

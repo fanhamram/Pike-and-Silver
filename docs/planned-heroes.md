@@ -7,7 +7,6 @@ Each has three parts. **From the design document** is the original text. **Decid
 | Hero | Fights | In short |
 | --- | --- | --- |
 | [Kalthoff](#kalthoff) | Ranged | fast gun at shorter range, builds turrets |
-| [Jacinto](#jacinto) | Ranged | silences and weakens enemies, mages above all |
 
 ## Kalthoff
 
@@ -32,23 +31,6 @@ Each has three parts. **From the design document** is the original text. **Decid
 - Whether the designer wants anything under **Chosen by Claude** changed.
 
 **To plan for:** the name `Turret` is taken in the code. `scripts/turret.gd` is the part of a tower that turns toward its target. It turns every bone directly under `Root`, and the tripod must stay put, so it has to skip the turret's `Stand` bone.
-
-## Jacinto
-
-**From the design document:** "A Spanish inquisitor specialised in disarming mages, armed with two flintlock pistols, specialized in silencing abilities and debuffing enemies."
-
-**Decided since**
-- He blends the look of a friar with Cromwell from the film.
-- His silence lasts 1 second at the first rank and 2 at the last. It stops an ability that is winding up, but not passives.
-- One shot makes an enemy deal less damage, and another burns their mana.
-- His ultimate is a circle where no enemy can use abilities.
-- His innate passive: he does more damage to anyone who just used an ability.
-- Whoever is silenced cannot use any ability, magic or not.
-
-**Still open**
-- Nothing about what his abilities do, only their names and the remaining numbers.
-
-**To plan for:** the werewolf's maul silences too, so there is one rule for both, `silence` in `scripts/game.gd`.
 
 ## The twelfth hero
 

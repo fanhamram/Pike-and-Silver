@@ -16,7 +16,7 @@ func _init() -> void:
 		await process_frame
 	await frames(4)
 	RenderingServer.render_loop_enabled = false  # only draw the frames that are saved; needs --fixed-fps 60
-	for s in ["start", "lanes", "lane", "fight", "jacques", "leshy", "kratt", "condamne", "osman", "corvino", "swan", "greenman", "wolfe", "innates", "innates_more", "learn", "base", "enemy", "shop", "end", "account"]:
+	for s in ["start", "lanes", "lane", "fight", "jacques", "leshy", "kratt", "condamne", "osman", "corvino", "swan", "greenman", "jacinto", "silenced", "wolfe", "innates", "innates_more", "learn", "base", "enemy", "shop", "end", "account"]:
 		if want.is_empty() or s in want:
 			var t := Time.get_ticks_msec()
 			await call(s)
@@ -700,6 +700,83 @@ func wolfe() -> void:
 		await frames(i)
 		await snap("wolfe_attack_%d" % n)
 		n += 1
+
+## Jacinto: what he aims and fires, his ring round someone who has just used an ability, and what it looks like to be silenced by another one.
+func jacinto() -> void:
+	m.pick = "jacinto"
+	m.to_start()
+	RenderingServer.render_loop_enabled = true  # the cards are photographed one after the other
+	await frames(40)
+	await snap("jacinto_choose")
+	await new_match("jacinto", 2)
+	ff(24)
+	var at := GameMap.at(1, 5300)
+	var along := (GameMap.at(1, 5700) - at).normalized()
+	var foes := m.g.heroes.slice(2)
+	for h in m.g.heroes:
+		h.bot = ""
+		h.level = 9
+		h.know(3)
+		m.g.recalc(h)
+		h.mana = h.max_mana
+		h.max_hp = 20000
+		h.hp = h.max_hp
+		h.regen = 0
+		put(h, GameMap.HOME[h.team])
+		m.g.stop(h)
+	for u in m.g.units:
+		if u.kind == "troop":
+			put(u, u.pos + along * 2600)
+	put(m.me, at)
+	m.me.face = along.angle()
+	for i in 2:
+		put(foes[i], at + along * (330 + 90 * i) + along.orthogonal() * (200 * i - 60))
+		foes[i].face = along.angle() + PI
+	await frames(40)
+	m.g.attack(m.me, foes[0])
+	for i in 4:
+		await frames(12 if i % 2 == 0 else 74)
+		await snap("jacinto_A_%d" % i)
+	m.g.stop(m.me)
+	foes[0].acted = m.g.t
+	for k in ["Q", "W", "E", "R"]:
+		await frames(50)
+		key(OS.find_keycode_from_string(k))
+		var to := m.world.on_screen(foes[0].pos)
+		aim(to)
+		await frames(3)
+		await snap("jacinto_%s_aim" % k)
+		click(to)
+		for i in [10, 8, 4, 12, 40]:
+			await frames(i)
+			await snap("jacinto_%s_%d" % [k, n])
+			n += 1
+
+## What you see when someone has silenced you.
+func silenced() -> void:
+	await new_match("jacinto", 2)
+	ff(24)
+	for h in m.g.heroes:
+		h.bot = ""
+		h.level = 9
+		h.know(3)
+		m.g.recalc(h)
+		h.mana = h.max_mana
+		m.g.stop(h)
+	var at := GameMap.at(1, 5300)
+	put(m.me, at)
+	put(m.g.heroes[2], at + Vector2(330, -160))
+	m.me.acted = m.g.t
+	await frames(20)
+	key(KEY_Q)
+	await frames(3)
+	m.g.silence(m.g.heroes[2], m.me, 1.6)
+	for i in [6, 20]:
+		await frames(i)
+		await snap("silenced_%d" % i)
+	key(KEY_W)
+	await frames(4)
+	await snap("silenced_refused")
 
 ## The innate passives: how they are told to you, Jacques's count and headshots, and armor going soft under Condamne.
 func innates() -> void:

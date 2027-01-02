@@ -121,6 +121,7 @@ To knock somebody back use `shove` in `scripts/game.gd`, and to throw the hero h
 Anything new that hurts or stops someone has to respect Swan's shield and wagons: say where a blow comes from with `from` in `damage`, or give it `over` when it comes from above or out of the ground, and skip its other effects when `guards` or `walled` says it was stopped.
 
 **A hero who changes shape.** What Wolfe turns into is an entry in `FORMS` in `scripts/data.gd`: whatever it names takes the place of the same thing in his `HEROES` entry, abilities included, and the rest stays. `h.form` says which one a hero is in, `change` in `scripts/game.gd` puts them in it and takes them out, and `h.shape()` is the name that models, icons, sounds and the cases in `_release` go by. So read a hero's numbers with `Data.of(h)`, never with `Data.HEROES[h.sub]`, which is always the shape they began in. The innate passive belongs to both.
+**Stopping someone.** What one hero does to another is a rule for everyone in `scripts/game.gd`, with the sign that shows it already drawn: `slow`, `weaken` (they deal less damage), `silence` (they can't use abilities, and lose the one they are winding up), and `stun` on the unit. Use these before making a new one. Nothing in them belongs to one hero.
 
 **Online.** On a friend's computer `Game` never runs: everything they see is rebuilt from the state and the events the host sends. New state is sent by itself as long as it follows the few rules in [playing-together.md](playing-together.md). Read them before writing an ability.
 
