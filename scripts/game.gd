@@ -625,8 +625,8 @@ func damage(src: Unit, tg: Unit, amt: float, type: String, opt := {}) -> float:
 				slow(tg, src.s.aslow, 1.2)
 			if not cast.paid:
 				_landed(src, cast)
-		if on_hero or src == heroes[0]:
-			emit("dmg", { pos = tg.pos, r = tg.r, n = roundi(amt), crit = opt.get("crit", false), dot = opt.has("dot"), fire = opt.has("fire"), src = src.id, id = tg.id })
+		if on_hero or src.bot == "":
+			emit("dmg", { hero = on_hero, pos = tg.pos, r = tg.r, n = roundi(amt), crit = opt.get("crit", false), dot = opt.has("dot"), fire = opt.has("fire"), src = src.id, id = tg.id })
 	emit("hit", { id = tg.id, team = src.team if src else 2, pos = tg.pos, kind = tg.kind, sub = tg.sub, dot = opt.has("dot"), burn = opt.has("burn"), fire = opt.has("fire"), beam = opt.has("beam"),
 		by = src.id if src else -1, with = src.sub if src else "", from = src.pos if src else tg.pos, n = amt, share = amt / tg.max_hp,
 		crit = opt.get("crit", false), cast = opt.has("cast"), echo = opt.has("echo") })
