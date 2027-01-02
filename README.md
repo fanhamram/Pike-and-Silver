@@ -77,6 +77,7 @@ Every ability has five ranks. Q, W and E can never go past half your level, roun
 | What a hit looks like: the flash, the jolt, how troops fall, the coins that fly to you | `scripts/impacts.gd`, `shaders/spark.gdshader`. How hard and how loud each hit is: `_hit_seen` in `scripts/main.gd` |
 | What hits, kills and coins sound like | `sculpt/sounds.py`, which makes `sounds/`. Or put your own recordings there under the same names, `coins_0.wav`, `coins_1.wav` and so on |
 | Which sound a hero's weapon makes where it lands | `LANDS` in `scripts/main.gd` |
+| How long a hero takes to turn round | `turn` of each hero in `HEROES` in `scripts/data.gd`, and `turn` in `RULES` for one who has none |
 | How much too early you can press an ability | `EARLY` in `scripts/main.gd` |
 | The heroes' light, glow, outline and how they vanish | `shaders/hero.gdshader`, `shaders/hero_ink.gdshader`; each hero's own colour is `MAGIC` in `scripts/figures.gd` |
 | Lighting | `scripts/world.gd` |

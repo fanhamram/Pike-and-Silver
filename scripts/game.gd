@@ -1021,7 +1021,6 @@ func use(h: Unit, key: String, at: Vector2) -> bool:
 	var dir := h.face if d < 1 else (at - h.pos).angle()
 	d = minf(d, a.range)
 	if a.range > 0:
-		h.face = dir
 		if lock == null and key != "R":  # no reward for landing an ultimate, so it does not count as a try either
 			h.thrown += 1
 	h.cd_max[key] = maxf(0.1, num(h, key, "cd") * (1 - h.s.cdr))
@@ -1034,7 +1033,7 @@ func use(h: Unit, key: String, at: Vector2) -> bool:
 		h.slow_t = 0
 	if h.s.guard > 0:
 		give_shield(h, h.s.guard + FX.guard_level * (h.level - 1), FX.guard_time)
-	h.cast = { key = key, lock = lock, t = a.cast, dur = a.cast, dir = dir, to = h.pos + Vector2.from_angle(dir) * d }
+	h.cast = { key = key, lock = lock, t = a.cast, dur = a.cast, turn = a.range > 0 and lock != h, dir = dir, to = h.pos + Vector2.from_angle(dir) * d }
 	_stir(h)
 	emit("cast", { id = h.id, key = key, pos = h.pos })
 	return true
@@ -1075,8 +1074,9 @@ func _release(h: Unit, c: Dictionary) -> void:
 			h.cd[c.key] = 3
 			return
 		if lock != h:
-			h.face = (lock.pos - h.pos).angle()
-		c.dir = h.face
+			c.dir = (lock.pos - h.pos).angle()
+		else:
+			c.dir = h.face
 	var a: Dictionary = Data.HEROES[h.sub].abilities[c.key]
 	var dmg := worth(h, c.key)
 	var d := Vector2.from_angle(c.dir)
@@ -1451,6 +1451,23 @@ func speed(u: Unit) -> float:
 		boots += (u.run if u.run_t > 0 else 0.0) + (u.s.swift if u.combat <= 0 else 0.0)
 	return u.ms * boots * (1 + u.rally_by if u.rally > 0 else 1.0) * (1 - u.slow if u.slow_t > 0 else 1.0) * (1 + Data.KRATT.stalk_speed if u.veil > 0 else Data.KRATT.whirl_speed if u.whirl else 1.0)
 
+## Turns a hero toward an angle, at the pace set by `turn` in Data. True once they face it closely enough to walk, strike or cast, as in Dota 2.
+## Everyone else turns at once.
+func _turn(u: Unit, to: float, dt: float) -> bool:
+	if u.kind != "hero":
+		u.face = to
+		return true
+	u.face = rotate_toward(u.face, to, PI / turn_of(u) * dt)
+	return absf(angle_difference(u.face, to)) <= R.facing
+
+## How long a hero takes to turn right round.
+static func turn_of(h: Unit) -> float:
+	return Data.HEROES[h.sub].get("turn", R.turn)
+
+## How long until they could cast at a point.
+func turn_left(h: Unit, at: Vector2) -> float:
+	return maxf(0, absf(angle_difference(h.face, (at - h.pos).angle())) - R.facing) / PI * turn_of(h)
+
 func _toward(u: Unit, p: Vector2, dt: float) -> bool:
 	if u.root > 0:
 		return false
@@ -1459,17 +1476,19 @@ func _toward(u: Unit, p: Vector2, dt: float) -> bool:
 	if d <= s:
 		u.pos = p
 		return true
-	u.face = (p - u.pos).angle()
+	if not _turn(u, (p - u.pos).angle(), dt):
+		u.turning = true
+		return false
 	u.pos += (p - u.pos) / d * s
 	return false
 
 ## In range: wind up, then strike.
 func _swing(u: Unit, tg: Unit, dt: float) -> void:
-	u.face = (tg.pos - u.pos).angle()
+	var faces := _turn(u, (tg.pos - u.pos).angle(), dt)
 	if tg.whirl:
 		u.wind = 0
 		return
-	if u.atk_cd > 0 or u.spin or u.sweep or u.whirl:
+	if not faces or u.atk_cd > 0 or u.spin or u.sweep or u.whirl:
 		return
 	var k := (1 + u.rally_by if u.rally > 0 else 1.0) * (1 + u.haste_by if u.haste > 0 else 1.0)
 	if u.ramp:
@@ -1481,6 +1500,7 @@ func _swing(u: Unit, tg: Unit, dt: float) -> void:
 		_strike(u, tg)
 
 func _tick_hero(h: Unit, dt: float) -> void:
+	h.turning = false
 	if t > R.first_wave:
 		pay(h, R.passive_per_sec * dt)
 	if h.dead:
@@ -1542,8 +1562,14 @@ func _tick_hero(h: Unit, dt: float) -> void:
 	if h.cast:
 		if h.cast.lock:
 			if h.cast.lock != h:
-				h.face = (h.cast.lock.pos - h.pos).angle()
-			h.cast.dir = h.face
+				h.cast.dir = (h.cast.lock.pos - h.pos).angle()
+			else:
+				h.cast.dir = h.face
+		if Data.HEROES[h.sub].abilities[h.cast.key].range > 0:  # first they turn to where it goes, and only then wind up
+			if _turn(h, h.cast.dir, dt):
+				h.cast.turn = false
+		if h.cast.get("turn", false):
+			return
 		h.cast.t -= dt
 		if h.cast.t <= 0:
 			var c := h.cast

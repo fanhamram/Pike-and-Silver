@@ -52,6 +52,7 @@ func _init() -> void:
 	ok("charge moved the victim, then let go", j.pos.distance_to(from) > 200 and j.carried == null and j.stun <= 0)
 
 	_reaches()
+	_turning()
 	fresh()
 	var h0 := a.hp
 	g.damage(j, a, 200, "pure")
@@ -1086,3 +1087,52 @@ func _items() -> void:
 	x = a.hp
 	run(1.5)
 	ok("walking into an enemy hurts it once", absf(x - a.hp + a.owed - j.max_hp * 0.03 * 100 / (100 + a.armor)) < 20, [x - a.hp + a.owed, j.max_hp * 0.03, j.pos - a.pos, a.regen])
+
+## Heroes have to turn toward what they walk to, strike or cast at.
+func _turning() -> void:
+	var ticks := func(until: Callable) -> int:
+		for i in 60:
+			if until.call():
+				return i
+			g.step()
+		return 99
+	for id in Data.HEROES:
+		g = Game.new([{ id = id, team = 0 }, { id = "augustine", team = 1 }], 1)
+		var h := g.heroes[0]
+		put(h, GameMap.at(1, GameMap.lengths[1] / 2))
+		g.step()
+		h.face = 0
+		var from := h.pos
+		g.move(h, h.pos + Vector2(-400, 0))
+		var n: int = ticks.call(func(): return h.pos.distance_to(from) > 1)
+		ok("%s turns right round before walking back" % id, absf(n / 30.0 - Game.turn_of(h)) <= 0.04, "%.2f s" % (n / 30.0))
+	fresh(6)
+	j.face = (a.pos - j.pos).angle()
+	g.attack(j, a)
+	var facing: int = ticks.call(func(): return g.projs.size() > 0)
+	fresh(6)
+	j.face = (j.pos - a.pos).angle()
+	g.attack(j, a)
+	var away: int = ticks.call(func(): return g.projs.size() > 0)
+	ok("a shot at someone behind comes later by a turn", away - facing >= 4 and away - facing <= 6, [facing, away])
+	fresh(6)
+	j.face = (j.pos - a.pos).angle()
+	g.use(j, "Q", a.pos)
+	run(0.1)
+	ok("an aimed ability waits for the turn", j.cast.turn and j.cast.t == j.cast.dur)
+	var at: float = j.cast.dir
+	g.move(j, j.pos + Vector2(0, 400))
+	var cast: int = 3 + ticks.call(func(): return g.projs.size() > 0)
+	ok("then goes off where it was aimed, whatever else was ordered", absf(cast / 30.0 - Game.turn_of(j) - Data.HEROES.jacques.abilities.Q.cast) < 0.07 and is_equal_approx(g.projs[0].a, at), "%.2f s" % (cast / 30.0))
+	fresh(6)
+	a.face = 0
+	g.use(a, "Q", a.pos + Vector2(-100, 0))
+	g.step()
+	ok("one centred on the hero needs no turn", not a.cast.turn and a.cast.t < a.cast.dur)
+	fresh(6)
+	put(j, GameMap.at(1, GameMap.lengths[1] / 2))
+	j.face = 0
+	g.move(j, j.pos + Vector2.from_angle(0.6) * 300)
+	var was := j.pos
+	run(0.07)
+	ok("a small change of course costs nothing", j.pos.distance_to(was) > 15)
