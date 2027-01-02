@@ -31,9 +31,11 @@ const BRUSH_LANE := [[0, 0.43, 250.0], [0, 0.30, 250.0], [1, 0.435, 250.0], [1, 
 const BRUSH_WILD := [[Vector2(2300, 4200), 135.0, 330.0], [Vector2(5100, 8800), 135.0, 330.0], [Vector2(4400, 5800), 135.0, 340.0], [Vector2(3655, 3060), 77.0, 330.0], [Vector2(5200, 5200), 48.0, 380.0]]
 const BRUSH_LENGTH := 400.0   ## of a strip beside a lane
 const BRUSH_R := 78.0         ## half the width of a strip
+const SHOP_RING := 340.0      ## from a shop to the middle of the ring of brush around it
+const RING_PARTS := 4         ## the ring looks whole, but each part is brush of its own, so walking in through one does not show who waits in the others
 const BRUSH_CELLS := 416      ## a finer grid than the ground's, so that its edge is where it looks
 
-static var brush: Array[Dictionary] = []    ## { a, b } the two ends of each strip's middle line
+static var brush: Array[Dictionary] = []    ## { a, b } the two ends of each strip's middle line, or { c, r, turn } a ring's centre and radius and the angle where this part of it begins
 static var brush_grid := PackedByteArray()  ## 0 outside, or the strip's number plus one
 static var lanes: Array[PackedVector2Array] = []
 static var lengths: Array[float] = []
@@ -265,11 +267,14 @@ static func _sow() -> void:
 		brush.append({ a = c[0] - half, b = c[0] + half })
 		if c[0] != mir(c[0]):
 			brush.append({ a = mir(c[0] - half), b = mir(c[0] + half) })
+	for s in SHOPS:
+		for i in RING_PARTS:
+			brush.append({ c = s, r = SHOP_RING, turn = TAU * i / RING_PARTS })
 	brush_grid.resize(BRUSH_CELLS * BRUSH_CELLS)
 	brush_grid.fill(0)
 	var k := SIZE / BRUSH_CELLS
 	for n in brush.size():
-		var box := Rect2(brush[n].a, Vector2.ZERO).expand(brush[n].b).grow(BRUSH_R)
+		var box := Rect2(brush[n].c, Vector2.ZERO).grow(brush[n].r + BRUSH_R) if brush[n].has("r") else Rect2(brush[n].a, Vector2.ZERO).expand(brush[n].b).grow(BRUSH_R)
 		for j in range(int(box.position.y / k), int(box.end.y / k) + 1):
 			for i in range(int(box.position.x / k), int(box.end.x / k) + 1):
 				if brush_gap(n, Vector2(i + 0.5, j + 0.5) * k) < 0:
@@ -277,6 +282,13 @@ static func _sow() -> void:
 
 ## How far `p` is from the edge of a strip of brush: below zero inside it.
 static func brush_gap(n: int, p: Vector2) -> float:
+	if brush[n].has("r"):
+		var q: Vector2 = (p - brush[n].c).rotated(-brush[n].turn)
+		var over := fposmod(q.angle(), TAU)
+		if over < TAU / RING_PARTS:
+			return absf(q.length() - brush[n].r) - BRUSH_R
+		var end := Vector2.from_angle(TAU / RING_PARTS if over < PI + PI / RING_PARTS else 0.0)   # the nearer of its two ends
+		return q.distance_to(Geometry2D.get_closest_point_to_segment(q, end * (brush[n].r - BRUSH_R), end * (brush[n].r + BRUSH_R)))
 	return p.distance_to(Geometry2D.get_closest_point_to_segment(p, brush[n].a, brush[n].b)) - BRUSH_R
 
 ## Which strip of brush `p` is in, or -1.
@@ -285,6 +297,8 @@ static func brush_at(p: Vector2) -> int:
 	return brush_grid[clampi(int(p.y / k), 0, BRUSH_CELLS - 1) * BRUSH_CELLS + clampi(int(p.x / k), 0, BRUSH_CELLS - 1)] - 1
 
 static func brush_middle(n: int) -> Vector2:
+	if brush[n].has("r"):
+		return brush[n].c + Vector2.from_angle(brush[n].turn + PI / RING_PARTS) * brush[n].r
 	return (brush[n].a + brush[n].b) / 2
 
 ## The strip nearest to `p` whose edge is within `reach`, or -1.
