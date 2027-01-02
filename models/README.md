@@ -5,10 +5,10 @@ No code needs to change. Godot imports it the next time the project is opened.
 
 | File | What it is |
 | --- | --- |
-| `jacques.glb`, `augustine.glb`, `leshy.glb`, `kratt.glb`, `condamne.glb`, `osman.glb`, `swan.glb` | the heroes |
+| `jacques.glb`, `augustine.glb`, `leshy.glb`, `kratt.glb`, `condamne.glb`, `osman.glb`, `swan.glb`, `greenman.glb` | the heroes |
+| `greenman_bramble.glb`, `greenman_vine.glb`, `greenman_spring.glb` | what the Green Man's abilities grow, drawn by `scripts/thickets.gd`. The vine lies along X from 0 to 1, so that lengths of it join end to end |
 | `wolfe.glb`, `werewolf.glb` | a [planned hero](../docs/planned-heroes.md#wolfe) and what he turns into. He cannot be played yet, and his animations are listed below |
 | `wolfe_net.glb` | the net he throws. Nothing draws it yet |
-| `greenman.glb` | a [planned hero](../docs/planned-heroes.md#the-green-man), who cannot be played yet. His animations are listed below |
 | `swan_wagon.glb` | one war wagon of Swan's fort, drawn by `scripts/bulwark.gd` |
 | `kalthoff.glb`, `kalthoff_turret.glb` | a planned hero and the turret he builds. He has `idle`, `ready`, `walk`, `attack`, `stun` and `die`, and no abilities, because they are still [undecided](../docs/planned-heroes.md#kalthoff). The turret has `idle`, `aim`, `attack`, `plant` (being set up) and `die` |
 | `risen.glb`, `archer.glb`, `banner.glb` | the swordsmen Osman raises, the archers who shoot with him, and his banner |
@@ -28,13 +28,13 @@ upright and face forward the usual glTF way (+Z). In Blender that means facing t
 A mesh whose name begins with `Weapon` is left out of that measurement, so a long weapon does not shrink its owner.
 
 **Animations.** Name them `idle`, `walk`, `attack`, `ability_q`, `ability_w`, `ability_e`, `ability_r`, `stun` and `die`.
-Jacques, Augustine, Condamne, Osman and Swan also have `ready`, how they stand while there is a fight on. Augustine has `charge`, his run with the halberd levelled. Swan has `guard`, how he kneels behind his planted shield, and `lift`, taking it up again. Kratt has `stalk`, his walk while unseen, and `whirl`, one turn of his storm.
+Jacques, Augustine, Condamne, Osman, Swan and the Green Man also have `ready`, how they stand while there is a fight on. Augustine has `charge`, his run with the halberd levelled. Swan has `guard`, how he kneels behind his planted shield, and `lift`, taking it up again. Kratt has `stalk`, his walk while unseen, and `whirl`, one turn of his storm.
 Kratt's wheel is turned by the game, not by the animations, except in `whirl` and `die`. Condamne's fires are lit by the game at the `Basket` bone and in her left hand. Troops can have `aim`, played while they take aim.
 Towers and guardians have `idle`, `aim` and `attack`, and the second tower has `beam` instead of `attack`. The game turns every bone directly under `Root` to face the target, so weight whatever should stand still to `Root` itself.
 A bone called `Mirror` is also tipped down at the target, and shots leave from a bone called `Muzzle`. A bone called `Sun` is the shot itself: it vanishes when it is thrown and grows back.
 Any that are missing fall back to `attack` or `idle`, and a model with no animations simply stands still.
 
-The Green Man's animations are ready for abilities that are not written yet. Which key each one sits on was a guess, so rename them if it turns out otherwise:
+What each of the Green Man's animations shows. The times have to match `cast` and `wind` in `HEROES` in `scripts/data.gd`:
 
 | Animation | What he does | When it lands |
 | --- | --- | --- |
@@ -43,8 +43,8 @@ The Green Man's animations are ready for abilities that are not written yet. Whi
 | `ability_w` | throws the vines from both wrists | 0.25 s |
 | `charge` | is drawn through the air along his vines. It repeats for as long as that takes | |
 | `ability_e` | both fists over his head, and down on the ground | 0.40 s |
-| `ability_r` | sinks down, then opens his arms while a wind goes up through his leaves. For when his ultimate revives an ally, and it can be left out, because the ultimate goes off by itself | 0.55 s |
-| `rise` | gets up again from the last pose of `die`, in 1.6 seconds, for when his ultimate revives him | |
+| `ability_r` | sinks down, then opens his arms while a wind goes up through his leaves. When his ultimate revives an ally while he stands still and is not fighting | 0.55 s |
+| `rise` | gets up again from the last pose of `die`, in 1.6 seconds, when his ultimate revives him. Anyone else goes through their `die` backwards | |
 
 Osman's swordsmen also have `aim`, `rise` (0.6 seconds, as long as `rise` in `OSMAN` in `scripts/data.gd`) and `die`. His archers have one clip, `volley`, in which they shoot at 0.4 seconds, when Osman does. His banner has `plant`, `idle` and `die`.
 

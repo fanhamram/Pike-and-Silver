@@ -193,7 +193,7 @@ func think(h: Unit, dt: float) -> void:
 			return
 
 	for z in g.zones:  # out of the fire, and away from where one is about to start
-		if z.look in ["cinders", "pyre", "omen", "brand", "wall", "rain"] and z.team != h.team and h.cast.is_empty() and h.hid < 1:
+		if z.look in ["cinders", "pyre", "omen", "brand", "wall", "rain", "brambles"] and z.team != h.team and h.cast.is_empty() and h.hid < 1:
 			var from: Vector2 = z.pos
 			var clear: float = z.r + h.r
 			if z.look == "wall":
@@ -234,6 +234,9 @@ func think(h: Unit, dt: float) -> void:
 			g.use(h, "W", h.pos)
 		if h.sub == "swan" and foe and fd < 520 and h.cast.is_empty() and g.rng.randf() < skill.abil:
 			if _shut_out(h, h, foe) or fd < 240 and g.use(h, "Q", foe.pos):
+				return
+		if h.sub == "greenman" and foe and fd < 600 and h.cast.is_empty() and g.rng.randf() < skill.abil:  # stun them if they are on him, else leave thorns in their way
+			if fd < Data.HEROES.greenman.abilities.E.w and g.use(h, "E", h.pos) or g.use(h, "Q", h.pos.lerp(foe.pos, 0.6)):
 				return
 		if fd > 1150 and threat == 0:
 			_slip_home(h)
@@ -313,7 +316,7 @@ func think(h: Unit, dt: float) -> void:
 	if h.sub == "osman" and weak_wave(h, around) and g.ready(h, "E") and h.mana > h.max_mana * 0.65 and g.rng.randf() < skill.abil:
 		if g.use(h, "E", around.filter(func(u): return u.kind == "troop" and u.team != h.team)[0].pos):
 			return
-	if h.sub in ["condamne", "osman"] and g.ready(h, "Q") and h.mana > h.max_mana * 0.55 and g.rng.randf() < skill.abil and _burn_wave(h):
+	if h.sub in ["condamne", "osman", "greenman"] and g.ready(h, "Q") and h.mana > h.max_mana * 0.55 and g.rng.randf() < skill.abil and _burn_wave(h):
 		return
 	if h.veil > 0 and h.hid < 1 and foe and fd < 1400:  # out of reach until he has faded
 		g.move(h, h.pos + ((h.pos - foe.pos).normalized() + (home - h.pos).normalized()) * 130) if fd < 750 else g.stop(h)
@@ -468,7 +471,7 @@ func _hold(h: Unit, l: int, goal: Unit, tower: Unit, soak: int, skill: Dictionar
 		return
 	_go(h, spot + GameMap.dir(l, GameMap.along(l, spot)).orthogonal() * sin(g.t * 0.7 + h.id) * 90 * skill.aggr)
 
-## Condamne's firebrand or Osman's arrows for the thickest knot of enemy troops, when there are three or more in reach.
+## Condamne's firebrand, Osman's arrows or the Green Man's brambles for the thickest knot of enemy troops, when there are three or more in reach.
 func _burn_wave(h: Unit) -> bool:
 	var a: Dictionary = Data.HEROES[h.sub].abilities.Q
 	var most := 2
@@ -479,8 +482,12 @@ func _burn_wave(h: Unit) -> bool:
 		var n := g.near(u.pos, Game.wide(h, "Q")).filter(func(o): return o.kind == "troop" and o.team != h.team).size()
 		if n > most:
 			most = n
-			at = u.pos + u.vel * (a.cast + (Data.OSMAN.rain if h.sub == "osman" else Data.CONDAMNE.flight))
+			at = u.pos + u.vel * (a.cast + ({ osman = Data.OSMAN.rain, condamne = Data.CONDAMNE.flight }.get(h.sub, 0.5)))
 	return most > 2 and g.use(h, "Q", at)
+
+## Whether anyone else would catch what is thrown at `foe`.
+func _in_the_way(h: Unit, foe: Unit, wide: float) -> bool:
+	return g.near(h.pos.lerp(foe.pos, 0.5), h.pos.distance_to(foe.pos) / 2).any(func(u): return u != foe and u.team != h.team and u.kind != "struct" and Geometry2D.get_closest_point_to_segment(u.pos, h.pos, foe.pos).distance_to(u.pos) < u.r + wide)
 
 ## Whether enough enemy troops are close for a raised swordsman to be worth it.
 func weak_wave(h: Unit, around: Array[Unit]) -> bool:
@@ -531,6 +538,13 @@ func _cast(h: Unit, foe: Unit, fd: float, brave: bool, covered: bool, skill: Dic
 			return true
 		var pressed: bool = h.combat > 4 and h.hp < h.max_hp * 0.7 or friends.any(func(u): return u.combat > 4 and u.hp < u.max_hp * 0.6 and absf(angle_difference((foe.pos - h.pos).angle(), (h.pos - u.pos).angle())) < 1.0)
 		return fd > 200 and fd < 900 and foe.hp > foe.max_hp * 0.25 and pressed and g.ready(h, "W") and g.use(h, "W", foe.pos)
+	if h.sub == "greenman":
+		var A: Dictionary = Data.HEROES.greenman.abilities
+		if fd < A.E.w - 20 and foe.stun < 0.3 and g.ready(h, "E") and g.use(h, "E", h.pos):
+			return true
+		if not covered and fd < A.W.range and (fd > 260 and (brave or foe.hp < foe.max_hp * 0.35) or h.hp < h.max_hp * 0.6 and (brave or fd < 260)) and g.ready(h, "W") and not _in_the_way(h, foe, A.W.w / 2) and g.use(h, "W", lead.call(Data.GREENMAN.vine_speed, A.W.cast)):
+			return true
+		return fd < A.Q.range + 80 and h.mana > h.max_mana * 0.2 and foe.slow_t < 0.5 and g.ready(h, "Q") and g.use(h, "Q", lead.call(1e6, A.Q.cast + 0.15))
 	if covered:
 		return false
 	if h.sub == "kratt":
