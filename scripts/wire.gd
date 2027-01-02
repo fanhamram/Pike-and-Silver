@@ -2,7 +2,7 @@ class_name Wire
 ## Packs what the rules keep (numbers, words, places, units) into as few bytes as it can, and unpacks it on the other computer.
 ## Words that both computers know from Data travel as a number. Any other word is spelled out, so nothing has to be registered here.
 
-const PROTOCOL := 1   ## raise this when the way things are packed changes: computers with different ones refuse each other
+const PROTOCOL := 2   ## raise this when the way things are packed changes: computers with different ones refuse each other
 
 enum { NULL, FALSE, TRUE, ZERO, ONE, BYTE, SHORT, INT, FLOAT, DOWN, UP, WORD, SPELL, PLACE, UNIT, LIST, BOOK, PATCH, COLOR, OTHER }
 

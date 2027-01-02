@@ -9,6 +9,18 @@ const LIST := {
 	jacques = [
 		{ id = "royal", name = "King's Musketeer", about = "Louis XIII gives a company of guards muskets and blue cassocks. The year is 1622, and Jacques signs up." },
 	],
+	augustine = [
+		{ id = "cuirassier", name = "Black Cuirassier", about = "Armor from neck to knee, black from the forge, for the last horsemen in Europe who still wear it. He left the horse at home." },
+	],
+	kratt = [
+		{ id = "goat", name = "Yule Goat", about = "At midwinter the boys of Livonia go from door to door in a goat's mask and a fur turned inside out. This one knocked by itself." },
+	],
+	condamne = [
+		{ id = "pendle", name = "Witch of Pendle", about = "Lancashire hanged ten of its witches in 1612. A hat, an owl and a grudge came over the Channel." },
+	],
+	leshy = [
+		{ id = "winter", name = "Deep Winter", about = "The forest sleeps and the mushrooms are gone. Only the firs stay green, and he wears them." },
+	],
 }
 const USUAL := "The usual look"
 const OFTEN := 0.5            ## how often a computer player dresses up
