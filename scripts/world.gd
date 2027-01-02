@@ -18,6 +18,7 @@ var flames := Flames.new(self)    ## and Condamne's fire
 var risen := Risen.new(self)      ## and Osman's dead
 var bulwark := Bulwark.new(self)  ## and Swan's shield and wagons
 var hunt := Hunt.new(self)        ## and what Wolfe does in both his shapes
+var tremors := Tremors.new(self)  ## and what the Golem does to the ground and to whoever he catches
 var powder := Powder.new(self)    ## and Corvino's musket and smoke
 var clockwork := Clockwork.new(self)  ## and Kalthoff's gun, turrets and keg
 var thickets := Thickets.new(self)  ## and what the Green Man makes grow
@@ -26,6 +27,7 @@ var wildfire := Wildfire.new(self)   ## brush on fire, and lightning
 var wonders := Wonders.new(self)  ## what the map itself brings: the ship of Isis
 var bases := Bases.new(self)      ## and the shrines'
 var idols := Idols.new(self)      ## and the two gods on their thrones
+var ramparts := Ramparts.new(self)  ## birds, fire bowls and flags on the walls
 var springs := Springs.new(self)  ## and the water where heroes come back
 var impacts := Impacts.new(self)  ## what a blow does to whoever it hits
 var edicts := Edicts.new(self)    ## and what Jacinto orders
@@ -84,6 +86,7 @@ func _ready() -> void:
 	add_child(risen)
 	add_child(bulwark)
 	add_child(hunt)
+	add_child(tremors)
 	add_child(powder)
 	add_child(clockwork)
 	add_child(thickets)
@@ -92,6 +95,8 @@ func _ready() -> void:
 	add_child(idols)
 	add_child(springs)
 	springs.build()
+	add_child(ramparts)
+	ramparts.build()
 	add_child(impacts)
 	add_child(edicts)
 
@@ -402,7 +407,6 @@ func _motes() -> void:
 	m.custom_aabb = AABB(Vector3(-3000, -10, -3000), Vector3(17000, 500, 17000))
 	add_child(m)
 
-## The glowing gates between the gate posts, and the ring where each team arrives.
 ## The light that bars each gate while its guardian stands: a curtain between the posts, and what it throws on the ground on both sides.
 func _gates() -> void:
 	for team in 2:
@@ -470,6 +474,7 @@ func set_game(game: Game, hero: Unit) -> void:
 	risen.clear()
 	bulwark.clear()
 	hunt.clear()
+	tremors.clear()
 	powder.clear()
 	clockwork.clear()
 	thickets.clear()
@@ -632,12 +637,14 @@ func frame(dt: float) -> void:
 	risen.frame(dt)
 	bulwark.frame(dt)
 	hunt.frame(dt)
+	tremors.frame(dt)
 	powder.frame(dt)
 	thickets.frame(dt)
 	beams.frame(dt)
 	bases.frame(dt)
 	idols.frame(dt)
 	springs.frame(dt)
+	ramparts.frame(dt)
 	impacts.frame(dt)
 	edicts.frame(dt)
 	wonders.frame(dt)
@@ -940,6 +947,8 @@ func _shots() -> void:
 				_tail(q, back, 90, 13, Sides.of(p.team, Color("ff9a86")), 0.9, h)
 			"silver", "penance", "tithe":
 				edicts.bullet(p, q, back, h)
+			"boulder":
+				tremors.roll(p, q)
 			"pact":
 				_tail(q, back, 340, 64, Sides.of(p.team, Color("9fb8e8")), 0.35, h)
 				_tail(q, back, 210, 26, Sides.of(p.team, Color("f2f6ff")), 0.8, h)

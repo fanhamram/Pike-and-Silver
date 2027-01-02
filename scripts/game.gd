@@ -1026,6 +1026,9 @@ func _hero_down(h: Unit, by: Unit) -> void:
 	if h.form:
 		change(h, "")
 	h.vine = {}
+	let_go(h)
+	h.held = null
+	h.pound = {}
 	h.quick = 0
 	h.lent_t = 0
 	h.veil = 0
@@ -1161,7 +1164,7 @@ func _strike(u: Unit, tg: Unit, part := 1.0, way := INF) -> void:
 # ---------------------------------------------------------------- commands
 
 func can_act(h: Unit) -> bool:
-	return not h.dead and h.carried == null and h.stun <= 0 and h.dash.is_empty() and h.whirl.is_empty() and h.brace.is_empty() and winner < 0
+	return not h.dead and h.carried == null and h.stun <= 0 and h.dash.is_empty() and h.whirl.is_empty() and h.brace.is_empty() and h.pound.is_empty() and winner < 0
 
 func move(h: Unit, to: Vector2) -> void:
 	if h.dead:
@@ -1207,7 +1210,7 @@ func stop(h: Unit) -> void:
 	h.recall = 0
 
 func start_recall(h: Unit) -> void:
-	if not can_act(h) or h.recall > 0 or h.cast:
+	if not can_act(h) or h.recall > 0 or h.cast or h.held or h.grip:
 		return
 	stop(h)
 	h.recall = R.recall_time - h.s.recall
@@ -1260,7 +1263,7 @@ static func wide(h: Unit, k: String) -> float:
 
 func ready(h: Unit, k: String) -> bool:
 	var a: Dictionary = Data.of(h).abilities[k]
-	return not h.dead and not a.has("passive") and h.cd[k] <= 0 and h.ranks[k] > 0 and h.mana >= num(h, k, "mana")
+	return not h.dead and not a.has("passive") and h.cd[k] <= 0 and h.ranks[k] > 0 and h.mana >= num(h, k, "mana") and (k == "W" or h.grip.is_empty())  # with someone in his hand the Golem can only throw them
 
 func use(h: Unit, key: String, at: Vector2) -> bool:
 	var a: Dictionary = Data.of(h).abilities[key]
@@ -1269,7 +1272,7 @@ func use(h: Unit, key: String, at: Vector2) -> bool:
 		return true
 	if not can_act(h) or h.mute > 0 or h.cast or not ready(h, key):
 		return false
-	if h.root > 0 and h.shape() + key in ["augustineE", "greenmanW", "werewolfQ"]:  # held fast, they can't go anywhere
+	if h.root > 0 and h.shape() + key in ["augustineE", "greenmanW", "werewolfQ", "golemQ"]:  # held fast, they can't go anywhere
 		return false
 	if h.form and key == "R":  # the same key turns them back
 		change(h, "")
@@ -1525,6 +1528,20 @@ func _release(h: Unit, c: Dictionary) -> void:
 					u.stun = maxf(u.stun, num(h, "E", "stun"))
 				fought(h, u)
 				damage(h, u, dmg, "phys", { cast = cast, over = true })
+		"golemQ":
+			h.dash = { v = (c.to - h.pos) / Data.GOLEM.leap_time, t = Data.GOLEM.leap_time, lands = a.w, slow = num(h, "Q", "slow"), cast = cast, dmg = dmg }
+		"golemW":
+			if h.grip:
+				_hurl(h, c.to, a.w, dmg, cast)
+			else:
+				_seize(h, d, a)
+		"golemE":
+			shot.merge({ look = "boulder", bowls = true, vel = d * Data.GOLEM.roll, stun = num(h, "E", "stun"), dmg = dmg }, true)
+			projs.append(shot)
+		"golemR":
+			cast.paid = true
+			h.pound = { t = 0.0, left = int(num(h, "R", "slams")), r = a.w, cast = cast, dmg = dmg }
+			_tick_pound(h, 0.0)
 		"jacintoQ":
 			shot.merge({ look = "penance", vel = d * 2000, weaken = [num(h, "Q", "weaken"), Data.JACINTO.weak_time], dmg = dmg }, true)
 			projs.append(shot)
@@ -1936,7 +1953,7 @@ func step() -> void:
 			_tick_dead(u, dt)
 		elif not u.dead:
 			_tick_minor(u, dt)
-		if not u.dead and u.kind != "struct" and (u.pos != u.prev or u.kind == "hero"):
+		if not u.dead and u.kind != "struct" and (u.pos != u.prev or u.kind == "hero") and not u.held and not u.shove.has("lands"):
 			collide(u)
 		u.vel = u.vel.lerp((u.pos - u.prev) / dt, 0.58) if u.pos.distance_to(u.prev) < 200 else Vector2.ZERO
 		if winner >= 0:
@@ -2020,7 +2037,7 @@ func speed(u: Unit) -> float:
 	var boots := 1.0
 	if u.kind == "hero":
 		boots += (u.run if u.run_t > 0 else 0.0) + (u.s.swift if u.combat <= 0 else 0.0) + Wilds.boon(u, "swift")
-	return u.ms * boots * (1 + u.rally_by if u.rally > 0 else 1.0) * (1 + gift(u, "quick") if u.quick > 0 else 1.0) * (1 - u.slow if u.slow_t > 0 else 1.0) * (1 + Data.KRATT.stalk_speed * u.hid if u.veil > 0 else Data.KRATT.whirl_speed if u.whirl else 1.0)
+	return u.ms * boots * (1 + u.rally_by if u.rally > 0 else 1.0) * (1 + gift(u, "quick") if u.quick > 0 else 1.0) * (1 - u.slow if u.slow_t > 0 else 1.0) * (Data.GOLEM.laden if u.grip else 1.0) * (1 + Data.KRATT.stalk_speed * u.hid if u.veil > 0 else Data.KRATT.whirl_speed if u.whirl else 1.0)
 
 ## Turns a hero toward an angle, at the pace set by `turn` in Data. True once they face it closely enough to walk, strike or cast, as in Dota 2.
 ## Everyone else turns at once.
@@ -2059,7 +2076,7 @@ func _swing(u: Unit, tg: Unit, dt: float) -> void:
 	if tg.whirl:
 		u.wind = 0
 		return
-	if not faces or u.atk_cd > 0 or u.spin or u.sweep or u.whirl or u.burst:
+	if not faces or u.atk_cd > 0 or u.spin or u.sweep or u.whirl or u.burst or u.grip:
 		return
 	_load(u, tg, dt)
 
@@ -2135,6 +2152,8 @@ func _tick_hero(h: Unit, dt: float) -> void:
 		_out_of_brush(h, dt)
 	if h.vine:
 		_tick_vine(h, dt)
+	if h.grip:
+		_tick_grip(h, dt)
 	_tick_items(h, dt)
 	_lend(h)
 	if h.veil > 0:
@@ -2167,6 +2186,7 @@ func _tick_hero(h: Unit, dt: float) -> void:
 		h.burst = {}
 		h.cast = {}
 		h.brace = {}
+		h.pound = {}
 		h.dash = {}
 		if h.carried.dead or h.carried.dash.is_empty():
 			h.carried = null
@@ -2182,6 +2202,7 @@ func _tick_hero(h: Unit, dt: float) -> void:
 		h.wind = 0
 		h.cast = {}
 		h.brace = {}
+		h.pound = {}
 		h.second = {}
 		h.burst = {}
 		return
@@ -2194,6 +2215,9 @@ func _tick_hero(h: Unit, dt: float) -> void:
 		h.brace.t -= dt
 		if h.brace.t <= 0 or h.bot and bots.take_up(h):
 			lift(h)
+		return
+	if h.pound:
+		_tick_pound(h, dt)
 		return
 	if h.spin:
 		_tick_spin(h, dt)
@@ -2400,13 +2424,15 @@ func _tick_whirl(h: Unit, dt: float) -> void:
 
 ## Breaks off what someone is casting or doing. What it cost is lost.
 func interrupt(u: Unit) -> void:
-	if u.kind == "hero" and (u.cast or u.dash or u.spin or u.sweep or u.burst):
+	if u.kind == "hero" and (u.cast or u.dash or u.spin or u.sweep or u.pound or u.grip or u.burst):
 		emit("text", { id = u.id, pos = u.pos, s = "Interrupted", c = "gold" })
 	u.cast = {}
 	u.dash = {}
 	u.spin = {}
 	u.sweep = {}
 	u.brace = {}
+	u.pound = {}
+	let_go(u)
 	u.second = {}
 	u.burst = {}
 	u.wind = 0
@@ -2535,6 +2561,8 @@ func _tick_projs(dt: float) -> void:
 			_tick_pact(p, dt)
 		else:
 			_tick_shot(p, dt)
+			if p.done and p.has("bowls"):  # on a hero, on a shield, or because it has rolled as far as it goes
+				emit("shatter", { pos = p.pos, a = p.a, team = p.team })
 	projs = projs.filter(func(p): return not p.done)
 
 func _tick_homing(p: Dictionary, dt: float) -> void:
@@ -2621,6 +2649,10 @@ func _tick_shot(p: Dictionary, dt: float) -> void:
 			u.root_most = u.root
 			u.root_look = "roots"
 			u.dash = {}
+		if p.has("stun") and u.immune <= 0:
+			fought(p.src, u)
+			interrupt(u)
+			u.stun = maxf(u.stun, p.stun * (1.0 if u.kind == "hero" else Data.GOLEM.bowled))
 		if p.has("poison"):
 			poison(p.src, u, p.poison[0], p.poison[1], p.cast, true)
 		if p.has("exposes"):
@@ -2639,7 +2671,7 @@ func _tick_shot(p: Dictionary, dt: float) -> void:
 			emit("bless", { pos = u.pos, team = p.team, n = 0 })
 			_leap(p, u.pos)
 			return
-		if not p.pierce:
+		if not p.pierce and not (p.has("bowls") and u.kind != "hero"):
 			p.done = true
 			return
 
@@ -3155,6 +3187,9 @@ func shove(src: Unit, u: Unit, from: Vector2, far: float, time := 0.3, over := f
 ## Fast at first, and slower as they come down.
 func _tick_shove(u: Unit, dt: float) -> void:
 	var s := u.shove
+	if s.has("lands"):
+		_tick_thrown(u, dt)
+		return
 	var from := u.pos
 	var go: Vector2 = s.v * dt * 2 * s.t / s.dur
 	s.t -= dt
@@ -3182,14 +3217,26 @@ func _tick_glide(h: Unit, dt: float) -> void:
 
 ## He comes down on them, and goes on at the first hero under his claws.
 func _pounce(h: Unit, d: Dictionary) -> void:
-	emit("pounce", { id = h.id, pos = h.pos, r = d.lands, team = h.team })
+	emit("crash" if d.has("slow") else "pounce", { id = h.id, pos = h.pos, r = d.lands, team = h.team })
 	for u in _caught(h.pos, d.lands, h.team):
+		if d.has("slow"):
+			fought(h, u)
+			slow(u, d.slow, Data.GOLEM.slow_time)
 		damage(h, u, d.dmg, "phys", { cast = d.cast })
 		if u.kind == "hero" and not u.dead and (h.target == null or h.target.kind != "hero"):
 			attack(h, u)
 
 ## His jaws close on one enemy: a hero if there is one in front of him, else whoever is nearest.
 func _maul(h: Unit, d: Vector2, a: Dictionary, dmg: float, cast: Dictionary) -> void:
+	var b := _foremost(h, d, a)
+	if b == null:
+		return
+	emit("maul", { id = h.id, pos = b.pos, a = d.angle(), team = h.team })
+	silence(h, b, num(h, "W", "silence"), h.pos)
+	damage(h, b, dmg, "phys", { cast = cast })
+
+## Whoever is right in front of a hero, as far and as wide as the ability goes: a hero if there is one, else the nearest.
+func _foremost(h: Unit, d: Vector2, a: Dictionary) -> Unit:
 	var end: Vector2 = h.pos + d * a.range
 	var b: Unit = null
 	for u in _caught((h.pos + end) / 2, (a.range + a.w) / 2, h.team):
@@ -3197,11 +3244,102 @@ func _maul(h: Unit, d: Vector2, a: Dictionary, dmg: float, cast: Dictionary) -> 
 			continue
 		if b == null or (u.kind == "hero") == (b.kind == "hero") and u.pos.distance_to(h.pos) < b.pos.distance_to(h.pos) or u.kind == "hero" and b.kind != "hero":
 			b = u
-	if b == null:
+	return b
+
+# ---------------------------------------------------------------- the Golem
+
+## He takes hold of somebody. While he has them they cannot walk, but once they have their breath back they can fight.
+func _seize(h: Unit, d: Vector2, a: Dictionary) -> void:
+	var u := _foremost(h, d, a)
+	if u == null:
 		return
-	emit("maul", { id = h.id, pos = b.pos, a = d.angle(), team = h.team })
-	silence(h, b, num(h, "W", "silence"), h.pos)
-	damage(h, b, dmg, "phys", { cast = cast })
+	if u.immune > 0 or u.sub in ["banner", "turret"] or u.held or guards(u, h.pos):
+		emit("clank", { pos = (h.pos + u.pos) / 2, id = u.id })
+		return
+	fought(h, u)
+	interrupt(u)
+	u.drag = {}
+	u.shove = {}
+	u.held = h
+	u.stun = maxf(u.stun, num(h, "W", "stun"))
+	h.grip = { on = u, t = Data.GOLEM.hold, dur = Data.GOLEM.hold }
+	h.cd.W = 0  # it recharges from when his hand is empty again
+	stop(h)
+	emit("grab", { id = h.id, on = u.id, pos = u.pos, team = h.team })
+	_tick_grip(h, 0.0)
+
+func _tick_grip(h: Unit, dt: float) -> void:
+	var u: Unit = h.grip.on
+	if h.cast.is_empty():
+		h.grip.t -= dt
+	if u.dead or u.whirl or u.immune > 0 or u.carried or u.held != h or h.carried or h.stun > 0 or h.grip.t <= 0:
+		let_go(h)
+		return
+	u.root = maxf(u.root, STEP * 2)  # whatever holds for somebody who is caught fast holds for them too
+	u.root_look = "hand"
+	u.pos = h.pos + Vector2.from_angle(h.face + 0.55) * h.r * 1.25
+
+## His hand opens, for whatever reason, and whoever was in it stands on their feet again.
+func let_go(h: Unit) -> void:
+	if h.grip.is_empty():
+		return
+	var u: Unit = h.grip.on
+	h.grip = {}
+	h.cd_max.W = maxf(0.1, num(h, "W", "cd") * (1 - h.s.cdr))
+	h.cd.W = h.cd_max.W
+	if u.held == h:
+		u.held = null
+		u.root = 0
+		if not u.dead:
+			u.pos = h.pos + Vector2.from_angle(h.face) * (h.r + u.r)
+			collide(u)
+
+## They fly over everything in between.
+func _hurl(h: Unit, to: Vector2, wide_: float, dmg: float, cast: Dictionary) -> void:
+	var u: Unit = h.grip.on
+	let_go(h)
+	to = free_near(to, u.team)
+	var time: float = Data.GOLEM.flight
+	u.shove = { v = (to - u.pos) / time, t = time, dur = time, to = to, lands = wide_, by = h, dmg = dmg, cast = cast }
+	u.stun = maxf(u.stun, time)
+	u.wind = 0
+	u.recall = 0
+	emit("hurl", { id = h.id, on = u.id, pos = h.pos, team = h.team })
+
+func _tick_thrown(u: Unit, dt: float) -> void:
+	var s := u.shove
+	s.t -= dt
+	if u.dead or u.carried or u.held:
+		u.shove = {}
+		return
+	u.pos = s.to - s.v * maxf(s.t, 0)
+	if s.t > 0.001:
+		u.stun = maxf(u.stun, dt * 1.5)
+		return
+	u.shove = {}
+	collide(u)
+	emit("crash", { id = -1, pos = u.pos, r = s.lands, team = s.by.team })
+	for o in _caught(u.pos, s.lands, s.by.team):
+		damage(s.by, o, s.dmg, "phys", { cast = s.cast, over = true })
+
+## One blow after another, for as long as nobody stops him.
+func _tick_pound(h: Unit, dt: float) -> void:
+	var p := h.pound
+	p.t -= dt
+	if p.t > 0.001:
+		return
+	if p.left <= 0:  # he has to get up from the last one
+		h.pound = {}
+		return
+	p.left -= 1
+	p.t += Data.GOLEM.beat if p.left else 0.3
+	emit("tremor", { id = h.id, pos = h.pos, r = p.r, a = h.face, team = h.team, left = p.left })
+	for u in _caught(h.pos, p.r, h.team):
+		if u.immune <= 0:
+			interrupt(u)
+			u.stun = maxf(u.stun, Data.GOLEM.dazed)
+		fought(h, u)
+		damage(h, u, p.dmg, "phys", { cast = p.cast, over = true })
 
 # ---------------------------------------------------------------- the Green Man
 

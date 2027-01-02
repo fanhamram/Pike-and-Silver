@@ -1,6 +1,6 @@
 # Pike and Silver
 
-A 1622 pike-and-shot MOBA prototype in Godot 4.8. Eight heroes, four lanes, six a side, alone against the computer or with friends over the network.
+A 1622 pike-and-shot MOBA prototype in Godot 4.8. Thirteen heroes, four lanes, six a side, alone against the computer or with friends over the network.
 
 ## Open it
 
@@ -39,9 +39,10 @@ Matches count once they have been played to the end, unless the testing tools in
 | --- | --- |
 | Click | move, or attack what you clicked |
 | Q, W, E, R | show where the ability lands, then left-click casts it. Right-click or Escape cancels |
-| | Augustine's spin (Q) and rallying cry (R), Leshy's bloom (R), Kratt's wind walk (W) and storm (R), the Green Man's slam (E), Wolfe's change (R) and the werewolf's howl (E) fire straight away |
+| | Augustine's spin (Q) and rallying cry (R), Leshy's bloom (R), Kratt's wind walk (W) and storm (R), the Green Man's slam (E), Wolfe's change (R), the werewolf's howl (E) and the Golem's pounding (R) fire straight away |
 | | The Green Man's ultimate (R) goes off by itself when he or an ally near him falls |
 | W again, as Swan | takes the planted shield up before its time is over |
+| W again, as the Golem | throws whoever he is holding where you click. He holds them for 5 seconds, and then lets go |
 | R again, as the werewolf | turns back into Wolfe before the time is over |
 | Ctrl or Shift + Q, W, E, R | spend a point on that ability, or click the + above it. Use Shift in a browser, where Ctrl+W closes the tab |
 | A, then click | walk there and attack anything on the way |
@@ -97,7 +98,7 @@ The match runs on the host's computer, so it ends if the host leaves, and nobody
 | The lane screen | `scripts/lane_select.gd` |
 | How a hero's face is framed at the bottom of the screen | `FACE` for everyone and `FACES` for one hero, in `scripts/hud.gd`. It follows the model's `Head` bone, so a new hero with one often needs nothing |
 | How long everyone keeps to the lane they start in | `lane_time` in `scripts/data.gd` |
-| How the computer plays | `scripts/bots.gd` |
+| How the computer plays | `scripts/bots.gd` for what it does, `scripts/wits.gd` for how it judges a fight, picks a target and shares out the lanes |
 | What Leshy's spores, roots and mushrooms look like | `scripts/growths.gd` |
 | What Kratt's wind, scythe sweep and storm look like | `scripts/winds.gd`, `shaders/storm.gdshader` |
 | What Condamne's fire looks like | `scripts/flames.gd`, `shaders/flame.gdshader` for the flames, `shaders/scorch.gdshader` for burning ground |
@@ -109,6 +110,9 @@ The match runs on the host's computer, so it ends if the host leaves, and nobody
 | How long his brambles stand, how his vines pull and drain, and how long the fallen lie before he brings them back | `GREENMAN` in `scripts/data.gd` |
 | What Wolfe's shot, net, claws, change, bite and howl look like | `scripts/hunt.gd` |
 | How far his recoil and his arm throw, how long the net flies and the leap takes, and how far his shot scatters | `WOLFE` in `scripts/data.gd` |
+| What the Golem's boulder, his grip, his landing and the cracks in the ground look like | `scripts/tremors.gd` |
+| How long he holds somebody and how much slower he walks with them, how far apart his blows are, and how long they daze | `GOLEM` in `scripts/data.gd` |
+| How much a hero grows with each level | `grows`, `stout` and `heavy` in the Golem's `innate` in `scripts/data.gd` |
 | What a hero who changes shape is while it lasts | `FORMS` in `scripts/data.gd` |
 | What Osman's dead and his growing strength look like | `scripts/risen.gd` |
 | What Corvino's musket, smoke, flash and blessed ball look like | `scripts/powder.gd`, `shaders/powder.gdshader` |
@@ -147,12 +151,13 @@ The match runs on the host's computer, so it ends if the host leaves, and nobody
 | Lighting | `scripts/world.gd` |
 | Menus, bars, shop | `scripts/hud.gd` |
 
-Jacques, Augustine, Leshy, Kratt, Condamne, Osman, Corvino, Swan, the Green Man, Jacinto, Wolfe and Kalthoff are sculpted and painted by the scripts in `sculpt/`, in the style of League of Legends.
+Jacques, Augustine, Leshy, Kratt, Condamne, Osman, Corvino, Swan, the Green Man, Jacinto, Wolfe, Kalthoff and the Golem of Prague are sculpted and painted by the scripts in `sculpt/`, in the style of League of Legends.
 So are the troops: hoplites and putti for the Pantheon, jackal-headed troopers and ba-birds for the Balance (`troops.py`, `troop_moves.py`), the towers and the rubble they leave (`towers.py`, `tower_moves.py`), and the base guardians, a brazen bull and a giant scarab (`guardians.py`, `guardian_moves.py`),
 and the summoning circles with the ruins they leave, an altar of the twelve gods and the star ceiling of an Egyptian temple (`shrines.py`, `shrine_moves.py`),
 and the two gods on their thrones, Zeus after the lost statue at Olympia and Osiris with the scales that weigh hearts (`gods.py`, `gods_moves.py`, and `falling.py`, which works out how they come down), and the kerbs and lamps of the springs heroes return to (`springs.py`). Cannons are still plain stand-ins.
+What stands on the walls of the bases is in `ramparts.py`: golden eagles, falcons with the double crown, fire bowls, flagpoles and the cloth of their flags. `temples.py` has the two temples behind the bases, a Doric one and one with a pylon. `scripts/ramparts.gd` puts all of it in its place.
 `masonry.py` is what the towers and the guardians are made of: their marble, sandstone, paint, gilding and carved signs, and the light painted on them, which is the same from every side because towers and their tops face any way.
-`common.py` holds what every hero shares, `jacques.py`, `augustine.py`, `leshy.py`, `kratt.py`, `condamne.py`, `osman.py`, `corvino.py`, `swan.py`, `greenman.py`, `jacinto.py` and `kalthoff.py` are the heroes, `swan_arms.py` draws the swan and the chalice on Swan's shield, `swan_wagon.py` is his war wagon, `jacinto_candle.py` is the candle Jacinto rings his Interdict with, `dead.py` is the dead Osman raises and his banner, `ornament.py` draws the Ottoman vines and medallions on their clothes, `leshy_growths.py` is the roots and mushrooms Leshy makes grow, and the `_moves.py` files are their animations. `wolfe.py` and `werewolf.py` are the two shapes of Wolfe, and `wolfe_net.py` is the net he throws. `kalthoff_turret.py` is the turret Kalthoff builds.
+`common.py` holds what every hero shares, `jacques.py`, `augustine.py`, `leshy.py`, `kratt.py`, `condamne.py`, `osman.py`, `corvino.py`, `swan.py`, `greenman.py`, `jacinto.py` and `kalthoff.py` are the heroes, `swan_arms.py` draws the swan and the chalice on Swan's shield, `swan_wagon.py` is his war wagon, `jacinto_candle.py` is the candle Jacinto rings his Interdict with, `dead.py` is the dead Osman raises and his banner, `ornament.py` draws the Ottoman vines and medallions on their clothes, `leshy_growths.py` is the roots and mushrooms Leshy makes grow, and the `_moves.py` files are their animations. `wolfe.py` and `werewolf.py` are the two shapes of Wolfe, and `wolfe_net.py` is the net he throws. `kalthoff_turret.py` is the turret Kalthoff builds. `golem.py` is the Golem and `golem_boulder.py` the boulder he tears out of the ground.
 `foliage.py` is what the Green Man is made with: vines laid along a body, and leaves grown on it. `greenman_growths.py` is what his abilities grow: a clump of brambles, a length of vine that joins on to the next, and the flowers that come up round the fallen.
 To rebuild one, inside `sculpt/`: `python jacques.py out.pkl final`, then `python rig.py out.pkl ../models/jacques.glb`. For a troop: `python troops.py hoplite out.pkl`, then `python rig.py out.pkl ../models/pike_0.glb`. For a tower: `python towers.py mirror out.pkl`, then `python rig.py out.pkl ../models/tower2_0.glb`. For a guardian: `python guardians.py bull out.pkl`, then `python rig.py out.pkl ../models/guardian_0.glb`
 (needs numpy, scipy, scikit-image, fast_simplification, trimesh, embreex, xatlas and Pillow, and pymeshlab for the troops, towers, guardians and Swan's wagon, which on Linux also needs the packages `libopengl0` and `libglu1-mesa`).
@@ -176,6 +181,8 @@ Jacinto is a Dominican friar dressed for war as Cromwell's horsemen were: a whit
 Kalthoff makes guns that kings buy, and dresses as the well-off townsman he is: a tall black felt hat without a feather, a white linen ruff, a black wool jerkin with a close row of pewter buttons over sleeves and breeches of dark red-brown wool, grey knitted stockings, and a purse on his belt. Over it he wears his workshop apron, black with grease, with the marks of his fingers and one whole hand on it, and the grease has got onto his ruff, his cuffs, his handkerchief and his face. The legs of his next turret are in a leather case on his back. The tall hat and the ruff keep him apart from Jacques, who also has a hat and a gun. His gun is the real Kalthoff repeater, a wheel lock with a row of balls under the barrel, and after each shot he throws its lever round as the real one is worked (`lever` in `kalthoff_moves.py`). His apron is never posed by hand: it is pushed forward by whichever knee comes up and hangs from there, and the handkerchief lies on it (`drape`). His turret is a small clockwork gun on three legs like those in the case, with a winding key behind, a funnel of balls on top and one of his lenses to aim with. He can shoot while he walks: the game turns him at the waist toward the enemy, and walks him backward when they are behind him (`_bearing` in `scripts/figure.gd`, `twist` in `scripts/quirks.gd`).
 
 Wolfe is an old soldier turned huntsman, in a green coat, a leather shoulder cape and a tall felt hat, with a short gun whose mouth opens like a bell, and his left arm is turning into a wolf's: it is still his own at the shoulder, in a torn sleeve, then the skin darkens and the first grey hair comes through, and from the elbow on it is all wolf. At rest that arm rises by itself until he notices and shakes it down. In his moves the gun is placed first, and both hands follow it (`gun` and `held` in `wolfe_moves.py`), so that they never leave it unless a pose says so. The werewolf has burst out of the same clothes, and what is left of them still hangs on him, his hunting horn and red neckcloth included. He stands like a man and runs on all fours the way a person would: hips high, palms flat on the ground, knees outside his arms. His hands and feet are set down where they belong, not swung (`plantL`, `plantR`, `kneeL` and `kneeR` in `rig.py`).
+
+The Golem of Prague is what Rabbi Loew is said to have shaped from the clay of the Vltava, and after him an older tale is told here too: that of Elijah of Chełm, whose golem went on growing until he was afraid of it. He is river clay that has dried and split over a fire, which shows in the cracks. On his back and shoulders are roof tiles, because he is said to lie in the attic of the Old-New Synagogue, and his knuckles are cobbles. "Emet", truth, is written on his brow, and a slip of parchment with a name on it is in his mouth, blank, because that name is not for a game to write. When he dies the first letter goes out, which leaves "met", dead, and he falls back into a heap of clay. He grows with every level, and the game does that: the model stays one size. His hands are placed by themselves (`plantL` and `plantR` in `rig.py`), so that his fists stop at the ground and do not go through it (`up` in `golem_moves.py`).
 
 Every hero moves in a way of their own, and a new hero needs one too. Kratt twitches, freezes and lurches, with a calmer, limping walk. Leshy is slow and heavy. Augustine swaggers. Jacques is upright and alert, his musket ready across him.
 Condamne survived her own hanging: she carries her head a little crooked and now and then cracks it straight. She goes barefoot, holding her skirt clear with one hand, and throws fire with her whole body, without hurry.
@@ -247,6 +254,8 @@ xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --
 xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/wardrobe_pictures.gd -- out_folder jacques_royal   # an outfit in the wardrobe, on the first screen and in a match
 xvfb-run -s "-screen 0 1280x720x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/hero_film.gd -- out_folder kratt side walk idle attack Q   # films how a hero moves, see the top of the file
 xvfb-run -s "-screen 0 1280x720x24" godot --rendering-method gl_compatibility --resolution 1280x720 --write-movie out.avi --fixed-fps 30 -s tests/feel_film.gd -- augustine jacques   # a short fight with its sound
+godot --headless -s tests/wits_test.gd       # how the computer judges fights and lanes
+godot --headless -s tests/duel_test.gd -- /tmp/old.gd 6 8 30   # the computer players against an older bots.gd, copied without its class_name line
 godot --headless -s tests/sim_test.gd -- 6 1 45 1    # heroes per side, matches, minutes, first seed
 ```
 

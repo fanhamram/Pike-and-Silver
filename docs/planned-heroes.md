@@ -24,6 +24,6 @@ The rest was **chosen by Claude**, every name and number included, so it changes
 
 All of it is in his entry in `HEROES` in `scripts/data.gd`, with `KALTHOFF` and `TURRET` there for what does not grow.
 
-## The twelfth hero
+## How many there are
 
-The design document names eleven heroes. Corvino, whom the designer added later, is the twelfth, so a match of six on each side has somebody different in every place.
+The design document names eleven heroes. Corvino and the Golem of Prague, whom the designer added later, make thirteen, and a match of six on each side has room for twelve. So everybody in it is somebody else, and one hero sits out.
