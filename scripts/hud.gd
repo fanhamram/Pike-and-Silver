@@ -31,6 +31,9 @@ var info_text := Look.label("", 17, Color("24382c"))
 var info_ranks := GridContainer.new()  ## the numbers that grow, rank by rank
 var info_note := Look.label("", 16, Color("24382c"), Look.bold)
 var telling := ""           ## the ability the cursor is on
+var gift := PanelContainer.new()       ## what the ship of Isis gave you, while it lasts
+var gift_name := Look.label("", 19, Look.INK, Look.bold)
+var gift_text := Look.label("", 15, Look.DIM)
 var channel := VBoxContainer.new()
 var channel_name := Look.shadowed(Look.label("", 20, Look.INK, Look.bold))
 var channel_bar := ProgressBar.new()
@@ -375,8 +378,22 @@ func _middle() -> void:
 	channel_bar.add_theme_stylebox_override("fill", Look.flat(Look.GOLD, 5))
 	channel.add_child(channel_bar)
 	channel.visible = false
-	for c in [tip, channel, info]:
+	gift.add_theme_stylebox_override("panel", Look.flat(Color(Look.PANEL, 0.92), 8, Look.LINE, 2, 12))
+	gift.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var both := VBoxContainer.new()
+	both.add_theme_constant_override("separation", -3)
+	both.add_child(gift_name)
+	both.add_child(gift_text)
+	gift.add_child(both)
+	gift.visible = false
+	_pin(gift, Control.PRESET_CENTER_BOTTOM, Vector2(-385, -152))
+	for c in [tip, channel, info, gift]:
 		play.add_child(c)
+
+## What a gift of the ship of Isis does.
+static func gift_says(id: String) -> String:
+	var d: Dictionary = Data.GIFTS[id]
+	return d.text % roundi(d.n * 100) if "%d" in d.text else d.text
 
 func feed(s: String) -> void:
 	var l := Look.shadowed(Look.label(s, 23, Look.INK, Look.bold))
@@ -457,6 +474,11 @@ func refresh() -> void:
 	var k := [0, 0]
 	for h in g.heroes:
 		k[0 if h.team == me.team else 1] += h.kills
+	gift.visible = me.boon_t > 0 and not me.dead
+	if gift.visible:
+		gift_name.text = "%s  %d" % [Data.GIFTS[me.boon].name, ceili(me.boon_t)]
+		gift_name.modulate = Wonders.colour(me.boon)
+		gift_text.text = gift_says(me.boon)
 	clock.text = "%d    %d:%02d    %d" % [k[0], int(g.t / 60), int(g.t) % 60, k[1]]
 	dial.t = g.t
 	var l := main.going if main.bound else GameMap.nearest_lane(me.pos)

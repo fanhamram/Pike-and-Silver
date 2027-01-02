@@ -20,6 +20,7 @@ var bulwark := Bulwark.new(self)  ## and Swan's shield and wagons
 var powder := Powder.new(self)    ## and Corvino's musket and smoke
 var thickets := Thickets.new(self)  ## and what the Green Man makes grow
 var beams := Beams.new(self)      ## and the towers'
+var wonders := Wonders.new(self)  ## what the map itself brings: the ship of Isis
 var impacts := Impacts.new(self)  ## what a blow does to whoever it hits
 var edicts := Edicts.new(self)    ## and what Jacinto orders
 var sun := DirectionalLight3D.new()
@@ -69,6 +70,7 @@ func _ready() -> void:
 	add_child(ink)
 	add_child(marks)
 	add_child(growths)
+	add_child(wonders)
 	add_child(winds)
 	add_child(flames)
 	add_child(risen)
@@ -165,6 +167,8 @@ func _lanterns(tex: Texture2D, k: float) -> void:
 		sight_pen.draw_texture_rect(tex, Rect2((p - Vector2.ONE * r) * k, Vector2.ONE * 2 * r * k), false, Color(0, a, 0))
 	for l in lanterns:
 		lamp.call(l.p, l.r, l.k)
+	for l in wonders.lamps():
+		lamp.callv(l)
 	for u in g.units:
 		if u.dead:
 			continue
@@ -442,6 +446,7 @@ func set_game(game: Game, hero: Unit) -> void:
 	beams.clear()
 	impacts.clear()
 	edicts.clear()
+	wonders.clear()
 	for f in falling:
 		f.node.queue_free()
 	falling.clear()
@@ -590,6 +595,7 @@ func frame(dt: float) -> void:
 	beams.frame(dt)
 	impacts.frame(dt)
 	edicts.frame(dt)
+	wonders.frame(dt)
 
 func arrive(id: int) -> void:
 	arrived[id] = clock

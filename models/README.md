@@ -10,6 +10,7 @@ No code needs to change. Godot imports it the next time the project is opened.
 | `greenman_bramble.glb`, `greenman_vine.glb`, `greenman_spring.glb` | what the Green Man's abilities grow, drawn by `scripts/thickets.gd`. The vine lies along X from 0 to 1, so that lengths of it join end to end |
 | `wolfe.glb`, `werewolf.glb` | a [planned hero](../docs/planned-heroes.md#wolfe) and what he turns into. He cannot be played yet, and his animations are listed below |
 | `wolfe_net.glb` | the net he throws. Nothing draws it yet |
+| `isis_ship.glb`, `isis_sail.glb` | the ship of Isis, which brings an offering along the river, and its sail, which the game colors after what it brings. Drawn by `scripts/wonders.gd` |
 | `swan_wagon.glb` | one war wagon of Swan's fort, drawn by `scripts/bulwark.gd` |
 | `jacinto_candle.glb` | one candle of the ring round Jacinto's Interdict, drawn by `scripts/edicts.gd`, which also lights it |
 | `kalthoff.glb`, `kalthoff_turret.glb` | a planned hero and the turret he builds. He has `idle`, `ready`, `walk`, `attack`, `stun` and `die`, and no abilities, because they are still [undecided](../docs/planned-heroes.md#kalthoff). The turret has `idle`, `aim`, `attack`, `plant` (being set up) and `die` |

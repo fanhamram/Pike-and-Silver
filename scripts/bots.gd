@@ -277,6 +277,11 @@ func think(h: Unit, dt: float) -> void:
 		_go(h, foe.pos if foe and fd < 700 else h.pos)
 		return
 
+	var errand: Variant = Errands.of(g, h, foe, fd)
+	if errand != null:
+		_go(h, errand)
+		return
+
 	# the lane's fight
 	var goal := g.next_target(h.team, l)
 	var tower: Unit = goal if goal and goal.dmg > 0 else null

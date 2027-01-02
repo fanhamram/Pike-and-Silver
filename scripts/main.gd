@@ -13,6 +13,7 @@ const TIPS := {
 	beam = "The second tower's beam burns hotter the longer it stays on you. Step out of its reach and it starts over.",
 	brush = "You are in brush. Enemies outside it cannot see you until you attack or use an ability.",
 	night = "It is night. Heroes and troops see less far until dawn, but towers keep their fires lit. The moon by the clock shows how long it lasts.",
+	ship = "The ship of Isis lands where the minimap shows. Stand by it, with no enemy hero near, and your whole side gets its gift.",
 	shop = "You can afford an item. Walk to a jungle shop, or press B to recall.",
 }
 const SMOKE := Color("e8e4d6")
@@ -511,6 +512,30 @@ func _hours() -> void:
 		hud.feed("Night falls. Heroes see less far until dawn" if night else "Day breaks")
 		sounds.play("dusk" if night else "dawn", 1.2)
 
+func _ship(e: Dictionary, seen: bool) -> void:
+	var gift: Dictionary = Data.GIFTS[e.gift]
+	match e.what:
+		"comes":
+			sounds.play("sistrum", 1.1)
+			if me:
+				hud.feed("The ship of Isis is on its way with %s" % gift.name.to_lower())
+		"lands":
+			if seen:
+				sounds.play("sistrum", 0.7)
+				_ring(e.pos, Data.SHIP.r, 0.8, gift.c)
+		"taken":
+			sounds.play("sistrum", 1.0)
+			if me:
+				sounds.play("dawn" if e.team == me.team else "bad", 1.0)
+				hud.feed("%s the ship of Isis: %s" % ["Your side claimed" if e.team == me.team else "The enemy claimed", gift.name.to_lower()])
+			if seen:
+				_ring(e.pos, 260, 0.9, gift.c)
+				world.puff(e.pos, 60, null, 34, gift.c, 380, 8, 1.1)
+				for h in g.heroes:
+					if h.team == e.team and not h.dead and world.shown(h) and h.pos.distance_to(e.pos) < 1400:
+						for i in 3:
+							world.growths.flow(e.pos, h, gift.c)
+
 func _finish() -> void:
 	ended = true
 	armed = ""
@@ -850,6 +875,8 @@ func _events() -> void:
 			"say":
 				if me:
 					hud.feed(e.s)
+			"ship":
+				_ship(e, seen)
 	g.events.clear()
 	if world.clock >= mend_t and told_mend:  # several heals land together, so they show as one number
 		mend_t = world.clock + Data.LESHY.beat
@@ -1067,6 +1094,7 @@ func _tip_due(k: String) -> bool:
 		"beam": return g.structs[1 - me.team].any(func(l): return not l.tower2.dead and l.tower2.burning and l.tower2.target == me)
 		"brush": return me.brush >= 0
 		"night": return Hours.is_night(g.t)
+		"ship": return g.zones.any(func(z): return z.look == "ship" and z.won < 0)
 		"shop":
 			var id := g.next_buy(me)
 			return id != "" and me.offerings >= g.quote(me, id).price and g.t > 60 and not g.at_shop(me)

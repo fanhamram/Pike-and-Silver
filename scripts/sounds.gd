@@ -43,6 +43,7 @@ func _ready() -> void:
 	clips.horn = _notes([196, 294], 0.9, true)
 	clips.dusk = _notes([147, 110, 73], 2.4)
 	clips.dawn = _notes([294, 370, 440, 587], 1.3)
+	clips.sistrum = _mix([0.9, 0.5, 1.0, 0.45, 0.9, 0.5, 1.0].map(func(k): return _mix([_noise(0.16, 0.95, 0.10 * k), _bell([3120 + 90 * k, 4410, 5870, 7390], 0.34)], 0.004)), 0.115)   # the rattle of Isis's priests
 	clips.bad = _notes([220, 165], 0.22)
 	clips.catch = _noise(0.4, 0.45, 0.3)
 	clips.bellow = _throat(1.0, [[0.0, 62], [0.12, 104], [0.45, 92], [1.0, 48]], 0.30)

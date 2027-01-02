@@ -31,8 +31,79 @@ func run(s: float, f := Callable()) -> void:
 func _init() -> void:
 	_night()
 	_paths()
+	_ship()
 	print("%d failed" % failed)
 	quit(1 if failed else 0)
+
+## The ship of Isis: where it sails, who may claim it and what it gives.
+func _ship() -> void:
+	fresh()
+	var j := g.heroes[0]
+	var a := g.heroes[1]
+	var ends := [0, 0]
+	var wet := true
+	var boulders := 0
+	for i in 40:
+		var z := Wilds.launch(g)
+		ends[0 if z.from < 0 else 1] += 1
+		for k in 60:
+			var p := Wilds.ship_at(z, z.sail * k / 59.0)
+			wet = wet and absf(Scenery.river(p)) < 5
+			for n in GameMap.trees_near(p):
+				boulders += int(p.distance_to(Vector2(GameMap.trees[n].x, GameMap.trees[n].y)) < GameMap.trees[n].z + Data.SHIP.wide)
+	ok("ships come from both ends of the river by turns", ends == [20, 20], ends)
+	ok("and keep to the middle of it", wet and boulders == 0, boulders)
+	fresh()
+	j = g.heroes[0]
+	a = g.heroes[1]
+	g.next_ship = 0.5
+	run(1)
+	var z: Dictionary = g.zones.filter(func(o): return o.look == "ship")[0]
+	ok("one sets out when it is time", z.sail > 10 and g.next_ship == INF, z.sail)
+	put(j, z.pos + Vector2(120, 0))
+	run(4)
+	ok("nobody claims it before it lands", z.held == 0 and z.won < 0)
+	for h in [j, a]:
+		h.dmg = 0   # they are not here to fight
+	run(z.sail + 0.1, func(): put(j, z.pos + Vector2(120, 0)))
+	put(a, z.pos + Vector2(-120, 0))
+	var held: float = z.held
+	run(3, func():
+		put(j, z.pos + Vector2(120, 0))
+		put(a, z.pos + Vector2(-120, 0)))
+	ok("with heroes of both sides there nobody gets it", absf(z.held - held) < 0.05 and z.won < 0, z.held)
+	put(a, a.home)
+	z.gift = "swift"
+	var slow := g.speed(j)
+	run(2.6, func(): put(j, z.pos + Vector2(120, 0)))
+	ok("a side alone by it gets its gift", z.won == 0 and j.boon == "swift" and j.boon_t > 35 and a.boon_t <= 0, [z.won, j.boon_t])
+	ok("fair winds make faster", absf(g.speed(j) / slow - 1.2) < 0.01, g.speed(j) / slow)
+	run(3)
+	ok("then it is gone, and the next one waits its turn", not z in g.zones and g.next_ship > 100 and g.next_ship < 126, g.next_ship)
+	z = Wilds.launch(g, "swift")
+	put(j, j.home)
+	run(z.dur + 0.2)
+	ok("an offering nobody wants sinks", not z in g.zones and g.next_ship < INF, g.next_ship)
+	var hits := []
+	for gift in ["", "might"]:
+		a.hp = a.max_hp
+		j.boon = ""
+		if gift:
+			Wilds.give(g, 0, gift)
+		hits.append(g.damage(j, a, 100, "magic", { dot = true }))
+	ok("strength hits harder", absf(hits[1] / hits[0] - 1.15) < 0.01, hits)
+	put(j, GameMap.trails[1][0])   # away from the base, which heals as well
+	j.hp = 10
+	Wilds.give(g, 0, "health")
+	run(Data.GIFTS.health.time)
+	ok("healing gives back its share", j.hp > j.max_hp * 0.45 and j.hp < j.max_hp * 0.7, j.hp / j.max_hp)
+	ok("far from everyone a hero is unseen", not g.sees(0, a))
+	Wilds.give(g, 0, "sight")
+	ok("clear sight shows every enemy, and only to those who have it", g.sees(0, a) and not (g.sees(1, j) and j.pos.distance_to(a.pos) > 1500))
+	var had := j.earned
+	g.t = 600
+	Wilds.give(g, 0, "wealth")
+	ok("riches grow with the match", absf(j.earned - had - 200) < 0.5, j.earned - had)
 
 ## Every trail can be walked from end to end by both teams, and is the same at the mirrored spot.
 func _paths() -> void:

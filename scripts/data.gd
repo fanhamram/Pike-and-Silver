@@ -22,6 +22,25 @@ const RULES := {
 	ranks = 5, ult_levels = [6, 9, 12, 15, 18],   # each level gives a point. How far a basic ability goes, and the level each rank of an ultimate waits for
 }
 
+## The ship of Isis, which brings an offering along the river. See scripts/wilds.gd.
+const SHIP := {
+	first = 100.0, every = 125.0,             # when the first one sets out, and how long after one is gone the next does
+	out = 6300.0, pace = 230.0, slows = 2.5,  # how far from the map's middle it starts, how fast it sails, and how long it takes to stop
+	near = 2000.0, far = 3400.0,              # it lands somewhere between these, measured along the river from the map's middle
+	waits = 50.0, leaves = 2.5,               # how long it waits to be claimed, and how long it takes to vanish
+	r = 190.0, take = 2.5,                    # a side claims it by standing this near for this long with no enemy hero there
+	long = 97.0, wide = 37.0,                 # its hull, which nobody walks through
+}
+
+## What it may bring. Every living hero of the side that claims it gets the gift.
+const GIFTS := {
+	swift = { name = "Fair winds", text = "You move %d%% faster", n = 0.2, time = 40.0, c = Color("5fd6c6") },
+	might = { name = "Strength", text = "You deal %d%% more damage", n = 0.15, time = 40.0, c = Color("ff8a3c") },
+	health = { name = "Healing", text = "Gives back %d%% of your health and mana", n = 0.45, time = 8.0, c = Color("8fe06a") },
+	sight = { name = "Clear sight", text = "You see every enemy hero", n = 0.0, time = 20.0, c = Color("c9a2ff") },
+	wealth = { name = "Riches", text = "Offerings for everyone", n = 120.0, more = 8.0, time = 6.0, c = Color("ffd24a") },   # more: how much it grows with each minute of the match
+}
+
 const TEAMS := [
 	{ name = "The Pantheon", main = Color("c22a35"), dark = Color("6d111d"), stone = Color("e9e2d6"), stone2 = Color("b3a99b"), gold = Color("e5b445"), glow = Color("ff8d6a") },
 	{ name = "The Balance", main = Color("2a62cc"), dark = Color("12306d"), stone = Color("deb468"), stone2 = Color("a87c3a"), gold = Color("f0c14b"), glow = Color("6fc0ff") },
