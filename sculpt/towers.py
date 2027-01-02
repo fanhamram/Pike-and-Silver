@@ -6,18 +6,6 @@ said to have turned on ships. The Balance builds in sandstone: a pylon with a re
 carrying the winged sun with the eye of Horus in it. Whatever hangs from the bone Turret turns to face what the tower is shooting at; the rest stands still."""
 from troops import *
 from troops import turn3
-def wingpair(K, root, span, drop, n, paint, tris, up=.10, lift=.25, res=.9):
-    "spread wings: rows of overlapping feathers, longest near the tip"
-    for s, x in (('L', 1), ('R', -1)):
-        r0 = A(root) * [x, 1, 1]
-        def loc(P, r0=r0, x=x): q = P - r0; a = q[:, 0] * x / span; b = -(q[:, 1] - lift * span * np.sin(np.clip(a, 0, 1) * pi * .55)); return a, b, q[:, 2]
-        def shape(a): return drop * prof(a, [(-.02, .42), (.12, .62), (.40, .72), (.62, .86), (.82, .92), (.94, .72), (1.02, .30)]), up * prof(a, [(-.02, .5), (.2, .9), (.6, 1.), (.9, .55), (1.02, .1)])
-        def f(P, loc=loc):
-            a, b, z = loc(P); L, U = shape(a); u = a * n + .55 * np.clip(b / drop, 0, 1.2); s_ = np.abs(u % 1 - .5) * 2; v = b / np.maximum(L, 1e-3); L2 = L * (1 - .16 * s_ ** 2.5); row = np.where(v < .30, v / .30, np.where(v < .60, (v - .30) / .30, (v - .60) / .40)); th = .0075 + .012 * row * (v > 0) + .006 * (1 - s_ ** 2) + .012 * sst(.10, -.5, b / np.maximum(U, 1e-3)); zz = z + .10 * span * a ** 2 + .035 * np.clip(v, 0, 1) - .02
-            return smax((np.abs(zz) - th) * .7, np.maximum((b - L2) * .7, np.maximum((-b - U) * .8, np.maximum(-.03 - a, a - 1.0) * span)), .008)
-        def p(t, loc=loc): a, b, z = loc(t['P']); L, U = shape(a); u = a * n + .55 * np.clip(b / drop, 0, 1.2); return paint(t, a, b / np.maximum(L, 1e-3), np.abs(u % 1 - .5) * 2, np.floor(u))
-        lo = np.minimum(r0 + [-.03 * x, -drop - .02, -.18], r0 + [span * x, .02, .06]); hi = np.maximum(r0 + [-.03 * x, 0, .06], r0 + [span * x, up + lift * span + .02, .06]); B = 'Wing' + s
-        K.add('wing' + s, f, lo, hi, tris, K.Wt(**{'Chest' if 'Chest' in K.idn else 'Hips': lambda P, loc=loc: sst(.10, -.04, loc(P)[0]), B: lambda P, loc=loc: sst(-.04, .10, loc(P)[0]) * sst(.66, .36, loc(P)[0]) + 1e-4, B + '2': lambda P, loc=loc: sst(.36, .66, loc(P)[0])}), p, h=(.009, .009, .006), res=res)
 RAMPS['eye'] = RAMPS['orb']
 
 # ---------------------------------------------------------------- shapes for buildings

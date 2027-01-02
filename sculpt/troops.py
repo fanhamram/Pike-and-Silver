@@ -90,6 +90,18 @@ def wings(K, root, span, F, arm, paint, tris, camber=.10, res=.9, stuff=None, ad
         def p(t, loc=loc): a, b, z = loc(t['P']); d, i, u, v = fl(a, b, z); e, T = bone(a, b, z); return paint(t, kind[i], u, v, sst(.011, .003, e - d), T, i)
         pts = A([(q[0], q[1]) for q in F] + [(q[0] + np.cos(q[2]) * q[3], q[1] + np.sin(q[2]) * q[3]) for q in F] + list(arm)); mn, mx = pts.min(0) - .05, pts.max(0) + .05; c = A([[mn[0] * x, mn[1], -.07 - camber * span], [mx[0] * x, mx[1], .05]]) + r0; B = 'Wing' + s; at = lambda P, loc=loc: loc(P)[0] / span
         add('wing' + s, f, c.min(0), c.max(0), tris, K.Wt(**{'Chest' if 'Chest' in K.idn else 'Hips': lambda P, at=at: sst(.10, -.04, at(P)), B: lambda P, at=at: sst(-.04, .10, at(P)) * sst(.62, .34, at(P)) + 1e-4, B + '2': lambda P, at=at: sst(.34, .62, at(P))}), p, h=(.0075, .0075, .0055), res=res, stuff=stuff)
+def wingpair(K, root, span, drop, n, paint, tris, up=.10, lift=.25, res=.9):
+    "spread wings: rows of overlapping feathers, longest near the tip"
+    for s, x in (('L', 1), ('R', -1)):
+        r0 = A(root) * [x, 1, 1]
+        def loc(P, r0=r0, x=x): q = P - r0; a = q[:, 0] * x / span; b = -(q[:, 1] - lift * span * np.sin(np.clip(a, 0, 1) * pi * .55)); return a, b, q[:, 2]
+        def shape(a): return drop * prof(a, [(-.02, .42), (.12, .62), (.40, .72), (.62, .86), (.82, .92), (.94, .72), (1.02, .30)]), up * prof(a, [(-.02, .5), (.2, .9), (.6, 1.), (.9, .55), (1.02, .1)])
+        def f(P, loc=loc):
+            a, b, z = loc(P); L, U = shape(a); u = a * n + .55 * np.clip(b / drop, 0, 1.2); s_ = np.abs(u % 1 - .5) * 2; v = b / np.maximum(L, 1e-3); L2 = L * (1 - .16 * s_ ** 2.5); row = np.where(v < .30, v / .30, np.where(v < .60, (v - .30) / .30, (v - .60) / .40)); th = .0075 + .012 * row * (v > 0) + .006 * (1 - s_ ** 2) + .012 * sst(.10, -.5, b / np.maximum(U, 1e-3)); zz = z + .10 * span * a ** 2 + .035 * np.clip(v, 0, 1) - .02
+            return smax((np.abs(zz) - th) * .7, np.maximum((b - L2) * .7, np.maximum((-b - U) * .8, np.maximum(-.03 - a, a - 1.0) * span)), .008)
+        def p(t, loc=loc): a, b, z = loc(t['P']); L, U = shape(a); u = a * n + .55 * np.clip(b / drop, 0, 1.2); return paint(t, a, b / np.maximum(L, 1e-3), np.abs(u % 1 - .5) * 2, np.floor(u))
+        lo = np.minimum(r0 + [-.03 * x, -drop - .02, -.18], r0 + [span * x, .02, .06]); hi = np.maximum(r0 + [-.03 * x, 0, .06], r0 + [span * x, up + lift * span + .02, .06]); B = 'Wing' + s
+        K.add('wing' + s, f, lo, hi, tris, K.Wt(**{'Chest' if 'Chest' in K.idn else 'Hips': lambda P, loc=loc: sst(.10, -.04, loc(P)[0]), B: lambda P, loc=loc: sst(-.04, .10, loc(P)[0]) * sst(.66, .36, loc(P)[0]) + 1e-4, B + '2': lambda P, loc=loc: sst(.36, .66, loc(P)[0])}), p, h=(.009, .009, .006), res=res)
 def quill(k, u, v): return k - .15 * np.abs(v) ** 3 + .10 * bump(v, 0, .10) + .10 * sst(.0, .5, u) - .07   # a feather: pale along its quill, dark where it slides under the next
 def eyes_glow(c, q, x, y, r, col='ember'): d = np.hypot((np.abs(q[:, 0]) - x) / r[0], (q[:, 1] - y) / r[1]); return mix(c, tone(1.05 - .45 * d, col), sst(1.05, .85, d) * (q[:, 2] > 0))
 def plane2(q): return np.stack([np.abs(q[:, 0]), np.abs(q[:, 1]), 0 * q[:, 0]], 1)
@@ -339,13 +351,12 @@ def ba():
     # its own bones: the bird flies upright here and is tipped forward by its animations
     C = A([0, .62, 0]); HC = A([0, 1.03, .03]); hk = 1.45; bones = [('Root', None, A([0, 0, 0.])), ('Hips', 'Root', C), ('Head', 'Hips', A([0, .86, .01])), ('WingL', 'Hips', A([.10, .74, -.03])), ('WingL2', 'WingL', A([.52, .90, -.05])), ('WingR', 'Hips', A([-.10, .74, -.03])), ('WingR2', 'WingR', A([-.52, .90, -.05])), ('Tail', 'Hips', A([0, .42, -.10])), ('LegL', 'Hips', A([.075, .46, .04])), ('LegR', 'Hips', A([-.075, .46, .04]))]
     ids = {b[0]: i for i, b in enumerate(bones)}; K.bones[:] = bones; K.ids.clear(); K.ids.update(ids); K.idn = set(ids); K.grips.clear(); Wt = K.Wt
-    H = lambda x, y, z: HC + A([x, y, z]) * hk; q_ = lambda P: (P - HC) / hk; plume = dict(blue='feather', white='feather', red='feather', teal='feather', black='feather')
+    H = lambda x, y, z: HC + A([x, y, z]) * hk; q_ = lambda P: (P - HC) / hk
     # ---- a falcon's body, scaled with small feathers, pale in front
-    def shingle(P): v = (P[:, 1] - .36) * 17; th = np.arctan2(P[:, 0], P[:, 2]); u = th * 6 + .5 * pi * (np.floor(v) % 2); return v % 1, np.abs(np.sin(u)), th
-    def body(P):
-        X = P.copy(); X[:, 0] = np.abs(X[:, 0]); d = blend(.07, ell(P, C + [0, .02, .015], (.160, .225, .155)), ell(P, C + [0, .19, .01], (.108, .10, .098)), ell(P, C + [0, -.19, -.055], (.085, .140, .070))); d = blend(.045, d, ell(X, C + [.082, -.15, .035], (.070, .110, .075))); v, u, th = shingle(P); return d - .010 * (1 - v) * sst(1., .2, u - .3 * v)
-    def bodyp(t): P = t['P']; v, u, th = shingle(P); k = value(t) + .04 - .20 * sst(.28, .02, v) - .08 * u; fr = sst(1.55, 1.15, np.abs(th)); c = mix(tone(k, 'teal'), tone(k + .05, 'white'), fr); tip = sst(.42, .18, v) * sst(.80, .45, u); return mix(c, mix(tone(k + .08, 'gold'), tone(k + .05, 'red'), fr), .85 * tip)
-    add('body', body, (-.20, .26, -.20), (.20, .92, .22), 560, Wt(Hips=lambda P: sst(.92, .80, P[:, 1]) + .02, Head=lambda P: sst(.80, .92, P[:, 1])), bodyp, mirror=True, h=.0075, stuff=plume)
+    def body(P): X = P.copy(); X[:, 0] = np.abs(X[:, 0]); d = blend(.06, ell(P, C + [0, .02, .015], (.155, .235, .150)), ell(P, C + [0, .19, .01], (.105, .10, .095))); d = blend(.05, d, ell(X, C + [.075, -.16, .03], (.070, .105, .075))); v = (P[:, 1] - .45) * 21; u = np.arctan2(P[:, 0], P[:, 2]) * 6 + .5 * pi * (np.floor(v) % 2); return d - .007 * (1 - np.abs(np.sin(u))) * (1 - v % 1)
+    def bodyp(t):
+        P = t['P']; v = (P[:, 1] - .45) * 21; th = np.arctan2(P[:, 0], P[:, 2]); u = th * 6 + .5 * pi * (np.floor(v) % 2); k = value(t) + .02 - .16 * sst(.30, .02, v % 1) + .05 * (1 - np.abs(np.sin(u))); fr = sst(1.5, 1.1, np.abs(th)); c = mix(tone(k, 'teal'), tone(k + .05, 'white'), fr); tip = sst(.40, .15, v % 1) * sst(.75, .35, np.abs(np.sin(u))); return mix(c, tone(k, 'red'), .8 * tip * fr)
+    K.add('body', body, (-.20, .30, -.20), (.20, .92, .22), 560, Wt(Hips=lambda P: sst(.92, .80, P[:, 1]) + .02, Head=lambda P: sst(.80, .92, P[:, 1])), bodyp, h=.008, stuff=dict(teal='feather', white='feather', red='feather'))
     # ---- a gilded face, the lips parted to spit
     def head(P):
         X = q_(P); X = np.stack([np.abs(X[:, 0]), X[:, 1], X[:, 2]], 1); d = blend(.05, ell(X, (0, .015, 0), (.105, .122, .115)), ell(X, (0, -.062, .040), (.074, .072, .074))); d = blend(.030, d, ell(X, (.056, -.030, .076), (.034, .028, .032))); d = blend(.018, d, ell(X, (0, -.116, .088), (.026, .019, .021))); d = blend(.018, d, cap(X, (.016, .044, .112), (.074, .046, .084), .015, .012)); d = smax(d, -ell(X, (.043, .010, .135), (.028, .017, .023)), .012)
@@ -373,21 +384,20 @@ def ba():
     def col(P): th = np.arctan2(P[:, 0], P[:, 2]); r = np.hypot(P[:, 0], P[:, 2]); return th, r, prof(r, [(.05, .880), (.09, .855), (.13, .825), (.19, .740)]) - .030 * np.cos(th)
     def colp(t): th, r, y = col(t['P']); b = np.floor((r - .055) / .036); u = (r - .055) % .036; k = value(t) + .03 + .10 * np.sin(th * 26 + b); c = mix(tone(k, 'blue'), tone(k, 'red'), (b == 2) * 1.); c = mix(c, tone(k, 'teal'), (b == 1) * 1.); return rimmed(c, gold(t), np.maximum(sst(.009, .006, np.minimum(u, .036 - u)), sst(.158, .161, r)), .3)
     add('collar', lambda P: (lambda th, r, y: smax((np.abs(P[:, 1] - y) - .014) * .6, np.maximum(r - .176, .05 - r), .008))(*col(P)), (-.20, .67, -.20), (.20, .93, .20), 280, Wt(Hips=.7, Head=.3), colp, h=.0070)
-    # ---- wings: blue flight feathers with pale tips, rows of red and teal over them, gold along the front
-    dg = np.deg2rad; F = [(.34 + .030 * i, .170 + .010 * i, dg(-72 + 13.5 * i), .42 + .030 * i - .010 * max(i - 4, 0) ** 2, .050, .0062, 0) for i in range(7)] + [(.02 + .052 * i, .02 + .024 * i, dg(-100 + 4 * i), .36 + .012 * i, .050, .0062, 0) for i in range(7)]
-    F += [(.02 + .058 * i, .035 + .022 * i, dg(-96 + 8.5 * i), .245 + .004 * i, .044, .0125, 1) for i in range(10)] + [(.02 + .058 * i, .045 + .022 * i, dg(-92 + 9 * i), .145 + .002 * i, .042, .0185, 2) for i in range(10)]
-    def wp(t, k_, u, v, b, T, i):
-        k = quill(value(t) + .05, u, v); f = tone(k, 'blue'); f = mix(f, tone(k + .10, 'gold'), bump(u, .74, .035)); f = mix(f, tone(k + .12, 'white'), sst(.775, .79, u)); r = mix(tone(k + .03, 'red'), tone(k + .10, 'gold'), sst(.80, .86, u)); g = mix(tone(k + .04, 'teal'), tone(k + .10, 'gold'), sst(.74, .82, u)); c = np.where((k_ == 0)[:, None], f, np.where((k_ == 1)[:, None], r, g)); return rimmed(c, tone(value(t) + .06, 'gold'), b, .3)
-    wings(K, A([.08, .72, -.03]), .92, F, [(0, 0), (.20, .10), (.42, .205), (.60, .225)], wp, 620, add=add, stuff=plume)
-    # ---- a fan of tail feathers
-    TF = [(.012 * j, .0, dg(-90 + 13 * j), .36 - .012 * j * j, .050, .0068 + .0016 * (3 - abs(j)), abs(j)) for j in range(-3, 4)]; tf = plumage(TF); tv = lambda P: (.46 - P[:, 1]) / .40; to = A([0, .46, 0]); tz = lambda P: P[:, 2] + .075 + .13 * np.clip(tv(P), -.1, 1.2) - .25 * P[:, 0] ** 2
-    def tp_(t): P = t['P'] - to; d, i, u, v = tf(P[:, 0], P[:, 1], tz(t['P'])); k = quill(value(t) + .05, u, v); c = tone(k, 'blue'); c = mix(c, tone(k + .04, 'red'), sst(.46, .44, u)); c = mix(c, tone(k + .10, 'gold'), np.maximum(bump(u, .45, .03), bump(u, .76, .035))); return mix(c, tone(k + .12, 'white'), sst(.79, .805, u))
-    add('tail', lambda P: tf(P[:, 0], P[:, 1] - .46, tz(P))[0] * .8, (-.30, .05, -.27), (.30, .50, -.03), 420, Wt(Hips=lambda P: sst(.25, 0, tv(P)), Tail=lambda P: sst(0, .25, tv(P)) + 1e-3), tp_, mirror=True, h=(.0075, .0075, .0055), stuff=plume)
-    # ---- feathered shanks and gold talons
+    # ---- smooth banded wings, like the winged figures in tomb paintings
+    def wp(t, a, v, s, i):   # bands of colour: gold at the shoulder, teal, red, then long blue feathers with pale tips
+        k = value(t) + .02 - .16 * s ** 3 + .10 * sst(.12, .04, s); c = tone(k, 'blue'); c = mix(c, tone(k + .05, 'white'), sst(.88, .91, v)); c = mix(c, tone(k + .03, 'red'), sst(.60, .585, v)); c = mix(c, tone(k + .06, 'gold'), sst(.03, .02, np.abs(v - .60))); c = mix(c, tone(k + .02, 'teal'), sst(.315, .30, v)); c = mix(c, tone(k + .06, 'gold'), sst(.03, .02, np.abs(v - .31))); return mix(c, tone(k + .06, 'gold'), sst(.03, .0, v))
+    wingpair(K, A([.08, .72, -.03]), .92, .44, 9, wp, 520, up=.09, lift=.22)
+    for q in K.parts[-2:]: q['stuff'] = dict(blue='feather', white='feather', red='feather', teal='feather')
+    # ---- a fan of tail feathers, and two legs
+    def tl(P): v = (.44 - P[:, 1]) / .40; w_ = .055 + .13 * np.clip(v, 0, 1); u = P[:, 0] / w_; s = np.abs((u * 2.5 + .5) % 1 - .5) * 2; return v, u, s, w_
+    def tail(P): v, u, s, w_ = tl(P); return smax((np.abs(P[:, 2] + .10 + .10 * v + .03 * u * u) - .010 - .008 * (1 - s * s)) * .8, np.maximum((np.abs(u) - 1) * w_, np.maximum(-v, v - 1 + .10 * s ** 2.5 + .06 * u * u) * .4), .008)
+    def tp_(t): v, u, s, w_ = tl(t['P']); k = value(t) - .14 * s ** 3; c = tone(k, 'blue'); c = mix(c, tone(k + .05, 'white'), sst(.84, .87, v)); return mix(c, tone(k + .06, 'gold'), np.maximum(sst(.05, .035, np.abs(v - .80)), sst(.05, .035, np.abs(v - .42))))
+    K.add('tail', tail, (-.22, .00, -.30), (.22, .46, -.05), 260, Wt(Hips=lambda P: sst(.25, 0, tl(P)[0]), Tail=lambda P: sst(0, .25, tl(P)[0]) + 1e-3), tp_, h=(.008, .009, .007), stuff=dict(blue='feather', white='feather'))
     for s, x in (('L', 1), ('R', -1)):
-        a, b = A([.080 * x, .46, .045]), A([.088 * x, .29, .055])
-        def lg(P, a=a, b=b, x=x): d = np.minimum(cap(P, a, b, .024, .019), cap(P, a, a * .45 + b * .55, .050, .026) - .004 * np.sin((P[:, 1]) * 110)); return np.minimum(d, np.min([smin(cap(P, b, b + A([dx, -.018, dz]), .021, .018), cap(P, b + A([dx, -.018, dz]), b + A([dx * 1.40, -.078, dz * 1.35]), .017, .004), .01) for dx, dz in ((-.050, .070), (0, .095), (.050, .070), (0, -.058))], 0))
-        add('leg' + s, lg, b - .13, a + [.10, .06, .13], 220, Wt(**{'Leg' + s: 1}), lambda t, a=a, b=b: (lambda y: np.where((y > a[1] * .45 + b[1] * .55 - .024)[:, None], tone(value(t) + .04, 'teal'), mix(tone(value(t) + .06, 'gold'), tone(value(t) - .12, 'black'), sst(b[1] - .032, b[1] - .046, y))))(t['P'][:, 1]), h=.0060, stuff=dict(gold='leather', black='leather', teal='feather'))
+        a, b = A([.075 * x, .44, .04]), A([.085 * x, .27, .05])
+        def lg(P, a=a, b=b, x=x): d = cap(P, a, b, .026, .020); return np.minimum(d, np.min([smin(cap(P, b, b + A([dx, -.02, dz]), .020, .015), cap(P, b + A([dx, -.02, dz]), b + A([dx * 1.35, -.075, dz * 1.35]), .015, .003), .01) for dx, dz in ((-.045, .07), (0, .09), (.045, .07), (0, -.05))], 0))
+        K.add('leg' + s, lg, b - .13, a + [.10, .05, .12], 170, Wt(**{'Leg' + s: 1}), lambda t, b=b: mix(tone(value(t) + .02, 'gold'), tone(value(t) - .1, 'black'), sst(b[1] - .035, b[1] - .05, t['P'][:, 1])), h=.0065, stuff=dict(gold='leather', black='leather'))
     return K
 
 ALL = {n: (f, n.upper()) for n, f in globals().copy().items() if n in ('hoplite', 'putto', 'jackal', 'ba')}
