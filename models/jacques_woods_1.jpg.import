@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://301iugbl0ete"
-path="res://.godot/imported/jacques_woods_1.jpg-4246cad3916197c5363bc2526eaf5f5f.ctex"
+path.s3tc="res://.godot/imported/jacques_woods_1.jpg-4246cad3916197c5363bc2526eaf5f5f.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "b822853099d2461d0cac22257da4efda"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/jacques_woods_1.jpg"
-dest_files=["res://.godot/imported/jacques_woods_1.jpg-4246cad3916197c5363bc2526eaf5f5f.ctex"]
+dest_files=["res://.godot/imported/jacques_woods_1.jpg-4246cad3916197c5363bc2526eaf5f5f.s3tc.ctex"]
 
 [params]
 
-compress/mode=1
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.9

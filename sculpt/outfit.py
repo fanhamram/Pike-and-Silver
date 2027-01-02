@@ -7,6 +7,7 @@ An outfit's file has build(), which starts with dress() and ends by giving back 
     K = dress('jacques', without=['coat', 'cuff*'])      every piece but these. A * stands for anything, so cuff* is both cuffs
     dye(K, ['breech*'], black='azure')                   what was black on these pieces is now painted in azure
     K.add(...)                                           new pieces, as in the hero's own file. Use only the bones the hero has
+What a hero throws or builds can match an outfit too: outfits/golem_boulder_stove.py is what the Golem bowls when he wears the stove.
 The new pieces must not change how tall or wide the hero is where it matters: the game gives the outfit the size of the usual look, hat or no hat."""
 import fnmatch, importlib, multiprocessing as mp
 import common
@@ -220,7 +221,7 @@ _real = common.mesh
 def make(name, out, quick=False):
     "sculpts four pieces at a time, bakes, paints, and writes the file without animations. A piece is only sculpted once the outfit is done with it: see slim"
     global _P
-    import rig; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'outfits')); m = importlib.import_module(name); hero = name.split('_')[0]; pkl = os.path.join(os.environ.get('TMPDIR', '/tmp'), name + '.pkl'); size = (1536, 1024) if quick else (3072, 2048); build = m.build
+    import rig; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'outfits')); m = importlib.import_module(name); hero = name.split('_')[0]; pkl = os.path.join(os.environ.get('TMPDIR', '/tmp'), name + '.pkl'); size = (1536, 1024) if quick else getattr(m, 'SIZE', (3072, 2048)); build = m.build   # SIZE: for something small that goes with an outfit
     if 'REPAINT' not in os.environ:
         common.mesh = lambda *q: (q, q); later = lambda K: [p for p in K.parts if p['high'] and len(p['high']) == 5]; _P = [(p['f'],) + tuple(p['high'][1:]) for p in later(m.build())]
         with mp.get_context('fork').Pool(4) as pool: M = pool.map(_go, range(len(_P)), 1)

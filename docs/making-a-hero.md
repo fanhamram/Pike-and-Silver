@@ -155,4 +155,5 @@ An outfit is another thing to wear for a hero who is already in the game. It is 
 2. Write `sculpt/outfits/<hero>_<id>.py`. Its `build()` begins with `dress(hero, without=[...])`, and the top of `sculpt/outfit.py` explains the rest. Feathers, fur, straps and swords are there ready to use. Use only the bones the hero has, and keep their proportions: the animations were made for both.
 3. Build it with `python outfit.py <hero>_<id>` in `sculpt/`. Look at it in the walk and in every attack before you bake the final one: new skirts and cloaks are where knees and hands come through. A hero who changes shape needs one file for each shape with the same id, as `wolfe_redhood.py` and `werewolf_redhood.py`; the wardrobe shows both.
 4. Add a line to `LIST` in `scripts/skins.gd`. The wardrobe, the portraits, the accounts and the computer players follow from it. Never change an id afterwards.
-5. Run `tests/skins_test.gd`, and look at `tests/wardrobe_pictures.gd`.
+5. What the hero throws or builds can match: `golem_boulder_stove.py` and `kalthoff_turret_jack.py` are examples, and `GEAR` in `scripts/skins.gd` has to name the usual model. It must be as large as that one, because players judge by it where it will hit.
+6. Run `tests/skins_test.gd`, and look at `tests/wardrobe_pictures.gd`.

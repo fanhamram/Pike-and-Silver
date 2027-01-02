@@ -868,6 +868,14 @@ const BOT := {
 	normal = { react = 0.28, dodge = 0.35, aim = 0.8, noise = 65.0, last = 0.7, abil = 0.7, aggr = 1.0, team = true },
 	hard = { react = 0.14, dodge = 0.7, aim = 1.0, noise = 22.0, last = 0.97, abil = 1.0, aggr = 1.15, team = true },
 }
+## What the computer players hold to when they judge a match. Shares of health, or how good the odds of a fight are, where 1 is even.
+const MIND := {
+	flee = 0.3, mended = 0.7,                  # with this little health they go home, and with this much they turn back
+	dare = 0.8, cede = 0.9,                    # when the odds are better than `dare` they use what gets them closer, and when they are worse than `cede` they give ground unless they can finish someone off
+	urge = 1.5, trip = 1500.0,                 # how many times the price of what they want they carry before they leave their troops to buy it, and the least a trip is made for
+	help = 1700.0,                             # how far they go to help a friend
+	rush = 300.0,                              # how much more a lane is worth to them for each enemy who is down
+}
 ## What the computer buys for each hero, in this order, part by part. The shop suggests the same to you.
 const BUILD := {
 	jacques = ["dmg1", "boot1", "ls1", "crit", "boot2", "over", "boot6", "ramp", "finish", "cheat", "siege"],

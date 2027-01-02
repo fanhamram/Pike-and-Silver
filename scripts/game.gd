@@ -30,6 +30,7 @@ var camps: Array[Dictionary] = []
 var structs := [[], []]           ## [team][lane] -> { tower1, tower2, guardian, circle }
 var thrones: Array[Unit] = []
 var solid_structs: Array[Unit] = []
+var solid_near := {}       ## those of them close to each square of 200 by 200
 var next_ship: float = Data.SHIP.first   ## seconds until the ship of Isis comes again
 var next_storm: float = Data.STORM.first   ## seconds until clouds gather again
 var storm := Weather.NEVER        ## when those of the last storm began to
@@ -243,9 +244,16 @@ func emit(k: String, o := {}) -> void:
 
 func regrid() -> void:
 	solid_structs.clear()
+	solid_near.clear()
 	for u in units:
 		if u.kind == "struct" and not u.dead and u.sub != "circle":
 			solid_structs.append(u)
+			for y in range(int((u.pos.y - 260) / 200), int((u.pos.y + 260) / 200) + 1):
+				for x in range(int((u.pos.x - 260) / 200), int((u.pos.x + 260) / 200) + 1):
+					if solid_near.has(Vector2i(x, y)):
+						solid_near[Vector2i(x, y)].append(u)
+					else:
+						solid_near[Vector2i(x, y)] = [u]
 	var n := GameMap.CELLS
 	var ground := GameMap.solid.duplicate()
 	var circles: Array[Vector3] = []
@@ -357,11 +365,14 @@ func _hx(v: float) -> int:
 func near(p: Vector2, rad: float) -> Array[Unit]:
 	var out: Array[Unit] = []
 	var w := rad + 120
+	var x0 := _hx(p.x - w)
+	var x1 := _hx(p.x + w) + 1
 	for y in range(_hx(p.y - w), _hx(p.y + w) + 1):
-		for x in range(_hx(p.x - w), _hx(p.x + w) + 1):
-			for u: Unit in cells[y * HASH_N + x]:
-				if not u.dead and u.pos.distance_to(p) < rad + u.r:
-					out.append(u)
+		for i in range(y * HASH_N + x0, y * HASH_N + x1):
+			if cells[i]:
+				for u: Unit in cells[i]:
+					if not u.dead and u.pos.distance_to(p) < rad + u.r:
+						out.append(u)
 	return out
 
 ## Nearest foe of `u` it could hit: kind "" means any but neutrals.
@@ -381,7 +392,7 @@ func collide(u: Unit) -> void:
 	for i in GameMap.trees_near(u.pos):
 		var tr := GameMap.trees[i]
 		_push(u, Vector2(tr.x, tr.y), tr.z + u.r * 0.7)
-	for s in solid_structs:
+	for s: Unit in solid_near.get(Vector2i(int(u.pos.x / 200), int(u.pos.y / 200)), []):
 		if absf(s.pos.x - u.pos.x) < 190 and absf(s.pos.y - u.pos.y) < 190:
 			_push(u, s.pos, s.r + u.r * 0.7)
 	for side in 2:
@@ -1754,9 +1765,29 @@ func brush_near(p: Vector2, reach: float) -> int:
 func _look() -> void:
 	for u in units:
 		u.brush = -1 if u.kind == "struct" else brush_at(u.pos)  # a banner stands out above the brush
+	var eyes := [{}, {}]  # everyone who sees anything, by team and by the square of the map they stand in, none of which is smaller than the longest sight
+	for o in units:
+		if not o.dead and o.team < 2 and sight(o) > 0:
+			var at := Vector2i(o.pos / R.sight_hero)
+			if eyes[o.team].has(at):
+				eyes[o.team][at].append(o)
+			else:
+				eyes[o.team][at] = [o]
 	for u in units:
 		if not u.dead and (u.kind != "struct" or u.sub == "banner"):
-			_watch(u)
+			for team in 2:
+				u.hidden[team] = team != u.team and not _spotted(u, eyes[team])
+
+## Whether any of them makes out `u`.
+func _spotted(u: Unit, eyes: Dictionary) -> bool:
+	var at := Vector2i(u.pos / R.sight_hero)
+	for y in range(at.y - 1, at.y + 2):
+		for x in range(at.x - 1, at.x + 2):
+			if eyes.has(Vector2i(x, y)):
+				for o: Unit in eyes[Vector2i(x, y)]:
+					if o.pos.distance_to(u.pos) < R.sight_hero and _spots(o, u):
+						return true
+	return false
 
 ## Works out which teams can see `u` now.
 func _watch(u: Unit) -> void:
@@ -2552,9 +2583,11 @@ func _separate() -> void:
 	for u in units:
 		if u.dead or (u.kind != "troop" and u.kind != "neutral") or u.sub == "serpent":
 			continue
+		var x0 := _hx(u.pos.x - 60)
+		var x1 := _hx(u.pos.x + 60) + 1
 		for y in range(_hx(u.pos.y - 60), _hx(u.pos.y + 60) + 1):
-			for x in range(_hx(u.pos.x - 60), _hx(u.pos.x + 60) + 1):
-				for o: Unit in cells[y * HASH_N + x]:
+			for i in range(y * HASH_N + x0, y * HASH_N + x1):
+				for o: Unit in cells[i]:
 					if o.id <= u.id or o.dead or o.kind == "hero" or o.kind == "struct" or o.sub == "serpent":
 						continue
 					var d := o.pos - u.pos
@@ -2582,7 +2615,7 @@ func _tick_projs(dt: float) -> void:
 		else:
 			_tick_shot(p, dt)
 			if p.done and p.has("bowls"):  # on a hero, on a shield, or because it has rolled as far as it goes
-				emit("shatter", { pos = p.pos, a = p.a, team = p.team })
+				emit("shatter", { pos = p.pos, a = p.a, team = p.team, skin = p.src.skin })
 	projs = projs.filter(func(p): return not p.done)
 
 func _tick_homing(p: Dictionary, dt: float) -> void:

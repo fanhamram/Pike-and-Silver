@@ -47,7 +47,7 @@ func _play(g: Game, ours: int, limit: float, m: int) -> void:
 	var home := [0.0, 0.0]
 	while g.winner < 0 and g.t < limit:
 		g.step()
-		if g.tick % 15 == 0:
+		if g.tick % roundi(0.5 / Game.STEP) == 0:
 			for h in g.heroes:
 				if h.dead:
 					continue

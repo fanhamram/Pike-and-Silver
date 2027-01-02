@@ -9,12 +9,13 @@ const HEART := Color("fff0b8")
 const CLAY := Color("8b8d8e")
 const EARTH := Color("7a5f45")
 const DUST := Color("b9a684")
+const BITS := { vertumnus = [Color("e07a1c"), Color("f4cf7a")], stove = [Color("1f7a50"), Color("e0a036")] }   ## outfit -> what his boulder breaks into: pumpkin and its seeds, glazed tiles
 const PITCH := Color("1a100c")
 const ROCK := 0.475              ## the boulder's radius in its own model
 const LASTS := 1.3               ## how long the ground stays split
 
 var w: World
-var rock: Array = []             ## the boulder's mesh and material, once it has been needed
+var rocks := {}                  ## outfit -> the mesh and material of the boulder that goes with it, once it has been needed
 var split: ArrayMesh             ## cracks, one unit across to every side
 var chip: ArrayMesh
 var loads := {}                  ## hero id -> the boulder he is lifting
@@ -32,16 +33,17 @@ func clear() -> void:
 		s.node.queue_free()
 	splits.clear()
 
-func _stone(team: int) -> MeshInstance3D:
-	if rock.is_empty():
-		var inner: Node = load("res://models/golem_boulder.glb").instantiate()
+func _stone(h: Unit) -> MeshInstance3D:
+	if not rocks.has(h.skin):
+		var own := Skins.gear("golem", h.skin)
+		var inner: Node = load(own if own else "res://models/golem_boulder.glb").instantiate()
 		var from: MeshInstance3D = inner.find_children("*", "MeshInstance3D", true, false)[0]
-		rock = [from.mesh, Figures._sighted(from.get_active_material(0))]
+		rocks[h.skin] = [from.mesh, Figures._sighted(from.get_active_material(0))]
 		inner.free()
 	var m := MeshInstance3D.new()
-	m.mesh = rock[0]
-	m.material_override = rock[1]
-	Figures.dye(m, team, 0.55)
+	m.mesh = rocks[h.skin][0]
+	m.material_override = rocks[h.skin][1]
+	Figures.dye(m, h.team, 0.55)
 	return m
 
 func frame(dt: float) -> void:
@@ -83,7 +85,7 @@ func _lift(h: Unit) -> void:
 	var m: MeshInstance3D = loads.get(h.id)
 	var p := w.at(h) + Vector2.from_angle(h.face) * 70 * Data.size(h.sub, h.level)
 	if m == null:
-		m = _stone(h.team)
+		m = _stone(h)
 		loads[h.id] = m
 		add_child(m)
 		w.puff(p, 10, null, 9, EARTH, 210, 11, 0.6)
@@ -102,7 +104,7 @@ func _lift(h: Unit) -> void:
 func roll(p: Dictionary, q: Vector2) -> void:
 	var age: float = w.clock - p.born
 	if p.node.get_child_count() == 0:
-		p.node.add_child(_stone(p.team))
+		p.node.add_child(_stone(p.src))
 		var from := _hands(p.src) if not p.src.dead and w.shown(p.src) else Vector3(q.x, 150, q.y)
 		p.from = from - Vector3(q.x, 0, q.y)
 		p.gone = 0.0
@@ -125,7 +127,7 @@ func roll(p: Dictionary, q: Vector2) -> void:
 			w.puff(q - d * r * 0.7, 6, p.a + PI, 1, DUST, 120, 17, 0.55, true)
 
 func shatter(e: Dictionary) -> void:
-	chips(e.pos, 46, 20, e.team, 430, 1.25)
+	chips(e.pos, 46, 20, e.team, 430, 1.25, BITS.get(e.skin, [CLAY, EARTH]))
 	w.puff(e.pos, 40, null, 12, DUST, 250, 24, 0.8, true)
 	w.puff(e.pos, 46, null, 9, Sides.of(e.team, EMBER), 330, 7, 0.4)
 
@@ -219,8 +221,8 @@ func tremor(e: Dictionary) -> void:
 	for i in 10:
 		w.puff(e.pos + Vector2.from_angle(i * TAU / 10 + e.left) * e.r * 0.62, 6, i * TAU / 10 + e.left, 1, DUST, 170, 24, 0.7, true)
 
-## Bits of stone and clay that are thrown up and fall back.
-func chips(p: Vector2, high: float, n: int, team: int, speed: float, size: float) -> void:
+## Bits of stone and clay, or what else it is of, that are thrown up and fall back.
+func chips(p: Vector2, high: float, n: int, team: int, speed: float, size: float, of := [CLAY, EARTH]) -> void:
 	if not w.in_view(p, 200):
 		return
 	if chip == null:
@@ -263,7 +265,7 @@ func chips(p: Vector2, high: float, n: int, team: int, speed: float, size: float
 	var hues := Gradient.new()
 	hues.interpolation_mode = Gradient.GRADIENT_INTERPOLATE_CONSTANT
 	hues.offsets = PackedFloat32Array([0.0, 0.45, 0.85])
-	hues.colors = PackedColorArray([CLAY, EARTH, Sides.of(team, EMBER)])
+	hues.colors = PackedColorArray([of[0], of[1], Sides.of(team, EMBER)])
 	e.color_initial_ramp = hues
 	e.mesh = chip
 	add_child(e)

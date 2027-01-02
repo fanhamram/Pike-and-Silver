@@ -2,6 +2,8 @@ class_name Bots
 extends RefCounted
 ## The computer players. They only know what their team can see.
 
+const MIND := Data.MIND
+
 var g: Game
 var wits: Wits
 
@@ -165,6 +167,11 @@ func think(h: Unit, dt: float) -> void:
 			g.move(h, h.pos + (home - h.pos).normalized() * 320)
 			return
 
+	for z in g.zones:  # the serpent is about to throw itself down
+		if z.look == "surge" and not z.done and h.pos.distance_to(z.pos) < z.r + h.r + 20 and h.cast.is_empty() and g.rng.randf() < 0.3 + skill.dodge:
+			g.move(h, z.pos + (h.pos - z.pos + (home - h.pos).normalized() * 40).normalized() * (z.r + 120))
+			return
+
 	for z in g.zones:  # step out of poison, unless the cloud is on this very hero
 		if z.look == "spores" and z.team != h.team and z.host != h and z.pos.distance_to(h.pos) < z.r + 20 and h.cast.is_empty() and g.rng.randf() < skill.dodge * 0.5:
 			g.move(h, z.pos + (h.pos - z.pos + (home - h.pos).normalized() * 60).normalized() * (z.r + 130))
@@ -192,9 +199,9 @@ func think(h: Unit, dt: float) -> void:
 		return
 	if hpf < 0.75 and h.cast.is_empty() and _forage(h, foe):
 		return
-	if hpf < 0.3:
+	if hpf < MIND.flee:
 		h.flee = true
-	elif hpf > 0.7:
+	elif hpf > MIND.mended:
 		h.flee = false
 	var around := g.near(h.pos, 760)
 	if g.forts:
@@ -288,8 +295,8 @@ func think(h: Unit, dt: float) -> void:
 		var odds: float = wits.odds(h.team, h.pos.lerp(foe.pos, 0.5)) * skill.aggr if h.doomed.is_empty() else 9.0
 		if not skill.team:  # a beginner is often wrong about it
 			odds *= 1 + 0.5 * sin(g.t * 0.3 + h.id * 2)
-		brave = odds > 0.95
-		losing = odds < 0.6
+		brave = odds > MIND.dare
+		losing = odds < MIND.cede
 		foe = wits.prey(h, foe) if skill.team else foe
 		fd = h.pos.distance_to(foe.pos)
 		killable = foe.hp < foe.max_hp * 0.35
@@ -371,10 +378,13 @@ func think(h: Unit, dt: float) -> void:
 			continue
 		if tower and soak < 2 and u.pos.distance_to(tower.pos) < tower.attack_range - h.attack_range + 40:
 			continue
-		if g.one_hit(h, u) and (white == null or (u.team != h.team and white.team == h.team) or (u.team == white.team and u.hp < white.hp)):
+		if g.one_hit(h, u) and (white == null or u.team == h.team and white.team != h.team or u.team == white.team and u.hp < white.hp):
 			white = u
 		if u.team != h.team and (weak == null or u.hp < weak.hp):
 			weak = u
+	if goal and soak >= 2 and goal.attack_range > 0 and (close == null or closest > 900) and h.pos.distance_to(goal.pos) < 1150:
+		_hit(h, goal)
+		return
 	if white and g.rng.randf() < skill.last:
 		_hit(h, white)
 		return
@@ -402,9 +412,9 @@ func _back(h: Unit, l: int, foe: Unit) -> Vector2:
 func _errand_to_shop(h: Unit, next: String, foe: Unit, fd: float, threat: int, friends: int, hpf: float) -> bool:
 	if next == "":
 		return false
-	var cost := maxf(g.quote(h, next).price, 1000.0)  # a single part is not worth the walk
+	var cost := maxf(g.quote(h, next).price, MIND.trip)  # a single part is not worth the walk
 	var urge := h.offerings / cost + (0.5 - hpf if hpf < 0.5 else 0.0)
-	if h.offerings < cost or urge < 1.5 and friends > 0 or foe and foe.hp < foe.max_hp * 0.35 and fd < 700:
+	if h.offerings < cost or urge < MIND.urge and friends > 0 or foe and foe.hp < foe.max_hp * 0.35 and fd < 700:
 		return false
 	var goal := g.next_target(h.team, h.lane)
 	if goal and friends > 1 and h.pos.distance_to(goal.pos) < 1000 and goal.hp < goal.max_hp * 0.5 and hpf > 0.4 and urge < 4:
