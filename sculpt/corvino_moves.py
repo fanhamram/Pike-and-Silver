@@ -3,7 +3,7 @@ head and the bag on his chest, which fills and sinks with every breath he takes 
 his sword still with his left hand. In a fight he has the gun levelled at the hip. He fires twice, one lock and then the other, and leans into it: the first shot rocks him, the second drives him back.
 Each lock's dog drops onto its wheel just before its shot (DogA, DogB). Everything here is given in the figure's own space, in metres, with the ground at 0."""
 from rig import *
-from musketeer import S, own, DOG
+from corvino import S, own, DOG
 from common import joints
 import human
 MAN = human.Body(S); TALL = 2.155; PACE = 325 / (172 / TALL)   # metres a second he runs: his speed in the game over the size he is drawn at

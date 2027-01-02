@@ -4,12 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bnlfbqc24mgbo"
-path="res://.godot/imported/musketeer.glb-9ef68147a0abd0b384629ae925cbbb28.scn"
+path="res://.godot/imported/corvino.glb-6b4fd70bcc31c49f235aed4ad264e437.scn"
 
 [deps]
 
-source_file="res://models/musketeer.glb"
-dest_files=["res://.godot/imported/musketeer.glb-9ef68147a0abd0b384629ae925cbbb28.scn"]
+source_file="res://models/corvino.glb"
+dest_files=["res://.godot/imported/corvino.glb-6b4fd70bcc31c49f235aed4ad264e437.scn"]
 
 [params]
 

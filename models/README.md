@@ -36,4 +36,4 @@ Osman's swordsmen also have `aim`, `rise` (0.6 seconds, as long as `rise` in `OS
 fan-made League of Legends skins use (around 11,000 to 13,000). Troops come in crowds, so they have about 3,400 to 5,500 triangles and one 1024 colour texture each.
 Towers have 5,500 to 9,000 triangles and guardians 12,500 to 16,600, with one 2048 colour texture each, because they stand twice as tall as a hero. Their rubble has a 1024 one.
 
-`musketeer.glb` is a planned hero, the Pope's guardsman. He has `idle`, `ready`, `walk`, `attack` (0.95 seconds, with its two shots at 0.20 and 0.36), `stun` and `die`, and 28,600 triangles. His abilities are still being decided, so the game does not use him yet.
+`corvino.glb` is a planned hero, a guardsman of the Pope. He has `idle`, `ready`, `walk`, `attack` (0.95 seconds, with its two shots at 0.20 and 0.36), `stun` and `die`, and 28,600 triangles. His abilities are still being decided, so the game does not use him yet.

@@ -1,5 +1,5 @@
-"""A guardsman of the Pope: a black helmet with a tall comb, a cloth mask he breathes through, black armor over slashed silk, and a musket with two locks.
-python musketeer.py out.pkl [final]
+"""Corvino, a guardsman of the Pope: a black helmet with a tall comb, a cloth mask he breathes through, black armor over slashed silk, and a musket with two locks.
+python corvino.py out.pkl [final]
 
 Jason's picture shows a troop of them, and every man in it wears his own mix. This one takes the crimson sleeves, the orange and yellow breeches and the purple stockings.
 From the references. The helmet is a foot soldier's burgonet of about 1580: a one-piece skull with a high comb, a peak, a flaring neck guard, and hinged cheek pieces pierced with
@@ -326,4 +326,4 @@ def musket(K):
         def dogp(t, p=p): j = p + A([.064, -.030, 0]); q = t['P'] - j; c = metal('steel', k0=-.04)(t); py_ = (q[:, 1] < -.0110) * (np.abs(q[:, 0]) < .0080); return mix(c, tone(value(t) - .10, 'gold'), py_ * 1.)
         lo, hi = around([p, p + A([.090, .050, 0]), p + A([.064, -.045, 0])], .022); add('dog' + n_, dog, lo, hi, 420, K.Wt(**{'Dog' + n_: 1}), dogp, h=.0032, group=1, res=1.1)
 
-if __name__ == '__main__': finish('Musketeer', build, sys.argv[1], *((3072, 2048) if 'final' in sys.argv else (1536, 1024)))
+if __name__ == '__main__': finish('Corvino', build, sys.argv[1], *((3072, 2048) if 'final' in sys.argv else (1536, 1024)))
