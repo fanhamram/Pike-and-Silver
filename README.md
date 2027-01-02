@@ -20,7 +20,10 @@ Break the first tower, the second tower (which opens an item slot) and the base 
 gate, so you can enter the base and destroy its summoning circle. Once all four circles are gone, destroy the throne.
 
 You arrive on the terrace in the corner of your base, behind a low wall with one way out toward the throne. Anywhere on it you heal fast and can shop. Your shop stands there too: click it, or press P.
+
 Two more shops stand in the jungle, and a click on one takes you there and opens it.
+
+Keep off the enemy's terrace. It turns red as you come near, and the spring on it burns every enemy who stands on it: after half a second it takes 15% of their full health four times a second, whatever armor they have, so nobody lasts longer than about two seconds. The numbers are `GUARD` in `scripts/data.gd`.
 
 Items build into each other in three steps: parts for 500, upgrades for 1250 and the strongest for 3000, parts included. An upgrade keeps all its parts gave,
 takes their price off its own, and frees their slots. Boots are built the same way, from ordinary parts and upgrades, and count toward steel, health or magic. You start with four item slots and one for boots, and each second tower your side destroys opens another, up to eight.

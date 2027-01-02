@@ -11,6 +11,7 @@ const TIPS := {
 	tower = "Let your troops enter the red circle first, or the tower shoots you.",
 	dive = "You hurt an enemy hero beside their tower. It shoots you until you leave its reach.",
 	beam = "The second tower's beam burns hotter the longer it stays on you. Step out of its reach and it starts over.",
+	guard = "This is the enemy's terrace. Their spring strikes everyone who steps onto it, and kills in two seconds.",
 	brush = "You are in brush. Enemies outside it cannot see you until you attack or use an ability.",
 	night = "It is night. Heroes and troops see less far until dawn, but towers keep their fires lit. The moon by the clock shows how long it lasts.",
 	fire = "Brush burns when fire touches it or lightning strikes it. Burnt brush hides nobody until it has grown back.",
@@ -1482,6 +1483,7 @@ func _tip_due(k: String) -> bool:
 					return true
 		"dive": return g.structs[1 - me.team].any(func(l): return l.values().any(func(u): return not u.dead and u.target == me and u.grudge == me))
 		"beam": return g.structs[1 - me.team].any(func(l): return not l.tower2.dead and l.tower2.burning and l.tower2.target == me)
+		"guard": return me.pos.distance_to(GameMap.CORNER[1 - me.team]) < GameMap.TERRACE + 350
 		"brush": return me.brush >= 0
 		"night": return Hours.is_night(g.t)
 		"storm": return Weather.wet(g) > 0.5 and absf(Scenery.river(me.pos)) < 900
