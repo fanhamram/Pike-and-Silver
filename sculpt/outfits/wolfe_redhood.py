@@ -1,0 +1,41 @@
+"""Wolfe in the red hood. People along the Rhine and in the Alps told the tale of a girl, her grandmother and a wolf long before anyone printed it: she meets a werewolf in the wood, and he gets to the
+house first. In the version of the brothers Grimm a huntsman comes by and opens the wolf with a pair of shears. Here the huntsman and the wolf are the same man, and he has kept the hood and the basket.
+A chaperon is the older name for it: a hood with a short cape, and a long point that hangs down behind."""
+from outfit import *
+RAMPS.update({'hood red': ['26030e', '5c0614', 'a00c1c', 'd81e26', 'f6443a', 'ff8a76', 'ffd8cc'], 'coal cloth': ['0a0912', '191724', '2c2936', '454050', '696272', '9c94a0', 'dcd6d8'], 'wicker': ['2c140c', '5e3418', '94602a', 'c48e46', 'e4b86c', 'f6dca0', 'fff6dc'], 'crust': ['3a1408', '7c3c12', 'b86a22', 'e09c40', 'f4c878', 'fce6b4', 'fffaea'], 'bottle': ['04140c', '0a3018', '14582c', '2c8a48', '68bc78', 'b8e8b4', 'ffffff']})
+MATERIAL.update({'hood red': 'felt', 'coal cloth': 'wool', 'wicker': 'straw', 'crust': 'leather', 'bottle': 'ice'})
+
+def build():
+    K = dress('wolfe', ['clasp', 'crown', 'brim', 'hatcord', 'brush', 'feathers', 'scarf', 'scarfend', 'bag']); J, HC, H, hk, add, Wt, value, dy, py = K.J, K.HC, K.H, K.hk, K.add, K.Wt, K.value, K.up, K.py
+    dye(K, ['coat', 'sleeveR', 'torn'], loden='coal cloth'); dye(K, ['cuffR'], hide='hood red', deer='hood red')
+    under, gap = inner(K, 'mantle', 'under'), inner(K, 'mantle', 'gap'); drop(K, ['mantle']); MC = py(0, 1.60, -.012)
+    # ------------------------------------------------------------ the hood and its cape in one piece. Its point hangs down behind on the bones that move his feather
+    PT = curve([H(0, .085, -.070), H(-.006, .150, -.150), H(-.020, .130, -.245), H(-.040, .020, -.315), H(-.050, -.150, -.325)], 110); pr = [(0, .092), (.25, .070), (.50, .042), (.80, .024), (1, .010)]
+    def skull_(P): q = (P - HC) / hk; return blend(.03, ell(q, (0, .022, -.012), (.142, .158, .160)), ell(q, (0, -.080, .002), (.122, .110, .120))) * hk
+    def cowl(P): T, O, D = along(P, PT); return blend(.045, blend(.05, under(P) + .006, skull_(P), cap(P, py(0, 1.50, -.03), HC + A([0, -.06, -.02]), .100, .105)), np.sqrt((O * O).sum(1)) - prof(T, pr) * hk)
+    def face_(P): q = (P - HC) / hk; w = prof(q[:, 1], [(-.34, -.05), (-.25, .018), (-.185, .062), (-.11, .102), (-.02, .116), (.06, .106), (.115, .066), (.140, .0), (.16, -.06)]); return np.minimum(w - np.abs(q[:, 0]), q[:, 2] - prof(q[:, 1], [(-.30, -.05), (-.10, .0), (.05, .035), (.14, .060)])) * hk   # how far inside the opening
+    def reach(P): q = P - MC; a = np.arctan2(q[:, 0] / .42, q[:, 2] / .34); e = np.sqrt((q[:, 0] / .425) ** 2 + (np.minimum(q[:, 1], 0) / .350) ** 2 + (q[:, 2] / .350) ** 2); return e / (1 + .26 * np.exp(-((np.abs(a) - pi) / .75) ** 2)) + .22 * sst(.13, .27, P[:, 0]), a   # shorter over the wolf's arm
+    def rim(P): e, a = reach(P); lo_ = sst(HC[1] - .24, HC[1] - .30, P[:, 1]); return np.minimum(np.where(P[:, 1] > MC[1] + .03, 9., (1 + .012 * np.cos(a * 7) - e) * .30), np.where(lo_ > 0, -gap(P) * .9, 9.)), e, a
+    def hood(P):
+        m, e, a = rim(P); o = face_(P); d = np.abs(cowl(P) - .016 - .012 * sst(.55, 1.05, e) - .011 * sst(.5, 1., e) * np.sin(a * 7 + .8) - .0035 * np.sin(P[:, 1] * 70 + 4 * np.sin(a * 2)) * np.exp(-((P[:, 1] - HC[1] + .20) / .07) ** 2) - .0050 * np.exp(-((m - .010) / .009) ** 2) - .0085 * np.exp(-((o + .012) / .012) ** 2)) - .0085
+        return smax(smax(d, -m * .9, .006), o * .9, .010)
+    def hoodp(t):
+        P = t['P']; m, e, a = rim(P); o = face_(P); k = value(t) + .01; c = tone(k + .03 * np.sin(noise(P, 7) * 30), 'hood red'); inn = cowl(P) < .012; s = np.where(m < -o, a * .34, P[:, 1]); x = np.minimum(m, np.where(P[:, 1] > HC[1] - .26, -o, 9.))
+        zz = np.abs(((s / .030) % 1) - .5) * .024; c = mix(c, tone(k + .10, 'cream'), np.maximum(sst(.0036, .0022, np.abs(x - .030 - zz)), sst(.0030, .0018, np.abs(x - .0235))) * ~inn); st = (np.abs(((s / .0135) % 1) - .5) < .17) * (x < .013); return np.where(inn[:, None], tone(k - .22, 'hood red'), mix(c, tone(k + .12, 'cream'), .9 * st * ~inn))   # a blanket stitch round every edge and a line of zigzags
+    hd = lambda P: sst(HC[1] - .20 * hk, HC[1] - .10 * hk, P[:, 1]) * (P[:, 2] > -.9); nk = lambda P: sst(1.50 + dy, 1.60 + dy, P[:, 1]) * (np.hypot(P[:, 0], P[:, 2]) < .2); shl = lambda x: lambda P: .55 * sst(.60, 1.05, reach(P)[0]) * sst(.16, .30, P[:, 0] * x)
+    tip = lambda P: (lambda T, O, D: T * (np.linalg.norm(O, axis=1) < .13))(*along(P, PT)); far = lambda P: np.maximum(hd(P), tip(P) > .30)
+    add('redhood', hood, py(-.48, 1.10, -.50), A([.48, HC[1] + .29 * hk, .40]), 3900, Wt(Head=lambda P: far(P) * sst(.42, .22, tip(P)), Plume=lambda P: sst(.22, .42, tip(P)) * sst(.85, .60, tip(P)), PlumeTip=lambda P: sst(.60, .85, tip(P)), Neck=lambda P: nk(P) * (1 - far(P)), Chest=lambda P: (1 - nk(P)) * (1 - far(P)) + 1e-3, UpperArm_L=lambda P: shl(1)(P) * (1 - far(P)), UpperArm_R=lambda P: shl(-1)(P) * (1 - far(P))), hoodp, h=.0062, res=1.2)
+    clip(K, ['hair', 'beard'], lambda P: np.minimum(cowl(P) - .004, -face_(P) - .010 - 9 * (P[:, 1] < HC[1] - .22)))
+    # ------------------------------------------------------------ the basket, with a bottle, a loaf and a cloth over them
+    bn = nrm(A([-.84, 0, -.54])); gs = np.cross(A([0, 1., 0]), bn); bg = py(-.300, .880, -.160); RB = np.stack([gs, A([0, 1., 0]), bn], 1); loc = lambda P: (P - bg) @ RB; W_ = lambda p: bg + RB @ A(p)
+    BT, LF = ((.045, .060, .005), (.062, .190, .018)), ((-.085, .066, .0), (.010, .088, .012)); arch = curve([W_((-.128, .050, 0)), W_((-.120, .135, -.012)), W_((-.055, .200, -.030)), W_((.0, .212, -.036)), W_((.055, .200, -.030)), W_((.120, .135, -.012)), W_((.128, .050, 0))], 40)
+    def wv(q): a = np.arctan2(q[:, 0] / .125, q[:, 2] / .080); return a, np.hypot(q[:, 0] / .125, q[:, 2] / .080), np.sin(a * 15) * np.sin(q[:, 1] * pi / .0125 + pi * (np.floor(q[:, 1] / .0125) % 2) * 0)
+    def each(P):
+        q = loc(P); a, r, w = wv(q); y = q[:, 1]; R = prof(y, [(-.085, .74), (-.03, .90), (.05, 1.02)]); body = smax((r - R) * .085 - .0035 * w, np.maximum(-.085 - y, y - .052), .008); body = np.minimum(body, smax(np.hypot((r - 1.04) * .095, y - .052) - .0115 - .002 * np.sin(a * 24 + y * 200), -9 + 0 * y, .001)); T, O, D = along(P, arch); body = np.minimum(body, np.sqrt((O * O).sum(1)) - .0095 - .0018 * np.sin(T * 110 + 2 * np.arctan2(O @ gs, O @ bn)))
+        cl = smax(ell(q, (0, .030 + 0 * 1, 0), (.126, .060 + .0, .082)) - .004 * np.sin(q[:, 0] * 55 + 1) * np.sin(q[:, 2] * 70), -(y - .046), .01); cl = np.minimum(cl, smax(np.abs((r - 1.10 - .03 * np.sin(a * 9)) * .09) - .0055, np.maximum(y - .062, .005 - .035 * np.cos(a * 4 + .6) - y), .004)); bt = np.minimum(cap(q, *BT, .024, .0125), smax(cap(q, (.0605, .178, .0165), (.0665, .215, .0215), .0095), -9 + 0 * y, .001)); lf = ell((q - (A(LF[0]) + A(LF[1])) / 2) @ turnm(.15, 0, .22), (0, 0, 0), (.072, .030, .036)); lf = lf - .004 * np.abs(np.sin(q[:, 0] * 95)); return np.stack([body, cl, bt, lf], 1), q, a
+    def basketp(t):
+        D, q, a = each(t['P']); i = D.argmin(1); k = value(t) + .04; c = tone(k + .10 * wv(q)[2], 'wicker'); ch = (np.sin(q[:, 0] * pi / .0155) > 0).astype(int) + (np.where(q[:, 1] > .056, np.sin(q[:, 2] * pi / .0155), np.sin(q[:, 1] * pi / .0155)) > 0); cloth = mix(mix(tone(k + .08, 'cream'), tone(k, 'hood red'), .55 * (ch == 1)), tone(k, 'hood red'), ch == 2); c = np.where((i == 1)[:, None], cloth, c)
+        return np.where((i == 3)[:, None], tone(k + .10 * np.abs(np.sin(q[:, 0] * 95)) - .06, 'crust'), np.where((i == 2)[:, None], np.where((q[:, 1] > .176)[:, None], tone(k + .05, 'sack'), tone(k - .05, 'bottle')), c))
+    lo, hi = around(np.vstack([arch, [W_(p) for p in ((-.14, -.09, -.10), (.14, -.09, .10), (.07, .22, .02), (-.14, 0, .1), (.14, 0, -.1))]]), .03); add('basket', lambda P: smin(smin(each(P)[0][:, 0], each(P)[0][:, 1], .002), np.minimum(each(P)[0][:, 2], each(P)[0][:, 3]), .002), lo, hi, 1700, Wt(Bag=1), basketp, h=.0050, res=1.15)
+    hook = curve([W_((0, .212, -.036)), W_((0, .235, -.050)), py(-.205, 1.045, -.085)], 10); lo, hi = around(hook, .03); add('baskethook', lambda P: tube(P, hook, [(0, .0105), (1, .0125)]), lo, hi, 90, Wt(Bag=1), K.cloth('hide'), h=.0050)
+    return K
