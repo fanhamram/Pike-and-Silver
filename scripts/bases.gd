@@ -45,7 +45,7 @@ func shrine(u: Unit, f: Figure, dt: float) -> void:
 			f.fires.append({ card = _fire(f, Vector3(at.x, 73, -at.y), Vector2(21, 34), a) })
 	f._play("idle")
 	f.player.speed_scale = 1 + 9 * k
-	f._fx("heat", k * 0.8, dt, 14.0)
+	f._fx("heat", maxf(k * 0.8, 0.3 * Hours.dark(w.g.t)), dt, 14.0)  # a little by night too
 	f._fx("hit", clampf(u.hurt / 0.12, 0, 1), dt, 60.0 if u.hurt > 0 else 14.0)
 	for c in f.fires:
 		c.card.material_override.set_shader_parameter("heat", k * 1.6)
