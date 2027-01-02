@@ -172,13 +172,16 @@ def pylon(K, w0, w1, y0, y1, flare, look, tris=900):
 def niches(t, c, k, a, b, on, h):
     "the foot of a wall painted like the front of a palace: blue doorways with round heads between pale piers"
     ft = on * sst(h, h - .005, b); x = (a + 1) * 2.5; e = np.abs(x % 1 - .5); d = ft * sst(.34, .31, np.where(b > h * .62, np.hypot(e, (b / h - .62) * .95), e)) * (b > h * .08); ln = ft * sst(.40, .37, np.where(b > h * .62, np.hypot(e, (b / h - .62) * .95), e)) * (b > h * .04); c = mix(c, tone(k + .06, 'limestone'), ft); c = mix(c, tone(k + .06, 'ochre'), ln); return dark(mix(c, tone(k - .02, 'bluepaint'), d), d)
+def winged(t, c, k, on, u, v):
+    "the winged sun: red feathers over blue and green ones. u and v are measured from its middle"
+    x = np.abs(u); s = (x - .075) / .165; tp = .058 - .020 * s ** 2; h = .112 * np.sqrt(np.clip(1 - (np.maximum(s - .45, 0) / .55) ** 2, 0, 1)); q = (tp - v) / np.maximum(h, .004); wg = on * (s > -.1) * (s < 1) * sst(-.03, .03, q) * sst(1.03, .97, q); n = s * 7 + .5 * q; i = np.floor(n) % 2; fe = np.where((i == 0)[:, None], tone(k + .02, 'bluepaint'), tone(k + .05, 'greenpaint')); fe = mix(fe, tone(k + .04, 'redpaint'), sst(.36, .33, q))
+    ln = np.maximum(near(q - .345, .035, .02), sst(.40, .46, np.abs(n % 1 - .5)) * (q > .36)); c = dark(mix(c, mix(fe, tone(k + .10, 'ochre'), ln), wg), wg); r = np.hypot(u, v); c = dark(mix(c, tone(k + .10, 'ochre'), on * sst(.090, .086, r)), on * sst(.090, .086, r)); c = mix(c, tone(k + .10 - .8 * r, 'redpaint'), on * sst(.070, .066, r)); return c
 
 def cobra():
     Y = 1.30; n1, n2, hd = A([0, Y + .17, -.12]), A([0, Y + .42, -.11]), A([0, Y + .70, .03]); K = site([('Turret', 'Root', (0, Y, 0)), ('Neck1', 'Turret', n1), ('Neck2', 'Neck1', n2), ('Head', 'Neck2', hd), ('Jaw', 'Head', hd + [0, -.005, .05]), ('Muzzle', 'Head', hd + [0, .015, .27])]); add, Wt, value, metal = K.add, K.Wt, K.value, K.metal; gold = metal()
     def look(t, c, k, a, b, u, y, f, pn):   # two rows of large signs under a winged sun, and a palace front at the foot
         c = niches(t, c, k, a, b, pn, .170); y0, y1 = .245 + .205 * .78, .245 + .745 * .78; mid = pn * (b > .205) * (b < .745); cw = .176; c = written(t, c, k, mid * (np.abs(u) < 1.5 * cw), u + 1.5 * cw, y - y0, cw, (y1 - y0) / 2, .160, f * 2, 'bluepaint')
-        yd = Y - .375; x = np.abs(u); s = (x - .075) / .165; tp = .058 - .020 * s ** 2; h = .112 * np.sqrt(np.clip(1 - (np.maximum(s - .45, 0) / .55) ** 2, 0, 1)); q = (tp - (y - yd)) / np.maximum(h, .004); wg = pn * (s > -.1) * (s < 1) * sst(-.03, .03, q) * sst(1.03, .97, q); n = s * 7 + .5 * q; i = np.floor(n) % 2; fe = np.where((i == 0)[:, None], tone(k + .02, 'bluepaint'), tone(k + .05, 'greenpaint')); fe = mix(fe, tone(k + .04, 'redpaint'), sst(.36, .33, q))
-        ln = np.maximum(near(q - .345, .035, .02), sst(.40, .46, np.abs(n % 1 - .5)) * (q > .36)); c = dark(mix(c, mix(fe, tone(k + .10, 'ochre'), ln), wg), wg); r = np.hypot(u, y - yd); c = dark(mix(c, tone(k + .10, 'ochre'), pn * sst(.090, .086, r)), pn * sst(.090, .086, r)); c = mix(c, tone(k + .10 - .8 * r, 'redpaint'), pn * sst(.070, .066, r))
+        c = winged(t, c, k, pn, u, y - Y + .375)
         g = pn * np.maximum(near(b - .187, .014, .003), near(b - .762, .012, .003)); return dark(mix(c, tone(k + .08, 'ochre'), g), g)
     pylon(K, .39, .285, .19, 1.08, .085, look, 1500)
     sp = [(.24 * np.cos(a) * s, Y + .055 + h, .24 * np.sin(a) * s) for a, s, h in ((2.6, 1.02, 0), (3.5, 1.02, 0), (4.4, 1., .005), (5.3, 1., .01), (6.2, .98, .015), (7.1, .96, .025), (8.0, .92, .04), (8.9, .86, .06), (9.8, .76, .085), (10.5, .60, .10))]; coil = curve(sp + [(0, Y + .17, -.155), (0, Y + .26, -.175)], 54)

@@ -1,4 +1,4 @@
-"""Stone, paint and gilding for the towers. They stand twice as tall as a hero and are seen from high above, so what suits a hero's coat looks wrong on them:
+"""Stone, paint and gilding for the towers and guardians. They stand twice as tall as a hero and are seen from high above, so what suits a hero's coat looks wrong on them:
 threads as thick as rope, veins like scribbles, light painted on one side that the sun then contradicts. Here the patterns are large and the light is the same all round."""
 from common import *
 from common import RAMPS, NOW
@@ -8,7 +8,7 @@ from clay import sst
 RAMPS.update(parian=['38334e', '6b6478', 'a29a9e', 'd2c8bd', 'ece4d6', 'f9f4e8', 'fffefa'], limestone=['45283c', '7c4a3e', 'b07c50', 'd9aa6c', 'f0cd92', 'fae6b8', 'fff9e2'],
     redpaint=['2c0a1a', '5c1224', '92202a', 'bc3630', 'd65a42', 'ea8e68', 'ffd0ac'], bluepaint=['10103c', '1a2766', '23479a', '3270c4', '5a9cda', '9ccaee', 'def2ff'], greenpaint=['06263a', '0c4c58', '157c7c', '2fa896', '70ccb2', 'b4e6d2', 'eefff6'],
     ochre=['4a1c20', '84441e', 'b87424', 'dca038', 'f2c860', 'fce69c', 'fffbe0'], gilt=['3c1826', '7a3a22', 'b46c24', 'dc9c32', 'f6c858', 'ffeaa0', 'fffef0'], brass=['2a1224', '572824', '8c4a28', 'b87436', 'daa056', 'f4cf90', 'fff2d2'],
-    tile=['3a1020', '702420', 'a83c28', 'cc5834', 'e27c4c', 'f4aa78', 'ffdcb8'], banner=['2a061a', '5e0e26', '981a2a', 'c42c2e', 'de4a38', 'f47e56', 'ffc69a'], moss=RAMPS['moss'])
+    cast=['220c22', '4a1c26', '803822', 'b6662a', 'e09a44', 'fad08a', 'fff4d6'], tile=['3a1020', '702420', 'a83c28', 'cc5834', 'e27c4c', 'f4aa78', 'ffdcb8'], banner=['2a061a', '5e0e26', '981a2a', 'c42c2e', 'de4a38', 'f47e56', 'ffc69a'], moss=RAMPS['moss'])
 OWN = {}
 def made(name, rough, metal=0):
     "a material of this file's own: surface.py asks here before it looks among the heroes'"
@@ -38,14 +38,16 @@ def _(s): return .06 * (noise(s.P, 12) - .5) + .08 * rubbed(s), plain(s)
 def _(s): P = s.P; return .06 * (noise(P * [1, .3, 1], 20) - .5) + .08 * rubbed(s), plain(s)
 @made('polish', .36, .9)
 def _(s): P = s.P; dirt = sst(.6, .15, s.t['ao']); return .05 * (noise(P, 18) - .5) + .12 * rubbed(s) - .08 * dirt, plain(s)
-MATERIAL.update(parian='ashlar', limestone='limestone', redpaint='plaster', bluepaint='plaster', greenpaint='plaster', ochre='plaster', gilt='polish', brass='polish', tile='plaster', banner='hanging')
+OWN['mirrored'] = OWN['polish']; FEEL['mirrored'] = (.26, .9)   # the bull's bronze
+MATERIAL.update(parian='ashlar', limestone='limestone', redpaint='plaster', bluepaint='plaster', greenpaint='plaster', ochre='plaster', gilt='polish', brass='polish', cast='mirrored', tile='plaster', banner='hanging')
 
 # ---------------------------------------------------------------- light
 def light(t):
     "one brightness from 0 to 1. The same from every side: a tower stands any way round, and its top turns, so which side is sunny is left to the game"
     up = t['N'][:, 1]; ao = sst(.05, .92, t['ao']); return (.47 + .13 * sst(-.1, 1, up) - .10 * sst(0, -1, up)) * (.42 + .58 * ao) + .07 * (t['P'][:, 1] / 2.3 - .4) + .15 * np.clip(t['cv'], 0, 1) - .22 * np.clip(-t['cv'], 0, 1) + .03
-def gild(col='gilt', k0=0.):
-    def f(t): up = t['N'][:, 1]; k = .46 + .20 * up + .07 * np.sin(up * 6 + 1) + .24 * np.clip(t['cv'], 0, 1) - .26 * np.clip(-t['cv'], 0, 1); return tone(k * (.50 + .50 * sst(.05, .9, t['ao'])) + k0, col)
+def gild(col='gilt', k0=0., deep=0.):
+    "deep: how much darker its shadows and brighter its lights are, for a large polished body"
+    def f(t): up = t['N'][:, 1]; k = .46 + .20 * up + .07 * np.sin(up * 6 + 1) + .24 * np.clip(t['cv'], 0, 1) - .26 * np.clip(-t['cv'], 0, 1); return tone(((k - .48) * (1 + deep) + .48) * (.50 + .50 * sst(.05, .9, t['ao'])) + k0, col)
     return f
 def feeling(): return NOW['skin'] is not None and NOW['skin'].feel
 def shade(c, m):
