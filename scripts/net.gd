@@ -120,7 +120,7 @@ func leave() -> void:
 	mode = ""
 	stage = ""
 	multiplayer.multiplayer_peer.close()
-	multiplayer.multiplayer_peer = null
+	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 	seats = []
 	feed = null
 	mirror = null
@@ -264,7 +264,7 @@ func _chosen(peer: int, what: String, value: Variant) -> void:
 		"size" when peer == 1 and value is int and value in [1, 2, 4, 6]:
 			if on_side(0).size() <= value and on_side(1).size() <= value:
 				size = value
-		"skill" when peer == 1 and value is String and Bots.SKILL.has(value):
+		"skill" when peer == 1 and value is String and Data.BOT.has(value):
 			skill = value
 	_tell_all()
 

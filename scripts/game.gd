@@ -1022,9 +1022,13 @@ func _hero_down(h: Unit, by: Unit) -> void:
 			emit("coin", { pos = h.pos, n = roundi(n), id = o.id, assist = o != k, own = o == k, bounty = true })
 			if o != k:
 				o.assists += 1
-				helpers.append(o.name)
+				helpers.append(called(o))
 	h.fought_by.clear()
-	emit("say", { s = "%s has slain %s%s" % [k.name, h.name, ", helped by " + ", ".join(helpers) if helpers else ""] if k else "%s has fallen" % h.name, team = 1 - h.team })
+	emit("say", { s = "%s has slain %s%s" % [called(k), called(h), ", helped by " + ", ".join(helpers) if helpers else ""] if k else "%s has fallen" % called(h), team = 1 - h.team })
+
+## How news speaks of a hero: with the name of whoever plays it, in a match with others.
+static func called(h: Unit) -> String:
+	return "%s (%s)" % [h.player, h.name] if h.player else h.name
 
 ## An auto attack leaves the weapon.
 func _strike(u: Unit, tg: Unit) -> void:

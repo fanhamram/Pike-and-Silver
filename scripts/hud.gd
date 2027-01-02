@@ -39,6 +39,7 @@ var start := Control.new()
 var portraits := {}
 var faces := {}             ## close-ups of their faces, for the bottom of the screen
 var lanes: LaneSelect             ## while you choose your lane, otherwise null
+var friends: Friends              ## while you meet others to play with, otherwise null
 var from_above: ImageTexture      ## the whole map, for choosing a lane on
 var slot_key := ""
 var shop_pick := ""               ## the item the shop's right side is about
@@ -437,7 +438,7 @@ func refresh() -> void:
 	for h in g.heroes:
 		k[0 if h.team == me.team else 1] += h.kills
 	clock.text = "%d    %d:%02d    %d" % [k[0], int(g.t / 60), int(g.t) % 60, k[1]]
-	var l := main.lane if main.bound else GameMap.nearest_lane(me.pos)
+	var l := main.going if main.bound else GameMap.nearest_lane(me.pos)
 	var nt := g.next_target(me.team, l)
 	var left := 0
 	for o in g.structs[1 - me.team]:
@@ -448,6 +449,8 @@ func refresh() -> void:
 	if key != slot_key:
 		slot_key = key
 		_slots(me)
+		if sheet_is == "shop" and main.net.guest():  # the host has sold it to us by now
+			shop()
 	if sheet_is == "shop":
 		_shop_refresh()
 
@@ -739,7 +742,8 @@ func _chips(title: String, ids: Array) -> void:
 	shop_pane.add_child(grid)
 
 func pause() -> void:
-	var v := _open("menu", "Paused", Look.button("Resume", func(): main.pause(false)))
+	var with_others := main.net.online()
+	var v := _open("menu", "The match goes on" if with_others else "Paused", Look.button("Back to it" if with_others else "Resume", func(): main.pause(false)))
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 18)
@@ -747,18 +751,21 @@ func pause() -> void:
 		grid.add_child(Look.label(k[0], 17, Look.GOLD, Look.bold))
 		grid.add_child(Look.wrap(Look.label(k[1], 17), 600))
 	v.add_child(grid)
-	v.add_child(Look.label("Testing tools", 27, Look.INK, Look.title))
-	v.add_child(Look.label("Shortcuts for trying the later parts of a match.", 16, Look.DIM))
 	var row := HBoxContainer.new()
-	row.add_child(Look.button("Give me 2000 offerings", func(): main.cheat("gold")))
-	row.add_child(Look.button("Destroy the next structure in this lane", func(): main.cheat("fall")))
-	row.add_child(Look.button("Reset my cooldowns", func(): main.cheat("cd")))
-	v.add_child(row)
-	row = HBoxContainer.new()
+	if with_others:
+		v.add_child(Look.label("You are the host: if you leave, the match ends for everyone." if main.net.hosting() else "If you leave, the computer plays your hero until you come back. To the host and back takes %d ms." % main.net.ping(), 16, Look.DIM))
+	else:
+		v.add_child(Look.label("Testing tools", 27, Look.INK, Look.title))
+		v.add_child(Look.label("Shortcuts for trying the later parts of a match.", 16, Look.DIM))
+		row.add_child(Look.button("Give me 2000 offerings", func(): main.cheat("gold")))
+		row.add_child(Look.button("Destroy the next structure in this lane", func(): main.cheat("fall")))
+		row.add_child(Look.button("Reset my cooldowns", func(): main.cheat("cd")))
+		v.add_child(row)
+		row = HBoxContainer.new()
 	row.add_child(Look.button("Turn sound on" if main.sounds.mute else "Turn sound off", func():
 		main.sounds.mute = not main.sounds.mute
 		pause()))
-	row.add_child(Look.button("Quit to hero select", func(): main.to_start()))
+	row.add_child(Look.button("Leave the match" if with_others else "Quit to hero select", func(): main.quit_match()))
 	v.add_child(row)
 	sheet.reset_size()
 
@@ -777,13 +784,20 @@ func finish() -> void:
 		for h in g.heroes:
 			if h.team == team:
 				var c := Look.GOOD if h == me else Color("8fd0ff") if team == me.team else Look.BAD
-				for t in [h.name + (" (you)" if h == me else ""), h.level, h.kills, h.deaths, h.assists, h.denies, int(h.healed), "%d of %d" % [h.landed, h.thrown], int(h.earned)]:
+				for t in [h.name + (" (you)" if h == me else " (%s)" % h.player if h.player else ""), h.level, h.kills, h.deaths, h.assists, h.denies, int(h.healed), "%d of %d" % [h.landed, h.thrown], int(h.earned)]:
 					grid.add_child(Look.label(str(t), 19, c, Look.bold))
 	v.add_child(grid)
 	var row := HBoxContainer.new()
-	row.add_child(Look.button("Play again", func(): main.begin(), true))
-	row.add_child(Look.button("Change lane", func(): main.to_lanes()))
-	row.add_child(Look.button("Change hero", func(): main.to_start()))
+	if main.net.online():
+		if main.net.hosting():
+			row.add_child(Look.button("Play another", func(): main.net.to_lobby(), true))
+		else:
+			row.add_child(Look.label("The host can start another.   ", 18, Look.DIM))
+		row.add_child(Look.button("Leave", func(): main.quit_match()))
+	else:
+		row.add_child(Look.button("Play again", func(): main.begin(), true))
+		row.add_child(Look.button("Change lane", func(): main.to_lanes()))
+		row.add_child(Look.button("Change hero", func(): main.to_start()))
 	v.add_child(row)
 	sheet.reset_size()
 
@@ -795,8 +809,15 @@ func lane_screen() -> void:
 	start.add_child(lanes)
 	lanes.setup(main, portraits, from_above)
 
+func friends_screen() -> void:
+	clear_start()
+	friends = Friends.new()
+	start.add_child(friends)
+	friends.setup(main, portraits)
+
 func clear_start() -> void:
 	lanes = null
+	friends = null
 	for c in start.get_children():
 		start.remove_child(c)
 		c.queue_free()
@@ -831,6 +852,9 @@ func first_screen() -> void:
 	_choice(opts, "   Computer players", { easy = "Easy", normal = "Normal", hard = "Hard" }, "skill")
 	opts.add_child(Look.label("    "))
 	opts.add_child(Look.button("Choose lane", func(): main.to_lanes(), true))
+	if Net.possible():
+		opts.add_child(Look.label("  "))
+		opts.add_child(Look.button("Play with friends", func(): main.to_friends(), true))
 	var help := Look.shadowed(Look.label("Click to move and attack. Press Q, W, E or R to see where an ability lands, then left-click to cast it. A attack-moves, B recalls, P opens the shop.", 17))
 	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(help)

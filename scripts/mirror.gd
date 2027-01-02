@@ -27,6 +27,8 @@ func _init(game: Game) -> void:
 	Feed.setup()
 	for u in g.units:
 		units[u.id] = u
+		if u.kind == "hero":
+			u.hidden[1 - u.team] = true  # until we hear otherwise
 
 func hear(bytes: PackedByteArray) -> void:
 	var b := StreamPeerBuffer.new()
@@ -125,7 +127,8 @@ func _read(b: StreamPeerBuffer) -> void:
 		_lose(b.get_u16())
 	var w: Variant = Wire.take(b, find)
 	if w:
-		g.winner = w.winner
+		for k in Feed.SHARED:
+			g.set(k, w[k])
 		for i in g.camps.size():
 			g.camps[i].at = w.camps[i][0]
 			g.camps[i].alive = w.camps[i][1]

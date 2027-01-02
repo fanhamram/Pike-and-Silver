@@ -172,4 +172,4 @@ func _bar(u: Unit) -> void:
 		_say(o + Vector2(w / 2, (50 if stolen else 34) * k), "+%d armor" % roundi(u.crowd * Game.gift(u, "tough")), int(16 * k), Winds.STEEL, a)
 	draw_circle(o + Vector2(-13, 8) * k, 14 * k, Color(Color("0a120d"), a))
 	_say(o + Vector2(-13, 14) * k, str(u.level), int(17 * k), Look.GOLD, a)
-	_say(q + Vector2(0, -h - 7 * k), u.name, int(18 * k), Look.INK, a)
+	_say(q + Vector2(0, -h - 7 * k), u.player if u.player else u.name, int(18 * k), Look.INK, a)

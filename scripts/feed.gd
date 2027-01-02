@@ -13,6 +13,8 @@ const PRIVATE := ["prev", "pos", "vel", "face", "home", "off", "step_at", "going
 const PUBLIC := ["hidden", "dead", "respawn", "level", "kills", "deaths", "assists", "denies", "landed", "thrown", "healed", "earned", "items", "boots", "revealed", "player"]
 ## Notes inside an ability's own description that only the rules use.
 const NOTES := ["hit", "cast", "trampled"]
+## What else of `Game` everybody has to know. Add the name of a variable here when something new about the whole match or the map can change. Plain values only.
+const SHARED := ["winner", "wave"]
 const CLOSE := 1750.0      ## how far from the middle of their screen a player hears of every move and blow
 const AROUND := 1000.0     ## and how far from their hero
 const LOUD := ["hit", "atk", "dmg", "clank", "boom"]   ## events that matter only to those who are looking
@@ -51,6 +53,7 @@ class Camp:
 var g: Game
 var sides := [Camp.new(), Camp.new()]
 var shot_ids := 0
+var exact := false      ## the match was just decided: every last number has to be right, for they are kept
 
 func _init(game: Game) -> void:
 	g = game
@@ -145,11 +148,14 @@ func _secret(e: Dictionary, team: int) -> bool:
 	return false
 
 func _world(side: Camp, b: StreamPeerBuffer, know: Callable) -> void:
-	var now := { winner = g.winner, camps = g.camps.map(func(c): return [c.at, c.alive]) }
+	var now := { camps = g.camps.map(func(c): return [c.at, c.alive]) }
+	for k in SHARED:
+		now[k] = g.get(k)
+	exact = now.winner != side.world.get("winner", -1)
 	if now == side.world:
 		Wire.put(b, null, know)
 		return
-	side.world = now
+	side.world = now.duplicate(true)
 	Wire.put(b, now, know)
 
 # ---------------------------------------------------------------- units
@@ -186,7 +192,7 @@ func _unit(side: Camp, team: int, u: Unit, b: StreamPeerBuffer, know: Callable) 
 		var last := told.last
 		for i in fields.size() if u.kind == "hero" else plain:  # most of them most of the time: this loop is what telling costs
 			var v: Variant = u.get(fields[i])
-			if calm[i] and v == last[i]:
+			if calm[i] and v == last[i] and not exact:
 				continue
 			_field(told, u, i, b, o, know, steps, first)
 	told.seen = seen
@@ -202,9 +208,10 @@ func _field(told: Told, u: Unit, i: int, b: StreamPeerBuffer, o: Array, know: Ca
 	told.calm[i] = 0
 	match typeof(v):
 		TYPE_FLOAT:
-			if first:
+			if first or exact:
 				_open_field(b, o, u, i)
 				_number(b, v, 0)
+				told.run.erase(i)
 				told.sent[i] = v
 				told.last[i] = v
 				return
