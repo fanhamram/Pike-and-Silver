@@ -1,11 +1,10 @@
 class_name Springs
 extends Node3D
 ## The two springs heroes return to, which heal whoever stands in them: a kerb with lamps (sculpt/springs.py), water over a picture, and light that rises from it.
-## Nothing stands in anyone's way here. How much they heal, and how near one has to be, is in Game._tick_hero.
+## Nothing stands in anyone's way here. They heal all over the terrace round them (GameMap.at_home), and how much is in Game._tick_hero.
 
 const WIDE := 221.0          ## how far the water reaches from the middle
 const LEVEL := 9.0           ## how high it stands. Feet are under it
-const REACH := 340.0         ## as in the rules: this near, a hero is healed
 const DEGREES := [90.0, 135.0, 180.0, 225.0, 270.0]   ## where the lamps stand, as sculpt/springs.py puts them
 const LIGHT := [Color("bff5c8"), Color("9fe9ff")]
 
@@ -62,7 +61,7 @@ func frame(dt: float) -> void:
 		var last := 9.0
 		p.beat -= dt
 		for h in w.g.heroes:
-			if h.team != team or h.dead or h.pos.distance_squared_to(at) > REACH * REACH:
+			if h.team != team or h.dead or not GameMap.at_home(team, h.pos):
 				continue
 			last = minf(last, w.clock - w.arrived.get(h.id, -9.0))
 			if h.hp < h.max_hp - 1 and w.shown(h):

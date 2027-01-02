@@ -129,6 +129,7 @@ func _draw() -> void:
 			_gift(z)
 		elif z.look == "urn" and not z.done:
 			_urn(z)
+	_signs()
 	_stones()
 	_signal()
 	for t in texts:
@@ -151,6 +152,32 @@ func _silenced(at: Vector2, k: float, c: Color, a: float, left: float) -> void:
 	draw_circle(at, 20 * k, Color(Color("0a120d"), 0.9 * a))
 	draw_texture_rect(SILENCED, Rect2(at - Vector2(13, 12) * k, Vector2(26, 26) * k), false, Color(c.lightened(0.25), a))
 	draw_arc(at, 20 * k, -PI / 2, -PI / 2 + TAU * left, 28, Color(c, a), 3.5 * k, true)
+
+const PURSE := preload("res://ui/sign_shop.svg")
+const CROSS := preload("res://ui/sign_heal.svg")
+
+## Where you shop and where you heal, over the shop and the healer of your own base. The jungle shops carry the same sign.
+func _signs() -> void:
+	var me := world.me
+	if me == null or world.g.winner >= 0:
+		return
+	_sign(GameMap.MARKET[me.team], 226, PURSE, Look.GOLD, "Shop")
+	_sign(GameMap.HEALER[me.team], 232, CROSS, Look.GOOD, "Healing")
+	for s in GameMap.SHOPS:
+		_sign(s, 205, PURSE, Look.GOLD, "Shop")
+
+func _sign(p: Vector2, high: float, icon: Texture2D, c: Color, what: String) -> void:
+	if not world.in_view(p, 260):
+		return
+	var on := world.stall == p
+	var k := maxf(size.y / World.VIEW_HEIGHT * world.zoom, 0.72) * (1.12 if on else 1.0)
+	var at := world.on_screen(p, high) - Vector2(0, 52 * k)
+	var near := world.on_screen(world.at(world.me), 60).distance_to(at + Vector2(0, 15 * k)) / k   # it must not cover the player's own hero
+	var a := 1.0 if world.me.dead else lerpf(0.25, 1.0, smoothstep(75, 130, near))
+	draw_circle(at, 31 * k, Color(Color("0a120d"), 0.9 * a))
+	draw_arc(at, 28.5 * k, 0, TAU, 40, Color(c.lightened(0.35) if on else c, a), 3 * k, true)
+	draw_texture_rect(icon, Rect2(at - Vector2.ONE * 19 * k, Vector2.ONE * 38 * k), false, Color(1, 1, 1, a))
+	_say(at + Vector2(0, 52 * k), "Click to shop" if on else what, int(23 * k), Look.INK if on else c, a)
 
 ## What the ship brings, written over the place where it lands.
 func _gift(z: Dictionary) -> void:

@@ -98,8 +98,8 @@ static func plan() -> Dictionary:
 	# Past the edge, where nobody walks.
 	var marks: Array[Vector2] = []
 	for l in [0, 3]:
-		for f in [0.16, 0.3, 0.44, 0.58, 0.72, 0.86]:
-			var at: float = f * GameMap.lengths[l]
+		for n in 6:
+			var at: float = [0.129, 0.282, 0.4345, 0.587, 0.74, 0.893][n] * GameMap.lengths[l]
 			var p := Vector2.ZERO
 			for off in [640.0, 560.0, 1180.0, 1400.0]:   # between the lane and the trail outside it where there is room, and beyond both where there is not
 				p = GameMap.beside(l, at, -off if l == 0 else off)
@@ -110,7 +110,7 @@ static func plan() -> Dictionary:
 			var a := -GameMap.dir(l, at).angle()
 			var greek := side(p) < 0
 			marks.append(p)
-			put.call("temple" if greek else ("hypostyle" if int(f * 100) % 4 == 0 else "sphinx"), p, 1.0, white, a if l == 0 else a + PI)
+			put.call("temple" if greek else ("hypostyle" if n % 2 == 0 else "sphinx"), p, 1.0, white, a if l == 0 else a + PI)
 	_sanctuaries(put)
 	for tr in GameMap.forest:
 		var p := Vector2(tr.x, tr.y)
@@ -273,7 +273,7 @@ static func _sanctuaries(put: Callable) -> void:
 		var c: Vector2 = GameMap.CORNER[team]
 		var turn := 1.0 if team == 0 else -1.0
 		var greek := team == 0
-		for i in 8:
+		for i in AVENUE:
 			for s in 2:   # the west and the south side of one base, the east and the north side of the other
 				var p := c + (Vector2(-150, -avenue(i)) if s == 0 else Vector2(avenue(i), 150)) * turn
 				if greek and i % 2 == 1:
@@ -285,11 +285,16 @@ static func _sanctuaries(put: Callable) -> void:
 ## Where the temple stands, from the corner of a base: away from its floor in both directions.
 const TEMPLE := Vector2(-430, 430)
 
+const STRAIGHT := 14          ## how many pieces of wall make one straight side of a base
+const AVENUE := 10            ## how many things stand along each avenue
+
 ## How far along a wall the `i`th thing in an avenue stands.
 static func avenue(i: int) -> float:
 	return 110.0 + i * 280
 
 static func _walls(put: Callable) -> void:
+	for team in 2:   # the old tree on the terrace, with a bench round it (scripts/terraces.gd)
+		put.call("olive" if team == 0 else "palm", GameMap.GROVE[team], 1.5 if team == 0 else 1.45, Color.WHITE, 0.6)
 	for team in 2:
 		var c: Vector2 = GameMap.CORNER[team]
 		var kind := "greek" if team == 0 else "desert"
@@ -304,7 +309,7 @@ static func _walls(put: Callable) -> void:
 				put.call("wall_" + kind, c + Vector2.from_angle(a) * (GameMap.BASE_R - 1), 1.0, Color.WHITE, -a + PI / 2)
 		# The two straight sides, past where anyone can walk, so that the paving does not just stop.
 		var turn := 1.0 if team == 0 else -1.0
-		for i in 11:
+		for i in STRAIGHT:
 			var d := (i + 0.5) * 196.0
 			put.call("wall_" + kind, c + Vector2(-34, -d) * turn, 1.0, Color.WHITE, -PI / 2 if team == 0 else PI / 2)
 			put.call("wall_" + kind, c + Vector2(d, 34) * turn, 1.0, Color.WHITE, 0.0 if team == 0 else PI)

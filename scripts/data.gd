@@ -118,8 +118,8 @@ const TEAMS := [
 ## Along each lane, in the order they must fall. `at` is the share of the lane's length from the base.
 const STRUCT_ORDER := ["tower1", "tower2", "guardian", "circle"]
 const STRUCT := {
-	tower1 = { name = "First tower", at = 0.375, hp = 1500.0, dmg = 105.0, range = 700.0, rate = 1.0, r = 58.0, armor = 35.0, pay = 300, splash = 0.0 },
-	tower2 = { name = "Second tower", at = 0.235, hp = 2100.0, dmg = 90.0, range = 700.0, rate = 1.0, r = 66.0, armor = 45.0, pay = 450, splash = 0.0, beam = true },
+	tower1 = { name = "First tower", at = 0.3624, hp = 1500.0, dmg = 105.0, range = 700.0, rate = 1.0, r = 58.0, armor = 35.0, pay = 300, splash = 0.0 },
+	tower2 = { name = "Second tower", at = 0.2084, hp = 2100.0, dmg = 90.0, range = 700.0, rate = 1.0, r = 66.0, armor = 45.0, pay = 450, splash = 0.0, beam = true },
 	guardian = { name = "Base guardian", at = -1.0, hp = 3000.0, dmg = 190.0, range = 720.0, rate = 0.9, r = 84.0, armor = 55.0, pay = 600, splash = 150.0 },
 	circle = { name = "Summoning circle", at = 0.0, hp = 1500.0, dmg = 0.0, range = 0.0, rate = 0.0, r = 95.0, armor = 30.0, pay = 300, splash = 0.0 },
 	throne = { name = "God's throne", at = 0.0, hp = 3400.0, dmg = 0.0, range = 0.0, rate = 0.0, r = 120.0, armor = 50.0, pay = 0, splash = 0.0 },

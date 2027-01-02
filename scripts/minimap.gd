@@ -97,8 +97,10 @@ func _marks() -> void:
 			road.append(GameMap.lanes[way][i] * k)
 		marks.draw_polyline(road, dark, 6, true)
 		marks.draw_polyline(road, Look.GOLD, 3.5, true)
-	for s in GameMap.SHOPS:
-		square.call(s, 3.5, Look.GOLD)
+	for s in [[GameMap.HOME[me.team], Overlay.CROSS, Look.GOOD], [GameMap.MARKET[me.team], Overlay.PURSE, Look.GOLD], [GameMap.SHOPS[0], Overlay.PURSE, Look.GOLD], [GameMap.SHOPS[1], Overlay.PURSE, Look.GOLD]]:   # where you heal and where you shop
+		marks.draw_circle(s[0] * k, 8.5, s[2])
+		marks.draw_circle(s[0] * k, 7.3, dark)
+		marks.draw_texture_rect(s[1], Rect2(s[0] * k - Vector2.ONE * 5.5, Vector2.ONE * 11), false)
 	for c in g.camps:
 		var left: float = c.at - g.t
 		if c.alive:

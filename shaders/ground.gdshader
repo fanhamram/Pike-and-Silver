@@ -7,7 +7,7 @@ uniform sampler2D sight : hint_default_white, filter_linear;
 // All tiles in one array, because browsers allow only 16 textures at once and the engine needs most of them.
 uniform sampler2DArray tiles : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float map_size = 10400.0;
-uniform float base_r = 2150.0;
+uniform float base_r = 2740.0;
 uniform vec4 gates0;   // the angles of each base's four gates, seen from its corner
 uniform vec4 gates1;
 #include "res://shaders/land.gdshaderinc"
@@ -27,6 +27,12 @@ const float PAVING_DESERT = 7.0;
 const float RIVER_BED = 8.0;
 const float BANDS_GREEK = 9.0;
 const float BANDS_DESERT = 10.0;
+// Where things are in a base: how far from its corner, and for the last three from both straight walls. As in scripts/map.gd.
+const float TERRACE = 1040.0;
+const float AVENUE = 2080.0;
+const float HOME = 400.0;
+const float THRONE = 1185.0;
+const vec2 WING = vec2(225.0, 850.0);
 
 // g: how fast `at` changes from pixel to pixel. Handing it over lets each half of the map skip the other half's tiles.
 vec4 tile(float which, vec2 at, vec4 g) { return textureGrad(tiles, vec3(at, which), g.xy, g.zw); }
@@ -46,7 +52,16 @@ vec4 strip(float which, float row, float rows, float across, float along, float 
 }
 float between(float x, float a, float b, float soft) { return smoothstep(a - soft, a + soft, x) * smoothstep(b + soft, b - soft, x); }
 
-// The floor of a base. Everything is measured from its corner: an avenue links the four shrines, a way runs from each to its gate, and rings lie round the throne and the spring.
+// A way laid in the ground from `a` along `f`, over `long`: a patterned middle between two edges. half_: half its width. edge_: the row its edges take.
+vec4 way(float bands, float edge_, float half_, vec2 from, vec2 f, vec4 dp) {
+	vec2 e = vec2(-f.y, f.x);
+	float s = dot(from, e);
+	float k = half_ / 94.0;
+	return abs(s) < 60.0 * k ? strip(bands, 6.0, 2.0, s / (120.0 * k) + 0.5, dot(from, f), 120.0 * k, 0.0, f, e, dp) : strip(bands, edge_, 1.0, (half_ - abs(s)) / (34.0 * k), dot(from, f), 34.0 * k, 0.0, f, e, dp);
+}
+
+// The floor of a base. Everything is measured from its corner, and the numbers follow those in scripts/map.gd: an avenue links the four shrines, a way runs from each to its gate,
+// rings lie round the throne and the spring, and the terrace in the corner has paving of its own, with ways from the spring to its door, to the shop and to the old tree.
 // laid: how much of what we see is such work, which is kept better than plain paving.
 vec4 base_floor(float plain, float bands, vec2 p, vec2 corner, vec2 sgn, vec4 gates, vec2 q, vec4 g, out float laid) {
 	vec4 dp = g * 900.0;
@@ -61,6 +76,14 @@ vec4 base_floor(float plain, float bands, vec2 p, vec2 corner, vec2 sgn, vec4 ga
 	vec4 c = tile(plain, q * 1.6, g * 1.6);
 	laid = 0.0;
 	float m;
+	m = smoothstep(TERRACE + soft, TERRACE - soft, r);
+	if (m > 0.0) {   // laid slantwise and paler than the court outside
+		const mat2 slant = mat2(vec2(0.7071), vec2(-0.7071, 0.7071));
+		vec4 v = tile(plain, slant * q * 2.1, vec4(slant * g.xy, slant * g.zw) * 2.1);
+		v.rgb = mix(v.rgb, west ? vec3(0.93, 0.90, 0.84) : vec3(0.95, 0.80, 0.56), 0.34);
+		c = mix(c, v, m);
+		laid = m;
+	}
 
 	// along the foot of the walls
 	float foot = min(w.x, w.y);
@@ -71,16 +94,16 @@ vec4 base_floor(float plain, float bands, vec2 p, vec2 corner, vec2 sgn, vec4 ga
 		c = mix(c, strip(bands, 0.0, 1.0, (foot - 34.0) / 32.0, up ? p.y : p.x, 32.0, 0.0, along, along.yx, dp), m);
 		laid = m;
 	}
-	m = between(r, 2044.0, 2080.0, soft) * step(66.0, foot);
-	if (m > 0.0) { c = mix(c, strip(bands, 0.0, 1.0, (r - 2044.0) / 36.0, a * 2062.0, 36.0, 0.0, t, n, dp), m); laid = max(laid, m); }
+	m = between(r, base_r - 106.0, base_r - 70.0, soft) * step(66.0, foot);
+	if (m > 0.0) { c = mix(c, strip(bands, 0.0, 1.0, (r - base_r + 106.0) / 36.0, a * (base_r - 88.0), 36.0, 0.0, t, n, dp), m); laid = max(laid, m); }
 
 	// the avenue, its courses bent with it
-	m = between(r, 1386.0, 1574.0, soft) * step(66.0, foot);
+	m = between(r, AVENUE - 94.0, AVENUE + 94.0, soft) * step(66.0, foot);
 	if (m > 0.0) {
 		vec2 k = vec2(2.9 / 900.0);
-		vec4 v = textureGrad(tiles, vec3(a * 1480.0 * k.x, r * k.y, plain), vec2(dot(dp.xy, t), dot(dp.xy, n)) * k, vec2(dot(dp.zw, t), dot(dp.zw, n)) * k);
-		float in_ = min(r - 1386.0, 1574.0 - r);
-		if (in_ < 36.0) v = strip(bands, west ? 3.0 : 2.0, 1.0, r < 1480.0 ? 1.0 - in_ / 36.0 : in_ / 36.0, a * 1480.0, 36.0, 0.0, t, n, dp);
+		vec4 v = textureGrad(tiles, vec3(a * AVENUE * k.x, r * k.y, plain), vec2(dot(dp.xy, t), dot(dp.xy, n)) * k, vec2(dot(dp.zw, t), dot(dp.zw, n)) * k);
+		float in_ = 94.0 - abs(r - AVENUE);
+		if (in_ < 36.0) v = strip(bands, west ? 3.0 : 2.0, 1.0, r < AVENUE ? 1.0 - in_ / 36.0 : in_ / 36.0, a * AVENUE, 36.0, 0.0, t, n, dp);
 		c = mix(c, v, m);
 		laid = max(laid, m);
 	}
@@ -90,23 +113,42 @@ vec4 base_floor(float plain, float bands, vec2 p, vec2 corner, vec2 sgn, vec4 ga
 	off = min(off, 6.2831853 - off);
 	float near = min(min(off.x, off.y), min(off.z, off.w));
 	float aside = near * r;
-	m = smoothstep(94.0 + soft, 94.0 - soft, aside) * step(1574.0, r);
+	m = smoothstep(94.0 + soft, 94.0 - soft, aside) * step(AVENUE + 94.0, r);
 	if (m > 0.0) {
 		float mine = off.x == near ? gates.x : off.y == near ? gates.y : off.z == near ? gates.z : gates.w;
-		float s = sin(a - mine) * r;   // to which side
-		vec2 f = vec2(cos(mine), sin(mine));
-		vec2 e = vec2(-f.y, f.x);
-		vec4 v = aside < 60.0 ? strip(bands, 6.0, 2.0, s / 120.0 + 0.5, dot(d, f), 120.0, 0.0, f, e, dp) : strip(bands, west ? 2.0 : 3.0, 1.0, (94.0 - aside) / 34.0, dot(d, f), 34.0, 0.0, f, e, dp);
+		vec4 v = way(bands, west ? 2.0 : 3.0, 94.0, d, vec2(cos(mine), sin(mine)), dp);
 		c = mix(c, v, m);
 		laid = max(laid, m);
 	}
 
-	// round the spring, and round the throne
-	vec2 h = d - sgn * 360.0;
+	// on the terrace: along the foot of its wall, over its doorstep, and from the spring to the door and to both wings. Past the door the way goes on to the throne and the avenue
+	vec2 h = d - sgn * HOME;
 	float l = length(h);
+	vec2 mid = sgn * 0.70711;
+	float ahead = dot(d, mid);
+	float beside = abs(dot(d, vec2(-mid.y, mid.x)));
+	m = between(r, TERRACE - 75.0, TERRACE - 41.0, soft) * step(66.0, foot);
+	if (m > 0.0) { c = mix(c, strip(bands, west ? 2.0 : 3.0, 1.0, (r - TERRACE + 75.0) / 34.0, a * (TERRACE - 58.0), 34.0, 0.0, t, n, dp), m); laid = max(laid, m); }
+	if (r < TERRACE && l > 240.0) {
+		vec2 f = normalize(w.x < w.y ? WING - vec2(HOME) : WING.yx - vec2(HOME)) * sgn;
+		m = smoothstep(58.0 + soft, 58.0 - soft, abs(dot(h, vec2(-f.y, f.x)))) * step(0.0, dot(h, f)) * step(l, length(WING - vec2(HOME)));
+		if (m > 0.0) { c = mix(c, way(bands, west ? 2.0 : 3.0, 58.0, h, f, dp), m); laid = max(laid, m); }
+		vec2 o = d - (w.x < w.y ? WING : WING.yx) * sgn;
+		float far = length(o);
+		m = between(far, 104.0, 140.0, soft);
+		if (m > 0.0) { o /= far; c = mix(c, strip(bands, west ? 1.0 : 0.0, 1.0, (140.0 - far) / 36.0, atan(o.y, o.x) * 122.0, 36.0, 766.55, vec2(-o.y, o.x), o, dp), m); laid = max(laid, m); }
+	}
+	m = smoothstep(94.0 + soft, 94.0 - soft, beside) * step(0.0, ahead) * step(r, AVENUE - 94.0);
+	if (m > 0.0) { c = mix(c, way(bands, west ? 2.0 : 3.0, 94.0, d, mid, dp), m); laid = max(laid, m); }
+	m = between(r, TERRACE - 27.0, TERRACE + 27.0, soft) * step(beside, TERRACE * 0.2588);
+	if (m > 0.0) { c = mix(c, strip(bands, 4.0, 2.0, (TERRACE + 27.0 - r) / 54.0, a * TERRACE, 54.0, 0.0, t, n, dp), m); laid = max(laid, m); }
+
+	// round the spring, and round the throne
+	m = smoothstep(240.0 + soft, 240.0 - soft, l);
+	if (m > 0.0) { c = mix(c, tile(plain, q * 1.6, g * 1.6), m); laid = max(laid, m); }
 	m = between(l, 240.0, 276.0, soft);
 	if (m > 0.0) { vec2 o = h / l; c = mix(c, strip(bands, west ? 1.0 : 0.0, 1.0, (276.0 - l) / 36.0, atan(h.y, h.x) * 258.0, 36.0, 1621.06, vec2(-o.y, o.x), o, dp), m); laid = max(laid, m); }
-	h = d - sgn * 760.0;
+	h = d - sgn * THRONE;
 	l = length(h);
 	m = smoothstep(304.0 + soft, 304.0 - soft, l);
 	if (m > 0.0) {

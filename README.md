@@ -19,6 +19,9 @@ the killer included: those who hurt, slowed or held the victim, and those who he
 Break the first tower, the second tower (which opens an item slot) and the base guardian in a lane. That opens the lane's
 gate, so you can enter the base and destroy its summoning circle. Once all four circles are gone, destroy the throne.
 
+You arrive on the terrace in the corner of your base, behind a low wall with one way out toward the throne. Anywhere on it you heal fast and can shop. Your shop stands there too: click it, or press P.
+Two more shops stand in the jungle, and a click on one takes you there and opens it.
+
 Items build into each other in three steps: parts for 500, upgrades for 1250 and the strongest for 3000, parts included. An upgrade keeps all its parts gave,
 takes their price off its own, and frees their slots. Boots are built the same way, from ordinary parts and upgrades, and count toward steel, health or magic. You start with four item slots and one for boots, and each second tower your side destroys opens another, up to eight.
 In the shop, click an item to see what it is made from and builds into, and double-click to buy it with any parts you lack.
@@ -50,7 +53,7 @@ Matches count once they have been played to the end, unless the testing tools in
 | S | stop |
 | D | put the golden urn down |
 | B | recall to base |
-| P | shop, in your base or at either jungle shop |
+| P | shop, on the terrace in your base or at either jungle shop. A click on a shop takes you there |
 | Y | lock or free the camera |
 | Space | centre the camera on your hero |
 | Arrow keys, screen edges, mouse wheel | move and zoom a free camera |
@@ -81,6 +84,7 @@ The match runs on the host's computer, so it ends if the host leaves, and nobody
 | Whether abilities have painted pictures or the older white line drawings | `PAINTED` in `scripts/ability_icon.gd` |
 | What the computer buys, and the shop suggests | `BUILD` in `scripts/data.gd` |
 | The lanes, gates, camps, shops and trees | `scripts/map.gd` |
+| The corner of each base where its heroes arrive, heal and shop | `TERRACE`, `HOME`, `MARKET` and what follows in `scripts/map.gd`. `BASE_R` is how far out the wall of the whole base runs, and `CUT` how deep into it the lanes lead. How fast heroes heal there is in `_tick_hero` in `scripts/game.gd` |
 | The footpaths through the forest, and the glades outside the outer lanes | `TRAILS` and `GLADES` in `scripts/map.gd`; each also leads through the mirrored spot |
 | Where the brush grows | `BRUSH_LANE` and `BRUSH_WILD` in `scripts/map.gd`; each strip also grows at the mirrored spot. `SHOP_RING` is how far from a jungle shop the ring of brush around it stands, and `RING_PARTS` how many separate hiding places it is |
 | How long attacking from brush gives you away | `brush_stir` in `scripts/data.gd` |
@@ -162,10 +166,11 @@ So are the troops: hoplites and putti for the Pantheon, jackal-headed troopers a
 and the summoning circles with the ruins they leave, an altar of the twelve gods and the star ceiling of an Egyptian temple (`shrines.py`, `shrine_moves.py`),
 and the two gods on their thrones, Zeus after the lost statue at Olympia and Osiris with the scales that weigh hearts (`gods.py`, `gods_moves.py`, and `falling.py`, which works out how they come down), and the kerbs and lamps of the springs heroes return to (`springs.py`). Cannons are still plain stand-ins.
 What stands on the walls of the bases is in `ramparts.py`: golden eagles, falcons with the double crown, fire bowls, flagpoles and the cloth of their flags. `temples.py` has the two temples behind the bases, a Doric one and one with a pylon. `scripts/ramparts.gd` puts all of it in its place.
+What stands on the two terraces is in `market.py` and `market_moves.py`: the shops of Hephaestus and Ptah, Asclepius with his snake and a healing stone of Horus beside the springs, the low walls with their posts, and a bench round an old tree. `scripts/terraces.gd` sets it up, and `GameMap.blocks` is how much of it stands in the way, the same for both sides.
 `masonry.py` is what the towers and the guardians are made of: their marble, sandstone, paint, gilding and carved signs, and the light painted on them, which is the same from every side because towers and their tops face any way.
 `common.py` holds what every hero shares, `jacques.py`, `augustine.py`, `leshy.py`, `kratt.py`, `condamne.py`, `osman.py`, `corvino.py`, `swan.py`, `greenman.py`, `jacinto.py` and `kalthoff.py` are the heroes, `swan_arms.py` draws the swan and the chalice on Swan's shield, `swan_wagon.py` is his war wagon, `jacinto_candle.py` is the candle Jacinto rings his Interdict with, `dead.py` is the dead Osman raises and his banner, `ornament.py` draws the Ottoman vines and medallions on their clothes, `leshy_growths.py` is the roots and mushrooms Leshy makes grow, and the `_moves.py` files are their animations. `wolfe.py` and `werewolf.py` are the two shapes of Wolfe, and `wolfe_net.py` is the net he throws. `kalthoff_turret.py` is the turret Kalthoff builds. `golem.py` is the Golem and `golem_boulder.py` the boulder he tears out of the ground.
 `foliage.py` is what the Green Man is made with: vines laid along a body, and leaves grown on it. `greenman_growths.py` is what his abilities grow: a clump of brambles, a length of vine that joins on to the next, and the flowers that come up round the fallen.
-To rebuild one, inside `sculpt/`: `python jacques.py out.pkl final`, then `python rig.py out.pkl ../models/jacques.glb`. For a troop: `python troops.py hoplite out.pkl`, then `python rig.py out.pkl ../models/pike_0.glb`. For a tower: `python towers.py mirror out.pkl`, then `python rig.py out.pkl ../models/tower2_0.glb`. For a guardian: `python guardians.py bull out.pkl`, then `python rig.py out.pkl ../models/guardian_0.glb`
+To rebuild one, inside `sculpt/`: `python jacques.py out.pkl final`, then `python rig.py out.pkl ../models/jacques.glb`. For a troop: `python troops.py hoplite out.pkl`, then `python rig.py out.pkl ../models/pike_0.glb`. For a tower: `python towers.py mirror out.pkl`, then `python rig.py out.pkl ../models/tower2_0.glb`. For a guardian: `python guardians.py bull out.pkl`, then `python rig.py out.pkl ../models/guardian_0.glb`. For a terrace: `python market.py forge out.pkl`, then `python rig.py out.pkl ../models/shop_0.glb`. The names there stand in pairs, Greek and Egyptian: forge and kiosk are `shop`, asclepius and cippus `healer`, parapet and screen `fence`, pier and pillar `pier`, bench and kerb `seat`, with T=1024 for the last three pairs
 (needs numpy, scipy, scikit-image, fast_simplification, trimesh, embreex, xatlas and Pillow, and pymeshlab for the troops, towers, guardians and Swan's wagon, which on Linux also needs the packages `libopengl0` and `libglu1-mesa`).
 To change only how a hero moves, edit their `_moves.py` and run `python move.py ../models/jacques.glb`, which leaves the shape and the paint alone and takes seconds.
 

@@ -31,6 +31,7 @@ var altars := Altars.new(self)    ## the golden urn
 var bases := Bases.new(self)      ## and the shrines'
 var idols := Idols.new(self)      ## and the two gods on their thrones
 var ramparts := Ramparts.new(self)  ## birds, fire bowls and flags on the walls
+var terraces := Terraces.new(self)  ## where heroes arrive, heal and shop
 var springs := Springs.new(self)  ## and the water where heroes come back
 var impacts := Impacts.new(self)  ## what a blow does to whoever it hits
 var edicts := Edicts.new(self)    ## and what Jacinto orders
@@ -41,6 +42,7 @@ var shake := 0.0
 var clock := 0.0
 var arrived := {}  # when each hero last stepped out of the light at their throne
 var pointed: Unit  # the unit under the cursor
+var stall := Vector2.INF  # the shop under the cursor
 var fading: Array[Figure] = []  # heroes who just died
 var slipping: Array[Figure] = []  # enemies who have just gone unseen
 var blend := 0.0                ## how far between the last two ticks we are
@@ -108,6 +110,8 @@ func _ready() -> void:
 	springs.build()
 	add_child(ramparts)
 	ramparts.build()
+	add_child(terraces)
+	terraces.build()
 	pyres.build()
 	altars.build()
 	add_child(impacts)
@@ -263,6 +267,10 @@ func _ground() -> void:
 			var base := GameMap.in_base(p)
 			if base >= 0:
 				c = Color("c9bfae") if base == 0 else Color("cf9f55")
+				if GameMap.at_home(base, p):   # the terrace stands out, with its low wall round it
+					c = Color("e9dfc8") if base == 0 else Color("ecc98a")
+				if absf(p.distance_to(GameMap.CORNER[base]) - GameMap.TERRACE) < 32 and absf(angle_difference((p - GameMap.CORNER[base]).angle(), (GameMap.THRONE[base] - GameMap.CORNER[base]).angle())) > deg_to_rad(GameMap.TERRACE_DOOR):
+					c = Color("6f6250") if base == 0 else Color("7a5326")
 				if p.distance_to(GameMap.HOME[base]) < Springs.WIDE:
 					c = Color("4fb6b4")
 			if GameMap.is_outside(p):
@@ -676,6 +684,7 @@ func frame(dt: float) -> void:
 	idols.frame(dt)
 	springs.frame(dt)
 	ramparts.frame(dt)
+	terraces.frame(dt)
 	impacts.frame(dt)
 	edicts.frame(dt)
 	wonders.frame(dt)
