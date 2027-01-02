@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/beacon_1_1.jpg-b335f37e5c43098493bb7f93468c1f
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
