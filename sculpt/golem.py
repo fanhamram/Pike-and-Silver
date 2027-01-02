@@ -19,7 +19,6 @@ RAMPS.update(
 MATERIAL.update(clay='clay', loam='clay', mud='clay', tile='fired', tileold='fired', cobble='granite', parchment='linen', kiln='none')
 FEEL.update(clay=(.80, 0), fired=(.78, 0))
 from masonry import made, plain
-from neutrals import tidy
 @made('clay', .80)
 def _(s):   # smoothed by hand, with grit in it, and a fine net of cracks where it has dried
     P = s.P; n = noise(P, 230) - .5; e, c, d = cells(P + .004 * (noise(P, 40) - .5)[:, None], .034); dry = sst(.46, .66, noise(P + 8, 7)); return .06 * n + .10 * (noise(P, 11) - .5) + .05 * (noise(P * [1, .3, 1], 90) - .5) - .07 * sst(.07, .01, e) * dry + .16 * sst(.3, .9, s.t['cv']), 1 - (.16 * sst(.52, .76, noise(P + 4, 9)))[:, None] * A([-.10, .12, .42])
@@ -52,7 +51,7 @@ def opened(P, heat, lines=(), deep=.028, w=.090):
 def warm(P, c, r): return np.exp(-(np.linalg.norm(P - c, axis=1) / r) ** 2)
 
 def build():
-    K = kit(S, own); K.H2 = lambda x, y, z: K.HC + A([x, y, z]) * K.hk; body(K); arms(K); legs(K); head(K); roof(K); hoops(K); return tidy(K)
+    K = kit(S, own); K.H2 = lambda x, y, z: K.HC + A([x, y, z]) * K.hk; body(K); arms(K); legs(K); head(K); roof(K); hoops(K); return K
 
 def clayed(K, heat, lines=(), loam=0.):
     "paints clay: blue-grey and damp low down and in the folds, pale ochre where it has dried, and fire in the cracks"

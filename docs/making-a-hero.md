@@ -121,7 +121,13 @@ To knock somebody back use `shove` in `scripts/game.gd`, and to throw the hero h
 Anything new that hurts or stops someone has to respect Swan's shield and wagons: say where a blow comes from with `from` in `damage`, or give it `over` when it comes from above or out of the ground, and skip its other effects when `guards` or `walled` says it was stopped.
 
 **A hero who changes shape.** What Wolfe turns into is an entry in `FORMS` in `scripts/data.gd`: whatever it names takes the place of the same thing in his `HEROES` entry, abilities included, and the rest stays. `h.form` says which one a hero is in, `change` in `scripts/game.gd` puts them in it and takes them out, and `h.shape()` is the name that models, icons, sounds and the cases in `_release` go by. So read a hero's numbers with `Data.of(h)`, never with `Data.HEROES[h.sub]`, which is always the shape they began in. The innate passive belongs to both.
-**Stopping someone.** What one hero does to another is a rule for everyone in `scripts/game.gd`, with the sign that shows it already drawn: `slow`, `weaken` (they deal less damage), `silence` (they can't use abilities, and lose the one they are winding up), and `stun` on the unit. Use these before making a new one. Nothing in them belongs to one hero.
+**A hero who grows.** The Golem's `innate` has `grows`, `stout` and `heavy`. `Data.grown` works out from them what he is at each level: his ranges, widths, health, speed and size. `Data.of(h)` gives those numbers, so aiming, the rules, the computer and the bars all follow without knowing that he grows, as long as they ask it and not `HEROES`. The figure is drawn larger by `Data.size`.
+
+**A key that does something else the second time.** While the Golem holds somebody, `Data.of(h)` puts `then` from his W in place of the ability itself. It costs nothing and does not wait for the recharging, and the aiming marker and the computer read its range from it.
+
+**Carrying someone.** `grip` on a hero is whom they hold and for how long, and `held` on that unit is who holds them. Use `let_go` in `scripts/game.gd` to end it, whatever the reason. Whoever is held can't walk, recall, leap or be pushed, and `_hurl` sends them flying. Anything new that moves a unit has to look at `held` first.
+
+**Stopping someone. What one hero does to another is a rule for everyone in `scripts/game.gd`, with the sign that shows it already drawn: `slow`, `weaken` (they deal less damage), `silence` (they can't use abilities, and lose the one they are winding up), and `stun` on the unit. Use these before making a new one. Nothing in them belongs to one hero.
 
 **Online.** On a friend's computer `Game` never runs: everything they see is rebuilt from the state and the events the host sends. New state is sent by itself as long as it follows the few rules in [playing-together.md](playing-together.md). Read them before writing an ability.
 

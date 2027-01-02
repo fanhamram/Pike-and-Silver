@@ -418,8 +418,8 @@ const HEROES := {
 	},
 	golem = {
 		name = "The Golem of Prague", role = "Melee giant, grabs, throws and stuns",
-		hp = 740.0, hp_l = 96.0, dmg = 62.0, dmg_l = 4.2, rate = 0.62, rate_l = 0.02, mana = 300.0, mana_l = 26.0, mana_regen = 3.2,
-		range = 150.0, ms = 345.0, armor = 30.0, armor_l = 3.4, mres = 30.0, regen = 3.4, r = 34.0, proj = 0.0, turn = 0.2, wind = 0.28,
+		hp = 720.0, hp_l = 90.0, dmg = 62.0, dmg_l = 4.2, rate = 0.62, rate_l = 0.02, mana = 300.0, mana_l = 26.0, mana_regen = 3.2,
+		range = 150.0, ms = 345.0, armor = 30.0, armor_l = 2.8, mres = 30.0, regen = 3.4, r = 34.0, proj = 0.0, turn = 0.2, wind = 0.28,
 		innate = { name = "Ever Growing", grows = 0.018, stout = 26.0, heavy = 2.5,   # for each level after the first: how much bigger, how much more health, how much slower. See `grown`
 			text = "The Golem grows with every level. Each one gives his fists and his abilities 1.8% more reach and adds 26 health on top of what other heroes gain, but he walks 2.5 slower." },
 		abilities = {
