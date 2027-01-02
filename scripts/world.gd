@@ -27,6 +27,7 @@ var wildfire := Wildfire.new(self)   ## brush on fire, and lightning
 var brine := Brine.new(self)         ## the great serpent's water and venom
 var wonders := Wonders.new(self)  ## what the map itself brings: the ship of Isis
 var pyres := Pyres.new(self)      ## the signal fires
+var altars := Altars.new(self)    ## the golden urn
 var bases := Bases.new(self)      ## and the shrines'
 var idols := Idols.new(self)      ## and the two gods on their thrones
 var ramparts := Ramparts.new(self)  ## birds, fire bowls and flags on the walls
@@ -90,6 +91,7 @@ func _ready() -> void:
 	add_child(growths)
 	add_child(wonders)
 	add_child(pyres)
+	add_child(altars)
 	add_child(winds)
 	add_child(flames)
 	add_child(wildfire)
@@ -111,6 +113,7 @@ func _ready() -> void:
 	add_child(terraces)
 	terraces.build()
 	pyres.build()
+	altars.build()
 	add_child(impacts)
 	add_child(edicts)
 
@@ -203,7 +206,7 @@ func _lanterns(tex: Texture2D, k: float) -> void:
 		sight_pen.draw_texture_rect(tex, Rect2((p - Vector2.ONE * r) * k, Vector2.ONE * 2 * r * k), false, Color(0, a, 0))
 	for l in lanterns:
 		lamp.call(l.p, l.r, l.k)
-	for l in wonders.lamps() + brine.lamps() + pyres.lamps():
+	for l in wonders.lamps() + brine.lamps() + pyres.lamps() + altars.lamps():
 		lamp.callv(l)
 	for u in g.units:
 		if u.dead:
@@ -509,6 +512,7 @@ func set_game(game: Game, hero: Unit) -> void:
 	edicts.clear()
 	wonders.clear()
 	pyres.clear()
+	altars.clear()
 	for f in falling:
 		f.node.queue_free()
 	falling.clear()
@@ -685,6 +689,7 @@ func frame(dt: float) -> void:
 	edicts.frame(dt)
 	wonders.frame(dt)
 	pyres.frame(dt)
+	altars.frame(dt)
 
 func arrive(id: int) -> void:
 	arrived[id] = clock

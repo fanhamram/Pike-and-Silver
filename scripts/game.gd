@@ -44,6 +44,9 @@ var serpent_up := false           ## the great serpent is there to be fought
 var coil := {}                    ## what it is doing, see Serpent
 var fires: Array[Dictionary] = [] ## those of the zones that are signal fires somebody lit
 var brood := [0.0, 0.0]           ## for how long the serpent's strength still goes into the troops each side summons
+var next_urn: float = Data.URN.first   ## seconds until the golden urn comes down again
+var urns := 0                     ## how many have
+var urn_song := {}                ## where an enemy's hero last heard it: pos, t, and team, the side that did
 var winner := -1
 var rng := RandomNumberGenerator.new()
 var nav: Array[AStarGrid2D] = []
@@ -212,6 +215,9 @@ func recalc(h: Unit) -> void:
 		for k in Data.ITEMS[id].s:
 			var v: float = Data.ITEMS[id].s[k]
 			s[k] = maxf(s[k], v) if Data.STATS[k].has("once") else s[k] + v
+	for k in h.blest:   # what the golden urn left on them
+		var b: Array = Data.URN.blessings[k]
+		s[b[0]] += b[1] * h.blest[k]
 	s.cdr = minf(s.cdr, FX.cdr_most)
 	if s.grow > 0:
 		s.hp += h.grown
@@ -332,6 +338,27 @@ func free_near(p: Vector2, team: int) -> Vector2:
 	return p
 
 func find_path(u: Unit, to: Vector2) -> PackedVector2Array:
+	var out := _way(u, to)
+	if serpent_up:
+		_skirt(u, out, Serpent.place(), Data.SERPENT.r)
+	for p in GameMap.altars:
+		_skirt(u, out, p, Data.URN.solid)
+	return out
+
+## Leads a path round something that stands in the open, which the grid of ways does not know about.
+func _skirt(u: Unit, path: PackedVector2Array, c: Vector2, r: float) -> void:
+	var wide := r + u.r + 12
+	var from := u.pos
+	for i in path.size():
+		var to := path[i]
+		var q := Geometry2D.get_closest_point_to_segment(c, from, to)
+		if q != from and q.distance_to(c) < wide and to.distance_to(c) > wide:
+			var side := (q - c).normalized() if q.distance_to(c) > 2 else (to - from).normalized().orthogonal()
+			path.insert(i, c + side * (wide + 30))
+			return
+		from = to
+
+func _way(u: Unit, to: Vector2) -> PackedVector2Array:
 	var g := free_near(to, u.team)
 	if u.pos.distance_to(g) < 2500 and clear(u.pos, g, u.team):
 		return PackedVector2Array([g])
@@ -655,6 +682,8 @@ func damage(src: Unit, tg: Unit, amt: float, type: String, opt := {}) -> float:
 		for u in near(tg.pos, 500):
 			if u.kind == "neutral" and u.camp == tg.camp:
 				u.target = src
+	if tg.urn and by_hero and src.team != tg.team and opt.has("atk") and passes >= 1:
+		Urn.struck(self, tg, src)
 	var through := _soak(tg, amt)
 	if _cheats(tg, through):
 		return amt
@@ -1243,9 +1272,17 @@ func stop(h: Unit) -> void:
 func start_recall(h: Unit) -> void:
 	if not can_act(h) or h.recall > 0 or h.cast or h.held or h.grip:
 		return
+	if h.urn:
+		emit("text", { id = h.id, pos = h.pos, s = "Not with the urn", c = "bad" })
+		return
 	stop(h)
 	h.recall = R.recall_time - h.s.recall
 	h.recall_max = h.recall
+
+## Puts the golden urn down, for somebody else to take or to fight without it.
+func put_down(h: Unit) -> void:
+	if h.urn:
+		Urn.drop(self, h, null, true)
 
 # ---------------------------------------------------------------- learning abilities
 
@@ -2019,6 +2056,7 @@ func step() -> void:
 	Wilds.step(self, dt)
 	Beacons.step(self, dt)
 	Serpent.step(self, dt)
+	Urn.step(self, dt)
 	_tick_thrones(dt)
 	var keep: Array[Unit] = []
 	for u in units:
@@ -2094,7 +2132,7 @@ func _spawn_camp(i: int) -> void:
 func speed(u: Unit) -> float:
 	var boots := 1.0
 	if u.kind == "hero":
-		boots += (u.run if u.run_t > 0 else 0.0) + (u.s.swift if u.combat <= 0 else 0.0) + Wilds.boon(u, "swift")
+		boots += (u.run if u.run_t > 0 else 0.0) + (u.s.swift if u.combat <= 0 else 0.0) + Wilds.boon(u, "swift") + (Data.URN.quick if u.urn else 0.0)
 	return u.ms * boots * (1 + u.rally_by if u.rally > 0 else 1.0) * (1 + gift(u, "quick") if u.quick > 0 else 1.0) * (1 - u.slow if u.slow_t > 0 else 1.0) * (Data.GOLEM.laden if u.grip else 1.0) * (1 + Data.KRATT.stalk_speed * u.hid if u.veil > 0 else Data.KRATT.whirl_speed if u.whirl else 1.0)
 
 ## Turns a hero toward an angle, at the pace set by `turn` in Data. True once they face it closely enough to walk, strike or cast, as in Dota 2.
@@ -2359,6 +2397,8 @@ func _tick_hero(h: Unit, dt: float) -> void:
 		h.chase_i += 1
 
 func _teleport(h: Unit, p: Vector2) -> void:
+	if h.urn:   # it stays behind
+		Urn.drop(self, h)
 	h.brush = -1
 	h.lurked = false
 	h.pos = p
@@ -2781,6 +2821,8 @@ func _tick_zones(dt: float) -> void:
 			Serpent.tick_zone(self, z)
 		elif z.look == "beacon":
 			Beacons.tick(self, z)
+		elif z.look == "urn":
+			Urn.tick(self, z, dt)
 		elif z.look == "brambles":
 			_tick_brambles(z, dt)
 		elif z.look == "hush":

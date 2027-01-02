@@ -1,5 +1,5 @@
 class_name Calls
-## A player calls for help with one key: to an enemy, to a tower that has to fall or to hold, to the serpent, or simply to a spot.
+## A player calls for help with one key: to an enemy, to a tower that has to fall or to hold, to the serpent, to the golden urn, or simply to a spot.
 ## Computer players of that side who are near and fit enough come. The rules and what they then do are here; `Main` and `Minimap` draw the call.
 
 const EVERY := 3.0       ## seconds between two calls of the same hero
@@ -7,9 +7,9 @@ const LASTS := 18.0      ## how long they listen to one
 const FAR := 4500.0      ## nobody comes from farther away
 const MANY := 3          ## and no more than so many, so that the other lanes are not left alone
 const WELL := 0.45       ## nor anyone with less than this share of their health
-const SAYS := { foe = "Attack!", take = "Take this!", save = "Hold this!", serpent = "The serpent!", here = "Here!" }
+const SAYS := { foe = "Attack!", take = "Take this!", save = "Hold this!", serpent = "The serpent!", urn = "The urn!", here = "Here!" }
 
-## What a call to that place is about: the enemy hero, the serpent or the building there, or just the place.
+## What a call to that place is about: the enemy hero, the serpent, the golden urn or the building there, or just the place.
 static func about(g: Game, h: Unit, at: Vector2) -> Dictionary:
 	var best := { what = "here", on = null, pos = at }
 	var bd := 1e9
@@ -36,6 +36,9 @@ static func about(g: Game, h: Unit, at: Vector2) -> Dictionary:
 		if d - (0.0 if what == "foe" else 350.0) < near and d < bd:
 			bd = d
 			best = { what = what, on = u, pos = u.pos }
+	var z := Urn.the(g)
+	if best.what != "foe" and z and Urn.loose(z) and z.pos.distance_to(at) < 600:
+		return { what = "urn", on = null, pos = z.pos }
 	return best
 
 static func make(g: Game, h: Unit, at: Vector2) -> bool:
@@ -56,6 +59,8 @@ static func heard(g: Game, h: Unit) -> Dictionary:
 	var c: Dictionary = g.calls[h.team]
 	if c.is_empty() or g.t - c.t > LASTS or not h.id in c.who or c.on and (c.on.dead or c.on.doomed):
 		return {}
+	if c.what == "urn" and (Urn.the(g).is_empty() or not Urn.loose(Urn.the(g))):
+		return {}
 	return c
 
 ## Where h goes for it, or the Unit to attack, or null once it is there and can see for itself what to do.
@@ -72,6 +77,8 @@ static func answer(g: Game, h: Unit, c: Dictionary, fd: float) -> Variant:
 			if fd > 600 and g.heroes.filter(func(o): return o.team == h.team and not o.dead and o.pos.distance_to(c.pos) < 1100).size() > 1:
 				return c.on
 			return null
+		"urn":
+			return c.pos + Vector2.from_angle(h.id * 2.4) * (Data.URN.solid + h.r + 14) if fd > 500 else null
 		"take", "save":
 			var post: Vector2 = c.pos + (GameMap.HOME[h.team] - c.pos).normalized() * (950.0 if c.what == "take" else 250.0)
 			return post if h.pos.distance_to(post) > 600 and fd > 600 else null

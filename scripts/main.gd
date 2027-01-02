@@ -18,6 +18,7 @@ const TIPS := {
 	ring = "At night the two stone rings on the river are open. Stand still inside one and it carries you to the other, across the map.",
 	beacon = "An old signal fire. Stand under the tower to light it, and your side sees everything around it while it burns. Rain puts it out.",
 	ship = "The ship of Isis lands where the minimap shows. Stand by it, with no enemy hero near, and your whole side gets its gift.",
+	urn = "The golden urn stands on one of two altars by the river. Stand by it to take it, then carry it to the other altar. Enemies close to you can knock it loose.",
 	serpent = "Jörmungandr is up in the middle of the river. Fight it with others: the side that kills it gets offerings, and stronger troops for two minutes.",
 	call = "Point at a place and press G to call your side there: to attack a hero, or to take or hold a tower. It works on the minimap too.",
 	shop = "You can afford an item. Click a shop to go there: two stand in the jungle, or press B to recall to the one at home.",
@@ -353,6 +354,7 @@ func _key(e: InputEventKey) -> void:
 			marks.append({ p = mouse, l = 0.5, c = Color("ff6a55") })
 			hunting = HUNT
 			held = false
+		KEY_D: give("put_down")
 		KEY_G:
 			var spot := hud.minimap.spot()   # the cursor may be on the small map
 			give("call_out", [mouse if spot == Vector2.INF else spot])
@@ -627,6 +629,53 @@ func _beacon(e: Dictionary, seen: bool) -> void:
 		"out":
 			if seen:
 				sounds.play("hiss", 0.4, 0.9)
+
+func _urn(e: Dictionary, seen: bool) -> void:
+	world.altars.event(e, seen)
+	var own: bool = me != null and e.team == me.team
+	var who := "You" if me and e.who == me.id else _name_of(e.who)
+	match e.what:
+		"comes":
+			sounds.play("urn", 1.0)
+			if me:
+				hud.feed("The golden urn is coming down by the river")
+		"lands":
+			if seen:
+				sounds.play("bell", 0.8, 1.5)
+				_ring(e.pos, 260, 0.9, Data.URN.c)
+		"taken":
+			sounds.play("urn", 0.9 if seen or own else 0.5, 1.12)
+			if me:
+				hud.feed("You have the golden urn. Carry it to the other altar" if e.who == me.id else "%s has the golden urn" % who if own else "The enemy has the golden urn")
+		"falls", "put":
+			if seen:
+				sounds.play("clink", 1.0)
+				_ring(e.pos, 200, 0.6, Data.URN.c)
+			if me:
+				hud.feed(("%s dropped the urn" if e.what == "falls" else "%s put the urn down") % who if own else "The enemy dropped the urn" if e.what == "falls" else "The enemy put the urn down")
+		"sings":   # only the other side hears where
+			if me and not own:
+				var far := me.pos.distance_to(e.pos)
+				if far < Data.URN.heard:
+					sounds.play("urn", lerpf(0.9, 0.3, far / Data.URN.heard), 0.9)
+		"gone":
+			if seen:
+				sounds.play("hush", 0.6)
+			if me:
+				hud.feed("The golden urn is gone")
+		"home":
+			if me:
+				sounds.play("dawn" if own else "bad", 1.0)
+				if e.who == me.id:
+					hud.feed("You brought the urn home: %s, for good" % ", ".join(e.got.keys().map(func(k): return Urn.says(k, e.got[k]))))
+				hud.feed(("Your side brought the golden urn home: %d offerings" if own else "The enemy brought the golden urn home: %d offerings") % e.n)
+			if seen:
+				sounds.play("splash", 0.6, 1.4)
+				_ring(e.pos, 300, 0.9, Data.URN.c)
+				for h in g.heroes:
+					if h.team == e.team and not h.dead and world.shown(h) and h.pos.distance_to(e.pos) < 1400:
+						for i in 3:
+							world.growths.flow(e.pos, h, Data.URN.water)
 
 ## Somebody on your side calls for help.
 func _called(e: Dictionary) -> void:
@@ -1145,6 +1194,8 @@ func _events() -> void:
 				_serpent(e, seen)
 			"beacon":
 				_beacon(e, seen)
+			"urn":
+				_urn(e, seen)
 			"bolt":
 				world.wildfire.strike(e.pos)
 				if seen:
@@ -1439,6 +1490,7 @@ func _tip_due(k: String) -> bool:
 		"beacon": return not Beacons.too_wet(g) and GameMap.beacons.any(func(p): return p.distance_to(me.pos) < 700)
 		"ship": return g.zones.any(func(z): return z.look == "ship" and z.won < 0)
 		"serpent": return g.serpent_up
+		"urn": return not world.altars.seen() == Vector2.INF and Urn.the(g).falls <= 0
 		"call": return g.t > 90 and g.heroes.any(func(h): return h.team == me.team and h != me and h.bot != "")
 		"shop":
 			var id := g.next_buy(me)

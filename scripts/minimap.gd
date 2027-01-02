@@ -115,6 +115,7 @@ func _marks() -> void:
 	_rings(k, dark)
 	_fires(k, dark)
 	_coil(k, dark)
+	_altars(k, dark)
 	for z in g.zones:
 		if z.look == "ship":
 			_ship(z, k, dark)
@@ -134,6 +135,7 @@ func _marks() -> void:
 		if not h.dead and g.sees(me.team, h):
 			dot.call(h.pos, 5.0, Look.GOOD if h == me else own if h.team == me.team else foe)
 			marks.draw_arc(h.pos * k, 5.6, 0, TAU, 14, Color.WHITE, 1.5)
+	_urn(k, dark)
 	for c in world.calls:
 		var s := fposmod(c.l, 1.0)
 		marks.draw_arc(c.pos * k, 6 + 14 * s, 0, TAU, 24, Color(dark, minf(1, c.l)), 4.5, true)
@@ -225,6 +227,40 @@ func _coil(k: float, dark: Color) -> void:
 	marks.draw_circle(line[20], 3.4 * s, dark)
 	marks.draw_polyline(line, c, 2.8 * s, true)
 	marks.draw_circle(line[20], 2.3 * s, c)
+
+## The two altars of the golden urn: pale signs, and the one it has to go to beating in the color of the side that has it. Where the urn itself is comes last, in _urn.
+func _altars(k: float, dark: Color) -> void:
+	var z := Urn.the(world.g)
+	for i in 2:
+		var p := GameMap.altars[i] * k
+		var due: bool = not z.is_empty() and not z.done and z.host != null and z.to == i
+		var c := Altars.colour(z.host.team) if due else Color("b9a878")
+		var r := 5.0 + (2.5 * absf(sin(world.clock * 4)) if due else 0.0)
+		marks.draw_arc(p, r, 0, TAU, 20, dark, 4.0, true)
+		marks.draw_arc(p, r, 0, TAU, 20, c, 2.0, true)
+		marks.draw_circle(p, 1.6, c)
+
+## The urn, for as long as the player knows where it is, and rings where an enemy who carries it was heard.
+func _urn(k: float, dark: Color) -> void:
+	for s in world.altars.songs:
+		var old: float = 1 - s.l / Altars.HUM
+		for i in 2:
+			var r := fposmod(old * 2 + i * 0.5, 1.0)
+			marks.draw_arc(s.pos * k, 4 + 15 * r, 0, TAU, 24, Color(dark, 1 - old), 4, true)
+			marks.draw_arc(s.pos * k, 4 + 15 * r, 0, TAU, 24, Color(Data.URN.c, 1 - old), 2, true)
+	var at := world.altars.seen()
+	if at == Vector2.INF:
+		return
+	var z := Urn.the(world.g)
+	var s := 1.1 + 0.2 * absf(sin(world.clock * 4))
+	var p := at * k - Vector2(0, 9 if z.host else 0)
+	var vase := PackedVector2Array([Vector2(-2, -7), Vector2(2, -7), Vector2(1.5, -4.5), Vector2(4.6, -1), Vector2(4, 2.6), Vector2(1.6, 5), Vector2(-1.6, 5), Vector2(-4, 2.6), Vector2(-4.6, -1), Vector2(-1.5, -4.5)])
+	for i in vase.size():
+		vase[i] = p + vase[i] * s
+	var edge := vase.duplicate()
+	edge.append(vase[0])
+	marks.draw_polyline(edge, dark, 4, true)
+	marks.draw_colored_polygon(vase, Data.URN.c if z.falls <= 0 else Data.URN.c.darkened(0.25))
 
 ## The ship of Isis in the color of what it brings, and the place it is bound for.
 func _ship(z: Dictionary, k: float, dark: Color) -> void:

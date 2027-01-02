@@ -127,6 +127,8 @@ func _draw() -> void:
 	for z in world.g.zones:
 		if z.look == "ship" and z.won < 0 and world.in_view(z.pos, 200):
 			_gift(z)
+		elif z.look == "urn" and not z.done:
+			_urn(z)
 	_signs()
 	_stones()
 	_signal()
@@ -183,6 +185,25 @@ func _gift(z: Dictionary) -> void:
 	var c := Wonders.colour(z.gift)
 	_say(p, Data.GIFTS[z.gift].name, 24, c)
 	_say(p + Vector2(0, 21), "Lands in %d" % ceili(z.sail) if z.sail > 0 else "Stand by it to claim it", 17, Look.INK, 0.9)
+
+## What there is to do with the golden urn: written over it, and over the altar it has to go to.
+func _urn(z: Dictionary) -> void:
+	var me := world.me
+	var c: Color = Data.URN.c
+	if z.host == null:
+		if not world.in_view(z.pos, 200):
+			return
+		var p := world.on_screen(z.pos, 250)
+		_say(p, "The golden urn", 24, c)
+		_say(p + Vector2(0, 21), "Comes down in %d" % ceili(z.falls) if z.falls > 0 else "Stand by it to take it", 17, Look.INK, 0.9)
+		return
+	var to: Vector2 = GameMap.altars[z.to]
+	if me == null or not world.in_view(to, 200):
+		return
+	var own: bool = z.host.team == me.team
+	var p := world.on_screen(to, 230)
+	_say(p, "Bring the urn here" if own else "The enemy is bringing the urn here", 22, c if own else Marks.THEIRS.lightened(0.25))
+	_say(p + Vector2(0, 21), "%d offerings" % Urn.pays(world.g, z, z.host.team), 17, Look.INK, 0.9)
 
 ## What the standing stones do, for whoever walks in among them.
 func _stones() -> void:

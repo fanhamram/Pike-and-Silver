@@ -49,8 +49,9 @@ Matches count once they have been played to the end, unless the testing tools in
 | R again, as the werewolf | turns back into Wolfe before the time is over |
 | Ctrl or Shift + Q, W, E, R | spend a point on that ability, or click the + above it. Use Shift in a browser, where Ctrl+W closes the tab |
 | A | walk toward the cursor and attack anything on the way. A left click right after it does the same where you click |
-| G | call your side to the cursor, or to that spot on the minimap. Up to three computer players who are near and fit enough come: to attack the enemy hero there, take the tower, hold your own tower, fight the serpent, or just be there |
+| G | call your side to the cursor, or to that spot on the minimap. Up to three computer players who are near and fit enough come: to attack the enemy hero there, take the tower, hold your own tower, fight the serpent, fetch the golden urn, or just be there |
 | S | stop |
+| D | put the golden urn down |
 | B | recall to base |
 | P | shop, on the terrace in your base or at either jungle shop. A click on a shop takes you there |
 | Y | lock or free the camera |
@@ -141,6 +142,7 @@ The match runs on the host's computer, so it ends if the host leaves, and nobody
 | How long the standing stones take to carry a hero across the map, and how long they rest | `RING` in `scripts/data.gd`. Where they stand is `RING_AT` and `RING_STONES` in `scripts/map.gd` |
 | How long brush burns and when it has grown back | `WILDFIRE` in `scripts/data.gd` |
 | How often it storms, for how long, how often lightning strikes brush and how fast the river runs in the rain | `STORM` in `scripts/data.gd` |
+| When the golden urn comes down, what it pays, its blessings and how it is knocked loose | `URN` in `scripts/data.gd`. Its rules are in `scripts/urn.gd`, and where the altars stand is `ALTAR` in `scripts/map.gd` |
 | When the great serpent comes, how strong it is, what it does and what it is worth | `SERPENT` in `scripts/data.gd`. Its rules are in `scripts/serpent.gd`, its water and venom in `scripts/brine.gd` |
 | When the computer players leave their lane for any of these | `scripts/errands.gd` |
 | The wind and the cloud shadows | `shaders/land.gdshaderinc` |
@@ -240,6 +242,11 @@ It burns for 75 seconds after the last of them has left. The other side can take
 It bites at the place where its target stood when it drew back, spits venom that leaves a pool for five seconds, and at two thirds and one third of its health it comes down flat on the water and throws everyone back. Left alone for five seconds it goes back to rest and heals.
 Every hero of the side that deals the last blow gets offerings, and for two minutes the troops that side summons have 35% more health and damage, and glow. Five minutes later it is back. Its health grows with the size of the teams and with the match, so it takes several heroes.
 It is a unit of the kind `neutral` whose rules are in `scripts/serpent.gd`. The runes along its body are real ones and say what a poem of the Edda calls it, and the ox's head hangs from the hook that Thor caught it with: see `sculpt/serpent.py`.
+
+**The golden urn.** Modelled on the Soul Urn of Deadlock. An altar stands on either bank of the river. At 6:48, and every four minutes after that, a golden urn starts to come down on one of them, by turns, and everybody hears of it. Once it is down, a hero takes it by standing by it for a second with no enemy hero there, and has to carry it to the other altar.
+Whoever carries it walks 15% faster and can fight, but cannot recall or use the standing stones. A stun, a throw, or an enemy hero's own attack from close by knocks it loose, and then anybody can take it. D puts it down. While an enemy hero is near it sings every six seconds, and the other side sees on the minimap where that was.
+It pays the whole side, and whoever brought it gets half of that and three blessings that last for the rest of the match: damage, health or ability power, drawn at random. A side that has earned less than the other gets up to 60% more. 45 seconds after somebody first took it, it begins to lose its worth, and 45 later it is gone. If nobody takes it, it goes after two minutes.
+Apuleius saw such an urn carried in the procession for the ship of Isis: round below, with a long spout and an asp reared up on its handle. See `sculpt/urn.py`. The rules are in `scripts/urn.gd`, the numbers in `URN` in `scripts/data.gd`, the place of the altars is `ALTAR` in `scripts/map.gd`, and the drawing is in `scripts/altars.gd`. All there is to know about it is in its zone in `g.zones`.
 
 **Storms.** Every three or four minutes clouds gather over the whole map for 14 seconds, with lightning under them, and then it rains for 46. While it rains the river runs fast toward the south-east: heroes who wade with it move 80 faster, those who wade against it 80 slower, and nobody who stands still is moved. Marks on the minimap show which way it runs. Burnt brush grows back twice as fast.
 The rules only keep when the last storm began (`storm` of `Game`). `scripts/weather.gd` works out everything else from that, on every player's computer alike, and `scripts/showers.gd` shows it: it sets four shader globals that the ground, the river and the plants read.

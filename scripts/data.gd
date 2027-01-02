@@ -92,6 +92,24 @@ const SERPENT := {
 	c = Color("54ecac"), eitr = Color("a6e84a"),  # its runes, and its venom
 }
 
+## The golden urn, which a hero carries from one altar to the other. See scripts/urn.gd. Where the altars stand is in scripts/map.gd.
+const URN := {
+	first = 408.0, every = 240.0, falls = 12.0,   # when the first one comes down, how long after that the next does, and how long it takes to come down
+	waits = 120.0,                                # how long it waits for somebody to take it. Once it has been taken, `fresh` and `fades` count instead
+	r = 125.0, take = 1.0,                        # a hero takes it by standing this near for this long with no enemy hero there
+	rests = 0.8, shy = 3.0,                       # how long nobody can take it after it fell, and how much longer whoever put it down cannot
+	quick = 0.15,                                 # how much faster its carrier is
+	arm = 260.0,                                  # a hero's attack from no farther than this knocks it out of the carrier's hands
+	sings = 6.0, heard = 1500.0,                  # how often it sings while it is carried, and how near an enemy hero has to be to hear it
+	gives = 1.5,                                  # how long the carrier stands at the other altar to pour it out
+	fresh = 45.0, fades = 45.0,                   # how long after it was first taken it keeps its worth, and how long it then takes to lose it all
+	pay = 90.0, more = 9.0, courier = 0.5,        # offerings for each hero on a side, more for each minute of the match, and the share of it all that whoever brings it home gets. The others split the rest
+	behind = 2.0, behind_most = 0.6,              # a side that has earned less than the other gets this many times the gap on top, as a share of the offerings, and no more than that
+	draws = 3, blessings = { steel = ["dmg", 5.0], health = ["hp", 50.0], magic = ["ap", 0.04] },   # the courier also keeps this many blessings for good, drawn from these
+	solid = 36.0,                                 # how much room the block takes that it stands on
+	c = Color("ffd873"), water = Color("7fe6ff"),
+}
+
 const TEAMS := [
 	{ name = "The Pantheon", main = Color("c22a35"), dark = Color("6d111d"), stone = Color("e9e2d6"), stone2 = Color("b3a99b"), gold = Color("e5b445"), glow = Color("ff8d6a") },
 	{ name = "The Balance", main = Color("2a62cc"), dark = Color("12306d"), stone = Color("deb468"), stone2 = Color("a87c3a"), gold = Color("f0c14b"), glow = Color("6fc0ff") },

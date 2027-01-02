@@ -39,7 +39,7 @@ func build() -> void:
 		var healer := _stand("healer", team, GameMap.HEALER[team], 0, GAZE[team], HEALS[team])
 		_gives_way(healer, GameMap.HEALER[team], 52, 205)
 		_stand("seat", team, GameMap.GROVE[team], 0, Vector2.DOWN)
-		w.ramparts._bowl(team, GameMap.ALTAR[team], 0, 1.3, 50)
+		w.ramparts._bowl(team, GameMap.BRAZIER[team], 0, 1.3, 50)
 		w.lanterns.append({ p = GameMap.MARKET[team] + Vector2(0, 60), r = 520.0, k = 0.95 })
 		w.lanterns.append({ p = GameMap.HEALER[team] + Vector2(0, 40), r = 330.0, k = 0.6 })
 		if team == 0:
