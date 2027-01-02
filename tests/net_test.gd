@@ -1,5 +1,5 @@
 extends SceneTree
-## Whether somebody who joined sees the same match as the host: godot --headless -s tests/net_test.gd -- [minutes]
+## Whether somebody who joined sees the same match as the host: godot --headless -s tests/net_test.gd -- [minutes] [the hero who leads the first side]
 ## The host's news goes through bytes, as it would on the way to another computer, but without a network.
 
 var failed := 0
@@ -46,7 +46,10 @@ func differs(g: Game, m: Mirror, team: int) -> Array[String]:
 		out.append("%d zones, not %d" % [c.zones.size(), theirs.size()])
 	else:
 		for z in theirs:
-			var why := unlike(Feed._clean(z), m.zones.get(z.id))
+			var has: Dictionary = Feed._clean(z)
+			if z.get("host") and not g.sees(team, z.host) and m.zones.has(z.id):  # carried by someone out of sight, where it does not show
+				has.pos = m.zones[z.id].pos
+			var why := unlike(has, m.zones.get(z.id))
 			if why:
 				out.append("zone %s: %s" % [z.look, why])
 	if g.projs.size() != c.projs.size():
@@ -82,7 +85,7 @@ func unlike(a: Variant, b: Variant) -> String:
 func _init() -> void:
 	var args := OS.get_cmdline_user_args()
 	var minutes := float(args[0]) if args else 4.0
-	var list := list_of("jacques", 6)
+	var list := list_of(args[1] if args.size() > 1 else "jacques", 6)
 	var g := Game.new(list, 11)
 	var feed := Feed.new(g)
 	var mirrors := [Mirror.new(Game.new(list, 1)), Mirror.new(Game.new(list, 1))]

@@ -100,9 +100,9 @@ func _draw() -> void:
 		_say(p, t.s, t.size, t.c, clampf(t.l * 2, 0, 1))
 	var me := world.me
 	if me and me.dead and world.g.winner < 0:
-		draw_rect(Rect2(Vector2.ZERO, size), Color(0.05, 0.08, 0.06, 0.55))
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.05, 0.08, 0.06, 0.2 if me.waking else 0.55))  # so that you can watch yourself get up
 		_say(Vector2(size.x / 2, size.y * 0.4), "You have fallen", 44, Look.INK)
-		_say(Vector2(size.x / 2, size.y * 0.4 + 38), "Back in %d. You can shop while you wait" % ceili(me.respawn), 24, Look.GOLD)
+		_say(Vector2(size.x / 2, size.y * 0.4 + 38), "You rise again in %d" % ceili(me.waking.t) if me.waking else "Back in %d. You can shop while you wait" % ceili(me.respawn), 24, Look.GOLD)
 
 func _cracked(p: Vector2, k: float, c: Color) -> void:
 	var half := [Vector2(-9, -9), Vector2(-1, -10), Vector2(2, -4), Vector2(-3, 0), Vector2(1, 5), Vector2(-1, 11), Vector2(-7, 5), Vector2(-9, 0)]

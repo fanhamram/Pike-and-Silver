@@ -391,9 +391,13 @@ func _zones(side: Camp, team: int, b: StreamPeerBuffer, know: Callable) -> void:
 			fresh.append(n.sent.duplicate())
 			continue
 		_run_on(n, 1)
-		if z.get("host"):
+		var knew: Variant = n.sent.get("pos")
+		var carried: bool = z.get("host") != null
+		if carried:
 			n.sent.pos = z.pos  # it goes along with whoever carries it
 		var p := _patch(n, z, know, 1)
+		if carried and not g.sees(team, z.host):
+			n.sent.pos = knew  # out of sight: they hear where it is once it is left behind
 		if p:
 			b.put_u16(z.id)
 			b.put_data(p.data_array)
