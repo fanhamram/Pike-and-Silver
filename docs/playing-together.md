@@ -26,7 +26,7 @@ Nothing has to be registered. State is sent by itself if it follows these:
 - The notes `hit`, `cast` and `trampled` inside an ability's dictionary stay at the host (`NOTES` in `scripts/feed.gd`).
 - Events carry ids, not units. An event about a hero carries `id`, `pos` and `team`, so that the other side only hears of what it can see.
 - Never use `heroes[0]` or `team == 0` for "the player". Who the player is, is `me`, and only `main.gd`, `world.gd` and `hud.gd` know it.
-- A shot flies by its `vel`, or toward `homing` or `lock` at the speed `sp`. Anything that moves another way needs a line in `_fly` in `scripts/mirror.gd`.
+- A shot flies by its `vel`, or toward `homing`, `lock` or `hop` at the speed `sp`. Anything that moves another way needs a line in `_fly` in `scripts/mirror.gd`.
 - A new key or order goes through `give` in `scripts/main.gd`, and has to be listed in `ORDERS` and handled in `order` in `scripts/net.gd`, which checks it: never trust what another computer sends. Q, W, E and R already work.
 
 Then run `tests/net_test.gd`. It names every field that differs between the host and the others.

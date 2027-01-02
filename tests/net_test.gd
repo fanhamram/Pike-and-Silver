@@ -96,6 +96,8 @@ func _init() -> void:
 	var events := {}
 	var late: Mirror = null
 	var before := {}
+	for h in g.heroes:  # far enough on for everyone's ultimate
+		g.pay(h, 6000)
 	while g.t < minutes * 60 and g.winner < 0:
 		var a := Time.get_ticks_usec()
 		g.step()

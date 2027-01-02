@@ -296,7 +296,7 @@ func _fly() -> void:
 	for p in g.projs:
 		if p.erase("fresh"):  # it is where the host has it now
 			continue
-		var tg: Unit = p.get("homing", p.get("lock"))
+		var tg: Unit = p.get("homing", p.get("lock", p.get("hop")))
 		if tg:
 			p.a = (tg.pos - p.pos).angle()
 			p.pos = p.pos.move_toward(tg.pos, p.sp * Game.STEP)

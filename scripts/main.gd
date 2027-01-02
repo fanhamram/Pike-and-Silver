@@ -12,6 +12,7 @@ const TIPS := {
 	dive = "You hurt an enemy hero beside their tower. It shoots you until you leave its reach.",
 	beam = "The second tower's beam burns hotter the longer it stays on you. Step out of its reach and it starts over.",
 	brush = "You are in brush. Enemies outside it cannot see you until you attack or use an ability.",
+	night = "It is night. Heroes and troops see less far until dawn, but towers keep their fires lit. The moon by the clock shows how long it lasts.",
 	shop = "You can afford an item. Walk to a jungle shop, or press B to recall.",
 }
 const SMOKE := Color("e8e4d6")
@@ -50,6 +51,7 @@ var told := {}
 var tip_t := 0.0
 var told_mend := {}        ## health each hero has been given since it was last shown
 var mend_t := 0.0
+var was_night := false      ## so that we notice when it changes
 var mouse := Vector2.ZERO  ## the cursor, on the ground
 
 func _ready() -> void:
@@ -87,6 +89,7 @@ func _reset() -> void:
 	ended = false
 	paused = false
 	tip_t = 0
+	was_night = false
 	hud.close()
 	hud.tip.visible = false
 	hud.slot_key = ""
@@ -430,6 +433,7 @@ func _process(delta: float) -> void:
 			net.after_step(first)
 		if n == 4:
 			acc = 0
+		_hours()
 		_events()
 		if g.winner >= 0:
 			if playing and not ended:
@@ -476,6 +480,16 @@ func _camera(dt: float) -> void:
 		var to := peek if peek != Vector2.INF else world.at(me)
 		world.look_at_point = world.look_at_point.lerp(to + Vector2(0, 55), 1 - pow(0.00001, dt))
 	world.look_at_point = world.look_at_point.clamp(Vector2(200, 200), Vector2(GameMap.SIZE - 200, GameMap.SIZE - 50))
+
+## Nightfall and daybreak. They follow from the clock, so nothing in the rules has to announce them.
+func _hours() -> void:
+	var night := Hours.is_night(g.t)
+	if night == was_night:
+		return
+	was_night = night
+	if me:
+		hud.feed("Night falls. Heroes see less far until dawn" if night else "Day breaks")
+		sounds.play("dusk" if night else "dawn", 1.2)
 
 func _finish() -> void:
 	ended = true
@@ -540,7 +554,7 @@ func _aim(h: Unit, key: String, to: Vector2, foe: bool) -> void:
 			on.reach(p, a.range, c, 0.7)
 		on.area(p + d * minf(a.range, p.distance_to(to)), wide, c, 1, done, turn)
 	elif a.get("aim") == "cone":
-		on.sweep(p, a.range * 0.3, a.range, d.angle() - Data.CONDAMNE.melt_arc / 2, Data.CONDAMNE.melt_arc, c, 1, done)
+		on.sweep(p, a.range * 0.3, a.range, d.angle() - a.get("arc", Data.CONDAMNE.melt_arc) / 2, a.get("arc", Data.CONDAMNE.melt_arc), c, 1, done)
 	elif a.get("aim") == "wall":
 		if not foe:
 			on.reach(p, a.range, c, 0.7)
@@ -570,7 +584,7 @@ func _events() -> void:
 	for e in g.events:
 		if _unseen(e):
 			continue
-		var seen: bool = e.has("pos") and world.in_view(e.pos, 100)
+		var seen: bool = e.has("pos") and world.in_view(e.pos, 100) and not (me and Game.dimmed(me, e.pos, 60))
 		var mine: bool = me != null and e.get("id", -1) == me.id
 		match e.k:
 			"atk":
@@ -683,6 +697,27 @@ func _events() -> void:
 					world.look_at_point = me.pos
 				if seen:
 					_ring(e.pos, 110, 0.7, Color("aae1ff"))
+			"bounce":
+				if seen:
+					world.powder.bounce(e)
+					sounds.play("ping", 0.9 if e.look == "pair" else 0.55 if e.look == "stray" else 0.4, 1 + 0.12 * e.n + randf_range(-0.05, 0.05))
+			"bless":
+				if seen:
+					world.powder.bless(e)
+					sounds.play("bell", 1.1, 1 + 0.1225 * e.n)
+					world.shake = maxf(world.shake, 3)
+			"smoke":
+				if seen:
+					world.puff(e.pos, 20, null, 9, Color("6d5a50"), 240, 7, 0.5)
+					sounds.play("clash", 0.7, 0.7)
+					sounds.play("hiss", 1.2)
+			"blind":
+				if mine:
+					hud.overlay.glare = 1.25
+					peek = Vector2.INF
+					sounds.play("ringing", 1.2)
+				if (seen or mine) and g.heroes.any(func(h): return h.id == e.id and world.shown(h)):
+					hud.overlay.word(e.pos + Vector2(0, -90), "Blinded", Sides.of(e.team, Powder.LIGHT), 26)
 			"fort":
 				if seen:
 					_ring(e.pos, e.r, 0.5, Sides.mark(e.team, Bulwark.STEEL))
@@ -775,7 +810,7 @@ func _events() -> void:
 		told_mend.clear()
 
 ## What a blow sounds like where it lands, by who struck it. Anyone not named here sounds like a blade up close and like a shot from afar.
-const LANDS := { swan = "heavy", greenman = "heavy", augustine = "blade", kratt = "blade", pike = "blade", leshy = "soft", condamne = "sear", jacques = "shot", sprite = "blade", stump = "blade", risen = "blade" }
+const LANDS := { swan = "heavy", greenman = "heavy", augustine = "blade", kratt = "blade", pike = "blade", leshy = "soft", condamne = "sear", jacques = "shot", corvino = "shot", sprite = "blade", stump = "blade", risen = "blade" }
 
 func _lands(who: String) -> String:
 	return LANDS.get(who, "blade" if Data.HEROES.has(who) and Data.HEROES[who].proj <= 0 else "shot")
@@ -849,6 +884,9 @@ func _attack_seen(e: Dictionary) -> void:
 		sounds.play("bow", 0.8)
 	elif e.sub == "swan":
 		sounds.play("scythe", 0.35, 0.8)
+	elif e.sub == "corvino":
+		world.powder.fire(e)
+		sounds.play("bang", 0.75, 1.0 if e.get("again") else 1.1)
 	elif e.sub == "greenman":
 		sounds.play("roots", 0.3, 1.6)
 	elif e.sub == "risen":
@@ -887,6 +925,25 @@ func _ability_seen(e: Dictionary) -> void:
 	if e.sub == "osman":
 		if e.key == "Q":
 			sounds.play("volley", 1.2)
+		return
+	if e.sub == "corvino":
+		if e.key == "Q":
+			world.powder.fire(e, 1.5)
+			world.powder.fire(e.merged({ again = true }), 1.5)
+			sounds.play("bang", 1.3)
+			sounds.play("boom", 0.5, 1.3)
+			world.shake = maxf(world.shake, 4)
+		elif e.key == "W":
+			sounds.play("wind", 0.35, 1.5)
+		elif e.key == "E":
+			world.powder.flash(e)
+			sounds.play("flare", 1.2, 1.3)
+			sounds.play("bang", 0.7, 1.5)
+		else:
+			world.powder.fire(e, 1.6, true)
+			sounds.play("bang", 1.4, 0.85)
+			sounds.play("bell", 1.2, 0.75)
+			world.shake = maxf(world.shake, 8)
 		return
 	if e.sub == "greenman":
 		if e.key != "E":  # the slam has an event of its own
@@ -941,6 +998,7 @@ func _tip_due(k: String) -> bool:
 		"dive": return g.structs[1 - me.team].any(func(l): return l.values().any(func(u): return not u.dead and u.target == me and u.grudge == me))
 		"beam": return g.structs[1 - me.team].any(func(l): return not l.tower2.dead and l.tower2.burning and l.tower2.target == me)
 		"brush": return me.brush >= 0
+		"night": return Hours.is_night(g.t)
 		"shop":
 			var id := g.next_buy(me)
 			return id != "" and me.offerings >= g.quote(me, id).price and g.t > 60 and not g.at_shop(me)
