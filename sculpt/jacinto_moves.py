@@ -3,7 +3,7 @@ He has no doubts, so he never fidgets and never hurries. At rest one pistol hang
 He comes on upright, with a real man's legs under him (human.py), his head level and his eyes on the one he wants, the cloak standing out behind.
 He shoots like a judge: the arm goes out straight, all the way, and comes back to its place. `attack` is his right hand and `attack_left` his left, so that the two can take turns.
 He dies as friars lie down before the altar: on his knees first, then on his face with his arms stretched out, so that he makes a cross.
-Places and directions here are in the figure's own space, in metres, with the ground at 0. What hangs on him (sleeves, scapular, skirts, beads and book) is worked out from the pose in wear()."""
+Places and directions here are in the figure's own space, in metres, with the ground at 0. What hangs on him (sleeves, scapular and skirts; the beads and the book go with the skirt) is worked out from the pose in wear()."""
 from rig import *
 from jacinto import S, own, hold, gunframe, BUTT
 from common import joints, kit
@@ -30,7 +30,6 @@ def wear(k, R, X, want):
     def put(n, y, p, r): a = k.get(n, (0, 0, 0)); k[n] = (a[0] + y, a[1] + p, a[2] + r)
     flat = sst(.5, 1.2, np.float64(lean)); low = np.clip((-k['hip'][1] - .15) / .4, 0, 1) * (1 - flat); put('Scap', 0, (-.66 * up - .5 * lean * (up < .3)) * (1 - flat) + .26 * flat, .10 * np.clip(fw['R'] - fw['L'], -1, 1) * (1 - flat) + sway * .4); put('ScapTip', 0, .54 * up + .30 * back, sway * .5); put('SkirtB', 0, .45 * rear + .35 * back - .7 * flat * max(min(fw['L'], fw['R']), 0), sway * .4)
     for s, x in (('L', 1), ('R', -1)): put('Skirt' + s, 0, -(.42 + .58 * flat) * max(fw[s], 0) + .5 * max(-fw[s], 0) + .2 * back, (.04 + .16 * max(fw[s], 0) - .06 * flat) * x + sway * .3)
-    put('Beads', 0, -.62 * max(fw['L'], 0) + .30 * max(-fw['L'], 0) + .3 * back + .25 * flat, sway); put('Book', 0, -.45 * max(fw['R'], 0) + .30 * max(-fw['R'], 0) + .3 * back + .25 * flat, sway)
     b = k['chestR'][1]; lie = np.clip(b, 0, .4) * sst(1.2, .5, np.float64(b)); put('Cloak', -.3 * sway, .5 * back - .55 * lie + max(-b, 0) + .09 * sst(.9, 1.5, np.float64(b)), .5 * sway); over = sst(.9, 1.5, np.float64(b)); put('CloakMid', 0, .52 * back - .30 * lie + .25 * low - .15 * over, .5 * sway); put('CloakTip', 0, .35 * back + .9 * low - .20 * over, .6 * sway); return k
 
 # ---------------------------------------------------------------- poses

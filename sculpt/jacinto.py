@@ -31,7 +31,7 @@ def logs(x, y, w=.019, up=.145, down=.205, arm=.118, at=.045):
 def own(J, HC):
     "his own bones: the skirts of the tunic, the scapular, the cloak, what hangs from the belt and from his arms, and a pistol in each hand"
     h, c = J['hips'], J['chest']; B = [('Scap', 'Hips', h + A([0, .045, .150])), ('ScapTip', 'Scap', h + A([0, -.30, .215])), ('SkirtB', 'Hips', h + A([0, .0, -.10])), ('SkirtL', 'Hips', h + A([.15, .0, -.04])), ('SkirtR', 'Hips', h + A([-.15, .0, -.04])),
-        ('Cloak', 'Chest', c + A([0, .17, -.17])), ('CloakMid', 'Cloak', c + A([0, -.22, -.25])), ('CloakTip', 'CloakMid', c + A([0, -.66, -.31])), ('Book', 'Hips', h + A([-.215, .040, .080])), ('Beads', 'Hips', h + A([.185, .040, .100]))]
+        ('Cloak', 'Chest', c + A([0, .17, -.17])), ('CloakMid', 'Cloak', c + A([0, -.22, -.25])), ('CloakTip', 'CloakMid', c + A([0, -.66, -.31]))]
     for s, x in (('L', 1), ('R', -1)): m = A([x, 1, 1]); B += [('Sleeve' + s, 'Forearm.' + s, J['elbow'] * m), ('Pistol' + s, 'Hand.' + s, hold(J, s)[0])]
     return B
 def hold(J, s):
@@ -76,7 +76,8 @@ def habit(K):
         return np.where(inn[:, None], tone(k - .24, 'habit') * [.92, .88, .94], c)
     def wing(x): return lambda P: 1.5 * sst(.02, .44, sk(P)[3]) * sst(-.03, .05, P[:, 0] * x) * sst(-.14, .10, P[:, 2])
     def side(x): return lambda P: sst(.05, .5, sk(P)[3]) * sst(-.03, .08, P[:, 0] * x) * sst(.14, -.02, P[:, 2])
-    add('skirt', skirt, (-.45, hem - .04, -.40), (.45, TOP + .02, .36), 2700, Wt(Hips=lambda P: 1 - .94 * sst(.03, .40, sk(P)[3]), Thigh_L=wing(1), Thigh_R=wing(-1), SkirtL=side(1), SkirtR=side(-1), SkirtB=lambda P: 1.4 * sst(.05, .5, sk(P)[3]) * sst(.04, -.16, P[:, 2]) * sst(.22, .04, np.abs(P[:, 0]))), skirtp, h=.0066, res=1.)
+    K.skirtW = Wt(Hips=lambda P: 1 - .94 * sst(.03, .40, sk(P)[3]), Thigh_L=wing(1), Thigh_R=wing(-1), SkirtL=side(1), SkirtR=side(-1), SkirtB=lambda P: 1.4 * sst(.05, .5, sk(P)[3]) * sst(.04, -.16, P[:, 2]) * sst(.22, .04, np.abs(P[:, 0])))
+    add('skirt', skirt, (-.45, hem - .04, -.40), (.45, TOP + .02, .36), 2700, K.skirtW, skirtp, h=.0066, res=1.)
     # ------------------------------------------------------------ the scapular: it comes out from under the breastplate and hangs between his knees, with the green cross on it
     B0, B1 = .400, 1.085 + dy; mid = .775
     def sc(P):
@@ -257,7 +258,8 @@ def belt(K):
     def cr(P): q = P - CX; u, v, w = q @ cs, q[:, 1], q @ cn; return smax(logs(u / .42, v / .42, .024) * .42 * .9, np.abs(w) - .0085, .005), logs(u / .42, v / .42, .024)
     def beads(P): d = np.minimum(near(P)[0], tube(P, loop, [(0, .0036), (1, .0036)])); return np.min([d, cap(P, low_, CX + [0, .060, 0], .0034), ell(P, low_ + [0, -.030, .006], (.0140, .0140, .0140)), cr(P)[0]], 0)
     def beadsp(t): P = t['P']; i = near(P)[1]; k = value(t) + .08; c = mix(tone(k, 'walnut'), metal('steel', k0=.06)(t), (BIG[i] * (near(P)[0] < .004)) * 1.); q = cr(P)[0] < .003; g = tone(k - .26, 'verde'); return glow(np.where(q[:, None], g, c), .8 * q)
-    lo, hi = around(np.vstack([loop, CX[None] - [0, .085, 0], CX[None] + cs * .05, CX[None] - cs * .05]), .024); add('beads', beads, lo, hi, 1700, Wt(Hips=lambda P: sst(Y - .09, Y - .01, P[:, 1]) + .001, Beads=lambda P: sst(Y - .01, Y - .09, P[:, 1])), beadsp, h=.0036, res=1.2)
+    def lying(at=CX, r0=0., r1=1e-6): return lambda P: K.skirtW(at + (P - at) * sst(r0, r1, np.linalg.norm(P - at, axis=1))[:, None])   # what lies on his skirt goes where the cloth goes, or it would sink in. Within r0 of `at` it stays stiff
+    lo, hi = around(np.vstack([loop, CX[None] - [0, .085, 0], CX[None] + cs * .05, CX[None] - cs * .05]), .024); add('beads', beads, lo, hi, 1700, lying(CX, .075, .16), beadsp, h=.0036, res=1.2)
     # ------------------------------------------------------------ the girdle book, hanging by its tail on his right
     bn = nrm(A([-.80, .06, .60])); bu = nrm(A([0, 1., 0]) - bn * bn[1]); bs = np.cross(bu, bn); RB = np.stack([bs, bu, bn], 1); top = at_(-.92, Y - .005, .022); bc = top + A([-.066, -.205, .046])   # across, up, out from him
     BX, BY, BZ = .066, .084, .031
@@ -273,7 +275,7 @@ def belt(K):
     Kt = bc + RB @ A([0, BY + .122, 0]); on = at_(-.92, Y, -.004)   # the knot, and where its thong goes round the belt
     def knot(P):   # a plaited ball over the belt
         q = P - Kt; r = np.linalg.norm(q, axis=1); a, b = np.arctan2(q[:, 0], q[:, 2]), np.arcsin(np.clip(q[:, 1] / np.maximum(r, 1e-6), -1, 1)); return np.min([r - .0235 - .0035 * np.abs(np.sin(a * 3 + b * 3)) * np.abs(np.cos(a * 3 - b * 3)) ** .5, cap(P, Kt, bc + RB @ A([0, BY + .08, 0]), .012), cap(P, Kt, on, .0135, .0120)], 0)
-    lo, hi = around([bc], .125); hi = np.maximum(hi, Kt + .01); add('book', book, lo, hi, 1100, Wt(Book=1), bookp, h=.0042, res=1.15); lo, hi = around([Kt, on], .045); add('knot', knot, lo, hi, 300, Wt(Book=lambda P: .4 * sst(.0, .045, np.linalg.norm(P - on, axis=1)), Hips=.6), lambda t: tone(value(t) - .12 + .2 * np.clip(t['cv'], -1, 1), 'wine') * [.92, .84, .86], h=.0036, res=1.2)
+    lo, hi = around([bc], .125); hi = np.maximum(hi, Kt + .01); add('book', book, lo, hi, 1100, lying(bc - [0, .15, 0], .25, .36), bookp, h=.0042, res=1.15); lo, hi = around([Kt, on], .045); add('knot', knot, lo, hi, 300, lying(bc - [0, .15, 0], .25, .36), lambda t: tone(value(t) - .12 + .2 * np.clip(t['cv'], -1, 1), 'wine') * [.92, .84, .86], h=.0036, res=1.2)
 
 def gunframe(J, s):
     "a pistol in his fist: where its middle is, and its directions: along the barrel, up, and outward, where the lock is"
