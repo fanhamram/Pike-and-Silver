@@ -10,7 +10,7 @@ extends RefCounted
 const PRIVATE := ["prev", "pos", "vel", "face", "home", "off", "step_at", "going_home", "aggro", "smite", "poison_beat", "carry_slot", "stirred", "bot", "order", "path", "path_i", "goal", "chase", "chase_i", "chase_t", "trampled",
 	"last_hero", "last_hero_t", "fought_by", "helped_by", "think", "flee", "plan_t", "post", "seen_foe", "ward_id", "soak_cd", "save_cd", "cheat_cd", "fray", "owed_rate", "owed_to", "burn", "mana_regen", "regen"]
 ## What everybody knows of a hero, seen or not.
-const PUBLIC := ["hidden", "dead", "respawn", "level", "kills", "deaths", "assists", "denies", "landed", "thrown", "healed", "earned", "items", "boots", "revealed", "player"]
+const PUBLIC := ["hidden", "dead", "respawn", "level", "kills", "deaths", "streak", "assists", "denies", "landed", "thrown", "healed", "earned", "items", "boots", "revealed", "player"]
 ## Notes inside an ability's own description that only the rules use.
 const NOTES := ["hit", "cast", "trampled"]
 ## What else of `Game` everybody has to know. Add the name of a variable here when something new about the whole match or the map can change. Plain values only.

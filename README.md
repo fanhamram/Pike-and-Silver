@@ -32,6 +32,9 @@ In the shop, click an item to see what it is made from and builds into, and doub
 **The kill feed.** The top right corner lists who killed whom, with the faces of those who helped, and what a side takes: towers, the serpent, the golden urn, the gift of the ship. You are blue, your side is white and the enemy is red. A line with a gold frame is one you had a part in.
 What to destroy next in your lane stands over the minimap.
 
+**Killstreaks.** Kill three heroes without dying and the whole match hears of it: you lean out of a burning frame at the left edge of the screen and strike your hero's killstreak pose. Every kill after that is announced too, under a bigger name.
+Your own portrait at the bottom of the screen is alive, and burns in your hero's colour until you die, with whatever belongs to them flying round it. An enemy's fire is red.
+
 **Abilities.** You start with one point, and every level up to 20 gives another. A point teaches an ability or raises it a rank, passives too, and nothing works before it is learned.
 Every ability has five ranks. Q, W and E can never go past half your level, rounded up. R goes up at levels 6, 9, 12, 15 and 18. Points can be saved, and spent while dead. This is League of Legends' system, with two more ranks for the ultimate and two more levels to pay for them.
 
@@ -167,6 +170,10 @@ The match runs on the host's computer, so it ends if the host leaves, and nobody
 | Lighting | `scripts/world.gd` |
 | Menus, bars, shop | `scripts/hud.gd` |
 | The kill feed in the top right corner | `scripts/kill_feed.gd` |
+| How many kills make a killstreak, and what each step is called | `STREAK` in `scripts/data.gd` |
+| The announcement of a killstreak | `scripts/herald.gd`, its sounds `streak` and `dread` in `sculpt/sounds.py` |
+| The fire round a portrait, and what flies about it for each hero | `scripts/halo.gd` (`FLIES`) and `shaders/halo.gdshader` |
+| The living portrait, and how each hero's killstreak pose is framed | `scripts/portrait.gd` (`POSES`) |
 
 Jacques, Augustine, Leshy, Kratt, Condamne, Osman, Corvino, Swan, the Green Man, Jacinto, Wolfe, Kalthoff and Golem are sculpted and painted by the scripts in `sculpt/`, in the style of League of Legends.
 So are the troops: hoplites and putti for the Pantheon, jackal-headed troopers and ba-birds for the Balance (`troops.py`, `troop_moves.py`), the towers and the rubble they leave (`towers.py`, `tower_moves.py`), and the base guardians, a brazen bull and a giant scarab (`guardians.py`, `guardian_moves.py`),
@@ -289,6 +296,7 @@ xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --
 xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/hero_effects.gd -- out_folder   # the heroes in every state
 xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/item_pictures.gd -- out_folder   # the items in the shop, in the item bar and on the result screen
 xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/kill_feed_pictures.gd -- out_folder   # the kill feed and the top of the screen
+xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --resolution 1600x900 -s tests/streak_pictures.gd -- out_folder jacques werewolf 5   # a killstreak of yours and one of theirs. With `everyone` instead of the heroes: a film of all the poses, picture by picture
 xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/face_pictures.gd -- out_folder kratt   # every face side by side, and Kratt's in a match
 xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/wardrobe_pictures.gd -- out_folder jacques_royal   # an outfit in the wardrobe, on the first screen and in a match
 xvfb-run -s "-screen 0 1280x720x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/hero_film.gd -- out_folder kratt side walk idle attack Q   # films how a hero moves, see the top of the file

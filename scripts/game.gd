@@ -1074,6 +1074,7 @@ func kill(tg: Unit, src: Unit) -> void:
 
 func _hero_down(h: Unit, by: Unit) -> void:
 	h.deaths += 1
+	h.streak = 0
 	h.respawn = minf(40, 6 + h.level * 2)
 	h.order = ""
 	h.cast = {}
@@ -1145,6 +1146,8 @@ func _hero_down(h: Unit, by: Unit) -> void:
 	var helpers: Array[int] = []
 	if k:
 		k.kills += 1
+		if not k.dead:  # what they left behind may still kill somebody, but the streak is over
+			k.streak += 1
 		var bounty: float = R.bounty + h.level * R.bounty_per_level
 		var who := took_part(h)
 		if not k in who:
@@ -1161,7 +1164,7 @@ func _hero_down(h: Unit, by: Unit) -> void:
 				o.assists += 1
 				helpers.append(o.id)
 	h.fought_by.clear()
-	emit("slain", { id = h.id, team = h.team, by = k.id if k else -1, helpers = helpers })
+	emit("slain", { id = h.id, team = h.team, by = k.id if k else -1, helpers = helpers, streak = k.streak if k else 0 })
 
 ## How news speaks of a hero: with the name of whoever plays it, in a match with others.
 static func called(h: Unit) -> String:

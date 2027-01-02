@@ -5,7 +5,7 @@ extends Control
 
 const VIEW := Vector2(740, 800)
 const SIDE := 640.0
-const SHOW := ["attack", "Q", "W", "E", "R"]   ## the moves a click goes through
+const SHOW := ["streak", "attack", "Q", "W", "E", "R"]   ## the moves a click goes through
 
 var hud: Hud
 var hero := ""

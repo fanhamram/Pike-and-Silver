@@ -163,4 +163,9 @@ def caped(clip, T, **k):
         if not memo: memo.append(hang(clip, T, **k))
         return dict(clip(t), **memo[0](t))
     return f
-CLIPS = dict(idle=(7.5, 30, caped(idle, 7.5, loop=True, air=.9)), ready=(1.2, 30, caped(ready, 1.2, loop=True, air=.6)), walk=(RUN, 60, caped(walk, RUN, loop=True, head=PACE)), attack=(.95, 60, caped(attack, .95)), ability_q=(.92, 60, caped(both, .92)), ability_w=(.71, 60, caped(pot, .71)), ability_e=(.70, 60, caped(flash, .70)), ability_r=(1.50, 60, caped(bless, 1.50)), stun=(1.2, 30, caped(stun, 1.2, loop=True)), die=(1.5, 60, caped(die, 1.5, settle=1.15)))
+PRESENT = dict(VOW, gun=((-.245, 1.235, .325), (.0, 1., -.035), (0, .035, 1.)), lg=.40, hipR=(-.03, 0, 0), chestR=(-.05, -.07, 0), headR=(-.16, .0, 0))
+BOW = dict(PRESENT, gun=((-.235, 1.165, .345), (.0, 1., .03), (0, -.03, 1.)), chestR=(-.03, .13, 0), headR=(.0, .46, 0), hip=(0, -.02, -.02))
+def streak(t):   # he presents arms, bows over the gun, and then his eyes come up; through the mask one hears him breathe
+    k = keys(t, [(0, GUARD), (.05, dict(PRESENT, hilt=0.)), (.25, PRESENT, .7), (.50, BOW), (.72, BOW), (1.05, PRESENT), (9., PRESENT)]); s = t - 1.2; w = pi * s; b = .5 - .5 * np.cos(w); k['air'] = .15 + .95 * b; k['hilt'] = 0.; add(k, 'hip', .006 * np.sin(w), .008 * b, 0); add(k, 'chestR', .02 * np.sin(w), -.045 * b, 0); add(k, 'headR', .07 * np.sin(w), .05 - .07 * b, .05 * np.sin(w)); p, d, u = k['gun']; k['gun'] = ((p[0], p[1] + .018 * b, p[2]), d, u); return fit(dogs(k, go(t, (.95, .07, 1.)), go(t, (1.06, .07, 1.))))
+CAPES = ['Cape' + a + b for a in 'LMR' for b in '1234']
+CLIPS = dict(idle=(7.5, 30, caped(idle, 7.5, loop=True, air=.9)), ready=(1.2, 30, caped(ready, 1.2, loop=True, air=.6)), walk=(RUN, 60, caped(walk, RUN, loop=True, head=PACE)), attack=(.95, 60, caped(attack, .95)), ability_q=(.92, 60, caped(both, .92)), ability_w=(.71, 60, caped(pot, .71)), ability_e=(.70, 60, caped(flash, .70)), ability_r=(1.50, 60, caped(bless, 1.50)), stun=(1.2, 30, caped(stun, 1.2, loop=True)), streak=(3.2, 30, rounded(caped(streak, 3.2, air=.7), 3.2, *CAPES)), die=(1.5, 60, caped(die, 1.5, settle=1.15)))

@@ -90,6 +90,15 @@ def keys(t, ks):
     for (t0, a, *_), (t1, b, *e) in zip(ks, ks[1:]):
         if t <= t1: u = np.clip((t - t0) / (t1 - t0), 0, 1); return lerp(a, b, u * u * (3 - 2 * u) if not e else u ** e[0])
     return ks[-1][1]
+ROUND = 2.   # every hero has a `streak`, which their portrait plays when they are on a killstreak. Its last seconds, so many, run into each other and are repeated for as long as the pose is held
+def rounded(f, T, *names):
+    "a `streak` in which these bones only hang or swing, and have to be led back to where they were when the round began"
+    def mix(x, a, b, w): return tuple(mix(*q, w) for q in zip(x, a, b)) if isinstance(x, tuple) else x + (a - b) * w
+    def g(t):
+        k = f(t); w = np.clip((t - T + ROUND) / ROUND, 0, 1) ** 3
+        if w > 0: a, b = f(T - ROUND), f(T); k = dict(k, **{n: mix(k[n], a[n], b[n], w) for n in names})
+        return k
+    return g
 def stride(ph, x, step, lift, duty=.40, w=0.):
     u = (ph / (2 * pi)) % 1
     if u < duty: q = u / duty; return ((w * x, .0 + .05 * max(q - .75, 0) * 4, step * (1 - 2 * q)), .08 * x, -.25 * max(.2 - q, 0) * 5 + .55 * max(q - .7, 0) / .3)

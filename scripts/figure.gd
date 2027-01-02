@@ -8,7 +8,7 @@ const CLIPS := {
 	R = ["ability_r", "attack"], W = ["ability_w", "attack"], stun = ["stun", "idle"], charge = ["charge", "ability_e", "run", "walk"],
 	beam = ["beam", "aim"], aim = ["aim", "idle"], ready = ["ready", "idle"], stalk = ["stalk", "walk"], whirl = ["whirl", "ability_r"], die = ["die", "stun"], rise = ["rise", "idle"], plant = ["plant", "idle"],
 	press = ["walk_aim", "walk"], guard = ["guard", "ability_w"], spit = ["spit", "attack"], wave = ["wave", "attack"], lift = ["lift", "idle"], wake = ["wake", "idle"],
-	hold = ["hold", "idle"], carry = ["carry", "walk"], throw = ["throw", "ability_w"], pound = ["pound", "ability_r"],
+	hold = ["hold", "idle"], carry = ["carry", "walk"], throw = ["throw", "ability_w"], pound = ["pound", "ability_r"], streak = ["streak", "ready"],
 }
 ## The speed at which the feet in a hero's walk keep hold of the ground. It is the speed the clip was made for, see sculpt/.
 const STRIDE := { jacques = 325.0, augustine = 345.0, leshy = 330.0, kratt = 342.0, condamne = 328.0, osman = 330.0, corvino = 325.0, swan = 330.0, greenman = 340.0, golem = 340.0, jacinto = 330.0, kalthoff = 325.0, wolfe = 330.0, werewolf = 375.0 }
@@ -62,6 +62,7 @@ var lit := 0.0  # how white a troop flashes
 var stung := 1.0  # how hard the last blow was: a tap hardly flashes
 var skins: Array[GeometryInstance3D] = []
 var size := 0.0  # how big a hero who grows is drawn, next to how they began
+var boasting := false    ## they strike their pose for a killstreak. Only in a portrait, see scripts/portrait.gd
 
 ## Where their head is now: the model's `Head` bone, or near the top of one that has none.
 func head() -> Vector3:
@@ -278,6 +279,12 @@ func gesture(key: String) -> void:
 
 ## What a sculpted hero is doing. sp: how fast they go.
 func _hero(u: Unit, sp: float, moving: bool, dt: float, since: float) -> void:
+	if boasting:
+		_play("streak")
+		player.speed_scale = 1.0
+		if quirks.wheel >= 0:
+			quirks.spin(6.0, dt)
+		return
 	kick += dt
 	var casts: bool = not u.cast.is_empty() and not u.cast.get("turn", false)  # while they still turn toward it the gesture has not begun
 	if casts:
