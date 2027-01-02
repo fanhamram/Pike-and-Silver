@@ -32,13 +32,14 @@ Each has three parts. **From the design document** is the original text. **Decid
 - The werewolf form is his ultimate. It lasts 12 seconds at the first rank and 22 at the last, then goes on cooldown. He can end it early.
 - While it lasts, it replaces his abilities with others.
 - As a man, his normal attack is a shotgun blast.
-- One of his three basic abilities as a man throws a net that slows.
+- His three basic abilities as a man:
+  - He throws a net that slows everyone where it lands.
+  - He fires a heavy blast whose recoil throws him backward.
+  - He claws everyone close in front of him with the wolf arm, and knocks them back.
 - He senses enemies below 25% health, and deals more damage to them.
 - As a werewolf he leaps, mauls an enemy, which silences them, and howls, which stuns for 0.2 seconds.
 
 **Still open**
-- What are his other two basic abilities as a man?
-- Does the net catch one enemy or everyone where it lands, and by how much does it slow them?
 - Is sensing the wounded his innate passive, and does it also work as a werewolf?
 
 **To plan for:** he needs two models, two sets of animations and two sets of abilities. No hero in the game changes form yet.
