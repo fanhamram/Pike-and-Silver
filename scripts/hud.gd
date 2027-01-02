@@ -475,10 +475,14 @@ func refresh() -> void:
 	shop_button.pivot_offset = shop_button.size / 2
 	shop_button.modulate = Color(1.35, 1.2, 0.8) if g.at_shop(me) else Color.WHITE
 	var fading := me.veil > 0 and me.hid < 1
-	channel.visible = me.recall > 0 or not me.cast.is_empty() or fading or me.mute > 0
+	var over := Wilds.crossing(g, me)
+	channel.visible = me.recall > 0 or over or not me.cast.is_empty() or fading or me.mute > 0
 	if me.recall > 0:
 		channel_name.text = "Recall %.1f" % me.recall
 		channel_bar.value = 1 - me.recall / me.recall_max
+	elif over:
+		channel_name.text = "Crossing %.1f" % maxf(0, over.t)
+		channel_bar.value = 1 - over.t / over.dur
 	elif me.cast:
 		channel_name.text = Data.of(me).abilities[me.cast.key].name
 		channel_bar.value = 1 - me.cast.t / me.cast.dur

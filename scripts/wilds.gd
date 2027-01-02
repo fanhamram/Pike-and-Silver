@@ -1,19 +1,22 @@
 class_name Wilds
-## What the map does by itself during a match: the ship of Isis on the river. Only the host's computer runs this.
-## All there is to know about it is in its zone, so that every player's computer draws the same. Numbers are in `SHIP` and `GIFTS` in scripts/data.gd.
+## What the map does by itself during a match: the ship of Isis on the river, and the standing stones that carry heroes at night. Only the host's computer runs this.
+## All there is to know about it is in its zone, so that every player's computer draws the same. Numbers are in `SHIP`, `GIFTS` and `RING` in scripts/data.gd.
 
 const S := Data.SHIP
-const LOOKS := ["ship"]   ## zones that are looked after here
+const LOOKS := ["ship", "crossing"]   ## zones that are looked after here
 
 static func step(g: Game, dt: float) -> void:
 	g.next_ship -= dt
 	if g.next_ship <= 0:
 		g.next_ship = INF
 		launch(g)
+	if Hours.is_night(g.t):
+		_gather(g)
 
 static func tick(g: Game, z: Dictionary, dt: float) -> void:
 	match z.look:
 		"ship": _ship(g, z, dt)
+		"crossing": _crossing(g, z)
 
 # ---------------------------------------------------------------- the ship of Isis
 
@@ -122,3 +125,37 @@ static func tick_boon(g: Game, h: Unit, dt: float) -> void:
 		var k: float = Data.GIFTS.health.n / Data.GIFTS.health.time * dt
 		g.heal(h, h.max_hp * k)
 		h.mana = minf(h.max_mana, h.mana + h.max_mana * k)
+
+# ---------------------------------------------------------------- the rings of standing stones
+
+## Whether the stones would carry this hero now if they went on standing there.
+static func _waits(g: Game, h: Unit) -> bool:
+	return Hours.is_night(g.t) and g.can_act(h) and h.order == "" and h.cast.is_empty() and h.vel.length() < 12 and GameMap.ring_at(h.pos, Data.RING.r) >= 0
+
+## By night a hero who stands still in one ring for a moment is carried to the other. Whoever is on the way is a zone of their own, so both rings can show it to everyone.
+static func _gather(g: Game) -> void:
+	for h in g.heroes:
+		if h.crossed <= 0 and _waits(g, h) and not crossing(g, h):
+			g.uid += 1
+			g.zones.append({ id = g.uid, look = "crossing", pos = h.pos, to = GameMap.mir(h.pos), r = Data.RING.r, t = Data.RING.takes, dur = Data.RING.takes, team = h.team, who = h.id, calm = h.combat })
+
+## Their crossing, or nothing.
+static func crossing(g: Game, h: Unit) -> Dictionary:
+	for z in g.zones:
+		if z.look == "crossing" and z.who == h.id:
+			return z
+	return {}
+
+static func _crossing(g: Game, z: Dictionary) -> void:
+	for h in g.heroes:
+		if h.id != z.who:
+			continue
+		if not _waits(g, h) or h.combat > z.calm:   # they moved, or were hit
+			z.t = 0
+		elif z.t <= 0:
+			h.crossed = Data.RING.rests
+			g.emit("cross", { pos = h.pos, team = h.team, id = h.id })
+			g._teleport(h, GameMap.mir(h.pos))
+			g.emit("cross", { pos = h.pos, team = h.team, id = h.id })
+			g.emit("spawn", { pos = h.pos, id = h.id })
+		z.calm = h.combat
