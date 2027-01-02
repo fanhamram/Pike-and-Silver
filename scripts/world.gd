@@ -17,6 +17,7 @@ var winds := Winds.new(self)      ## and what Kratt's do
 var flames := Flames.new(self)    ## and Condamne's fire
 var risen := Risen.new(self)      ## and Osman's dead
 var bulwark := Bulwark.new(self)  ## and Swan's shield and wagons
+var thickets := Thickets.new(self)  ## and what the Green Man makes grow
 var beams := Beams.new(self)      ## and the towers'
 var impacts := Impacts.new(self)  ## what a blow does to whoever it hits
 var sun := DirectionalLight3D.new()
@@ -70,6 +71,7 @@ func _ready() -> void:
 	add_child(flames)
 	add_child(risen)
 	add_child(bulwark)
+	add_child(thickets)
 	add_child(beams)
 	add_child(impacts)
 
@@ -392,6 +394,7 @@ func set_game(game: Game, hero: Unit) -> void:
 	flames.clear()
 	risen.clear()
 	bulwark.clear()
+	thickets.clear()
 	beams.clear()
 	impacts.clear()
 	for f in falling:
@@ -454,6 +457,8 @@ func frame(dt: float) -> void:
 		if u.dead:
 			if u.kind == "struct" and u.sub != "banner":
 				_struct_down(u, live)
+			elif u.waking and shown(u):
+				_waking(u, live, dt)
 			continue
 		if not shown(u):
 			continue
@@ -520,6 +525,7 @@ func frame(dt: float) -> void:
 	flames.frame(dt)
 	risen.frame(dt)
 	bulwark.frame(dt)
+	thickets.frame(dt)
 	beams.frame(dt)
 	impacts.frame(dt)
 
@@ -542,6 +548,22 @@ func closest(u: Unit) -> float:
 		if o.team == 1 - u.team and not o.dead and o.kind in ["hero", "struct"] and (me == null or u.team != me.team or shown(o)):  # your own side learns nothing of someone lurking in the brush
 			d = minf(d, o.pos.distance_to(u.pos))
 	return clampf((Data.KRATT.seen_from - d) / (Data.KRATT.seen_from - 120.0), 0, 1)
+
+## Someone who has fallen and is about to stand up again lies where they fell.
+func _waking(u: Unit, live: Dictionary, dt: float) -> void:
+	live[u.id] = true
+	var f: Figure = figures.get(u.id)
+	if f == null:
+		f = Figures.make(u)
+		f.rotation.y = -u.face
+		f.pose(u, u.pos, clock, 0, 9.0)
+		add_child(f)
+		figures[u.id] = f
+	f.visible = in_view(u.pos, 200)
+	f.player.active = f.visible
+	if f.visible:
+		f.lie(u.waking.t - blend * Game.STEP)
+		f.glow(u, "me" if u == me else "foe" if me and u.team != me.team else "ally", false, dt)
 
 func _struct_down(u: Unit, live: Dictionary) -> void:
 	live[u.id] = true
