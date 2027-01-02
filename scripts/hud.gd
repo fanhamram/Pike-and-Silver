@@ -762,7 +762,8 @@ func pause() -> void:
 	v.add_child(row)
 	sheet.reset_size()
 
-func finish() -> void:
+## `got` is what the match brought the player, see `Accounts.record`.
+func finish(got := {}) -> void:
 	var g := main.g
 	var me := main.me
 	var won := g.winner == me.team
@@ -780,6 +781,7 @@ func finish() -> void:
 				for t in [h.name + (" (you)" if h == me else ""), h.level, h.kills, h.deaths, h.assists, h.denies, int(h.healed), "%d of %d" % [h.landed, h.thrown], int(h.earned)]:
 					grid.add_child(Look.label(str(t), 19, c, Look.bold))
 	v.add_child(grid)
+	v.add_child(Profile.gains(self, got))
 	var row := HBoxContainer.new()
 	row.add_child(Look.button("Play again", func(): main.begin(), true))
 	row.add_child(Look.button("Change lane", func(): main.to_lanes()))
@@ -794,6 +796,13 @@ func lane_screen() -> void:
 	lanes = LaneSelect.new()
 	start.add_child(lanes)
 	lanes.setup(main, portraits, from_above)
+
+## The player's heroes, feats and matches, and the accounts on this computer.
+func profile_screen(tab := "heroes") -> void:
+	clear_start()
+	var p := Profile.new()
+	start.add_child(p)
+	p.setup(self, tab)
 
 func clear_start() -> void:
 	lanes = null
@@ -834,6 +843,9 @@ func first_screen() -> void:
 	var help := Look.shadowed(Look.label("Click to move and attack. Press Q, W, E or R to see where an ability lands, then left-click to cast it. A attack-moves, B recalls, P opens the shop.", 17))
 	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(help)
+	var plate := Profile.plate(self)
+	start.add_child(plate)
+	_pin(plate, Control.PRESET_TOP_RIGHT, Vector2(-16, 16))
 
 func _choice(row: Control, title: String, picks: Dictionary, field: String) -> void:
 	row.add_child(Look.shadowed(Look.label(title, 18, Look.INK, Look.bold)))
@@ -868,6 +880,7 @@ func _card(id: String) -> Control:
 	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	Profile.mark(pic, id)
 	v.add_child(pic)
 	v.add_child(Look.label(d.name, 30, Look.GOLD if on else Look.INK, Look.title))
 	v.add_child(Look.wrap(Look.label(d.role, 15, Look.DIM), wide))

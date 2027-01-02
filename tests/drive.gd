@@ -14,7 +14,7 @@ func _init() -> void:
 	root.add_child.call_deferred(m)
 	await frames(20)
 	RenderingServer.render_loop_enabled = false  # only draw the frames that are saved; needs --fixed-fps 60
-	for s in ["start", "lanes", "lane", "fight", "jacques", "leshy", "kratt", "condamne", "osman", "swan", "innates", "innates_more", "learn", "base", "enemy", "shop", "end"]:
+	for s in ["start", "lanes", "lane", "fight", "jacques", "leshy", "kratt", "condamne", "osman", "swan", "innates", "innates_more", "learn", "base", "enemy", "shop", "end", "account"]:
 		if want.is_empty() or s in want:
 			var t := Time.get_ticks_msec()
 			await call(s)
@@ -788,3 +788,79 @@ func end() -> void:
 	m.begin()
 	await frames(3)
 	print("  play again: t=", m.g.t, " ended=", m.ended)
+
+## Presses the first button on the screen that begins with `what`.
+func press(what: String) -> void:
+	for b in m.hud.root.find_children("*", "Button", true, false):
+		if b.is_visible_in_tree() and b.text.begins_with(what):
+			click(b.get_global_rect().get_center())
+			await frames(4)
+			return
+	print("  FAIL  there is no button ", what)
+
+## A guest plays, makes an account that keeps the match, plays again and looks at every page. Nothing of it is written to the disk.
+func account() -> void:
+	RenderingServer.render_loop_enabled = true  # the pictures of the heroes are still being taken, and until then nothing can be clicked
+	while m.hud.from_above == null:
+		await process_frame
+	await frames(4)
+	RenderingServer.render_loop_enabled = false
+	Accounts.leave()
+	await new_match("swan", 6)
+	_win()
+	await frames(200)
+	await snap("account_guest_end")
+	await press("Make an account")
+	for c in "Zizka":
+		var e := InputEventKey.new()
+		e.unicode = c.unicode_at(0)
+		e.keycode = OS.find_keycode_from_string(c.to_upper())
+		e.pressed = true
+		root.push_input(e)
+	await frames(2)
+	await snap("account_make")
+	m.to_start(true)  # the match behind the menus ended and began again
+	await frames(2)
+	await press("Make it")
+	print("  the account is made, with the match in it: ", Accounts.title_name() == "Zizka" and Accounts.total(Accounts.now(), "played") == 1)
+	var likely := [["swan", true], ["leshy", false], ["jacques", true], ["swan", true], ["kratt", false]]
+	for i in 17:
+		var l: Array = likely[i % 5]
+		Accounts.record({ hero = l[0], won = l[1], time = 900.0 + i * 47, level = 12.0 + i % 8, kills = float(i * 7 % 13), deaths = float(i * 3 % 7), assists = float(i * 5 % 11), denies = 12.0 + i, healed = 14000.0 if l[0] == "leshy" else 0.0, landed = 40.0 + i, thrown = 90.0, earned = 12000.0, size = 6, skill = ["easy", "normal", "hard"][i % 3], lane = i % 4 })
+	Accounts.create("Mathilde of Kent", "condamne")
+	m.hud.profile_screen("feats")
+	await frames(2)
+	await snap("account_new")
+	Accounts.choose(Accounts.all().filter(func(a): return a.name == "Zizka")[0].id)
+	Accounts.set_title("won1")
+	for t in ["Accounts", "Heroes", "Feats", "Matches"]:
+		await press(t)
+		await snap("account_" + t.to_lower())
+	key(KEY_ESCAPE)
+	await frames(3)
+	print("  Escape goes back: ", m.hud.start.find_children("*", "Profile", true, false).is_empty())
+	await snap("account_start")
+	await new_match("jacques", 6)
+	_win()
+	await frames(200)
+	await snap("account_end")
+	var n := Accounts.total(Accounts.now(), "played")
+	await new_match("jacques", 1)
+	m.cheat("gold")
+	_win()
+	await frames(4)
+	print("  a match with testing tools does not count: ", Accounts.total(Accounts.now(), "played") == n)
+	await snap("account_tested")
+	Accounts.leave()
+	m.to_start()
+
+func _win() -> void:
+	for h in m.g.heroes:
+		h.kills = h.id % 9
+		h.deaths = h.id % 4
+	m.me.kills = 11
+	m.me.assists = 6
+	m.me.landed = 45
+	m.me.thrown = 60
+	m.g.t = 1100
+	m.g.winner = m.me.team
