@@ -13,6 +13,7 @@ const TIPS := {
 	beam = "The second tower's beam burns hotter the longer it stays on you. Step out of its reach and it starts over.",
 	brush = "You are in brush. Enemies outside it cannot see you until you attack or use an ability.",
 	night = "It is night. Heroes and troops see less far until dawn, but towers keep their fires lit. The moon by the clock shows how long it lasts.",
+	ship = "The ship of Isis lands where the minimap shows. Stand by it, with no enemy hero near, and your whole side gets its gift.",
 	shop = "You can afford an item. Walk to a jungle shop, or press B to recall.",
 }
 const SMOKE := Color("e8e4d6")
@@ -21,12 +22,14 @@ const FIRE := Color("ffbe50")
 var world := World.new()
 var hud := Hud.new()
 var sounds := Sounds.new()
+var net := Net.new()        ## playing with others
 var g: Game
 var me: Unit
 var pick := "augustine"
 var skill := "normal"
 var size := 6               ## heroes per side
 var lane := 1               ## the lane you chose, counted from 0
+var going := 1              ## the lane you start in, in the match that is on
 var bound := false          ## still on your way to it, from the start of the match until you first leave the base
 var roll := -1              ## who else plays: drawn once for each match, so the lane screen shows the team you get
 var playing := false
@@ -35,7 +38,9 @@ var ended := false
 var tested := false        ## the testing tools were used, so the match does not count toward anyone's progress
 var armed := ""            ## the ability whose aim is showing
 var held := false
-var waiting := {}          ## an ability asked for a moment too early: key, at, t. It goes off as soon as it can
+var hands: Press            ## the player's ability keys
+var waiting: Dictionary:    ## an ability asked for a moment too early: key, at, t. It goes off as soon as it can
+	get: return hands.waiting if hands else {}
 var held_t := 0.0
 var acc := 0.0
 var locked := true
@@ -55,6 +60,9 @@ func _ready() -> void:
 	add_child(world)
 	add_child(sounds)
 	add_child(hud)
+	net.name = "Net"  # calls between computers find it by this name
+	net.main = self
+	add_child(net)
 	take_likes()
 	hud.setup(self)
 	hud.minimap.looked.connect(func(p): peek = p)
@@ -62,7 +70,7 @@ func _ready() -> void:
 	hud.minimap.sent.connect(func(p):
 		armed = ""
 		if not paused and not ended:
-			g.move(me, p))
+			give("move", [p]))
 	to_start()
 	hud.start.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED  # until the cards are in their places, a click could land on the wrong hero
 	await hud.take_portraits()
@@ -84,7 +92,7 @@ func _reset() -> void:
 	armed = ""
 	tested = false
 	held = false
-	waiting = {}
+	hands = null
 	peek = Vector2.INF
 	pan = Vector2.ZERO
 	marks.clear()
@@ -131,8 +139,12 @@ func to_lanes() -> void:
 		to_start()
 	hud.lane_screen()
 
+## The screen for playing with others.
+func to_friends() -> void:
+	hud.friends_screen()
+
+## A match against the computer.
 func begin() -> void:
-	_reset()
 	Accounts.set_likes({ hero = pick, size = size, skill = skill, lane = lane, mute = sounds.mute })
 	var both := sides()
 	roll = -1
@@ -140,26 +152,51 @@ func begin() -> void:
 	for team in 2:
 		for i in size:
 			list.append({ id = both[team][i], team = team, bot = "" if team == 0 and i == 0 else skill, skin = Skins.worn(pick) if team == 0 and i == 0 else Skins.drawn(both[team][i]), post = Game.posts(team, size, lane)[i] })
+	enter(list, 0, lane)
+
+## Starts a match between those heroes, playing the one with that place in the list.
+func enter(list: Array, index: int, way: int) -> void:
+	_reset()
 	g = Game.new(list, randi() | 1)
-	me = g.heroes[0]
+	for i in list.size():
+		g.heroes[i].player = list[i].get("player", "")
+	me = g.heroes[index]
+	hands = Press.new(g, me)
+	var who := me.sub
 	world.set_game(g, me)
 	world.zoom = 1
 	world.look_at_point = me.pos
 	locked = true
 	playing = true
 	bound = true
+	going = way
 	told = {}
-	hud.face.texture = hud.faces.get(pick)
-	for k in ["Q", "W", "E", "R"]:
-		hud.skills[k].b.icon = load("res://ui/%s_%s.svg" % [pick, k.to_lower()])
-		var passive: bool = Data.HEROES[pick].abilities[k].has("passive")
-		hud.skills[k].key.text = "Passive" if passive else k
-	hud.show_innate(pick)
+	hud.show_shape()
+	hud.show_innate(who)
 	hud.skills.B.b.icon = load("res://ui/recall.svg")
 	hud.clear_start()
 	hud.start.visible = false
 	hud.play.visible = true
-	hud.feed("The Pantheon against The Balance. Troops march in %d seconds" % Data.RULES.first_wave)
+	hud.feed(("You fight for %s" % Data.TEAMS[me.team].name if net.online() else "The Pantheon against The Balance") + ". Troops march in %d seconds" % Data.RULES.first_wave)
+
+## Has the player's hero do something. Every command goes through here: in somebody else's match it is the host who does it, and we see it once it is done.
+func give(what: String, args := []) -> bool:
+	if net.guest():
+		net.ask(what, args)
+		return true
+	return g.callv(what, [me] + args) != false
+
+## Nothing moves while the game is paused, except in a match with others, which goes on behind the menu.
+func still() -> bool:
+	return paused and not net.online()
+
+## Leaves the match. When others are in it too, they stay, unless this is the host.
+func quit_match() -> void:
+	var with_others := net.online()
+	net.leave()
+	to_start()
+	if with_others:
+		to_friends()
 
 func pause(on: bool) -> void:
 	if ended:
@@ -181,14 +218,16 @@ func toggle_shop() -> void:
 		hud.shop()
 
 func buy(id: String) -> void:
-	sounds.play("coin" if g.buy(me, id) else "bad")
+	sounds.play("coin" if not g.why_not(me, id) and give("buy", [id]) else "bad")
 	hud.shop()
 
 func sell(id: String) -> void:
-	sounds.play("coin" if g.sell(me, id) else "bad")
+	sounds.play("coin" if g.at_shop(me) and g.owns(me, id) and give("sell", [id]) else "bad")
 	hud.shop()
 
 func cheat(what: String) -> void:
+	if net.online():
+		return
 	tested = true
 	match what:
 		"gold": g.pay(me, 2000)
@@ -281,10 +320,10 @@ func _key(e: InputEventKey) -> void:
 		KEY_P: toggle_shop()
 		KEY_Y: _lock(not locked)
 		KEY_S:
-			waiting = {}
-			g.stop(me)
+			hands.waiting = {}
+			give("stop")
 		KEY_A:
-			g.attack_move(me, mouse)
+			give("attack_move", [mouse])
 			marks.append({ p = mouse, l = 0.5, c = Color("ff6a55") })
 		KEY_M:
 			sounds.mute = not sounds.mute
@@ -299,18 +338,21 @@ func press(k: String) -> void:
 	if not playing or paused or ended or me.dead:
 		return
 	if k == "B":
-		g.start_recall(me)
+		give("start_recall")
 		return
-	var a: Dictionary = Data.HEROES[me.sub].abilities[k]
+	var a: Dictionary = Data.of(me).abilities[k]
 	if a.has("passive"):
 		return
 	if k == "W" and me.brace:  # the shield comes up again, with nothing to aim
-		g.use(me, k, mouse)
+		give("use", [k, mouse])
 		return
 	if armed == k:
 		armed = ""
 		return
-	if not _soon(k):
+	if me.mute > Press.EARLY:
+		_told_silent()
+		return
+	if not hands.soon(k):
 		sounds.play("bad")
 		if me.ranks[k] == 0:
 			hud.overlay.word(me.pos, "Learn it first: Shift + %s" % k if g.can_learn(me, k) else "Not learned yet", Color("ffd54a"))
@@ -323,59 +365,39 @@ func press(k: String) -> void:
 	else:
 		armed = k
 
+func _told_silent() -> void:
+	sounds.play("bad")
+	hud.overlay.word(me.pos, "Silenced", Sides.mark(1 - me.team, Edicts.VIOLET))
+
 ## Spends a point on an ability.
 func learn(k: String) -> void:
 	if not playing or paused or ended:
 		return
-	if not g.learn(me, k):
+	if not g.can_learn(me, k) or not give("learn", [k]):
 		sounds.play("bad")
 	elif hud.telling == k:
 		hud._tell(k)
 
-## How long an ability pressed too early still counts.
-const EARLY := 0.3
-
-## Ready, or so nearly ready that pressing it counts.
-func _soon(k: String) -> bool:
-	var left: float = me.cd[k]
-	me.cd[k] = minf(left, 0.0)
-	var yes := left <= EARLY and g.ready(me, k)
-	me.cd[k] = left
-	return yes
-
-## Whether something that will soon be over keeps an ability from going off now.
-func _busy(k: String) -> bool:
-	return not me.cast.is_empty() or not me.dash.is_empty() or me.brace or me.carried != null or me.stun > 0 or me.cd[k] > 0
-
-## An ability asked for too early goes off on the first tick that allows it, at the spot it was aimed at.
 func _try_waiting(dt: float) -> void:
-	if waiting.is_empty() or me == null:
-		return
-	if me.dead:
-		waiting = {}
-		return
-	if me.cast.is_empty() and me.dash.is_empty():
-		waiting.t -= dt
-	if g.use(me, waiting.key, waiting.at) or waiting.t <= 0:
-		waiting = {}
+	if hands:
+		hands.tick(dt)
 
 func _fire(k: String) -> void:
-	waiting = {}
-	if g.use(me, k, mouse) or me.dead:
+	if me.mute > Press.EARLY:
+		_told_silent()
 		return
-	if _busy(k) and _soon(k):
-		waiting = { key = k, at = mouse, t = EARLY }
+	if hands.would(k, mouse) and give("use", [k, mouse]) if net.guest() else hands.fire(k, mouse):
 		return
 	sounds.play("bad")
-	if Data.HEROES[me.sub].abilities[k].has("lock"):
+	if Data.of(me).abilities[k].has("lock"):
 		hud.overlay.word(me.pos, "No enemy hero in sight", Look.BAD)
 
 func _order(first: bool) -> void:
 	var u := _under() if first else null
 	if u and g.vulnerable(u):
-		g.attack(me, u)
+		give("attack", [u])
 		return
-	g.move(me, mouse)
+	give("move", [mouse])
 	if first:
 		marks.append({ p = mouse, l = 0.5, c = Look.GOOD })
 
@@ -409,8 +431,8 @@ func _process(delta: float) -> void:
 	if g == null:
 		return
 	mouse = world.ground_at(get_viewport().get_mouse_position())
-	if not paused:
-		acc += dt
+	if not still():
+		acc += dt * (net.mirror.pace() if net.mirror else 1.0)
 		var n := 0
 		while acc >= Game.STEP and n < 4:
 			n += 1
@@ -421,9 +443,17 @@ func _process(delta: float) -> void:
 					held_t = 0.12
 					if me.target == null:
 						_order(false)
+			if net.mirror:
+				net.mirror.step()
+				if net.mirror.starved == 45:
+					hud.feed("Nothing comes from the host. Waiting...")
+				continue
 			if not ended:
 				_try_waiting(Game.STEP)
+			net.before_step()
+			var first := g.events.size()
 			g.step()
+			net.after_step(first)
 		if n == 4:
 			acc = 0
 		_hours()
@@ -436,8 +466,8 @@ func _process(delta: float) -> void:
 	world.blend = clampf(acc / Game.STEP, 0, 1)
 	_camera(dt)
 	world.pointed = _under() if me and not paused and not ended else null
-	world.frame(0.0 if paused else dt)
-	sounds.hum(world.beams.loud if me and not paused and not ended else 0.0, world.beams.heat, dt)
+	world.frame(0.0 if still() else dt)
+	sounds.hum(world.beams.loud if me and not still() and not ended else 0.0, world.beams.heat, dt)
 	_draw_ground(dt)
 	world.ink.end()
 	world.marks.end()
@@ -445,7 +475,7 @@ func _process(delta: float) -> void:
 	if playing:
 		if bound and GameMap.in_base(me.pos) != me.team:
 			bound = false
-		hud.minimap.way = lane if bound else -1
+		hud.minimap.way = going if bound else -1
 		hud.refresh()
 		if not paused and not ended:
 			_tips(dt)
@@ -478,6 +508,30 @@ func _hours() -> void:
 		hud.feed("Night falls. Heroes see less far until dawn" if night else "Day breaks")
 		sounds.play("dusk" if night else "dawn", 1.2)
 
+func _ship(e: Dictionary, seen: bool) -> void:
+	var gift: Dictionary = Data.GIFTS[e.gift]
+	match e.what:
+		"comes":
+			sounds.play("sistrum", 1.1)
+			if me:
+				hud.feed("The ship of Isis is on its way with %s" % gift.name.to_lower())
+		"lands":
+			if seen:
+				sounds.play("sistrum", 0.7)
+				_ring(e.pos, Data.SHIP.r, 0.8, gift.c)
+		"taken":
+			sounds.play("sistrum", 1.0)
+			if me:
+				sounds.play("dawn" if e.team == me.team else "bad", 1.0)
+				hud.feed("%s the ship of Isis: %s" % ["Your side claimed" if e.team == me.team else "The enemy claimed", gift.name.to_lower()])
+			if seen:
+				_ring(e.pos, 260, 0.9, gift.c)
+				world.puff(e.pos, 60, null, 34, gift.c, 380, 8, 1.1)
+				for h in g.heroes:
+					if h.team == e.team and not h.dead and world.shown(h) and h.pos.distance_to(e.pos) < 1400:
+						for i in 3:
+							world.growths.flow(e.pos, h, gift.c)
+
 func _finish() -> void:
 	ended = true
 	armed = ""
@@ -489,6 +543,8 @@ func _record() -> Dictionary:
 	if tested:
 		return {}
 	var m := { hero = me.sub, won = g.winner == me.team, time = g.t, size = size, skill = skill, lane = lane }
+	if net.online():
+		m.merge({ friends = net.seats.size() > 1, size = net.size, skill = net.skill, lane = going }, true)
 	for k in ["level", "kills", "deaths", "assists", "denies", "healed", "landed", "thrown", "earned"]:
 		m[k] = float(me.get(k))
 	return Accounts.record(m)
@@ -505,7 +561,7 @@ func _draw_ground(dt: float) -> void:
 		ink.ring(r.p, r.r * (1.1 - k * 0.8), 18 * k + 2, r.c, k, 7)
 	rings = rings.filter(func(r): return r.l > 0)
 	for h in g.heroes:
-		if h.cast and h != me and world.shown(h) and not h.dead and not h.cast.lock and (Data.HEROES[h.sub].abilities[h.cast.key].range > 0 or h.cast.key == "Q" or h.sub == "leshy" or h.sub + h.cast.key in ["krattR", "greenmanE"]):
+		if h.cast and h != me and world.shown(h) and not h.dead and not h.cast.lock and (Data.of(h).abilities[h.cast.key].range > 0 or h.cast.key == "Q" or h.sub == "leshy" or h.shape() + h.cast.key in ["krattR", "greenmanE", "werewolfE"]):
 			_aim(h, h.cast.key, h.cast.to, me != null and h.team != me.team)
 	if me == null or me.dead:
 		return
@@ -514,7 +570,7 @@ func _draw_ground(dt: float) -> void:
 	elif me.cast and not me.cast.lock:
 		_aim(me, me.cast.key, me.cast.to, false)
 	elif hud.telling and hud.telling in me.ranks:  # how far a passive reaches, while you read about it
-		var a: Dictionary = Data.HEROES[me.sub].abilities[hud.telling]
+		var a: Dictionary = Data.of(me).abilities[hud.telling]
 		if a.has("passive") and Game.wide(me, hud.telling) > 0:
 			world.marks.reach(world.at(me), Game.wide(me, hud.telling), Marks.YOURS, 0.8, 24, world.clock * 0.012)
 	if me.target and not me.target.dead:
@@ -523,7 +579,7 @@ func _draw_ground(dt: float) -> void:
 ## Where an ability will land. Every marker covers exactly what the rules in Game will hit: a body is hit once its edge is inside.
 func _aim(h: Unit, key: String, to: Vector2, foe: bool) -> void:
 	var on := world.marks
-	var a: Dictionary = Data.HEROES[h.sub].abilities[key]
+	var a: Dictionary = Data.of(h).abilities[key]
 	var wide := Game.wide(h, key)
 	var c := Sides.area(h.team, h.id)
 	var p := world.at(h)
@@ -545,12 +601,14 @@ func _aim(h: Unit, key: String, to: Vector2, foe: bool) -> void:
 		on.area(p, wide, c, 1, done, turn)
 	elif h.sub == "kratt" and key == "Q":
 		on.sweep(p, Data.KRATT.tip, a.range, d.angle() - Data.KRATT.sweep_arc / 2, Data.KRATT.sweep_arc, c, 1, done)
-	elif a.get("aim") == "spot":
+	elif a.get("aim") in ["spot", "leap"]:
 		if not foe:
 			on.reach(p, a.range, c, 0.7)
 		on.area(p + d * minf(a.range, p.distance_to(to)), wide, c, 1, done, turn)
 	elif a.get("aim") == "cone":
 		on.sweep(p, a.range * 0.3, a.range, d.angle() - a.get("arc", Data.CONDAMNE.melt_arc) / 2, a.get("arc", Data.CONDAMNE.melt_arc), c, 1, done)
+		if key == "W" and h.shape() == "wolfe" and h == me and h.root <= 0:  # and where it throws him
+			on.reach(p - d * Data.WOLFE.recoil, h.r, c, 0.8, 5, turn)
 	elif a.get("aim") == "wall":
 		if not foe:
 			on.reach(p, a.range, c, 0.7)
@@ -558,7 +616,7 @@ func _aim(h: Unit, key: String, to: Vector2, foe: bool) -> void:
 		on.lane(q - d.orthogonal() * wide / 2, q + d.orthogonal() * wide / 2, Data.CONDAMNE.wall_half, c, 1, 0, done)
 	elif a.get("aim") == "guard":
 		world.bulwark.cover(p, d.angle(), c, 0.6 + 0.4 * done)
-	elif h.sub == "swan" and key == "Q":
+	elif h.shape() + key in ["swanQ", "werewolfW"]:
 		on.lane(p, p + d * a.range, wide / 2, c, 1, 1, done)
 	elif h.sub == "augustine" and key == "E":
 		on.lane(p, p + d * a.range, Data.CHARGE_WIDE, c, 1, 1, done)
@@ -570,7 +628,7 @@ func _ring(p: Vector2, r: float, l: float, c: Color) -> void:
 
 ## Whether `e` happened to a hero the player cannot see. Showing it would give away where they hide.
 func _unseen(e: Dictionary) -> bool:
-	if e.k in ["hit", "dmg", "level", "learn", "text"]:
+	if e.k in ["hit", "dmg", "level", "learn", "text", "mute", "tithe"]:
 		for h in g.heroes:
 			if h.id == e.get("id", -1):
 				return not world.shown(h)
@@ -599,7 +657,7 @@ func _events() -> void:
 						continue
 					_hit_seen(e)
 			"dmg":
-				if me:
+				if me and (e.hero or e.src == me.id):
 					var ours: bool = mine or e.src == me.id  # other people's fights are kept smaller
 					hud.overlay.blow(e.pos, str(e.n), Look.BAD if mine else Color("ffd54a") if e.crit else Flames.FIRE if e.get("fire") else Color("dca0f2") if e.dot else Color.WHITE, 19 if e.dot or not ours else clampi(21 + e.n / 14, 22, 36) + (6 if e.crit else 0), not e.dot and ours)
 			"mend":
@@ -720,6 +778,31 @@ func _events() -> void:
 					sounds.play("horn", 1.3)
 					sounds.play("roots", 1.2)
 					world.shake = maxf(world.shake, 7)
+			"net":
+				if seen:
+					_ring(e.pos, e.r, 0.35, Sides.mark(e.team, Hunt.BONE))
+					world.hunt.land(e)
+					sounds.play("thud", 1.0, 1.3)
+			"scatter":
+				if seen:
+					world.hunt.scatter(e)
+			"turn":
+				if seen and (me == null or g.heroes.any(func(h): return h.id == e.id and world.shown(h))):
+					world.hunt.turn(e)
+					if e.form:
+						_ring(e.pos, 190, 0.6, Sides.mark(e.team, Hunt.AMBER))
+						world.shake = maxf(world.shake, 6)
+					sounds.play("snarl" if e.form else "wind", 1.4 if e.form else 0.6)
+			"pounce":
+				if seen:
+					_ring(e.pos, e.r, 0.35, Sides.mark(e.team, Hunt.BONE))
+					world.hunt.pounce(e)
+					world.shake = maxf(world.shake, 4)
+					sounds.play("thud", 1.5, 0.8)
+			"maul":
+				if seen:
+					world.hunt.bite(e)
+					sounds.play("snarl", 0.9, 1.3)
 			"quake":
 				if seen:
 					world.thickets.quake(e.pos, e.r, e.a, e.team)
@@ -749,6 +832,24 @@ func _events() -> void:
 					_ring(e.pos, 190, 0.7, Sides.mark(e.team, Thickets.SPRING))
 					world.thickets.bloom(e.id, e.pos, e.team)
 					sounds.play("bloom", 1.4)
+			"mute":
+				if mine:
+					armed = ""
+				if seen:
+					hud.overlay.word(e.pos + Vector2(0, 60), "Interrupted" if e.cut else "Silenced", Sides.mark(e.team, Edicts.VIOLET), 26)
+					_ring(e.pos, 90, 0.35, Sides.mark(e.team, Edicts.VIOLET))
+					sounds.play("hush", 0.7, 1.25)
+			"tithe":
+				if seen:
+					hud.overlay.word(e.pos + Vector2(0, -55), "-%d mana" % e.n, Color("9dbcff"), 24)
+					world.edicts.burnt(e.pos, e.n, e.team)
+					sounds.play("flare", 0.6, 1.4)
+			"interdict":
+				if seen:
+					_ring(e.pos, e.r, 0.5, Sides.mark(e.team, Edicts.VIOLET))
+					world.puff(e.pos, 20, null, 16, Sides.of(e.team, Edicts.VIOLET), 360, 7, 0.7)
+					sounds.play("toll", 1.5)
+					world.shake = maxf(world.shake, 6)
 			"clank":
 				if seen and world.bulwark.clank(e.pos, e.has("wood")):
 					sounds.strike("stone" if e.has("wood") else "blade", 0.5)
@@ -797,6 +898,8 @@ func _events() -> void:
 			"say":
 				if me:
 					hud.feed(e.s)
+			"ship":
+				_ship(e, seen)
 	g.events.clear()
 	if world.clock >= mend_t and told_mend:  # several heals land together, so they show as one number
 		mend_t = world.clock + Data.LESHY.beat
@@ -806,7 +909,7 @@ func _events() -> void:
 		told_mend.clear()
 
 ## What a blow sounds like where it lands, by who struck it. Anyone not named here sounds like a blade up close and like a shot from afar.
-const LANDS := { swan = "heavy", greenman = "heavy", augustine = "blade", kratt = "blade", pike = "blade", leshy = "soft", condamne = "sear", jacques = "shot", corvino = "shot", sprite = "blade", stump = "blade", risen = "blade" }
+const LANDS := { swan = "heavy", greenman = "heavy", jacinto = "shot", augustine = "blade", kratt = "blade", pike = "blade", leshy = "soft", condamne = "sear", jacques = "shot", corvino = "shot", sprite = "blade", stump = "blade", risen = "blade", wolfe = "shot", werewolf = "blade" }
 
 func _lands(who: String) -> String:
 	return LANDS.get(who, "blade" if Data.HEROES.has(who) and Data.HEROES[who].proj <= 0 else "shot")
@@ -880,11 +983,18 @@ func _attack_seen(e: Dictionary) -> void:
 		sounds.play("bow", 0.8)
 	elif e.sub == "swan":
 		sounds.play("scythe", 0.35, 0.8)
+	elif e.sub == "wolfe":
+		world.hunt.fire(e.pos, e.a, e.team, false, Data.HEROES.wolfe.range, Data.WOLFE.spread * 1.5)
+		sounds.play("bang", 0.85, 0.8)
+	elif e.sub == "werewolf":
+		sounds.play("scythe", 0.5 if me and e.id == me.id else 0.3, 1.15)
 	elif e.sub == "corvino":
 		world.powder.fire(e)
 		sounds.play("bang", 0.75, 1.0 if e.get("again") else 1.1)
 	elif e.sub == "greenman":
 		sounds.play("roots", 0.3, 1.6)
+	elif e.sub == "jacinto":
+		_pistol(e, g.heroes.any(func(h): return h.id == e.id and not h.left), false)
 	elif e.sub == "risen":
 		sounds.play("clash", 0.2)
 	elif e.sub == "shot" and e.team == 0:
@@ -899,7 +1009,24 @@ func _attack_seen(e: Dictionary) -> void:
 		world.puff(p, 34 if big else 110 if e.kind == "hero" else 52, e.a, 9 if e.head else 3, Sides.of(e.team, FIRE) if e.head else FIRE, 300 if e.head else 200, 8 if e.head else 6, 0.25 if e.head else 0.18)
 		sounds.play("boom" if big else "bang", 1.3 if e.head else 0.8 if e.kind == "hero" else 0.22)
 
+## One of Jacinto's pistols goes off: a small flash, and a lick of smoke that drifts back over the lock. loud: it was an ability.
+func _pistol(e: Dictionary, left: bool, loud: bool) -> void:
+	var at := Vector3(e.pos.x + cos(e.a) * 70, 110, e.pos.y + sin(e.a) * 70)
+	if world.figures.get(e.id) is Figure:
+		at = world.figures[e.id].muzzle(left)
+	var p := Vector2(at.x, at.z)
+	world.puff(p, at.y, e.a, 9 if loud else 4, SMOKE, 190 if loud else 120, 15 if loud else 9, 1.0, true)
+	world.puff(p, at.y, e.a, 8 if loud else 4, Sides.of(e.team, Edicts.VIOLET if e.get("key") == "Q" else Edicts.MANA) if loud else FIRE, 300 if loud else 190, 8 if loud else 5, 0.24 if loud else 0.16)
+	sounds.play("bang", 1.15 if loud else 0.62, 1.05 if loud else 1.3)
+
 func _ability_seen(e: Dictionary) -> void:
+	if e.sub == "jacinto":
+		if e.key in ["Q", "W"]:
+			_pistol(e, e.key == "W", true)
+		elif e.key == "E":
+			sounds.play("hush", 1.5)
+			world.puff(e.pos + Vector2.from_angle(e.a) * 40, 115, e.a, 8, Sides.of(e.team, Edicts.PALE), 420, 6, 0.35)
+		return
 	if e.sub == "leshy":
 		if e.key in ["Q", "W"]:
 			world.puff(e.pos + Vector2.from_angle(e.a) * 60, 100, e.a, 8, Sides.of(e.team, Growths.ROT if e.key == "Q" else Growths.MINT), 200, 9, 0.5)
@@ -955,6 +1082,28 @@ func _ability_seen(e: Dictionary) -> void:
 			world.puff(e.pos + Vector2.from_angle(e.a) * 62, 8, null, 9, Bulwark.DUST, 130, 15, 0.6, true)
 			sounds.play("thud", 1.1, 0.8)
 		return
+	if e.sub == "wolfe":
+		if e.key == "Q":
+			sounds.play("wind", 0.7, 1.6)
+		elif e.key == "W":
+			world.hunt.fire(e.pos, e.a, e.team, true, Data.HEROES.wolfe.abilities.W.range, Data.HEROES.wolfe.abilities.W.arc)
+			world.shake = maxf(world.shake, 7)
+			sounds.play("boom", 1.3, 1.25)
+		elif e.key == "E":
+			world.hunt.rake(e.pos, e.a, e.team)
+			sounds.play("scythe", 1.3, 0.9)
+		return
+	if e.sub == "werewolf":
+		if e.key == "Q":
+			world.puff(e.pos, 10, null, 10, Hunt.DUST, 200, 16, 0.6, true)
+			sounds.play("snarl", 0.6, 1.5)
+		elif e.key == "E":
+			for h in g.heroes:
+				if h.id == e.id:
+					world.hunt.howl(e.pos, Game.wide(h, "E"), e.team)
+			world.shake = maxf(world.shake, 4)
+			sounds.play("howl", 1.4)
+		return
 	if e.sub == "jacques" and e.key != "W":
 		var p: Vector2 = e.pos + Vector2.from_angle(e.a) * 150
 		world.puff(p, 110, e.a, 14, SMOKE, 260, 20, 1.2, true)
@@ -995,6 +1144,7 @@ func _tip_due(k: String) -> bool:
 		"beam": return g.structs[1 - me.team].any(func(l): return not l.tower2.dead and l.tower2.burning and l.tower2.target == me)
 		"brush": return me.brush >= 0
 		"night": return Hours.is_night(g.t)
+		"ship": return g.zones.any(func(z): return z.look == "ship" and z.won < 0)
 		"shop":
 			var id := g.next_buy(me)
 			return id != "" and me.offerings >= g.quote(me, id).price and g.t > 60 and not g.at_shop(me)

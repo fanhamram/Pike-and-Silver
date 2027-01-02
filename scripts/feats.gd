@@ -19,6 +19,7 @@ const LIST := {
 	roster = { name = "The Whole Company", about = "Win with every hero", title = "Master of All", xp = 1000, total = "heroes", n = 0 },  # 0: as many as there are heroes
 	roads = { name = "Every Road", about = "Win from each of the four lanes", title = "Wayfarer", xp = 300, total = "lanes", n = 4 },
 	hard = { name = "The Hard Way", about = "Win against hard computer players", title = "Hardened", xp = 300, one = { won = [1, 1], hard = [1, 1] } },
+	company = { name = "Good Company", about = "Win a match with friends in it", title = "Sworn Companion", xp = 200, one = { won = [1, 1], friends = [1, 1] } },
 	duel = { name = "Single Combat", about = "Win a match with one hero a side", title = "Duellist", xp = 150, one = { won = [1, 1], size = [1, 1] } },
 	kills10 = { name = "Ten in a Day", about = "Kill 10 heroes in one match", title = "Cutthroat", xp = 150, one = { kills = [10, MANY] } },
 	kills20 = { name = "Bloodier than Fleurus", about = "Kill 20 heroes in one match", title = "Scourge", xp = 400, one = { kills = [20, MANY] } },

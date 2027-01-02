@@ -32,6 +32,8 @@ const TRAIL_HALF := 72.0      ## half the width of a trail
 const TRAIL_CLEAR := 135.0    ## how far from its middle no tree stands
 const TRAIL_OPEN := 215.0     ## and how far you can walk from its middle where it leads through the forest outside the map
 
+const FAIRWAY := 130.0        ## how far from the river's middle no boulder lies, so that a ship gets through
+
 const LANE_HALF := 165.0      ## half the width of the road
 const SAMPLE := 75.0          ## spacing of the points a lane is stored as
 const BASE_R := 2150.0        ## the wall is a quarter circle around the corner
@@ -275,7 +277,7 @@ static func _plant() -> void:
 			var d := road(p)
 			if d < 400 or trail(p) < TRAIL_CLEAR + size or glade(p) < size or in_base(p) >= 0 or p.distance_to(CORNER[0]) < BASE_R + 260 or is_outside(p):
 				continue
-			if n.get_noise_2d(p.x, p.y) < (-0.12 if d < 520 else 0.02):
+			if n.get_noise_2d(p.x, p.y) < (-0.12 if d < 520 else 0.02) or absf(Scenery.river(p)) < FAIRWAY:
 				continue
 			var ok := true
 			for c in camps:

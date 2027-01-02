@@ -124,6 +124,9 @@ func _draw() -> void:
 	for u in world.g.units:
 		if not u.dead and world.shown(u) and world.in_view(u.pos, 150) and not (world.me and Game.dimmed(world.me, u.pos, u.r)):
 			_bar(u)
+	for z in world.g.zones:
+		if z.look == "ship" and z.won < 0 and world.in_view(z.pos, 200):
+			_gift(z)
 	for t in texts:
 		var p := world.on_screen(t.p, 90 + (1.1 - t.l) * 70)
 		if t.get("jump"):
@@ -138,6 +141,19 @@ func _draw() -> void:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0.05, 0.08, 0.06, 0.2 if me.waking else 0.55))  # so that you can watch yourself get up
 		_say(Vector2(size.x / 2, size.y * 0.4), "You have fallen", 44, Look.INK)
 		_say(Vector2(size.x / 2, size.y * 0.4 + 38), "You rise again in %d" % ceili(me.waking.t) if me.waking else "Back in %d. You can shop while you wait" % ceili(me.respawn), 24, Look.GOLD)
+
+const SILENCED := preload("res://ui/silenced.svg")
+func _silenced(at: Vector2, k: float, c: Color, a: float, left: float) -> void:
+	draw_circle(at, 20 * k, Color(Color("0a120d"), 0.9 * a))
+	draw_texture_rect(SILENCED, Rect2(at - Vector2(13, 12) * k, Vector2(26, 26) * k), false, Color(c.lightened(0.25), a))
+	draw_arc(at, 20 * k, -PI / 2, -PI / 2 + TAU * left, 28, Color(c, a), 3.5 * k, true)
+
+## What the ship brings, written over the place where it lands.
+func _gift(z: Dictionary) -> void:
+	var p := world.on_screen(z.pos, 330 if z.sail <= 0 else 20)
+	var c := Wonders.colour(z.gift)
+	_say(p, Data.GIFTS[z.gift].name, 24, c)
+	_say(p + Vector2(0, 21), "Lands in %d" % ceili(z.sail) if z.sail > 0 else "Stand by it to claim it", 17, Look.INK, 0.9)
 
 func _cracked(p: Vector2, k: float, c: Color) -> void:
 	var half := [Vector2(-9, -9), Vector2(-1, -10), Vector2(2, -4), Vector2(-3, 0), Vector2(1, 5), Vector2(-1, 11), Vector2(-7, 5), Vector2(-9, 0)]
@@ -203,8 +219,14 @@ func _bar(u: Unit) -> void:
 	var stolen := "-%d%% attack" % roundi(u.robbed * 100) if u.robbed_t > 0 else "+%d attack" % roundi(u.loot) if u.loot >= 1 else ""
 	if stolen:  # what Kratt has taken from them, or holds himself
 		_say(o + Vector2(w / 2, 34 * k), stolen, int(16 * k), Winds.STEEL, a * (clampf(u.robbed_t * 3, 0, 1) if u.robbed_t > 0 else 1.0))
+	var row := 50 if stolen else 34
+	if u.weak_t > 0:  # how much less they hurt anyone
+		_say(o + Vector2(w / 2, row * k), "-%d%% damage" % roundi(u.weak * 100), int(17 * k), Sides.mark(1 - u.team, Edicts.VIOLET).lightened(0.4), a * clampf(u.weak_t * 3, 0, 1))
+		row += 16
+	if u.mute > 0:  # the sign of silence, and round it how long it still lasts
+		_silenced(o + Vector2(-49, 7) * k, k, Sides.mark(1 - u.team, Edicts.VIOLET), a * clampf(u.mute * 6, 0, 1), clampf(u.mute / u.mute_most, 0, 1))
 	if u.crowd > 0:  # what Augustine gains from being surrounded
-		_say(o + Vector2(w / 2, (50 if stolen else 34) * k), "+%d armor" % roundi(u.crowd * Game.gift(u, "tough")), int(16 * k), Winds.STEEL, a)
+		_say(o + Vector2(w / 2, row * k), "+%d armor" % roundi(u.crowd * Game.gift(u, "tough")), int(16 * k), Winds.STEEL, a)
 	draw_circle(o + Vector2(-13, 8) * k, 14 * k, Color(Color("0a120d"), a))
 	_say(o + Vector2(-13, 14) * k, str(u.level), int(17 * k), Look.GOLD, a)
-	_say(q + Vector2(0, -h - 7 * k), u.name, int(18 * k), Look.INK, a)
+	_say(q + Vector2(0, -h - 7 * k), u.player if u.player else u.name, int(18 * k), Look.INK, a)

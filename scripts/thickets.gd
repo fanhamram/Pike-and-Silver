@@ -21,6 +21,7 @@ var keep := {}
 var held := {}                   ## hero id -> where their vines last reached
 var lashes: Array[Dictionary] = []   ## vines on their way back to him
 var quakes: Array[Dictionary] = []   ## ground that he broke open
+var broke := 0                   ## how many times so far, so that each keeps its own brambles
 var risen: Array[Dictionary] = []    ## flowers where someone has just stood up
 var leaf: ArrayMesh
 var drift := 0.0                 ## when the next leaves fall
@@ -210,7 +211,8 @@ func _hold(h: Unit) -> void:
 	w.ink.ring(p, u.r * 1.5 + 6, 5, c, 0.55 + 0.3 * sin(w.clock * 9), 5)
 
 func quake(p: Vector2, r: float, a: float, team: int) -> void:
-	quakes.append({ p = p, r = r, a = a, t = 0.0, team = team, id = w.g.uid * 100 + quakes.size() })
+	broke += 1
+	quakes.append({ p = p, r = r, a = a, t = 0.0, team = team, id = broke })
 	for i in 10:
 		var q := p + Vector2.from_angle(a + i * TAU / 10) * r * (0.45 + 0.35 * (i % 2))
 		w.puff(q, 8, null, 3, Color("b39a74"), 130, 20, 0.75, true)

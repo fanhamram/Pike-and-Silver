@@ -31,6 +31,9 @@ var info_text := Look.label("", 17, Color("24382c"))
 var info_ranks := GridContainer.new()  ## the numbers that grow, rank by rank
 var info_note := Look.label("", 16, Color("24382c"), Look.bold)
 var telling := ""           ## the ability the cursor is on
+var gift := PanelContainer.new()       ## what the ship of Isis gave you, while it lasts
+var gift_name := Look.label("", 19, Look.INK, Look.bold)
+var gift_text := Look.label("", 15, Look.DIM)
 var channel := VBoxContainer.new()
 var channel_name := Look.shadowed(Look.label("", 20, Look.INK, Look.bold))
 var channel_bar := ProgressBar.new()
@@ -43,6 +46,7 @@ var pictures := {}          ## both of those for everything a hero has been seen
 var wearing := {}           ## what each of them wears in theirs
 var front := false          ## the first screen is showing
 var lanes: LaneSelect             ## while you choose your lane, otherwise null
+var friends: Friends              ## while you meet others to play with, otherwise null
 var from_above: ImageTexture      ## the whole map, for choosing a lane on
 var slot_key := ""
 var shop_pick := ""               ## the item the shop's right side is about
@@ -78,6 +82,8 @@ func setup(m: Main) -> void:
 	root.add_child(sheet)
 	start.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.add_child(start)
+	for id in Data.ITEMS:  # now, rather than when the shop first opens
+		ItemIcon.of(id)
 
 func _pin(c: Control, where: Control.LayoutPreset, off := Vector2.ZERO) -> void:
 	c.set_anchors_preset(where)
@@ -253,6 +259,18 @@ func _innate_box() -> Control:
 	innate = { box = p, pic = pic, n = n }
 	return p
 
+## The picture and the four abilities of the shape your hero is in.
+var in_shape := ""
+func show_shape() -> void:
+	var me := main.me
+	in_shape = me.shape()
+	face.texture = faces.get(in_shape)
+	for k in ["Q", "W", "E", "R"]:
+		skills[k].b.icon = load("res://ui/%s_%s.svg" % [in_shape, k.to_lower()])
+		skills[k].key.text = "Passive" if Data.of(me).abilities[k].has("passive") else k
+	if telling:
+		_tell(telling)
+
 ## Puts the picked hero's innate passive in its box. One who has none yet shows no box.
 func show_innate(id: String) -> void:
 	innate.box.visible = Data.HEROES[id].has("innate")
@@ -266,6 +284,8 @@ func _refresh_innate(me: Unit) -> void:
 	innate.n.text = str(every - me.tally) if every > 0 and not full else "%.1f" % me.doomed.t if me.doomed else "%.1f" % me.quick if me.quick > 0 else "+%d" % roundi(held) if held > 0 else ""
 	full = full or me.quick > 0  # its frame is gold while it lasts
 	innate.pic.modulate = Look.GOLD if full and not innate.n.text else Color(1, 1, 1, 0.45) if innate.n.text else Color.WHITE
+	if Game.gift(me, "caught") > 0:  # Jacinto: someone in sight has just used an ability
+		full = main.g.heroes.any(func(o): return not o.dead and main.g.caught_out(me, o) and main.g.makes_out(me, o) and o.pos.distance_to(me.pos) < 1100)
 	innate.box.get_theme_stylebox("panel").border_color = Look.GOLD if full else Look.LINE
 	innate.box.modulate = Color(0.55, 0.55, 0.55) if me.dead else Color.WHITE
 
@@ -302,10 +322,10 @@ func _tell(k: String) -> void:
 		info_text.text = Data.ability_text(a, Data.innate_step(me.level))
 		info_note.text = "Always on, and never needs a point." + (" Grows at levels %s." % " and ".join(Data.RULES.innate_levels.slice(1).map(func(l): return str(l))) if Data.growing(a) else "")
 	else:
-		var a: Dictionary = Data.HEROES[me.sub].abilities[k]
+		var a: Dictionary = Data.of(me).abilities[k]
 		var wait: float = Data.at_rank(a, "cd", me.ranks[k]) * (1 - me.s.cdr)
 		var costs := "%s s, %d mana" % [String.num(wait, 1).trim_suffix(".0"), Data.at_rank(a, "mana", me.ranks[k])]
-		info_name.text = a.name + ((", passive" + (": %s s" % String.num(wait, 1).trim_suffix(".0") if wait > 0 else "")) if a.has("passive") else ": " + costs)
+		info_name.text = a.name + ((", passive" + (": %s s" % String.num(wait, 1).trim_suffix(".0") if wait > 0 else "")) if a.has("passive") else "" if me.form and k == "R" else ": " + costs)
 		info_text.text = Data.ability_text(a, me.ranks[k])
 		_tell_ranks(a, k)
 	info.visible = true
@@ -370,8 +390,22 @@ func _middle() -> void:
 	channel_bar.add_theme_stylebox_override("fill", Look.flat(Look.GOLD, 5))
 	channel.add_child(channel_bar)
 	channel.visible = false
-	for c in [tip, channel, info]:
+	gift.add_theme_stylebox_override("panel", Look.flat(Color(Look.PANEL, 0.92), 8, Look.LINE, 2, 12))
+	gift.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var both := VBoxContainer.new()
+	both.add_theme_constant_override("separation", -3)
+	both.add_child(gift_name)
+	both.add_child(gift_text)
+	gift.add_child(both)
+	gift.visible = false
+	_pin(gift, Control.PRESET_CENTER_BOTTOM, Vector2(-385, -152))
+	for c in [tip, channel, info, gift]:
 		play.add_child(c)
+
+## What a gift of the ship of Isis does.
+static func gift_says(id: String) -> String:
+	var d: Dictionary = Data.GIFTS[id]
+	return d.text % roundi(d.n * 100) if "%d" in d.text else d.text
 
 func feed(s: String) -> void:
 	var l := Look.shadowed(Look.label(s, 23, Look.INK, Look.bold))
@@ -401,6 +435,8 @@ func refresh() -> void:
 	bars.hp.late.anchor_right = me.hp / full
 	bars.hp.late.anchor_left = maxf(0, me.hp - me.owed) / full
 	level.text = "Lv %d" % me.level
+	if in_shape != me.shape():
+		show_shape()
 	var suggested := g.next_learn(me) if me.points() > 0 else ""
 	for k in skills:
 		var s: Dictionary = skills[k]
@@ -414,12 +450,16 @@ func refresh() -> void:
 				text = "Lv %d" % g.next_rank_at(me, k)
 			elif k == "W" and me.brace:  # how long the shield can still stand
 				text = "%.1f" % me.brace.t
+			elif k == "R" and me.form:  # how long they stay what they have become
+				wait = 1 - me.form_t / me.form_dur
+				text = str(ceili(me.form_t)) if me.form_t > 9.5 else "%.1f" % maxf(me.form_t, 0)
 			elif me.cd[k] > 0:
 				wait = me.cd[k] / me.cd_max[k]
 				text = str(ceili(me.cd[k])) if me.cd[k] > 9.5 else "%.1f" % me.cd[k]
 			elif k == "W" and me.sub == "osman" and me.fervor > 0:
 				text = "%d%%" % roundi(me.fervor * 100)
-			s.b.modulate = Color(0.55, 0.55, 0.55) if locked or me.dead else Color(0.6, 0.72, 1.2) if me.mana < g.num(me, k, "mana") else Color.WHITE
+			var silent: bool = me.mute > 0 and not Data.of(me).abilities[k].has("passive") and not (k == "W" and me.brace)
+			s.b.modulate = Color(0.55, 0.55, 0.55) if locked or me.dead else Color(0.5, 0.38, 0.72) if silent else Color(0.6, 0.72, 1.2) if me.mana < g.num(me, k, "mana") else Color.WHITE
 			for i in s.pips.get_child_count():
 				s.pips.get_child(i).color = Look.GOLD if i < me.ranks[k] else Color(0.03, 0.06, 0.04, 0.9)
 			s.plus.visible = g.can_learn(me, k)
@@ -435,22 +475,30 @@ func refresh() -> void:
 	shop_button.pivot_offset = shop_button.size / 2
 	shop_button.modulate = Color(1.35, 1.2, 0.8) if g.at_shop(me) else Color.WHITE
 	var fading := me.veil > 0 and me.hid < 1
-	channel.visible = me.recall > 0 or not me.cast.is_empty() or fading
+	channel.visible = me.recall > 0 or not me.cast.is_empty() or fading or me.mute > 0
 	if me.recall > 0:
 		channel_name.text = "Recall %.1f" % me.recall
 		channel_bar.value = 1 - me.recall / me.recall_max
 	elif me.cast:
-		channel_name.text = Data.HEROES[me.sub].abilities[me.cast.key].name
+		channel_name.text = Data.of(me).abilities[me.cast.key].name
 		channel_bar.value = 1 - me.cast.t / me.cast.dur
+	elif me.mute > 0:
+		channel_name.text = "Silenced %.1f" % me.mute
+		channel_bar.value = me.mute / me.mute_most
 	elif fading:
 		channel_name.text = "Fading from sight"
 		channel_bar.value = me.hid
 	var k := [0, 0]
 	for h in g.heroes:
 		k[0 if h.team == me.team else 1] += h.kills
+	gift.visible = me.boon_t > 0 and not me.dead
+	if gift.visible:
+		gift_name.text = "%s  %d" % [Data.GIFTS[me.boon].name, ceili(me.boon_t)]
+		gift_name.modulate = Wonders.colour(me.boon)
+		gift_text.text = gift_says(me.boon)
 	clock.text = "%d    %d:%02d    %d" % [k[0], int(g.t / 60), int(g.t) % 60, k[1]]
 	dial.t = g.t
-	var l := main.lane if main.bound else GameMap.nearest_lane(me.pos)
+	var l := main.going if main.bound else GameMap.nearest_lane(me.pos)
 	var nt := g.next_target(me.team, l)
 	var left := 0
 	for o in g.structs[1 - me.team]:
@@ -461,6 +509,8 @@ func refresh() -> void:
 	if key != slot_key:
 		slot_key = key
 		_slots(me)
+		if sheet_is == "shop" and main.net.guest():  # the host has sold it to us by now
+			shop()
 	if sheet_is == "shop":
 		_shop_refresh()
 
@@ -472,27 +522,17 @@ func _slots(me: Unit) -> void:
 		var boot := n == most
 		var id := me.boots if boot else me.items[n] if n < me.items.size() else ""
 		var shut := not boot and n >= main.g.slots_of(me)
-		var p := Panel.new()
-		p.custom_minimum_size = Vector2(42, 42)
-		var c: Color = Data.CAT_COLOR[Data.ITEMS[id].cat] if id else Color("26352c") if shut else Look.DEEP
-		p.add_theme_stylebox_override("panel", Look.flat(c, 5 if not boot else 12, Color("35503f"), 1))
-		p.tooltip_text = Data.ITEMS[id].name + "\n" + Data.item_text(id) if id else "Boot slot" if boot else "Unlocks each time you destroy a second tower" if shut else "Empty item slot"
-		var short := ""
-		if id:
-			for w in Data.ITEMS[id].name.split(" ").slice(0, 2):
-				short += w[0]
-		var t := Look.label("B" if boot and id else "x" if shut else short, 15, Look.LINE if shut else Color("10170f"), Look.bold)
-		t.set_anchors_preset(Control.PRESET_FULL_RECT)
-		t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		t.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		p.add_child(t)
-		for k in Data.tier(id) if id else 0:  # a dot for each step it has been built up
-			var dot := ColorRect.new()
-			dot.color = Color("10170f")
-			dot.size = Vector2(5, 5)
-			dot.position = Vector2(6 + k * 8, 33)
-			dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			p.add_child(dot)
+		var p := ItemIcon.framed(id, 42) if id else Panel.new()
+		p.mouse_filter = Control.MOUSE_FILTER_STOP
+		p.tooltip_text = ItemIcon.tip(id) if id else "Boot slot" if boot else "Unlocks each time you destroy a second tower" if shut else "Empty item slot"
+		if not id:
+			p.custom_minimum_size = Vector2(42, 42)
+			p.add_theme_stylebox_override("panel", Look.flat(Color("26352c") if shut else Look.DEEP, 5 if not boot else 12, Color("35503f"), 1))
+			var t := Look.label("x" if shut else "", 15, Look.LINE, Look.bold)
+			t.set_anchors_preset(Control.PRESET_FULL_RECT)
+			t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			t.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			p.add_child(t)
 		(boot_slot if boot else slots).add_child(p)
 
 # ---------------------------------------------------------------- sheets
@@ -523,7 +563,7 @@ func close() -> void:
 	sheet.visible = false
 	sheet_is = ""
 
-const TILE := Vector2(112, 50)
+const TILE := Vector2(112, 86)
 const PANE := 380.0
 const TIERS := ["Parts", "Upgrades", "Strongest"]
 
@@ -614,16 +654,19 @@ func _tile(id: String) -> Control:
 	var n := Look.label(Data.ITEMS[id].name, 14, Look.INK, Look.bold)
 	n.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	n.add_theme_constant_override("line_spacing", -4)
-	n.position = Vector2(6, 2)
+	n.position = Vector2(6, 54)
 	n.size = Vector2(TILE.x - 10, 32)
 	p.add_child(n)
+	var pic := ItemIcon.framed(id, 46)
+	pic.position = Vector2(6, 6)
+	p.add_child(pic)
 	var c := Look.label("", 14, Look.GOLD, Look.bold)
-	c.position = Vector2(6, TILE.y - 19)
+	c.position = Vector2(58, 8)
 	p.add_child(c)
 	var tag: Label = null
 	if Data.is_boots(id):
 		tag = Look.label("Boots", 13, Look.DIM)
-		tag.position = Vector2(TILE.x - 38, TILE.y - 19)
+		tag.position = Vector2(58, 30)
 		p.add_child(tag)
 	p.gui_input.connect(func(e):
 		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
@@ -691,8 +734,16 @@ func _shop_about(id: String) -> void:
 		c.queue_free()
 	var i: Dictionary = Data.ITEMS[id]
 	var tint: Color = Data.CAT_COLOR[i.cat]
-	shop_pane.add_child(Look.label(i.name, 30, tint, Look.title))
-	shop_pane.add_child(Look.label("%s%s, %d in all" % [i.cat.capitalize(), " boots, in their own slot" if Data.is_boots(id) else "", i.cost], 15, Look.DIM))
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 14)
+	head.add_child(ItemIcon.framed(id, 92, 7))
+	var words := VBoxContainer.new()
+	words.alignment = BoxContainer.ALIGNMENT_CENTER
+	words.add_theme_constant_override("separation", 0)
+	words.add_child(Look.wrap(Look.label(i.name, 30, tint, Look.title), PANE - 106))
+	words.add_child(Look.wrap(Look.label("%s%s, %d in all" % [i.cat.capitalize(), " boots, in their own slot" if Data.is_boots(id) else "", i.cost], 15, Look.DIM), PANE - 106))
+	head.add_child(words)
+	shop_pane.add_child(head)
 	var had := {}
 	for p in Data.parts(id):
 		had.merge(Data.ITEMS[p].s)
@@ -744,6 +795,9 @@ func _chips(title: String, ids: Array) -> void:
 		var tint: Color = Data.CAT_COLOR[Data.ITEMS[id].cat]
 		var b := Look.button(Data.ITEMS[id].name, func(): _look_at.call_deferred(id))
 		b.custom_minimum_size.x = (PANE - 4) / 2
+		b.icon = ItemIcon.of(id)
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.add_theme_constant_override("icon_max_width", 26)
 		b.add_theme_font_size_override("font_size", 14)
 		b.add_theme_stylebox_override("normal", Look.flat(tint if own else Color("2a463a"), 7, tint, 1, 6))
 		if own:
@@ -752,7 +806,8 @@ func _chips(title: String, ids: Array) -> void:
 	shop_pane.add_child(grid)
 
 func pause() -> void:
-	var v := _open("menu", "Paused", Look.button("Resume", func(): main.pause(false)))
+	var with_others := main.net.online()
+	var v := _open("menu", "The match goes on" if with_others else "Paused", Look.button("Back to it" if with_others else "Resume", func(): main.pause(false)))
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 18)
@@ -760,18 +815,21 @@ func pause() -> void:
 		grid.add_child(Look.label(k[0], 17, Look.GOLD, Look.bold))
 		grid.add_child(Look.wrap(Look.label(k[1], 17), 600))
 	v.add_child(grid)
-	v.add_child(Look.label("Testing tools", 27, Look.INK, Look.title))
-	v.add_child(Look.label("Shortcuts for trying the later parts of a match.", 16, Look.DIM))
 	var row := HBoxContainer.new()
-	row.add_child(Look.button("Give me 2000 offerings", func(): main.cheat("gold")))
-	row.add_child(Look.button("Destroy the next structure in this lane", func(): main.cheat("fall")))
-	row.add_child(Look.button("Reset my cooldowns", func(): main.cheat("cd")))
-	v.add_child(row)
-	row = HBoxContainer.new()
+	if with_others:
+		v.add_child(Look.label("You are the host: if you leave, the match ends for everyone." if main.net.hosting() else "If you leave, the computer plays your hero until you come back. To the host and back takes %d ms." % main.net.ping(), 16, Look.DIM))
+	else:
+		v.add_child(Look.label("Testing tools", 27, Look.INK, Look.title))
+		v.add_child(Look.label("Shortcuts for trying the later parts of a match.", 16, Look.DIM))
+		row.add_child(Look.button("Give me 2000 offerings", func(): main.cheat("gold")))
+		row.add_child(Look.button("Destroy the next structure in this lane", func(): main.cheat("fall")))
+		row.add_child(Look.button("Reset my cooldowns", func(): main.cheat("cd")))
+		v.add_child(row)
+		row = HBoxContainer.new()
 	row.add_child(Look.button("Turn sound on" if main.sounds.mute else "Turn sound off", func():
 		main.sounds.mute = not main.sounds.mute
 		pause()))
-	row.add_child(Look.button("Quit to hero select", func(): main.to_start()))
+	row.add_child(Look.button("Leave the match" if with_others else "Quit to hero select", func(): main.quit_match()))
 	v.add_child(row)
 	sheet.reset_size()
 
@@ -783,22 +841,30 @@ func finish(got := {}) -> void:
 	tip.visible = false
 	var v := _open("end", "Victory. Your dying god grants you a wish" if won else "Defeat. Your god is dead")
 	var grid := GridContainer.new()
-	grid.columns = 9
+	grid.columns = 10
 	grid.add_theme_constant_override("h_separation", 26)
-	for t in ["", "Level", "Kills", "Deaths", "Assists", "Denied", "Healed", "Skillshots", "Offerings"]:
+	for t in ["", "Level", "Kills", "Deaths", "Assists", "Denied", "Healed", "Skillshots", "Offerings", "Items"]:
 		grid.add_child(Look.label(t, 16, Look.DIM))
 	for team in [me.team, 1 - me.team]:
 		for h in g.heroes:
 			if h.team == team:
 				var c := Look.GOOD if h == me else Color("8fd0ff") if team == me.team else Look.BAD
-				for t in [h.name + (" (you)" if h == me else ""), h.level, h.kills, h.deaths, h.assists, h.denies, int(h.healed), "%d of %d" % [h.landed, h.thrown], int(h.earned)]:
+				for t in [h.name + (" (you)" if h == me else " (%s)" % h.player if h.player else ""), h.level, h.kills, h.deaths, h.assists, h.denies, int(h.healed), "%d of %d" % [h.landed, h.thrown], int(h.earned)]:
 					grid.add_child(Look.label(str(t), 19, c, Look.bold))
+				grid.add_child(ItemIcon.row(g.bag(h), 28))
 	v.add_child(grid)
 	v.add_child(Profile.gains(self, got))
 	var row := HBoxContainer.new()
-	row.add_child(Look.button("Play again", func(): main.begin(), true))
-	row.add_child(Look.button("Change lane", func(): main.to_lanes()))
-	row.add_child(Look.button("Change hero", func(): main.to_start()))
+	if main.net.online():
+		if main.net.hosting():
+			row.add_child(Look.button("Play another", func(): main.net.to_lobby(), true))
+		else:
+			row.add_child(Look.label("The host can start another.   ", 18, Look.DIM))
+		row.add_child(Look.button("Leave", func(): main.quit_match()))
+	else:
+		row.add_child(Look.button("Play again", func(): main.begin(), true))
+		row.add_child(Look.button("Change lane", func(): main.to_lanes()))
+		row.add_child(Look.button("Change hero", func(): main.to_start()))
 	v.add_child(row)
 	sheet.reset_size()
 
@@ -810,8 +876,14 @@ func lane_screen() -> void:
 	start.add_child(lanes)
 	lanes.setup(main, portraits, from_above)
 
+func friends_screen() -> void:
+	clear_start()
+	friends = Friends.new()
+	start.add_child(friends)
+	friends.setup(main, portraits)
+
 ## The player's heroes, feats and matches, and the accounts on this computer.
-func profile_screen(tab := "heroes") -> void:
+func profile_screen(tab := "orders") -> void:
 	clear_start()
 	var p := Profile.new()
 	start.add_child(p)
@@ -819,6 +891,7 @@ func profile_screen(tab := "heroes") -> void:
 
 func clear_start() -> void:
 	lanes = null
+	friends = null
 	front = false
 	for c in start.get_children():
 		start.remove_child(c)
@@ -863,9 +936,13 @@ func first_screen() -> void:
 	opts.add_child(Look.label("    "))
 	opts.add_child(Look.button("Wardrobe", wardrobe))
 	opts.add_child(Look.button("Choose lane", func(): main.to_lanes(), true))
+	if Net.possible():
+		opts.add_child(Look.label("  "))
+		opts.add_child(Look.button("Play with friends", func(): main.to_friends(), true))
 	var help := Look.shadowed(Look.label("Click to move and attack. Press Q, W, E or R to see where an ability lands, then left-click to cast it. A attack-moves, B recalls, P opens the shop.", 17))
 	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(help)
+	v.add_child(Profile.orders_line())
 	var plate := Profile.plate(self)
 	start.add_child(plate)
 	_pin(plate, Control.PRESET_TOP_RIGHT, Vector2(-16, 16))
@@ -977,11 +1054,12 @@ const FACE := { up = 7.5, side = 3.5, tall = 39.0, turn = 22.0 }
 const FACES := {
 	leshy = { up = 9.0, side = 8.0, tall = 56.0 },  # a stag's skull is long
 	kratt = { up = 5.0, side = 3.0, tall = 78.0 },  # he has no face, only the blade of a spade
+	werewolf = { up = 3.5, side = 10.0, tall = 72.0, turn = 35.0 },  # a muzzle needs room too
 }
 
 ## Pictures of every hero in what they wear now, and of the map.
 func take_portraits() -> void:
-	for id in Data.HEROES:
+	for id in Data.HEROES.keys() + Data.FORMS.keys():
 		await dress(id)
 	await _take_map()
 
@@ -1012,7 +1090,7 @@ func picture(id: String, skin: String) -> Array:
 		vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 		var env := Environment.new()
 		env.background_mode = Environment.BG_COLOR
-		env.background_color = { jacques = Color("35604a"), leshy = Color("4a4060"), kratt = Color("5e4a34"), condamne = Color("3a3148"), osman = Color("4b3a36"), corvino = Color("6e4247"), swan = Color("3d4a66"), greenman = Color("33483a") }.get(id, Color("44566a"))
+		env.background_color = { jacques = Color("35604a"), leshy = Color("4a4060"), kratt = Color("5e4a34"), condamne = Color("3a3148"), osman = Color("4b3a36"), corvino = Color("6e4247"), swan = Color("3d4a66"), greenman = Color("33483a"), wolfe = Color("3f4a38"), werewolf = Color("4a3a34"), jacinto = Color("453a5e") }.get(id, Color("44566a"))
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 		env.ambient_light_color = Color("c8d6f0")
 		env.ambient_light_energy = 0.95
@@ -1025,7 +1103,8 @@ func picture(id: String, skin: String) -> Array:
 		sun.light_energy = 1.0
 		vp.add_child(sun)
 		var u := Unit.new()
-		u.sub = id
+		u.sub = Data.FORMS[id].who if Data.FORMS.has(id) else id
+		u.form = id if Data.FORMS.has(id) else ""
 		u.skin = skin
 		u.kind = "hero"
 		u.face = deg_to_rad(52)
