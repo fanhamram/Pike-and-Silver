@@ -39,9 +39,10 @@ Matches count once they have been played to the end, unless the testing tools in
 | --- | --- |
 | Click | move, or attack what you clicked |
 | Q, W, E, R | show where the ability lands, then left-click casts it. Right-click or Escape cancels |
-| | Augustine's spin (Q) and rallying cry (R), Leshy's bloom (R), Kratt's wind walk (W) and storm (R), the Green Man's slam (E), Wolfe's change (R) and the werewolf's howl (E) fire straight away |
+| | Augustine's spin (Q) and rallying cry (R), Leshy's bloom (R), Kratt's wind walk (W) and storm (R), the Green Man's slam (E), Wolfe's change (R), the werewolf's howl (E) and the Golem's pounding (R) fire straight away |
 | | The Green Man's ultimate (R) goes off by itself when he or an ally near him falls |
 | W again, as Swan | takes the planted shield up before its time is over |
+| W again, as the Golem | throws whoever he is holding where you click. He holds them for 5 seconds, and then lets go |
 | R again, as the werewolf | turns back into Wolfe before the time is over |
 | Ctrl or Shift + Q, W, E, R | spend a point on that ability, or click the + above it. Use Shift in a browser, where Ctrl+W closes the tab |
 | A, then click | walk there and attack anything on the way |
@@ -74,6 +75,8 @@ The match runs on the host's computer, so it ends if the host leaves, and nobody
 | How many item slots there are | `slots` and `bonus_slots_max` in `scripts/data.gd` |
 | What builds into what | `from` in `ITEMS` in `scripts/data.gd`. The shop's tiles, paths and descriptions follow from it |
 | What an item looks like | `sculpt/icons/<id>.glsl`, one small file for each. See "The items' pictures" below |
+| What an ability looks like in the bar and on the hero screen | `sculpt/icons/abilities/<hero>_<key>.glsl`, one small file for each. See "The abilities' pictures" below |
+| Whether abilities have painted pictures or the older white line drawings | `PAINTED` in `scripts/ability_icon.gd` |
 | What the computer buys, and the shop suggests | `BUILD` in `scripts/data.gd` |
 | The lanes, gates, camps, shops and trees | `scripts/map.gd` |
 | The footpaths through the forest, and the glades outside the outer lanes | `TRAILS` and `GLADES` in `scripts/map.gd`; each also leads through the mirrored spot |
@@ -95,7 +98,7 @@ The match runs on the host's computer, so it ends if the host leaves, and nobody
 | The lane screen | `scripts/lane_select.gd` |
 | How a hero's face is framed at the bottom of the screen | `FACE` for everyone and `FACES` for one hero, in `scripts/hud.gd`. It follows the model's `Head` bone, so a new hero with one often needs nothing |
 | How long everyone keeps to the lane they start in | `lane_time` in `scripts/data.gd` |
-| How the computer plays | `scripts/bots.gd` |
+| How the computer plays | `scripts/bots.gd` for what it does, `scripts/wits.gd` for how it judges a fight, picks a target and shares out the lanes |
 | What Leshy's spores, roots and mushrooms look like | `scripts/growths.gd` |
 | What Kratt's wind, scythe sweep and storm look like | `scripts/winds.gd`, `shaders/storm.gdshader` |
 | What Condamne's fire looks like | `scripts/flames.gd`, `shaders/flame.gdshader` for the flames, `shaders/scorch.gdshader` for burning ground |
@@ -107,6 +110,9 @@ The match runs on the host's computer, so it ends if the host leaves, and nobody
 | How long his brambles stand, how his vines pull and drain, and how long the fallen lie before he brings them back | `GREENMAN` in `scripts/data.gd` |
 | What Wolfe's shot, net, claws, change, bite and howl look like | `scripts/hunt.gd` |
 | How far his recoil and his arm throw, how long the net flies and the leap takes, and how far his shot scatters | `WOLFE` in `scripts/data.gd` |
+| What the Golem's boulder, his grip, his landing and the cracks in the ground look like | `scripts/tremors.gd` |
+| How long he holds somebody and how much slower he walks with them, how far apart his blows are, and how long they daze | `GOLEM` in `scripts/data.gd` |
+| How much a hero grows with each level | `grows`, `stout` and `heavy` in the Golem's `innate` in `scripts/data.gd` |
 | What a hero who changes shape is while it lasts | `FORMS` in `scripts/data.gd` |
 | What Osman's dead and his growing strength look like | `scripts/risen.gd` |
 | What Corvino's musket, smoke, flash and blessed ball look like | `scripts/powder.gd`, `shaders/powder.gdshader` |
@@ -125,7 +131,9 @@ The match runs on the host's computer, so it ends if the host leaves, and nobody
 | The colours of dusk and moonlight | `GLOW` and `MOON` in `scripts/hours.gd` |
 | When the ship of Isis comes, how fast it sails, and what it gives | `SHIP` and `GIFTS` in `scripts/data.gd`. Its rules are in `scripts/wilds.gd` and its looks in `scripts/wonders.gd` |
 | How long the standing stones take to carry a hero across the map, and how long they rest | `RING` in `scripts/data.gd`. Where they stand is `RING_AT` and `RING_STONES` in `scripts/map.gd` |
-| When the computer players leave their lane for either | `scripts/errands.gd` |
+| How often lightning strikes brush, how long it burns and when it has grown back | `WILDFIRE` in `scripts/data.gd` |
+| When the great serpent comes, how strong it is, what it does and what it is worth | `SERPENT` in `scripts/data.gd`. Its rules are in `scripts/serpent.gd`, its water and venom in `scripts/brine.gd` |
+| When the computer players leave their lane for any of these | `scripts/errands.gd` |
 | The wind and the cloud shadows | `shaders/land.gdshaderinc` |
 | Where abilities land, range circles, the rings under heroes | `shaders/marks.gdshader` for the look, `scripts/marks.gd` for the shapes, `_aim` in `scripts/main.gd` for which ability gets which |
 | The colours that tell whose ability it is | `scripts/marks.gd`: markers on the ground are `YOURS` (blue) for the player's own, `OURS` (white) for a teammate's and `THEIRS` (red) for an enemy's. `scripts/sides.gd` also turns every effect of the enemy's red, and leaves your side's in the hero's colours |
@@ -142,12 +150,13 @@ The match runs on the host's computer, so it ends if the host leaves, and nobody
 | Lighting | `scripts/world.gd` |
 | Menus, bars, shop | `scripts/hud.gd` |
 
-Jacques, Augustine, Leshy, Kratt, Condamne, Osman, Corvino, Swan, the Green Man, Jacinto and Wolfe are sculpted and painted by the scripts in `sculpt/`, in the style of League of Legends.
+Jacques, Augustine, Leshy, Kratt, Condamne, Osman, Corvino, Swan, the Green Man, Jacinto, Wolfe and the Golem of Prague are sculpted and painted by the scripts in `sculpt/`, in the style of League of Legends.
 So are the troops: hoplites and putti for the Pantheon, jackal-headed troopers and ba-birds for the Balance (`troops.py`, `troop_moves.py`), the towers and the rubble they leave (`towers.py`, `tower_moves.py`), and the base guardians, a brazen bull and a giant scarab (`guardians.py`, `guardian_moves.py`),
 and the summoning circles with the ruins they leave, an altar of the twelve gods and the star ceiling of an Egyptian temple (`shrines.py`, `shrine_moves.py`),
-and the two gods on their thrones, Zeus after the lost statue at Olympia and Osiris with the scales that weigh hearts (`gods.py`, `gods_moves.py`, and `falling.py`, which works out how they come down). Cannons are still plain stand-ins.
+and the two gods on their thrones, Zeus after the lost statue at Olympia and Osiris with the scales that weigh hearts (`gods.py`, `gods_moves.py`, and `falling.py`, which works out how they come down), and the kerbs and lamps of the springs heroes return to (`springs.py`). Cannons are still plain stand-ins.
+What stands on the walls of the bases is in `ramparts.py`: golden eagles, falcons with the double crown, fire bowls, flagpoles and the cloth of their flags. `temples.py` has the two temples behind the bases, a Doric one and one with a pylon. `scripts/ramparts.gd` puts all of it in its place.
 `masonry.py` is what the towers and the guardians are made of: their marble, sandstone, paint, gilding and carved signs, and the light painted on them, which is the same from every side because towers and their tops face any way.
-`common.py` holds what every hero shares, `jacques.py`, `augustine.py`, `leshy.py`, `kratt.py`, `condamne.py`, `osman.py`, `corvino.py`, `swan.py`, `greenman.py` and `jacinto.py` are the heroes, `swan_arms.py` draws the swan and the chalice on Swan's shield, `swan_wagon.py` is his war wagon, `jacinto_candle.py` is the candle Jacinto rings his Interdict with, `dead.py` is the dead Osman raises and his banner, `ornament.py` draws the Ottoman vines and medallions on their clothes, `leshy_growths.py` is the roots and mushrooms Leshy makes grow, and the `_moves.py` files are their animations. `wolfe.py` and `werewolf.py` are the two shapes of Wolfe, and `wolfe_net.py` is the net he throws.
+`common.py` holds what every hero shares, `jacques.py`, `augustine.py`, `leshy.py`, `kratt.py`, `condamne.py`, `osman.py`, `corvino.py`, `swan.py`, `greenman.py` and `jacinto.py` are the heroes, `swan_arms.py` draws the swan and the chalice on Swan's shield, `swan_wagon.py` is his war wagon, `jacinto_candle.py` is the candle Jacinto rings his Interdict with, `dead.py` is the dead Osman raises and his banner, `ornament.py` draws the Ottoman vines and medallions on their clothes, `leshy_growths.py` is the roots and mushrooms Leshy makes grow, and the `_moves.py` files are their animations. `wolfe.py` and `werewolf.py` are the two shapes of Wolfe, and `wolfe_net.py` is the net he throws. `golem.py` is the Golem and `golem_boulder.py` the boulder he tears out of the ground.
 `foliage.py` is what the Green Man is made with: vines laid along a body, and leaves grown on it. `greenman_growths.py` is what his abilities grow: a clump of brambles, a length of vine that joins on to the next, and the flowers that come up round the fallen.
 `kalthoff.py` is a planned hero who has his model but cannot be played yet, and `kalthoff_turret.py` is the turret he builds.
 To rebuild one, inside `sculpt/`: `python jacques.py out.pkl final`, then `python rig.py out.pkl ../models/jacques.glb`. For a troop: `python troops.py hoplite out.pkl`, then `python rig.py out.pkl ../models/pike_0.glb`. For a tower: `python towers.py mirror out.pkl`, then `python rig.py out.pkl ../models/tower2_0.glb`. For a guardian: `python guardians.py bull out.pkl`, then `python rig.py out.pkl ../models/guardian_0.glb`
@@ -157,6 +166,9 @@ To change only how a hero moves, edit their `_moves.py` and run `python move.py 
 **The items' pictures.** Each of the 46 is a small sculpture in `sculpt/icons/<id>.glsl`, written as distance formulas like the heroes. `sculpt/icons.gd` lights it, draws a dark line round it, turns it into brush strokes and saves it as `ui/items/<id>.png`. It needs only Godot, and all 46 take about a minute without a graphics card:
 `xvfb-run -s "-screen 0 640x480x24" godot --rendering-method gl_compatibility -s sculpt/icons.gd` (on a computer with a screen, leave out `xvfb-run` and what belongs to it). Put ids behind a `--` to make only those, and `size=512 out=folder` there to look at them large. After adding one, turn on `mipmaps/generate` in its `.import` file, or it flickers when drawn small.
 `kit.glsl` explains at its top what an item's file may hold, and has the shapes, the materials, the light and the background. The background has the category's colour: amber to red for steel, green to teal for health, violet to blue or pink for magic. It glows more with each step, and the strongest have rays. Shared pieces are in `hourglass.glsl`, `cuirass.glsl`, `skull.glsl`, `heater.glsl`, `leaf.glsl`, `drops.glsl` and `boots.glsl`, so that an upgrade looks like what it is made from. An item without a picture shows its first letters instead (`scripts/item_icon.gd`).
+
+**The abilities' pictures.** They are made the same way, from `sculpt/icons/abilities/<hero>_<key>.glsl` (`q`, `w`, `e`, `r` and `innate`; the werewolf has his own four, and `recall` is for everyone), and saved as `ui/abilities/<hero>_<key>.png`. The same command makes them: put `osman_q` and the like behind the `--`. Each shows one big thing that says what the ability does, in front of a background in the colour of the hero's magic (`MAGIC` in `scripts/figures.gd`), and the ultimate has rays. An ability may also paint behind and in front of its sculpture, for flames, shots and sweeps: see `behind` and `before` at the top of `kit.glsl`. Files without a `_` in their name hold what one hero's pictures share, such as Kratt's straw or the wolf's head.
+The white line drawings that were there before are still in `ui/` as `<hero>_<key>.svg`. An ability nobody has painted yet shows its drawing, and `PAINTED = false` in `scripts/ability_icon.gd` brings them all back. `tests/ability_pictures.gd` saves every hero's bar and hero screen to look at.
 
 **New heroes.** [docs/making-a-hero.md](docs/making-a-hero.md) goes through making one, from references to testing, and [docs/planned-heroes.md](docs/planned-heroes.md) lists who is still to come and what is undecided about them.
 
@@ -169,6 +181,8 @@ Jacinto is a Dominican friar dressed for war as Cromwell's horsemen were: a whit
 Kalthoff makes guns that kings buy, and dresses as the well-off townsman he is: a tall black felt hat without a feather, a white linen ruff, a black wool jerkin with a close row of pewter buttons over sleeves and breeches of dark red-brown wool, grey knitted stockings, and a purse on his belt. Over it he wears his workshop apron, black with grease, with the marks of his fingers and one whole hand on it, and the grease has got onto his ruff, his cuffs, his handkerchief and his face. The legs of his next turret are in a leather case on his back. The tall hat and the ruff keep him apart from Jacques, who also has a hat and a gun. His gun is the real Kalthoff repeater, a wheel lock with a row of balls under the barrel, and after each shot he throws its lever round as the real one is worked (`lever` in `kalthoff_moves.py`). His apron is never posed by hand: it is pushed forward by whichever knee comes up and hangs from there, and the handkerchief lies on it (`drape`). His turret is a small clockwork gun on three legs like those in the case, with a winding key behind, a funnel of balls on top and one of his lenses to aim with.
 
 Wolfe is an old soldier turned huntsman, in a green coat, a leather shoulder cape and a tall felt hat, with a short gun whose mouth opens like a bell, and his left arm is turning into a wolf's: it is still his own at the shoulder, in a torn sleeve, then the skin darkens and the first grey hair comes through, and from the elbow on it is all wolf. At rest that arm rises by itself until he notices and shakes it down. In his moves the gun is placed first, and both hands follow it (`gun` and `held` in `wolfe_moves.py`), so that they never leave it unless a pose says so. The werewolf has burst out of the same clothes, and what is left of them still hangs on him, his hunting horn and red neckcloth included. He stands like a man and runs on all fours the way a person would: hips high, palms flat on the ground, knees outside his arms. His hands and feet are set down where they belong, not swung (`plantL`, `plantR`, `kneeL` and `kneeR` in `rig.py`).
+
+The Golem of Prague is what Rabbi Loew is said to have shaped from the clay of the Vltava, and after him an older tale is told here too: that of Elijah of Chełm, whose golem went on growing until he was afraid of it. He is river clay that has dried and split over a fire, which shows in the cracks. On his back and shoulders are roof tiles, because he is said to lie in the attic of the Old-New Synagogue, and his knuckles are cobbles. "Emet", truth, is written on his brow, and a slip of parchment with a name on it is in his mouth, blank, because that name is not for a game to write. When he dies the first letter goes out, which leaves "met", dead, and he falls back into a heap of clay. He grows with every level, and the game does that: the model stays one size. His hands are placed by themselves (`plantL` and `plantR` in `rig.py`), so that his fists stop at the ground and do not go through it (`up` in `golem_moves.py`).
 
 Every hero moves in a way of their own, and a new hero needs one too. Kratt twitches, freezes and lurches, with a calmer, limping walk. Leshy is slow and heavy. Augustine swaggers. Jacques is upright and alert, his musket ready across him.
 Condamne survived her own hanging: she carries her head a little crooked and now and then cracks it straight. She goes barefoot, holding her skirt clear with one hand, and throws fire with her whole body, without hurry.
@@ -189,6 +203,7 @@ The Pantheon's half of the map is a rocky, grassy Greek landscape and The Balanc
 that blocks the way has a twin of the same size at the mirrored spot. The river between them is only a look too: everyone wades through it at full speed. The pieces are sculpted and painted by `sculpt/scenery_props.py`
 (shapes and colours, with the shared steps in `scenery_kit.py`), and the ground by `sculpt/scenery_ground.py`. To rebuild some, inside `sculpt/`:
 `python scenery_props.py ../scenery palm olive` or `python scenery_ground.py ../scenery sand` (also needs pymeshlab). Leave the names out to rebuild everything.
+The mosaics in the floors of the two bases, and the pictures at the bottom of their springs, are painted by `sculpt/scenery_bands.py`. Where each strip lies is in `base_floor` in `shaders/ground.gdshader`.
 
 **Towers.** A tower shoots the nearest troop in its reach, and a hero only when there is no troop, unless an enemy hero hurts one of its own heroes while both stand in its reach. Then it turns on that hero and stays on them until they
 die, leave its reach or go unseen. Attacks and abilities count, poison that is still working does not, and neither does hitting troops. The rule is `_defend` in `scripts/game.gd`.
@@ -208,6 +223,14 @@ Nobody claims it for 50 seconds, and it sinks. Greek and Egyptian ports really l
 
 **The standing stones.** Two rings of stones stand in the river, where the outermost trails cross it in the north-west and the south-east. By day they sleep. At night the signs on them glow, and a hero who stands still in one for three seconds is carried to the same spot in the other.
 Moving, acting or being hit breaks it. Both rings show that somebody is on the way, so nobody arrives unannounced, and the stones carry the same hero only once in 20 seconds. Whoever is on the way is a zone with the look `crossing`. The stones are sculpted by `sculpt/standing_stones.py`.
+
+**The great serpent.** At 4:40 the river stirs in the middle of the map, and at 5:00 Jörmungandr comes up there. It lets everyone be until somebody hurts it, and then it roars, so that both sides know who is fighting it.
+It bites at the place where its target stood when it drew back, spits venom that leaves a pool for five seconds, and at two thirds and one third of its health it comes down flat on the water and throws everyone back. Left alone for five seconds it goes back to rest and heals.
+Every hero of the side that deals the last blow gets offerings, and for two minutes the troops that side summons have 35% more health and damage, and glow. Five minutes later it is back. Its health grows with the size of the teams and with the match, so it takes several heroes.
+It is a unit of the kind `neutral` whose rules are in `scripts/serpent.gd`. The runes along its body are real ones and say what a poem of the Edda calls it, and the ox's head hangs from the hook that Thor caught it with: see `sculpt/serpent.py`.
+
+**Fire.** Brush burns. Condamne's fires set it alight, and so does anyone who runs into it burning. Besides, lightning strikes a strip every two minutes or so, always together with the one at the mirrored spot, and the place is marked for 2.6 seconds first. It leaves the rings round the shops alone.
+Fire runs along the whole strip and hurts whoever is in it. Then only ashes are left, which hide nobody, and after about 50 seconds the plants have grown back. A burning strip is a zone with the look `wildfire`. In the rules ask `brush_at` and `brush_near` of `Game`, which leave out what has burnt down, not those of `GameMap`.
 
 Brush hides heroes and troops from every enemy outside that strip, towers included. Attacking or using an ability from it shows you for a moment, and so does anything that reveals you.
 All sight goes through `_spots` and `sees` in `scripts/game.gd`, so the computer players are fooled by brush too.
@@ -236,6 +259,8 @@ xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --
 xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/wardrobe_pictures.gd -- out_folder jacques_royal   # an outfit in the wardrobe, on the first screen and in a match
 xvfb-run -s "-screen 0 1280x720x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/hero_film.gd -- out_folder kratt side walk idle attack Q   # films how a hero moves, see the top of the file
 xvfb-run -s "-screen 0 1280x720x24" godot --rendering-method gl_compatibility --resolution 1280x720 --write-movie out.avi --fixed-fps 30 -s tests/feel_film.gd -- augustine jacques   # a short fight with its sound
+godot --headless -s tests/wits_test.gd       # how the computer judges fights and lanes
+godot --headless -s tests/duel_test.gd -- /tmp/old.gd 6 8 30   # the computer players against an older bots.gd, copied without its class_name line
 godot --headless -s tests/sim_test.gd -- 6 1 45 1    # heroes per side, matches, minutes, first seed
 ```
 

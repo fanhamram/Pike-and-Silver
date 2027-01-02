@@ -3,9 +3,11 @@ extends RefCounted
 ## The computer players. They only know what their team can see.
 
 var g: Game
+var wits: Wits
 
 func _init(game: Game) -> void:
 	g = game
+	wits = Wits.new(game)
 
 func shop(h: Unit) -> String:
 	var id := g.next_buy(h)
@@ -45,7 +47,7 @@ func _tanks(h: Unit, s: Unit) -> int:  # own troops soaking up a tower's fire
 func _dry(team: int, l: int) -> bool:
 	return g.structs[team][l].circle.dead
 
-## Which lane to look after: its own post, unless another lane is in trouble and empty.
+## Which lane to look after: its own post at first, and then wherever its side needs it.
 func _plan(h: Unit) -> void:
 	h.plan_t = 5.0
 	var mates := 0
@@ -58,37 +60,8 @@ func _plan(h: Unit) -> void:
 	elif g.t < Data.RULES.lane_time:
 		h.lane = h.post
 		return
-	var best := h.lane if h.lane >= 0 else h.post
-	var score := -1e9
-	for l in GameMap.LANES:
-		var v := 0.0
-		var goal := g.next_target(h.team, l)
-		if l == h.post:
-			v += 600
-		if l == h.lane:
-			v += 250
-		if goal == null:
-			v -= 2600
-		elif goal.sub == "throne":
-			v += 300
-		var mine := g.next_target(1 - h.team, l)
-		if _dry(h.team, l) and goal and goal.lane >= 0:
-			v -= 600  # its circle is gone, so no troops will come to soak up the towers there
-		if mine and mine.lane >= 0:
-			var danger := 0
-			for u in g.near(mine.pos, 900):
-				if u.team == 1 - h.team and u.kind in ["troop", "hero"] and g.sees(h.team, u):
-					danger += 3 if u.kind == "hero" else 1
-			if danger >= 3:
-				v += 500 + (400 if mine.sub in ["guardian", "circle"] else 0)
-		for o in g.heroes:
-			if o != h and o.team == h.team and not o.dead and not _supports(o) and GameMap.nearest_lane(o.pos) == l:
-				v -= 450
-		v -= h.pos.distance_to(_at(h.team, l, clampf(_prog(h.team, l, h.pos), 1500, 7000))) * 0.06
-		if v > score:
-			score = v
-			best = l
-	h.lane = best
+	wits.share_out(h.team)
+	h.lane = wits.lane_of[h.team].get(h.id, h.post)
 
 func _supports(h: Unit) -> bool:
 	return Data.HEROES[h.sub].has("support")
@@ -139,6 +112,7 @@ func think(h: Unit, dt: float) -> void:
 	h.plan_t -= dt
 	if h.think > 0:
 		return
+	wits.look(h.team)
 	var skill: Dictionary = Data.BOT[h.bot]
 	h.think = skill.react * g.rng.randf_range(0.7, 1.3)
 	var foe: Unit = null
@@ -183,8 +157,12 @@ func think(h: Unit, dt: float) -> void:
 				g.move(h, h.pos + Vector2(v.y, -v.x) * (1 if side >= 0 else -1) * 150)
 				return
 	for z in g.zones:
-		if z.look == "smite" and z.team != h.team and z.pos.distance_to(h.pos) < z.r + 30 and g.rng.randf() < 0.3 + skill.dodge:
+		if z.look in ["smite", "bolt"] and z.team != h.team and z.pos.distance_to(h.pos) < z.r + 30 and g.rng.randf() < 0.3 + skill.dodge:
 			g.move(h, z.pos + (h.pos - z.pos + Vector2(1, 0)).normalized() * 240)
+			return
+
+		if z.look == "wildfire" and z.strip == h.brush and z.dur - z.t < 5 and g.rng.randf() < 0.3 + skill.dodge:  # the brush is going up in flames around it
+			g.move(h, h.pos + (home - h.pos).normalized() * 320)
 			return
 
 	for z in g.zones:  # step out of poison, unless the cloud is on this very hero
@@ -228,6 +206,9 @@ func think(h: Unit, dt: float) -> void:
 			friends += 1
 		elif u.team == 1 - h.team and u.dmg > 0 and u.kind != "hero":
 			threat += 1
+	if h.grip:
+		_with_catch(h, home)
+		return
 	if h.flee:
 		if foe and fd < 450 and h.sub in ["jacques", "leshy", "osman", "jacinto"] and g.rng.randf() < skill.abil:
 			g.use(h, "E", foe.pos)
@@ -251,6 +232,9 @@ func think(h: Unit, dt: float) -> void:
 				return
 		if h.sub == "wolfe" and foe and fd < 700 and h.cast.is_empty() and g.rng.randf() < skill.abil and _break_away(h, foe, fd, home):
 			return
+		if h.sub == "golem" and foe and fd < 700 and h.cast.is_empty() and g.rng.randf() < skill.abil:  # away in one leap, or else a stone in their way
+			if g.use(h, "Q", h.pos + (home - h.pos).normalized() * Data.of(h).abilities.Q.range) or fd > 250 and g.use(h, "E", foe.pos):
+				return
 		if fd > 1150 and threat == 0:
 			_slip_home(h)
 		else:
@@ -262,15 +246,8 @@ func think(h: Unit, dt: float) -> void:
 			h.recall = 0
 		else:
 			return
-	var cost := maxf(g.quote(h, next).price, 1000.0) if next else 0.0  # a single part is not worth the walk
-	if cost > 0 and h.offerings >= cost and (fd > 1000 or h.offerings > cost + 600) and friends == 0:
-		for s in GameMap.SHOPS:
-			if h.pos.distance_to(s) < 1900:
-				_go(h, s + (home - s).normalized() * 150)
-				return
-		if threat == 0 and fd > 1200:
-			_slip_home(h)
-			return
+	if _errand_to_shop(h, next, foe, fd, threat, friends, hpf):
+		return
 
 	if foe == null and _flush(h, hpf, skill):
 		return
@@ -280,6 +257,11 @@ func think(h: Unit, dt: float) -> void:
 		return
 
 	var errand: Variant = Errands.of(g, h, foe, fd)
+	if errand is Unit:   # a creature to fight with everything they have
+		if h.cast.is_empty() and h.mana > h.max_mana * 0.4 and h.pos.distance_to(errand.pos) < h.attack_range + errand.r + 150 and g.rng.randf() < skill.abil and g.use(h, "Q", errand.pos):
+			return
+		_hit(h, errand)
+		return
 	if errand != null:
 		_go(h, errand)
 		return
@@ -294,17 +276,18 @@ func think(h: Unit, dt: float) -> void:
 	var killable := false
 	var brave := false
 	var covered := false
+	var losing := false
+	var close := foe  # the nearest enemy; `foe` from here on is the one worth going for
+	var closest := fd
 	if foe:
+		var odds: float = wits.odds(h.team, h.pos.lerp(foe.pos, 0.5)) * skill.aggr if h.doomed.is_empty() else 9.0
+		if not skill.team:  # a beginner is often wrong about it
+			odds *= 1 + 0.5 * sin(g.t * 0.3 + h.id * 2)
+		brave = odds > 0.95
+		losing = odds < 0.6
+		foe = wits.prey(h, foe) if skill.team else foe
+		fd = h.pos.distance_to(foe.pos)
 		killable = foe.hp < foe.max_hp * 0.35
-		var ours := h.hp + h.dmg * 4
-		var theirs := foe.hp + foe.dmg * 4
-		for o in g.heroes:
-			if o != h and not o.dead and o.pos.distance_to(foe.pos) < 900:
-				if o.team == h.team:
-					ours += (o.hp + o.dmg * 4) * 0.7
-				elif g.sees(h.team, o):
-					theirs += (o.hp + o.dmg * 4) * 0.7
-		brave = ours * skill.aggr > theirs * 0.85 or not h.doomed.is_empty()
 		var bait := tower != null and h.pos.distance_to(tower.pos) < tower.attack_range + h.r + 20  # troops are no shield for whoever hits a hero there
 		covered = tower != null and foe.pos.distance_to(tower.pos) < tower.attack_range + 40 and (soak < 2 or bait) and not (foe.hp < h.dmg * 1.6 and hpf > 0.7 and fd < h.attack_range + 60) and h.doomed.is_empty()
 		if h.cast.is_empty() and not (covered and bait) and g.rng.randf() < skill.abil and _cast(h, foe, fd, brave, covered, skill):
@@ -319,8 +302,11 @@ func think(h: Unit, dt: float) -> void:
 		var away := tower.pos + (h.pos - tower.pos).normalized() * (tower.attack_range + 260)
 		_go(h, away.lerp(_at(h.team, l, _prog(h.team, l, tower.pos) - tower.attack_range - 260), 0.5))
 		return
-	if h.attack_range > 300 and foe and fd < 400 and h.atk_cd > 0.3 and h.doomed.is_empty():  # keep the halberd at arm's length
-		g.move(h, h.pos + ((h.pos - foe.pos).normalized() + (home - h.pos).normalized()) * 130)
+	if losing and not killable and closest < close.attack_range + 420 and h.hid < 1:  # too many of them, so give ground and wait for friends
+		_go(h, _back(h, l, close))
+		return
+	if h.attack_range > 300 and close and closest < 400 and h.atk_cd > 0.3 and h.doomed.is_empty():  # keep the halberd at arm's length
+		g.move(h, h.pos + ((h.pos - close.pos).normalized() + (home - h.pos).normalized()) * 130)
 		return
 	if h.sub in ["augustine", "kratt"] and h.veil <= 0 and g.ready(h, "Q") and h.mana > (h.max_mana * 0.55 if h.sub == "augustine" else 230.0):  # Kratt keeps enough for an ambush
 		var n := 0
@@ -336,6 +322,8 @@ func think(h: Unit, dt: float) -> void:
 			return
 	if h.sub in ["condamne", "osman", "greenman"] and g.ready(h, "Q") and h.mana > h.max_mana * 0.55 and g.rng.randf() < skill.abil and _burn_wave(h):
 		return
+	if h.sub == "golem" and g.ready(h, "E") and h.mana > h.max_mana * 0.6 and g.rng.randf() < skill.abil and _bowl(h, around):
+		return
 	if h.sub == "wolfe" and not h.form and g.ready(h, "W") and h.mana > h.max_mana * 0.6 and g.rng.randf() < skill.abil and _blow_wave(h, around):
 		return
 	if h.veil > 0 and h.hid < 1 and foe and fd < 1400:  # out of reach until he has faded
@@ -348,6 +336,12 @@ func think(h: Unit, dt: float) -> void:
 	if ward and h.pos.distance_to(ward.pos) > 620:
 		_go(h, _behind(h, ward, foe, tower, soak))
 		return
+
+	if skill.team and not ward and hpf > 0.45 and (foe == null or fd > 1000):
+		var friend := wits.in_need(h)
+		if friend:
+			_go(h, friend.pos)
+			return
 
 	# targets, best first
 	if foe and not covered and Game.lined_up(h, foe) and fd - foe.r < Game.reach_to(h, foe):  # a headshot is there for the taking
@@ -387,6 +381,39 @@ func think(h: Unit, dt: float) -> void:
 		return
 	_hold(h, l, goal, tower, soak, skill)
 
+## Where to fall back to: down the lane toward home, but away from who is after it when they stand in between.
+func _back(h: Unit, l: int, foe: Unit) -> Vector2:
+	var s := _prog(h.team, l, h.pos)
+	var p := _at(h.team, l, maxf(s - 700, 0))
+	if p.distance_to(h.pos) > 1200 or (p - h.pos).normalized().dot((foe.pos - h.pos).normalized()) > 0.3:
+		return h.pos + ((h.pos - foe.pos).normalized() + (GameMap.HOME[h.team] - h.pos).normalized()) * 300
+	return p
+
+## Off to spend what it has earned. The more there is to spend, and the more it is hurt, the sooner it leaves its troops for that.
+func _errand_to_shop(h: Unit, next: String, foe: Unit, fd: float, threat: int, friends: int, hpf: float) -> bool:
+	if next == "":
+		return false
+	var cost := maxf(g.quote(h, next).price, 1000.0)  # a single part is not worth the walk
+	var urge := h.offerings / cost + (0.5 - hpf if hpf < 0.5 else 0.0)
+	if h.offerings < cost or urge < 1.5 and friends > 0 or foe and foe.hp < foe.max_hp * 0.35 and fd < 700:
+		return false
+	var goal := g.next_target(h.team, h.lane)
+	if goal and friends > 1 and h.pos.distance_to(goal.pos) < 1000 and goal.hp < goal.max_hp * 0.5 and hpf > 0.4 and urge < 4:
+		return false  # it is about to fall
+	if fd < 1000 and urge < 1.6:
+		return false
+	for s in GameMap.SHOPS:
+		if h.pos.distance_to(s) < 1900:
+			_go(h, s + (GameMap.HOME[h.team] - s).normalized() * 150)
+			return true
+	if threat == 0 and fd > 1200:
+		_slip_home(h)
+	elif urge > 1.9 and h.combat <= 0 or h.order == "move" and urge > 1.5:  # back to where the gods can be called
+		_go(h, GameMap.HOME[h.team])
+	else:
+		return false
+	return true
+
 ## A healing mushroom close by, nearer to h than to the enemy and out of reach of their towers.
 func _forage(h: Unit, foe: Unit) -> bool:
 	for z in g.zones:
@@ -402,7 +429,7 @@ func _forage(h: Unit, foe: Unit) -> bool:
 func _slip_home(h: Unit) -> void:
 	if h.recall > 0:
 		return
-	var n := GameMap.brush_near(h.pos, 550)
+	var n := g.brush_near(h.pos, 550)
 	if h.brush < 0 and n >= 0:
 		_go(h, GameMap.brush_middle(n))
 	else:
@@ -412,7 +439,7 @@ func _slip_home(h: Unit) -> void:
 func _flush(h: Unit, hpf: float, skill: Dictionary) -> bool:
 	if h.seen_foe.is_empty() or g.t - h.seen_foe.t > 3.0 or h.cast:
 		return false
-	var n := GameMap.brush_near(h.seen_foe.pos, 130)
+	var n := g.brush_near(h.seen_foe.pos, 130)
 	if n < 0 or n == h.brush or hpf * skill.aggr < maxf(h.seen_foe.hpf, 0.35) or h.pos.distance_to(h.seen_foe.pos) > 900:
 		return false
 	var spot := GameMap.brush_middle(n)
@@ -485,7 +512,7 @@ func _hold(h: Unit, l: int, goal: Unit, tower: Unit, soak: int, skill: Dictionar
 		var edge := _prog(h.team, l, tower.pos) - tower.attack_range - 130
 		p = edge if _dry(h.team, l) else minf(p, edge)
 	var spot := _at(h.team, l, p)
-	var n := GameMap.brush_near(spot, 300)
+	var n := g.brush_near(spot, 300)
 	if n >= 0 and (int(g.t / 20) + h.id) % 2 == 0 and (tower == null or GameMap.brush_middle(n).distance_to(tower.pos) > tower.attack_range + 60):
 		_go(h, GameMap.brush_middle(n))   # wait out of sight, some of the time
 		return
@@ -504,6 +531,39 @@ func _burn_wave(h: Unit) -> bool:
 			most = n
 			at = u.pos + u.vel * (a.cast + ({ osman = Data.OSMAN.rain, condamne = Data.CONDAMNE.flight }.get(h.sub, 0.5)))
 	return most > 2 and g.use(h, "Q", at)
+
+## The Golem's boulder along a line that takes three or more enemy troops with it.
+func _bowl(h: Unit, around: Array[Unit]) -> bool:
+	var a: Dictionary = Data.of(h).abilities.E
+	var them := around.filter(func(u): return u.kind == "troop" and u.team != h.team and u.pos.distance_to(h.pos) < a.range and g.sees(h.team, u))
+	for u in them:
+		var end: Vector2 = h.pos + (u.pos - h.pos).normalized() * a.range
+		if them.filter(func(o): return Geometry2D.get_closest_point_to_segment(o.pos, h.pos, end).distance_to(o.pos) < o.r + a.w / 2).size() > 2:
+			return g.use(h, "E", u.pos)
+	return false
+
+## The Golem has somebody in his hand. He throws them at their friends if there are any close enough, else he takes them along toward his own side and throws them
+## farther that way, and whoever he is running from he throws as far from his way home as he can.
+func _with_catch(h: Unit, home: Vector2) -> void:
+	if h.cast or h.stun > 0:
+		return
+	var far: float = Data.of(h).abilities.W.range
+	var u: Unit = h.grip.on
+	if h.flee or u.kind != "hero":
+		g.use(h, "W", h.pos + (h.pos - home).normalized() * far)
+		return
+	for o in g.heroes:
+		if o != u and o.team != h.team and not o.dead and g.sees(h.team, o) and o.pos.distance_to(h.pos) < far:
+			g.use(h, "W", o.pos)
+			return
+	var to := home
+	for o in g.solid_structs:  # the nearest tower of his own on the way
+		if o.team == h.team and o.dmg > 0 and o.pos.distance_to(h.pos) < minf(1800, to.distance_to(h.pos)):
+			to = o.pos
+	if h.grip.t < Data.GOLEM.hold - 2.2 or h.pos.distance_to(to) < far:
+		g.use(h, "W", h.pos + (to - h.pos).limit_length(far))
+	else:
+		_go(h, to)
 
 ## Wolfe's blast into three or more enemy troops at once.
 func _blow_wave(h: Unit, around: Array[Unit]) -> bool:
@@ -596,6 +656,16 @@ func _cast(h: Unit, foe: Unit, fd: float, brave: bool, covered: bool, skill: Dic
 		if not covered and fd < A.W.range and (fd > 260 and (brave or foe.hp < foe.max_hp * 0.35) or h.hp < h.max_hp * 0.6 and (brave or fd < 260)) and g.ready(h, "W") and not _in_the_way(h, foe, A.W.w / 2) and g.use(h, "W", lead.call(Data.GREENMAN.vine_speed, A.W.cast)):
 			return true
 		return fd < A.Q.range + 80 and h.mana > h.max_mana * 0.2 and foe.slow_t < 0.5 and g.ready(h, "Q") and g.use(h, "Q", lead.call(1e6, A.Q.cast + 0.15))
+	if h.sub == "golem":
+		var A: Dictionary = Data.of(h).abilities
+		var many := g.near(h.pos, A.R.w).filter(func(u): return u.kind == "hero" and u.team != h.team and g.sees(h.team, u)).size()
+		if not covered and fd < A.R.w - 60 and brave and (many > 1 or foe.hp < foe.max_hp * 0.7 and foe.hp > foe.max_hp * 0.12) and g.ready(h, "R") and g.use(h, "R", h.pos):
+			return true
+		if not covered and fd < A.W.range + foe.r - 20 and foe.stun < 0.3 and g.ready(h, "W") and g.use(h, "W", lead.call(1e6, A.W.cast)):
+			return true
+		if fd < A.E.range and h.mana > h.max_mana * 0.2 and foe.stun < 0.6 and g.ready(h, "E") and g.use(h, "E", lead.call(Data.GOLEM.roll, A.E.cast)):
+			return true
+		return not covered and fd > 230 and fd < A.Q.range + 80 and (brave or foe.hp < foe.max_hp * 0.35) and g.ready(h, "Q") and g.use(h, "Q", lead.call(1e6, (A.Q.cast + Data.GOLEM.leap_time) * 0.8))
 	if h.sub == "wolfe":
 		var A: Dictionary = Data.of(h).abilities
 		var many := g.near(h.pos, 500).filter(func(u): return u.kind == "hero" and u.team != h.team and g.sees(h.team, u)).size()

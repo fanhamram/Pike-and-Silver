@@ -33,8 +33,104 @@ func _init() -> void:
 	_paths()
 	_ship()
 	_rings()
+	_fires()
+	_serpent()
 	print("%d failed" % failed)
 	quit(1 if failed else 0)
+
+## The great serpent: when it comes, how it fights, and what its death is worth.
+func _serpent() -> void:
+	var D := Data.SERPENT
+	fresh([{ id = "jacques", team = 0 }, { id = "leshy", team = 0 }, { id = "augustine", team = 1 }, { id = "swan", team = 1 }])
+	var at := Serpent.place()
+	var j := g.heroes[0]
+	var a := g.heroes[2]
+	ok("the serpent's place is fair: it is its own mirror image", at.distance_to(GameMap.mir(at)) < 0.01)
+	var roots := 0
+	for tr in GameMap.trees:
+		roots += int(Vector2(tr.x, tr.y).distance_to(at) < 430)
+	ok("nothing grows where it is fought", roots == 0 and GameMap.brush_near(at, 420) < 0, roots)
+	g.next_serpent = 0.5
+	run(1)
+	ok("the river stirs first", g.zones.any(func(z): return z.look == "stir") and not g.serpent_up)
+	run(D.warns)
+	var s: Unit = g.units.filter(func(u): return u.sub == "serpent")[0]
+	ok("then it comes up", g.serpent_up and s.rise > 0 and s.pos == at)
+	g.damage(j, s, 500, "phys")
+	ok("nobody can hurt it before it is out of the water", s.hp == s.max_hp)
+	run(D.rises + 0.2)
+	put(j, at + Vector2(-260, 0))
+	run(6, func(): j.hp = j.max_hp)
+	ok("it lets everyone be who lets it be", g.coil.act == "" and s.target == null and j.hp == j.max_hp)
+	put(a, at + Vector2(20, 0))
+	run(1)
+	ok("nobody stands inside it", a.pos.distance_to(at) > D.r, a.pos.distance_to(at))
+	for h in g.heroes:   # only the checks hurt it
+		h.dmg = 0
+		put(h, h.home)
+	s.hp = s.max_hp
+	g.events.clear()
+	j.max_hp = 1e5
+	j.hp = 1e5
+	var hold := func(p: Vector2) -> Callable: return func(): put(j, p)
+	put(j, at + Vector2(-300, 0))
+	g.damage(j, s, 10, "phys")
+	run(1, hold.call(at + Vector2(-300, 0)))
+	ok("everyone hears who woke it", g.events.any(func(e): return e.k == "serpent" and e.what == "wakes" and e.team == 0))
+	run(1.5, func():
+		put(j, at + Vector2(-300, 0))
+		s.hurt = 0.1)
+	ok("it bites whoever stands still", j.hp < 1e5 and j.hp > 1e5 - 3 * s.dmg, 1e5 - j.hp)
+	g.stun(s, 3) if g.has_method("stun") else s.set("stun", 3.0)
+	g.shove(j, s, j.pos, 300)
+	run(0.5)
+	ok("nothing stuns or moves it", s.stun <= 0 and s.pos == at)
+	g._seize(j, j.pos.direction_to(at), { range = 2000.0, w = 200.0 })
+	ok("nor can the Golem pick it up", j.grip.is_empty() and s.held == null)
+	var pool := []
+	run(9, func():
+		put(j, at + Vector2(-600, 0))
+		s.hurt = 0.1
+		for z in g.zones:
+			if z.look == "venom" and not z in pool:
+				pool.append(z))
+	ok("it spits at those out of its reach, and marks where that lands", pool.size() >= 1 and pool[0].pos.distance_to(j.pos) < 40 and pool[0].lands > 0.9, pool.size())
+	run(4)
+	g.zones = g.zones.filter(func(z): return z.look != "venom")
+	Serpent._zone(g, "venom", j.pos, D.spit.r, D.spit.lands + D.spit.stays, D.spit.lands)
+	g.coil.spit = 99.0
+	j.hp = 1e5
+	run(D.spit.lands - 0.1, hold.call(j.pos))
+	var before := j.hp
+	run(2.2, hold.call(j.pos))
+	ok("the venom hurts where it lands and goes on hurting there", before == 1e5 and 1e5 - j.hp > D.spit.hits * 0.7 and j.slow_t > 0, 1e5 - j.hp)
+	s.hp = s.max_hp * 0.6
+	g.coil.act = ""
+	g.coil.waves = 0
+	put(j, at + Vector2(-280, 0))
+	s.hurt = 0.1
+	run(0.2, hold.call(at + Vector2(-280, 0)))
+	ok("at two thirds of its health it makes a wave", g.coil.act == "wave" and g.zones.any(func(z): return z.look == "surge"))
+	run(1.6)
+	ok("which throws everyone back", j.pos.distance_to(at) > 480, j.pos.distance_to(at))
+	run(3)
+	ok("once for each mark on its health bar", g.coil.waves == 1)
+	put(j, j.home)
+	run(D.calms + 15)
+	ok("left alone it heals", s.hp == s.max_hp and g.coil.waves == 0 and not g.coil.awake, s.hp / s.max_hp)
+	var had := [j.earned, g.heroes[1].earned, a.earned]
+	s.hp = 1
+	g.damage(j, s, 50, "phys")
+	var pay: float = j.earned - had[0]
+	ok("its death pays the whole side that did it", s.dead and pay > 100 and absf(g.heroes[1].earned - had[1] - pay) < 0.1 and a.earned == had[2], pay)
+	ok("and it is back in five minutes", absf(g.next_serpent + D.warns - D.every) < 0.1 and not g.serpent_up and g.brood[0] > 100 and g.brood[1] == 0)
+	g._spawn_wave(0, 1)
+	g._spawn_wave(1, 1)
+	var fit := func(team: int) -> Unit: return g.units.filter(func(u): return u.kind == "troop" and u.team == team and u.sub == "pike").back()
+	ok("its strength goes into that side's new troops", fit.call(0).scaled and not fit.call(1).scaled and absf(fit.call(0).max_hp / fit.call(1).max_hp - 1 - D.strong) < 0.01, fit.call(0).max_hp / fit.call(1).max_hp)
+	g.brood[0] = 0.0
+	g._spawn_wave(0, 1)
+	ok("until it has worn off", not fit.call(0).scaled)
 
 ## The ship of Isis: where it sails, who may claim it and what it gives.
 func _ship() -> void:
@@ -106,6 +202,61 @@ func _ship() -> void:
 	Wilds.give(g, 0, "wealth")
 	ok("riches grow with the match", absf(j.earned - had - 200) < 0.5, j.earned - had)
 
+## Brush on fire: what starts it, that nobody hides in the ashes, and that it grows back.
+func _fires() -> void:
+	var F := Data.WILDFIRE
+	fresh([{ id = "jacques", team = 0 }, { id = "condamne", team = 1 }])
+	var j := g.heroes[0]
+	var c := g.heroes[1]
+	var even := true
+	var rings := 0
+	for i in 60:
+		g.zones.clear()
+		Wilds.storm(g)
+		var z: Dictionary = g.zones[0]
+		rings += int(GameMap.brush[z.strip].has("r"))
+		even = even and GameMap.brush_gap(z.strip, z.pos) < 0 and (g.zones.size() == 2 and GameMap.mir(z.pos).distance_to(g.zones[1].pos) < 1 and GameMap.brush_gap(g.zones[1].strip, g.zones[1].pos) < 0 or g.zones.size() == 1 and GameMap.mir(GameMap.brush_middle(z.strip)).distance_to(GameMap.brush_middle(z.strip)) < 1)
+	ok("lightning strikes mirrored strips, and no ring round a shop", even and rings == 0, rings)
+	g.zones.clear()
+	g.next_bolt = 0.01
+	run(0.1)
+	ok("it comes when it is time, and is announced", g.zones.any(func(z): return z.look == "bolt") and g.next_bolt > F.every - 1, g.next_bolt)
+	var n := GameMap.BRUSH_LANE.size() * 2   # the first away from the lanes, where no troops come by
+	var p := GameMap.brush_middle(n)
+	g.zones[0].strip = n
+	g.zones[0].pos = p
+	put(j, p)
+	put(c, p + Vector2(0, 400))
+	c.dmg = 0
+	j.dmg = 0
+	run(1)
+	ok("brush hides whoever waits in it", not g.sees(1, j) and j.hp > j.max_hp - 1)
+	run(F.warns - 1)
+	ok("the bolt hurts them and sets it alight", j.hp < j.max_hp - 50 and Wilds.burning(g, n), j.max_hp - j.hp)
+	j.hp = j.max_hp
+	run(F.gone + 0.2)
+	ok("soon they hide no more, and burn", g.sees(1, j) and g.brush_at(p) == -1 and GameMap.brush_at(p) == n and j.hp < j.max_hp - 20, j.max_hp - j.hp)
+	ok("and a computer player looks for other brush", g.brush_near(p, 300) != n)
+	run(F.burns + 2)
+	j.hp = j.max_hp
+	run(3)
+	ok("ashes hurt nobody", j.hp >= j.max_hp - 1)
+	run(F.bare + F.grows - 6)
+	ok("once it has grown back it hides them again", not g.sees(1, j) and g.brush_at(p) == n and not Wilds.burning(g, n))
+	g.next_bolt = INF
+	g.zones.clear()
+	g.uid += 1
+	g.zones.append({ id = g.uid, look = "cinders", pos = p + Vector2(0, 60), r = 120.0, t = 1.0, dur = 1.0, src = c, team = 1, dps = 1.0, cast = {} })
+	run(0.4)
+	ok("fire on the ground spreads to it", Wilds.burning(g, n))
+	g.zones.clear()
+	run(0.1)
+	g.ash.fill(0)
+	run(0.1)
+	g.ignite(c, j, 1, 3, {})
+	run(0.5)
+	ok("and so does whoever is on fire", Wilds.burning(g, n))
+
 ## The rings of standing stones: when they carry a hero, what breaks it, and that both sides can walk in.
 func _rings() -> void:
 	fresh()
@@ -130,6 +281,10 @@ func _rings() -> void:
 	g.t = Data.RULES.day + 1
 	run(1.5)
 	ok("by night they begin once somebody stands still", crossings.call() == 1)
+	j.held = a
+	ok("not while somebody is holding them", not Wilds._waits(g, j))
+	j.held = null
+	ok("and again once they are let go", Wilds._waits(g, j))
 	g.move(j, w + Vector2(-60, 0))
 	run(0.2)
 	ok("moving breaks it", crossings.call() == 0)

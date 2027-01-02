@@ -103,7 +103,9 @@ func _marks() -> void:
 			var at: Vector2 = c.pos * k + Vector2(-Look.bold.get_string_size(s, 0, -1, 13).x / 2, 5)
 			marks.draw_string_outline(Look.bold, at, s, 0, -1, 13, 4, dark)
 			marks.draw_string(Look.bold, at, s, 0, -1, 13)
+	_ashes(k)
 	_rings(k, dark)
+	_coil(k, dark)
 	for z in g.zones:
 		if z.look == "ship":
 			_ship(z, k, dark)
@@ -129,6 +131,21 @@ func _marks() -> void:
 	if lid > 0:
 		_lid()
 
+## Brush that has burnt down, and where lightning is about to strike.
+func _ashes(k: float) -> void:
+	for z in world.g.zones:
+		if z.look == "bolt":
+			marks.draw_circle(z.pos * k, 3.5 + 2.5 * absf(sin(world.clock * 8)), Color(1, 0.85, 0.4, 0.9))
+		elif z.look == "wildfire":
+			var hot: bool = z.dur - z.t < Data.WILDFIRE.burns
+			var c := Color("ff8a3a") if hot else Color(Color("1c1512"), clampf(z.t / Data.WILDFIRE.grows, 0, 1))
+			var b: Dictionary = GameMap.brush[z.strip]
+			if b.has("r"):
+				marks.draw_arc(b.c * k, b.r * k, b.turn, b.turn + TAU / GameMap.RING_PARTS, 9, c, 4.5)
+			else:
+				var d: Vector2 = (b.b - b.a).normalized() * GameMap.BRUSH_R
+				marks.draw_line((b.a - d) * k, (b.b + d) * k, c, 4.5)
+
 ## The rings of standing stones: pale by day, alight while they are open, and beating while somebody is crossing.
 func _rings(k: float, dark: Color) -> void:
 	var open := Hours.is_night(world.g.t)
@@ -142,6 +159,22 @@ func _rings(k: float, dark: Color) -> void:
 			marks.draw_circle(p * k + Vector2.from_angle(TAU * (i + 0.5) / 8) * r, 1.6, c)
 		if open:
 			marks.draw_circle(p * k, 2.4, c)
+
+## The great serpent: a faint sign where it lives, beating while it is on its way up, and bright while it is there.
+func _coil(k: float, dark: Color) -> void:
+	var g := world.g
+	var due := g.zones.any(func(z): return z.look == "stir")
+	var c: Color = Data.SERPENT.c if g.serpent_up or due else Color("8fa39a")
+	var s := 1.0 + (0.28 * absf(sin(world.clock * 5)) if due else 0.18 if g.serpent_up else 0.0)
+	var line := PackedVector2Array()
+	for i in 21:
+		var x := i / 20.0
+		line.append(Serpent.place() * k + Vector2(lerpf(-8.5, 7.0, x), 3.4 * sin(x * 3.1 * PI) * lerpf(0.5, 1.0, x)) * s)
+	line.append(line[20] + Vector2(3.4, -1.2) * s)
+	marks.draw_polyline(line, dark, 5.5 * s, true)
+	marks.draw_circle(line[20], 3.4 * s, dark)
+	marks.draw_polyline(line, c, 2.8 * s, true)
+	marks.draw_circle(line[20], 2.3 * s, c)
 
 ## The ship of Isis in the color of what it brings, and the place it is bound for.
 func _ship(z: Dictionary, k: float, dark: Color) -> void:

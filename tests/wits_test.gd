@@ -1,0 +1,99 @@
+extends SceneTree
+## Whether the computer players judge a fight, pick a target and share out the lanes sensibly: godot --headless -s tests/wits_test.gd
+
+var failed := 0
+var g: Game
+const MID := Vector2(5200, 5200)
+
+func ok(what: String, pass_: bool, detail = "") -> void:
+	if not pass_:
+		failed += 1
+	print("%s  %s %s" % ["ok  " if pass_ else "FAIL", what, detail])
+
+## The first hero of each side at the centre of the map, 300 apart, and everyone else at home.
+func meet(ours: Array, theirs: Array, bot := "normal") -> void:
+	var list := []
+	for id in ours:
+		list.append({ id = id, team = 0, bot = bot, post = 1 })
+	for id in theirs:
+		list.append({ id = id, team = 1, bot = bot, post = 1 })
+	g = Game.new(list, 1)
+	put(g.heroes[0], GameMap.at(1, GameMap.lengths[1] / 2))
+	put(g.heroes[ours.size()], g.heroes[0].pos + Vector2(300, 0))
+	look()
+
+func put(u: Unit, p: Vector2) -> void:
+	u.pos = p
+	u.prev = p
+
+func look() -> void:
+	g.rehash()
+	g._look()
+	for team in 2:
+		g.bots.wits.looked[team] = -1.0
+		g.bots.wits.look(team)
+
+func _init() -> void:
+	var w: Wits
+	meet(["jacques", "augustine"], ["jacques", "augustine"])
+	w = g.bots.wits
+	var at := g.heroes[0].pos
+	var even := w.odds(0, at)
+	ok("one against the same one is an even fight", absf(even - 1) < 0.15, even)
+	put(g.heroes[1], at + Vector2(-100, 100))
+	look()
+	var two := w.odds(0, at)
+	ok("two against one is a much better one", two > 1.7, two)
+	ok("and a much worse one for the other side", w.odds(1, at) < 0.6, w.odds(1, at))
+	g.heroes[2].hp *= 0.3
+	ok("a wounded enemy makes it better still", w.odds(0, at) > two)
+
+	meet(["jacques"], ["augustine", "jacques"])
+	w = g.bots.wits
+	at = g.heroes[0].pos
+	put(g.heroes[2], at + Vector2(200, 300))
+	look()
+	ok("of two in reach it goes for the one who falls sooner", w.prey(g.heroes[0], g.heroes[1]) == g.heroes[2])
+	g.heroes[1].hp = 60
+	ok("but anyone almost dead comes first", w.prey(g.heroes[0], g.heroes[2]) == g.heroes[1])
+
+	meet(["jacques", "augustine"], ["jacques"])
+	w = g.bots.wits
+	at = g.heroes[0].pos
+	var seen := w.odds(0, at)
+	put(g.heroes[2], at + Vector2(4000, -4000))
+	look()
+	ok("it remembers who has just slipped out of sight", absf(w.odds(0, at) - seen) < 0.5 and g.heroes[2].hidden[0], [seen, w.odds(0, at)])
+	g.t += 6
+	look()
+	ok("but not for long, and it does not know where they went", w.odds(0, at) > 5)
+
+	meet(["jacques", "augustine"], ["jacques"])
+	w = g.bots.wits
+	put(g.heroes[1], g.heroes[0].pos + Vector2(-1400, 0))
+	g.heroes[0].combat = 5
+	look()
+	ok("it comes to the help of a friend whose fight it can turn", w.in_need(g.heroes[1]) == g.heroes[0])
+	g.heroes[0].combat = 0
+	ok("but not when there is no fight", w.in_need(g.heroes[1]) == null)
+
+	var six := Game.line_up("jacques", 6)
+	meet(six[0], six[1])
+	w = g.bots.wits
+	for h in g.heroes:
+		put(h, h.home)
+	g.t = 200
+	look()
+	w.share_out(0)
+	var lanes := {}
+	for id in w.lane_of[0]:
+		lanes[w.lane_of[0][id]] = true
+	ok("with five or six to go round, no lane stands empty", lanes.size() == GameMap.LANES, w.lane_of[0])
+	w.drawn[0] = -99.0
+	for l in [0, 1]:
+		for k in Data.STRUCT_ORDER:
+			g.structs[1][l][k].dead = true
+	w.share_out(0)
+	ok("nobody goes where there is nothing left to do", not w.lane_of[0].values().any(func(l): return l in [0, 1]), w.lane_of[0])
+	print("%d failed" % failed)
+	quit(failed)

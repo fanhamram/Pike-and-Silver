@@ -195,7 +195,9 @@ func _deck() -> void:
 func _skill(k: String) -> Control:
 	var b := Button.new()
 	b.focus_mode = Control.FOCUS_NONE
-	b.custom_minimum_size = Vector2(62, 72) if k != "B" else Vector2(48, 72)
+	var small := k == "B" and AbilityIcon.PAINTED  # a square beside the others
+	b.custom_minimum_size = Vector2(62, 72) if k != "B" else Vector2(48, 48 if small else 72)
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	b.expand_icon = true
 	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	for st in ["normal", "hover", "pressed", "disabled"]:
@@ -213,9 +215,10 @@ func _skill(k: String) -> Control:
 	n.set_anchors_preset(Control.PRESET_FULL_RECT)
 	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	n.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	n.offset_bottom = -10 if AbilityIcon.PAINTED else 0  # in the middle of the picture, not of the dots too
 	b.add_child(n)
 	var key := Look.shadowed(Look.label(k, 15, Look.GOLD, Look.bold))
-	key.position = Vector2(5, 42)
+	key.position = Vector2(5, 27 if small else 42)
 	b.add_child(key)
 	var armed := Panel.new()
 	armed.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -245,11 +248,9 @@ func _innate_box() -> Control:
 	var p := PanelContainer.new()
 	p.custom_minimum_size = Vector2(48, 48)
 	p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	p.add_theme_stylebox_override("panel", Look.flat(Color("2f5040"), 24, Look.LINE, 1, 7))
+	p.add_theme_stylebox_override("panel", Look.flat(Color("2f5040"), 24, Look.LINE, 2, 7))
 	p.get_theme_stylebox("panel").set_content_margin_all(7)
 	var pic := TextureRect.new()
-	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.add_child(pic)
 	var n := Look.shadowed(Look.label("", 22, Look.INK, Look.bold))
 	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -267,7 +268,7 @@ func show_shape() -> void:
 	in_shape = me.shape()
 	face.texture = faces.get(in_shape)
 	for k in ["Q", "W", "E", "R"]:
-		skills[k].b.icon = load("res://ui/%s_%s.svg" % [in_shape, k.to_lower()])
+		AbilityIcon.put(skills[k].b, in_shape, k)
 		skills[k].key.text = "Passive" if Data.of(me).abilities[k].has("passive") else k
 	if telling:
 		_tell(telling)
@@ -275,7 +276,9 @@ func show_shape() -> void:
 ## Puts the picked hero's innate passive in its box. One who has none yet shows no box.
 func show_innate(id: String) -> void:
 	innate.box.visible = Data.HEROES[id].has("innate")
-	innate.pic.texture = load("res://ui/%s_innate.svg" % id) if innate.box.visible else null
+	if innate.box.visible:
+		AbilityIcon.show(innate.pic, id, "innate", AbilityIcon.ROUND)
+		innate.box.get_theme_stylebox("panel").set_content_margin_all(2 if AbilityIcon.painting(id, "innate") else 7)
 
 func _refresh_innate(me: Unit) -> void:
 	var every := int(Game.gift(me, "every"))
@@ -284,7 +287,7 @@ func _refresh_innate(me: Unit) -> void:
 	# attacks left until the next headshot, what Kratt has stolen, the armor Augustine has for now, or the seconds that Osman has left or the Green Man stays quick
 	innate.n.text = str(every - me.tally) if every > 0 and not full else "%.1f" % me.doomed.t if me.doomed else "%.1f" % me.quick if me.quick > 0 else "+%d" % roundi(held) if held > 0 else ""
 	full = full or me.quick > 0  # its frame is gold while it lasts
-	innate.pic.modulate = Look.GOLD if full and not innate.n.text else Color(1, 1, 1, 0.45) if innate.n.text else Color.WHITE
+	innate.pic.modulate = AbilityIcon.lit(innate.pic.texture, full, innate.n.text != "")
 	if Game.gift(me, "caught") > 0:  # Jacinto: someone in sight has just used an ability
 		full = main.g.heroes.any(func(o): return not o.dead and main.g.caught_out(me, o) and main.g.makes_out(me, o) and o.pos.distance_to(me.pos) < 1100)
 	innate.box.get_theme_stylebox("panel").border_color = Look.GOLD if full else Look.LINE
@@ -451,6 +454,9 @@ func refresh() -> void:
 				text = "Lv %d" % g.next_rank_at(me, k)
 			elif k == "W" and me.brace:  # how long the shield can still stand
 				text = "%.1f" % me.brace.t
+			elif k == "W" and me.grip:  # how long he can still hold them
+				wait = 1 - me.grip.t / me.grip.dur
+				text = "%.1f" % me.grip.t
 			elif k == "R" and me.form:  # how long they stay what they have become
 				wait = 1 - me.form_t / me.form_dur
 				text = str(ceili(me.form_t)) if me.form_t > 9.5 else "%.1f" % maxf(me.form_t, 0)
@@ -459,6 +465,8 @@ func refresh() -> void:
 				text = str(ceili(me.cd[k])) if me.cd[k] > 9.5 else "%.1f" % me.cd[k]
 			elif k == "W" and me.sub == "osman" and me.fervor > 0:
 				text = "%d%%" % roundi(me.fervor * 100)
+			if me.grip and k != "W" and text == "":  # no hand free
+				locked = true
 			var silent: bool = me.mute > 0 and not Data.of(me).abilities[k].has("passive") and not (k == "W" and me.brace)
 			s.b.modulate = Color(0.55, 0.55, 0.55) if locked or me.dead else Color(0.5, 0.38, 0.72) if silent else Color(0.6, 0.72, 1.2) if me.mana < g.num(me, k, "mana") else Color.WHITE
 			for i in s.pips.get_child_count():
@@ -969,6 +977,9 @@ func _choice(row: Control, title: String, picks: Dictionary, field: String) -> v
 ## How wide the row of heroes is. Their cards share it out, so there is room for more of them.
 const ROW := 1400.0
 
+static func _long(words: String) -> float:
+	return Look.title.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x
+
 func _card(id: String) -> Control:
 	var d: Dictionary = Data.HEROES[id]
 	var p := PanelContainer.new()
@@ -988,8 +999,13 @@ func _card(id: String) -> Control:
 	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	Profile.mark(pic, id)
 	v.add_child(pic)
-	var long := Look.title.get_string_size(d.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x
-	var named := Look.label(d.name, mini(30, floori(30 * wide / long)), Look.GOLD if on else Look.INK, Look.title)  # a long name gets smaller letters, so that every card is as wide as the next
+	var lines: Array = [d.name]  # a name too long for one line of readable letters goes on two
+	if _long(d.name) > wide * 1.8 and " " in d.name:
+		var words: PackedStringArray = d.name.split(" ")
+		var splits := range(1, words.size()).map(func(i): return [" ".join(words.slice(0, i)), " ".join(words.slice(i))])
+		lines = splits.reduce(func(a, b): return a if maxf(_long(a[0]), _long(a[1])) <= maxf(_long(b[0]), _long(b[1])) else b)
+	var named := Look.label("\n".join(lines), mini(30 if lines.size() == 1 else 17, floori(30 * wide / lines.map(_long).max())), Look.GOLD if on else Look.INK, Look.title)  # a long name gets smaller letters, so that every card is as wide as the next
+	named.add_theme_constant_override("line_spacing", -4)
 	named.custom_minimum_size.y = Look.title.get_height(30)
 	named.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	v.add_child(named)
@@ -1019,11 +1035,7 @@ func _abilities(id: String) -> Control:
 		v.add_theme_constant_override("separation", 6)
 		var head := HBoxContainer.new()
 		head.add_theme_constant_override("separation", 10)
-		var pic := TextureRect.new()
-		pic.texture = load("res://ui/%s_%s.svg" % [id, k.to_lower()])
-		pic.custom_minimum_size = Vector2(44, 44)
-		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		head.add_child(pic)
+		head.add_child(AbilityIcon.square(id, k, 48))
 		head.add_child(Look.label(k, 24, Look.GOLD, Look.title))
 		head.add_child(Look.label(a.name + (" (passive)" if a.has("passive") else ""), 18, Look.INK, Look.bold))
 		v.add_child(head)
@@ -1041,11 +1053,7 @@ func _innate(id: String) -> Control:
 	if not Data.HEROES[id].has("innate"):
 		return row
 	var a: Dictionary = Data.HEROES[id].innate
-	var pic := TextureRect.new()
-	pic.texture = load("res://ui/%s_innate.svg" % id)
-	pic.custom_minimum_size = Vector2(44, 44)
-	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	row.add_child(pic)
+	row.add_child(AbilityIcon.square(id, "innate", 48))
 	row.add_child(Look.label(a.name + " (innate)", 18, Look.INK, Look.bold))
 	var text := Look.wrap(Look.label(Data.ability_text(a), 15, Look.DIM), 100)
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1060,6 +1068,7 @@ const FACE := { up = 7.5, side = 3.5, tall = 39.0, turn = 22.0 }
 const FACES := {
 	leshy = { up = 9.0, side = 8.0, tall = 56.0 },  # a stag's skull is long
 	kratt = { up = 5.0, side = 3.0, tall = 78.0 },  # he has no face, only the blade of a spade
+	golem = { up = 8.0, side = 2.0, tall = 88.0 },  # the word on his brow belongs to it
 	werewolf = { up = 3.5, side = 10.0, tall = 72.0, turn = 35.0 },  # a muzzle needs room too
 }
 
@@ -1096,7 +1105,7 @@ func picture(id: String, skin: String) -> Array:
 		vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 		var env := Environment.new()
 		env.background_mode = Environment.BG_COLOR
-		env.background_color = { jacques = Color("35604a"), leshy = Color("4a4060"), kratt = Color("5e4a34"), condamne = Color("3a3148"), osman = Color("4b3a36"), corvino = Color("6e4247"), swan = Color("3d4a66"), greenman = Color("33483a"), wolfe = Color("3f4a38"), werewolf = Color("4a3a34"), jacinto = Color("453a5e") }.get(id, Color("44566a"))
+		env.background_color = { jacques = Color("35604a"), leshy = Color("4a4060"), kratt = Color("5e4a34"), condamne = Color("3a3148"), osman = Color("4b3a36"), corvino = Color("6e4247"), swan = Color("3d4a66"), greenman = Color("33483a"), wolfe = Color("3f4a38"), golem = Color("2f5058"), werewolf = Color("4a3a34"), jacinto = Color("453a5e") }.get(id, Color("44566a"))
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 		env.ambient_light_color = Color("c8d6f0")
 		env.ambient_light_energy = 0.95

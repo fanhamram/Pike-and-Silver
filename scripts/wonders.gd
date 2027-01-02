@@ -183,6 +183,9 @@ func lamps() -> Array:
 	for z in w.g.zones:
 		if z.look == "ship":
 			out.append([Wilds.ship_at(z, maxf(0, z.sail)), 430.0, 0.85])
+		elif z.look == "wildfire" and z.dur - z.t < Data.WILDFIRE.burns + 2:
+			var age: float = z.dur - z.t
+			out.append([z.pos, 620.0, 0.95 * minf(1, age) * minf(1, (Data.WILDFIRE.burns + 2 - age) / 2) * (0.92 + 0.08 * sin(w.clock * 11))])
 	for i in GameMap.rings.size():
 		out.append([GameMap.rings[i], 480.0, minf(1, lit[i] * 0.9)])
 	return out
