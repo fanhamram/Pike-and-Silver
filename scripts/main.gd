@@ -611,7 +611,7 @@ func _draw_ground(dt: float) -> void:
 		ink.ring(r.p, r.r * (1.1 - k * 0.8), 18 * k + 2, r.c, k, 7)
 	rings = rings.filter(func(r): return r.l > 0)
 	for h in g.heroes:
-		if h.cast and h != me and world.shown(h) and not h.dead and not h.cast.lock and (Data.of(h).abilities[h.cast.key].range > 0 or h.cast.key == "Q" or h.sub == "leshy" or h.shape() + h.cast.key in ["krattR", "greenmanE", "werewolfE"]):
+		if h.cast and h != me and world.shown(h) and not h.dead and not h.cast.lock and (Data.of(h).abilities[h.cast.key].range > 0 or h.cast.key == "Q" or h.sub == "leshy" or h.shape() + h.cast.key in ["krattR", "greenmanE", "werewolfE", "golemR"]):
 			_aim(h, h.cast.key, h.cast.to, me != null and h.team != me.team)
 	if me == null or me.dead:
 		return
@@ -666,7 +666,7 @@ func _aim(h: Unit, key: String, to: Vector2, foe: bool) -> void:
 		on.lane(q - d.orthogonal() * wide / 2, q + d.orthogonal() * wide / 2, Data.CONDAMNE.wall_half, c, 1, 0, done)
 	elif a.get("aim") == "guard":
 		world.bulwark.cover(p, d.angle(), c, 0.6 + 0.4 * done)
-	elif h.shape() + key in ["swanQ", "werewolfW"]:
+	elif h.shape() + key in ["swanQ", "werewolfW"] or h.sub + key == "golemW":
 		on.lane(p, p + d * a.range, wide / 2, c, 1, 1, done)
 	elif h.sub == "augustine" and key == "E":
 		on.lane(p, p + d * a.range, Data.CHARGE_WIDE, c, 1, 1, done)
@@ -853,6 +853,34 @@ func _events() -> void:
 				if seen:
 					world.hunt.bite(e)
 					sounds.play("snarl", 0.9, 1.3)
+			"crash":
+				if seen:
+					_ring(e.pos, e.r, 0.35, Sides.mark(e.team, Tremors.EMBER))
+					world.tremors.crash(e)
+					sounds.play("boom", 1.1 if e.id >= 0 else 0.8, 0.85 if e.id >= 0 else 1.1)
+					sounds.play("thud", 1.3, 0.7)
+					world.shake = maxf(world.shake, 9 if e.id >= 0 else 6)
+			"tremor":
+				if seen:
+					world.tremors.tremor(e)
+					sounds.play("boom", 1.0, 0.72 + 0.05 * (e.left % 2))
+					sounds.play("drum", 0.9, 0.8)
+					world.shake = maxf(world.shake, 9)
+			"grab":
+				if seen:
+					world.puff(e.pos, 90, null, 7, Tremors.DUST, 120, 14, 0.5, true)
+					sounds.play("thud", 1.3, 0.9)
+					sounds.strike("heavy", 0.8)
+			"hurl":
+				if seen:
+					sounds.play("scythe", 1.2, 0.6)
+					sounds.play("wind", 0.7, 0.9)
+			"shatter":
+				if seen:
+					world.tremors.shatter(e)
+					sounds.play("boom", 0.8, 1.35)
+					sounds.strike("stone", 1.0)
+					world.shake = maxf(world.shake, 5)
 			"quake":
 				if seen:
 					world.thickets.quake(e.pos, e.r, e.a, e.team)
@@ -979,7 +1007,7 @@ func _events() -> void:
 		told_mend.clear()
 
 ## What a blow sounds like where it lands, by who struck it. Anyone not named here sounds like a blade up close and like a shot from afar.
-const LANDS := { swan = "heavy", greenman = "heavy", jacinto = "shot", augustine = "blade", kratt = "blade", pike = "blade", leshy = "soft", condamne = "sear", jacques = "shot", corvino = "shot", sprite = "blade", stump = "blade", risen = "blade", wolfe = "shot", werewolf = "blade" }
+const LANDS := { swan = "heavy", greenman = "heavy", golem = "heavy", jacinto = "shot", augustine = "blade", kratt = "blade", pike = "blade", leshy = "soft", condamne = "sear", jacques = "shot", corvino = "shot", sprite = "blade", stump = "blade", risen = "blade", wolfe = "shot", werewolf = "blade" }
 
 func _lands(who: String) -> String:
 	return LANDS.get(who, "blade" if Data.HEROES.has(who) and Data.HEROES[who].proj <= 0 else "shot")
@@ -1063,6 +1091,8 @@ func _attack_seen(e: Dictionary) -> void:
 		sounds.play("bang", 0.75, 1.0 if e.get("again") else 1.1)
 	elif e.sub == "greenman":
 		sounds.play("roots", 0.3, 1.6)
+	elif e.sub == "golem":
+		sounds.play("wind", 0.35, 0.7)
 	elif e.sub == "jacinto":
 		_pistol(e, g.heroes.any(func(h): return h.id == e.id and not h.left), false)
 	elif e.sub == "risen":
@@ -1143,6 +1173,15 @@ func _ability_seen(e: Dictionary) -> void:
 			sounds.play("roots", 1.2 if e.key == "Q" else 0.7, 1.0 if e.key == "Q" else 1.4)
 			if e.key == "W":
 				sounds.play("scythe", 0.9, 0.8)
+		return
+	if e.sub == "golem":  # what lands has an event of its own
+		if e.key == "Q":
+			world.puff(e.pos, 10, null, 14, Tremors.DUST, 220, 20, 0.7, true)
+			world.tremors.chips(e.pos, 8, 8, e.team, 260, 0.8)
+			sounds.play("thud", 1.2, 0.75)
+			sounds.play("wind", 0.6, 0.7)
+		elif e.key == "E":
+			sounds.play("scythe", 1.0, 0.55)
 		return
 	if e.sub == "swan":
 		if e.key == "Q":

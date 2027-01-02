@@ -64,7 +64,7 @@ static func tick(g: Game, u: Unit, dt: float) -> void:
 	u.drag = {}
 	u.carried = null
 	for o in g.near(u.pos, u.r):
-		if o != u and o.kind != "struct" and not o.dash:
+		if o != u and o.kind != "struct" and not o.dash and not o.held and not o.shove.has("lands"):
 			g._push(o, u.pos, u.r + o.r * 0.7)
 	if u.rise > 0:
 		u.rise -= dt

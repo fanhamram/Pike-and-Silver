@@ -85,6 +85,8 @@ func _serpent() -> void:
 	g.shove(j, s, j.pos, 300)
 	run(0.5)
 	ok("nothing stuns or moves it", s.stun <= 0 and s.pos == at)
+	g._seize(j, j.pos.direction_to(at), { range = 2000.0, w = 200.0 })
+	ok("nor can the Golem pick it up", j.grip.is_empty() and s.held == null)
 	var pool := []
 	run(9, func():
 		put(j, at + Vector2(-600, 0))
@@ -279,6 +281,10 @@ func _rings() -> void:
 	g.t = Data.RULES.day + 1
 	run(1.5)
 	ok("by night they begin once somebody stands still", crossings.call() == 1)
+	j.held = a
+	ok("not while somebody is holding them", not Wilds._waits(g, j))
+	j.held = null
+	ok("and again once they are let go", Wilds._waits(g, j))
 	g.move(j, w + Vector2(-60, 0))
 	run(0.2)
 	ok("moving breaks it", crossings.call() == 0)

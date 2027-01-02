@@ -191,7 +191,7 @@ func _bar(u: Unit) -> void:
 		if a <= 0:
 			return
 	var p := world.at(u)
-	var q := world.on_screen(p, world.height_of(u) + (30 if u.kind == "hero" else 14))
+	var q := world.on_screen(p, world.height_of(u) + world.tremors.raised(u) + (30 if u.kind == "hero" else 14))
 	var great := u.sub == "serpent"
 	if (u.kind == "struct" or great) and q.y < 100 and world.on_screen(p).y > 130:
 		q.y = 100

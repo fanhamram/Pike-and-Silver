@@ -139,9 +139,9 @@ static func tick_boon(g: Game, h: Unit, dt: float) -> void:
 
 # ---------------------------------------------------------------- the rings of standing stones
 
-## Whether the stones would carry this hero now if they went on standing there.
+## Whether the stones would carry this hero now if they went on standing there. Nobody goes while the Golem holds them, and he not with his hand full.
 static func _waits(g: Game, h: Unit) -> bool:
-	return Hours.is_night(g.t) and g.can_act(h) and h.order == "" and h.cast.is_empty() and h.vel.length() < 12 and GameMap.ring_at(h.pos, Data.RING.r) >= 0
+	return Hours.is_night(g.t) and g.can_act(h) and not h.held and not h.grip and h.order == "" and h.cast.is_empty() and h.vel.length() < 12 and GameMap.ring_at(h.pos, Data.RING.r) >= 0
 
 ## By night a hero who stands still in one ring for a moment is carried to the other. Whoever is on the way is a zone of their own, so both rings can show it to everyone.
 static func _gather(g: Game) -> void:
