@@ -97,7 +97,7 @@ The match runs on the host's computer, so it ends if the host leaves, and nobody
 | The lane screen | `scripts/lane_select.gd` |
 | How a hero's face is framed at the bottom of the screen | `FACE` for everyone and `FACES` for one hero, in `scripts/hud.gd`. It follows the model's `Head` bone, so a new hero with one often needs nothing |
 | How long everyone keeps to the lane they start in | `lane_time` in `scripts/data.gd` |
-| How the computer plays | `scripts/bots.gd` |
+| How the computer plays | `scripts/bots.gd` for what it does, `scripts/wits.gd` for how it judges a fight, picks a target and shares out the lanes |
 | What Leshy's spores, roots and mushrooms look like | `scripts/growths.gd` |
 | What Kratt's wind, scythe sweep and storm look like | `scripts/winds.gd`, `shaders/storm.gdshader` |
 | What Condamne's fire looks like | `scripts/flames.gd`, `shaders/flame.gdshader` for the flames, `shaders/scorch.gdshader` for burning ground |
@@ -246,6 +246,8 @@ xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --
 xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/wardrobe_pictures.gd -- out_folder jacques_royal   # an outfit in the wardrobe, on the first screen and in a match
 xvfb-run -s "-screen 0 1280x720x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/hero_film.gd -- out_folder kratt side walk idle attack Q   # films how a hero moves, see the top of the file
 xvfb-run -s "-screen 0 1280x720x24" godot --rendering-method gl_compatibility --resolution 1280x720 --write-movie out.avi --fixed-fps 30 -s tests/feel_film.gd -- augustine jacques   # a short fight with its sound
+godot --headless -s tests/wits_test.gd       # how the computer judges fights and lanes
+godot --headless -s tests/duel_test.gd -- /tmp/old.gd 6 8 30   # the computer players against an older bots.gd, copied without its class_name line
 godot --headless -s tests/sim_test.gd -- 6 1 45 1    # heroes per side, matches, minutes, first seed
 ```
 
