@@ -21,6 +21,7 @@ var hunt := Hunt.new(self)        ## and what Wolfe does in both his shapes
 var powder := Powder.new(self)    ## and Corvino's musket and smoke
 var thickets := Thickets.new(self)  ## and what the Green Man makes grow
 var beams := Beams.new(self)      ## and the towers'
+var wildfire := Wildfire.new(self)   ## brush on fire, and lightning
 var wonders := Wonders.new(self)  ## what the map itself brings: the ship of Isis
 var bases := Bases.new(self)      ## and the shrines'
 var idols := Idols.new(self)      ## and the two gods on their thrones
@@ -78,6 +79,7 @@ func _ready() -> void:
 	add_child(wonders)
 	add_child(winds)
 	add_child(flames)
+	add_child(wildfire)
 	add_child(risen)
 	add_child(bulwark)
 	add_child(hunt)
@@ -462,6 +464,7 @@ func set_game(game: Game, hero: Unit) -> void:
 	growths.clear()
 	winds.clear()
 	flames.clear()
+	wildfire.clear()
 	risen.clear()
 	bulwark.clear()
 	hunt.clear()
@@ -622,6 +625,7 @@ func frame(dt: float) -> void:
 	growths.frame(dt)
 	winds.frame(dt)
 	flames.frame(dt)
+	wildfire.frame(dt)
 	risen.frame(dt)
 	bulwark.frame(dt)
 	hunt.frame(dt)

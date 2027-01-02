@@ -74,6 +74,8 @@ The match runs on the host's computer, so it ends if the host leaves, and nobody
 | How many item slots there are | `slots` and `bonus_slots_max` in `scripts/data.gd` |
 | What builds into what | `from` in `ITEMS` in `scripts/data.gd`. The shop's tiles, paths and descriptions follow from it |
 | What an item looks like | `sculpt/icons/<id>.glsl`, one small file for each. See "The items' pictures" below |
+| What an ability looks like in the bar and on the hero screen | `sculpt/icons/abilities/<hero>_<key>.glsl`, one small file for each. See "The abilities' pictures" below |
+| Whether abilities have painted pictures or the older white line drawings | `PAINTED` in `scripts/ability_icon.gd` |
 | What the computer buys, and the shop suggests | `BUILD` in `scripts/data.gd` |
 | The lanes, gates, camps, shops and trees | `scripts/map.gd` |
 | The footpaths through the forest, and the glades outside the outer lanes | `TRAILS` and `GLADES` in `scripts/map.gd`; each also leads through the mirrored spot |
@@ -125,6 +127,7 @@ The match runs on the host's computer, so it ends if the host leaves, and nobody
 | The colours of dusk and moonlight | `GLOW` and `MOON` in `scripts/hours.gd` |
 | When the ship of Isis comes, how fast it sails, and what it gives | `SHIP` and `GIFTS` in `scripts/data.gd`. Its rules are in `scripts/wilds.gd` and its looks in `scripts/wonders.gd` |
 | How long the standing stones take to carry a hero across the map, and how long they rest | `RING` in `scripts/data.gd`. Where they stand is `RING_AT` and `RING_STONES` in `scripts/map.gd` |
+| How often lightning strikes brush, how long it burns and when it has grown back | `WILDFIRE` in `scripts/data.gd` |
 | When the computer players leave their lane for either | `scripts/errands.gd` |
 | The wind and the cloud shadows | `shaders/land.gdshaderinc` |
 | Where abilities land, range circles, the rings under heroes | `shaders/marks.gdshader` for the look, `scripts/marks.gd` for the shapes, `_aim` in `scripts/main.gd` for which ability gets which |
@@ -157,6 +160,9 @@ To change only how a hero moves, edit their `_moves.py` and run `python move.py 
 **The items' pictures.** Each of the 46 is a small sculpture in `sculpt/icons/<id>.glsl`, written as distance formulas like the heroes. `sculpt/icons.gd` lights it, draws a dark line round it, turns it into brush strokes and saves it as `ui/items/<id>.png`. It needs only Godot, and all 46 take about a minute without a graphics card:
 `xvfb-run -s "-screen 0 640x480x24" godot --rendering-method gl_compatibility -s sculpt/icons.gd` (on a computer with a screen, leave out `xvfb-run` and what belongs to it). Put ids behind a `--` to make only those, and `size=512 out=folder` there to look at them large. After adding one, turn on `mipmaps/generate` in its `.import` file, or it flickers when drawn small.
 `kit.glsl` explains at its top what an item's file may hold, and has the shapes, the materials, the light and the background. The background has the category's colour: amber to red for steel, green to teal for health, violet to blue or pink for magic. It glows more with each step, and the strongest have rays. Shared pieces are in `hourglass.glsl`, `cuirass.glsl`, `skull.glsl`, `heater.glsl`, `leaf.glsl`, `drops.glsl` and `boots.glsl`, so that an upgrade looks like what it is made from. An item without a picture shows its first letters instead (`scripts/item_icon.gd`).
+
+**The abilities' pictures.** They are made the same way, from `sculpt/icons/abilities/<hero>_<key>.glsl` (`q`, `w`, `e`, `r` and `innate`; the werewolf has his own four, and `recall` is for everyone), and saved as `ui/abilities/<hero>_<key>.png`. The same command makes them: put `osman_q` and the like behind the `--`. Each shows one big thing that says what the ability does, in front of a background in the colour of the hero's magic (`MAGIC` in `scripts/figures.gd`), and the ultimate has rays. An ability may also paint behind and in front of its sculpture, for flames, shots and sweeps: see `behind` and `before` at the top of `kit.glsl`. Files without a `_` in their name hold what one hero's pictures share, such as Kratt's straw or the wolf's head.
+The white line drawings that were there before are still in `ui/` as `<hero>_<key>.svg`. An ability nobody has painted yet shows its drawing, and `PAINTED = false` in `scripts/ability_icon.gd` brings them all back. `tests/ability_pictures.gd` saves every hero's bar and hero screen to look at.
 
 **New heroes.** [docs/making-a-hero.md](docs/making-a-hero.md) goes through making one, from references to testing, and [docs/planned-heroes.md](docs/planned-heroes.md) lists who is still to come and what is undecided about them.
 
@@ -209,6 +215,9 @@ Nobody claims it for 50 seconds, and it sinks. Greek and Egyptian ports really l
 
 **The standing stones.** Two rings of stones stand in the river, where the outermost trails cross it in the north-west and the south-east. By day they sleep. At night the signs on them glow, and a hero who stands still in one for three seconds is carried to the same spot in the other.
 Moving, acting or being hit breaks it. Both rings show that somebody is on the way, so nobody arrives unannounced, and the stones carry the same hero only once in 20 seconds. Whoever is on the way is a zone with the look `crossing`. The stones are sculpted by `sculpt/standing_stones.py`.
+
+**Fire.** Brush burns. Condamne's fires set it alight, and so does anyone who runs into it burning. Besides, lightning strikes a strip every two minutes or so, always together with the one at the mirrored spot, and the place is marked for 2.6 seconds first. It leaves the rings round the shops alone.
+Fire runs along the whole strip and hurts whoever is in it. Then only ashes are left, which hide nobody, and after about 50 seconds the plants have grown back. A burning strip is a zone with the look `wildfire`. In the rules ask `brush_at` and `brush_near` of `Game`, which leave out what has burnt down, not those of `GameMap`.
 
 Brush hides heroes and troops from every enemy outside that strip, towers included. Attacking or using an ability from it shows you for a moment, and so does anything that reveals you.
 All sight goes through `_spots` and `sees` in `scripts/game.gd`, so the computer players are fooled by brush too.

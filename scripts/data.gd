@@ -49,6 +49,15 @@ const RING := {
 	c = Color("b9a4ff"),
 }
 
+## Brush burns when fire touches it, and hides nobody until it has grown back. Lightning starts a fire now and then, at two mirrored spots at once. See scripts/wilds.gd.
+const WILDFIRE := {
+	first = 165.0, every = 105.0, more = 45.0,   # when the first lightning falls, and the least and the most added time until the next
+	warns = 2.6, r = 150.0, hits = 140.0,        # how long the spot is marked before it strikes, how wide it is, and what it does to anyone there
+	pace = 230.0, burns = 4.5, hurts = 45.0,     # how fast the fire runs along a strip, how long each plant burns, and the damage a second to whoever is in it
+	gone = 1.6,                                  # how soon after catching fire a strip hides nobody
+	bare = 38.0, grows = 7.0,                    # how long only ashes are left, and how long the plants take to come back. They hide again a second before that is over
+}
+
 const TEAMS := [
 	{ name = "The Pantheon", main = Color("c22a35"), dark = Color("6d111d"), stone = Color("e9e2d6"), stone2 = Color("b3a99b"), gold = Color("e5b445"), glow = Color("ff8d6a") },
 	{ name = "The Balance", main = Color("2a62cc"), dark = Color("12306d"), stone = Color("deb468"), stone2 = Color("a87c3a"), gold = Color("f0c14b"), glow = Color("6fc0ff") },
@@ -186,7 +195,7 @@ const JACINTO := {
 ## aim: what it covers when that is not a line. spot: a circle of w round the cursor. cone: out to its range. wall: a line of length w across the aim. guard: what the planted shield covers.
 ##
 ## innate: a passive every hero is to have besides those four. It works from the start, has no key and no ranks, and takes no points.
-## A number in it that is a list has one entry for each of `innate_levels`, so it grows with the hero's own level. Read them with Game.gift. Its icon is ui/<hero>_innate.svg.
+## A number in it that is a list has one entry for each of `innate_levels`, so it grows with the hero's own level. Read them with Game.gift. Its picture is ui/abilities/<hero>_innate.png (scripts/ability_icon.gd).
 ## `reach` in it is added to the hero's attack range.
 const HEROES := {
 	jacques = {

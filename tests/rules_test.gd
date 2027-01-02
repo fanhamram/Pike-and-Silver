@@ -277,7 +277,7 @@ func _learning() -> void:
 			odd.append(id + " has no order to learn in")
 		for k in all:
 			var A: Dictionary = all[k]
-			if not ResourceLoader.exists("res://ui/%s_%s.svg" % [id, k.to_lower()]):
+			if not AbilityIcon.of(id, k):
 				odd.append("%s %s icon" % [id, k])
 			if id + k == "werewolfR":
 				continue  # turning back is the same at every rank
@@ -934,7 +934,7 @@ func _innates() -> void:
 				odd.append("%s %s" % [id, what])
 		if not I.get("name") or "{" in Data.ability_text(I) or "{" in Data.ability_text(I, 1):
 			odd.append("%s text" % id)
-		if not FileAccess.file_exists("res://ui/%s_innate.svg" % id):
+		if not AbilityIcon.of(id, "innate"):
 			odd.append("%s has no icon for it" % id)
 	ok("every innate passive has a name, a text and an icon", odd.is_empty(), odd)
 	_headshots()
@@ -1876,7 +1876,7 @@ func _condamne() -> void:
 	var struck := full - a.hp
 	ok("then it erupts for heavy damage", struck > 100 and g.zones[0].look == "pyre", struck)
 	run(K.pyre_time)
-	ok("and burns out after 4 seconds", g.zones.is_empty())
+	ok("and burns out after 4 seconds", not g.zones.any(func(z): return z.look == "pyre"))
 
 	c = _with_condamne()
 	var k := g.add_hero("kratt", 1, "", 0)
