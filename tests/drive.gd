@@ -14,7 +14,7 @@ func _init() -> void:
 	root.add_child.call_deferred(m)
 	await frames(20)
 	RenderingServer.render_loop_enabled = false  # only draw the frames that are saved; needs --fixed-fps 60
-	for s in ["start", "lanes", "lane", "fight", "jacques", "leshy", "kratt", "condamne", "osman", "learn", "base", "enemy", "shop", "end"]:
+	for s in ["start", "lanes", "lane", "fight", "jacques", "leshy", "kratt", "condamne", "osman", "swan", "learn", "base", "enemy", "shop", "end"]:
 		if want.is_empty() or s in want:
 			var t := Time.get_ticks_msec()
 			await call(s)
@@ -467,6 +467,61 @@ func osman() -> void:
 			m.g.kill(u, foes[0])
 	await frames(16)
 	await snap("osman_fallen")
+
+func swan() -> void:
+	await new_match("swan", 4)
+	ff(24)
+	var at := GameMap.at(1, 5300)
+	var foes := m.g.heroes.slice(4)
+	for h in m.g.heroes:
+		h.bot = ""
+		h.level = 9
+		h.know(5 if h == m.me else 3)
+		m.g.recalc(h)
+		h.mana = h.max_mana
+		h.max_hp = 20000
+		h.hp = h.max_hp
+		h.regen = 0
+		put(h, GameMap.HOME[h.team])
+	var along := (GameMap.at(1, 5700) - at).normalized()
+	var side := along.orthogonal()
+	for u in m.g.units:
+		if u.kind == "troop":
+			put(u, u.pos + along * 2600)
+	put(m.me, at)
+	m.me.face = along.angle()
+	put(m.g.heroes[2], at - along * 190 + side * 60)
+	put(m.g.heroes[3], at - along * 120 - side * 230)
+	for i in 2:
+		put(foes[i], at + along * (170 + 190 * i) + side * 120 * i)
+		foes[i].face = along.angle() + PI
+		m.g.stop(foes[i])
+	await frames(40)
+	await snap("swan_stand")
+	for k in ["Q", "W", "R"]:
+		if k == "R":
+			key(KEY_W)  # takes the shield up
+			await frames(8)
+			await snap("swan_W_lift")
+			await frames(30)
+		key(OS.find_keycode_from_string(k))
+		var to := m.world.on_screen(at + along * (150 if k != "R" else 20))
+		aim(to)
+		await frames(3)
+		await snap("swan_%s_aim" % k)
+		click(to)
+		for i in [14, 6, 16, 40] if k != "R" else [26, 8, 8, 60]:
+			if k == "W" and i == 40:
+				m.g._release(foes[1], { key = "Q", lock = null, dir = (at - foes[1].pos).angle(), to = at })
+				m.g.attack(foes[0], m.me)
+			await frames(i)
+			await snap("swan_%s_%d" % [k, n])
+			n += 1
+		if k == "Q":
+			await frames(60)
+	while m.g.forts and m.g.forts[0].t > 0.2:
+		await process_frame
+	await snap("swan_R_leave")
 
 ## Learning abilities: the + above each, the tooltip, the keys, and the ultimate at level 6.
 func learn() -> void:

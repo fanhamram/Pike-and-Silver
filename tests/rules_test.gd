@@ -181,6 +181,8 @@ func _init() -> void:
 	_kratt()
 	_condamne()
 	_osman()
+	_swan()
+	_innates()
 	_items()
 	print("%d failed" % failed)
 	quit(1 if failed else 0)
@@ -287,6 +289,202 @@ func _learning() -> void:
 			if n == 3 and h.ranks.values().max() > 1 or h.points() > 0:
 				odd.append([id, n, h.ranks])
 	ok("the computer spends every point as it comes", odd.is_empty(), odd)
+
+## Swan at level 9 with everything at its best, Augustine `far` to the right of him, and Jacques out of the way.
+func _with_swan(far := 150.0) -> Unit:
+	fresh(6)
+	var s := g.add_hero("swan", 0, "", 0)
+	s.level = 9
+	s.know(5)
+	g.recalc(s)
+	s.hp = s.max_hp
+	s.mana = s.max_mana
+	put(s, GameMap.at(1, GameMap.lengths[1] / 2))
+	s.face = 0
+	put(j, GameMap.HOME[0])
+	put(a, s.pos + Vector2(far, 0))
+	a.face = PI
+	g.stop(a)
+	for h in [s, a, j]:
+		h.regen = 0
+	run(0.1)
+	return s
+
+func _swan() -> void:
+	var A: Dictionary = Data.HEROES.swan.abilities
+	var I: Dictionary = Data.HEROES.swan.innate
+	# Long Flail
+	var s := _with_swan()
+	g.attack(s, a)
+	run(0.5)
+	ok("Swan's blows slow whoever stands and fights", a.hp < a.max_hp and a.slow == I.slow and a.slow_t > 0, a.slow)
+	a.slow_t = 0
+	a.vel = Vector2(300, 0)
+	g._attack_landed(s, a, 50)
+	ok("and slow someone running from him twice as much", a.slow == I.slow_run, a.slow)
+	a.slow_t = 0
+	a.vel = Vector2(-300, 0)
+	g._attack_landed(s, a, 50)
+	ok("but not someone running at him", a.slow == I.slow, a.slow)
+	var far := []
+	for l in [1, 7, 13]:
+		s.level = l
+		g.recalc(s)
+		far.append(s.attack_range - Data.HEROES.swan.range)
+	ok("his flail reaches further at levels 1, 7 and 13", far == I.reach.map(func(n): return float(n)), far)
+
+	# Shield Bash
+	s = _with_swan(200)
+	g.use(a, "E", s.pos)
+	g.use(s, "Q", a.pos)
+	run(A.Q.cast + 0.05)
+	ok("the bash stuns, and breaks off what its victim was doing", a.stun > 1.0 and a.cast.is_empty() and a.dash.is_empty() and a.hp < a.max_hp, a.stun)
+	s = _with_swan()
+	put(a, s.pos - Vector2(150, 0))
+	g.use(s, "Q", s.pos + Vector2(200, 0))
+	run(0.4)
+	ok("nobody behind him is hit", a.stun <= 0 and a.hp == a.max_hp)
+	for off in [-4.0, 4.0]:
+		s = _with_swan()
+		put(a, s.pos + Vector2(120, A.Q.w / 2 + a.r + off))
+		g._release(s, { key = "Q", lock = null, dir = 0.0, to = a.pos })
+		ok("it %s someone 4 %s the side of its marker" % (["hits", "inside"] if off < 0 else ["misses", "past"]), (a.stun > 0) == (off < 0))
+
+	# Plant the Shield
+	s = _with_swan(300)
+	g.use(s, "W", a.pos)
+	run(A.W.cast + 0.4)
+	ok("he sets the shield down and stays behind it", not s.brace.is_empty() and s.face == 0.0)
+	var was := s.pos
+	g.move(s, s.pos + Vector2(0, 400))
+	run(0.5)
+	ok("he can neither move nor turn, nor use anything else", s.pos.distance_to(was) < 1 and s.face == 0.0 and not g.use(s, "Q", a.pos) and not g.use(s, "R", a.pos))
+	s.armor = 0
+	s.hp = s.max_hp
+	g.damage(a, s, 100, "phys")
+	var front := s.max_hp - s.hp
+	put(a, s.pos - Vector2(200, 0))
+	s.hp = s.max_hp
+	g.damage(a, s, 100, "phys")
+	var back := s.max_hp - s.hp
+	ok("blows from the front are blocked, those from behind are not", absf(front - 100 * (1 - A.W.block[4])) < 0.5 and back > 95, [front, back])
+	g.use(s, "W", s.pos)
+	ok("the same key takes it up again", s.brace.is_empty())
+	run(0.3)
+	ok("and then he goes where he was told to", s.pos.y > was.y + 20)
+	s = _with_swan(700)
+	g.use(s, "W", a.pos)
+	run(A.W.cast + 0.1)
+	run(A.W.lasts[4] + 0.1)
+	ok("by itself it lasts as long as it says", s.brace.is_empty())
+	# shots
+	for guarded in [false, true]:
+		s = _with_swan(700)
+		var foe := g.add_hero("jacques", 1, "", 0)
+		foe.know(5)
+		put(foe, s.pos + Vector2(700, 0))
+		put(a, GameMap.HOME[1])
+		put(j, s.pos - Vector2(130, 0))  # an ally right behind him
+		if guarded:
+			s.brace = { t = 9.0, dur = 9.0, dir = 0.0, block = 0.95 }
+		g._release(foe, { key = "E", lock = null, dir = PI, to = s.pos })
+		run(0.6)
+		if guarded:
+			ok("a shot does not slow him behind the shield", s.slow_t <= 0 and s.revealed <= 0)
+			s.hp = s.max_hp
+			g._release(foe, { key = "Q", lock = null, dir = PI, to = s.pos })  # this one goes through people
+			g.attack(foe, j)
+			run(1.5)
+			ok("and what was meant for the ally behind him stops there", j.hp == j.max_hp and s.hp < s.max_hp and s.hp > s.max_hp - 60, [j.max_hp - j.hp, s.max_hp - s.hp])
+		else:
+			ok("without it, a shot slows him", s.slow_t > 0)
+	s = _with_swan(400)
+	s.brace = { t = 9.0, dur = 9.0, dir = 0.0, block = 0.95 }
+	g._release(a, { key = "E", lock = null, dir = PI, to = s.pos })
+	run(0.5)
+	ok("a charge ends at the shield", s.carried == null and not s.brace.is_empty() and a.pos.x > s.pos.x, [a.pos - s.pos])
+	s.stun = 0.5
+	run(0.1)
+	ok("being stunned ends it", s.brace.is_empty())
+
+	# One Armor
+	s = _with_swan(700)
+	run(0.1)
+	var alone := j.armor
+	ok("his armor reaches nobody far away", j.lent_t <= 0)
+	put(j, s.pos + Vector2(-300, 0))
+	var mine := s.armor
+	run(0.1)
+	ok("an ally near him shares it, and he keeps his own", absf(j.lent - s.armor * A.E.lend[4]) < 0.01 and j.lent_t > 0 and s.armor == mine and j.armor == alone, j.lent)
+	ok("it takes the edge off blows, not off magic", g.mitigate(a, j, 100, "phys") < 100 * 100 / (100 + alone) - 2)
+	s.ranks.E = 1
+	var near_by := g.add_hero("kratt", 0, "", 0)
+	put(near_by, s.pos + Vector2(0, 120))
+	ok("at first only the nearest is linked", g.linked(s) == [near_by], g.linked(s).size())
+	g.damage(a, near_by, 50, "phys")
+	s.ranks.E = 5
+	ok("later everyone", g.linked(s).size() == 2)
+
+	# Wagon Fort
+	s = _with_swan(700)
+	var c := s.pos
+	g.use(s, "R", s.pos)
+	run(A.R.cast + 0.2)
+	ok("the wagons form up", g.forts.size() == 1 and g.forts[0].pos.distance_to(c) < 1)
+	g.move(a, c)
+	run(2.5)
+	ok("no enemy gets in", a.pos.distance_to(c) > A.R.w, a.pos.distance_to(c))
+	var hp := s.hp
+	s.hp = s.max_hp
+	g.damage(a, s, 100, "phys", { atk = true })
+	ok("or hits anyone through the wagons", s.hp == s.max_hp)
+	g.damage(s, a, 100, "phys", { atk = true })
+	ok("while Swan's side can hit out", a.hp < a.max_hp)
+	g.move(s, c - Vector2(700, 0))
+	run(2.5)
+	ok("and walk out", s.pos.distance_to(c) > A.R.w + 50, s.pos.distance_to(c))
+	run(1.5)
+	ok("then the wagons drive off", g.forts.is_empty() and g.zones.is_empty())
+	s = _with_swan(100)
+	c = s.pos
+	g.use(s, "R", c)
+	run(A.R.cast + 0.1)
+	g.move(a, c + Vector2(900, 0))
+	run(3)
+	ok("an enemy caught inside cannot get out", a.pos.distance_to(c) < A.R.w, a.pos.distance_to(c))
+	g._release(a, { key = "E", lock = null, dir = 0.0, to = c + Vector2(900, 0) })
+	run(0.8)
+	ok("not even with a charge", a.pos.distance_to(c) < A.R.w, a.pos.distance_to(c))
+	s = _with_swan(700)
+	var gun := g.add_hero("jacques", 1, "", 0)
+	gun.know(5)
+	put(gun, s.pos + Vector2(700, 0))
+	put(a, GameMap.HOME[1])
+	g._release(s, { key = "R", lock = null, dir = 0.0, to = s.pos })
+	g._release(gun, { key = "Q", lock = null, dir = PI, to = s.pos })
+	g.projs.append({ homing = s, pos = gun.pos, sp = 1400.0, dmg = 90.0, crit = false, src = gun, team = 1, r = 6.0, look = "ball", a = PI, done = false, splash = 0.0 })
+	run(1.0)
+	ok("no shot gets through them", s.hp == s.max_hp and g.projs.is_empty())
+	s.brace = { t = 1.0, dur = 1.0, dir = 0.0, block = 0.9 }
+	g.kill(s, gun)
+	ok("nothing of it stays with him when he falls", s.brace.is_empty())
+
+## The passives heroes have from the start, besides the four they learn.
+func _innates() -> void:
+	ok("an innate passive moves on at levels 1, 7 and 13", [1, 6, 7, 12, 13, 20].map(Data.innate_step) == [1, 1, 2, 2, 3, 3])
+	var odd := []
+	for id in Data.HEROES:
+		var I: Dictionary = Data.HEROES[id].get("innate", {})
+		if I.is_empty():
+			continue
+		for what in I:
+			if I[what] is Array and (I[what].size() != Data.RULES.innate_levels.size() or not what in Data.RANKED):
+				odd.append("%s %s" % [id, what])
+		if not I.get("name") or "{" in Data.ability_text(I) or "{" in Data.ability_text(I, 1):
+			odd.append("%s text" % id)
+		if not FileAccess.file_exists("res://ui/%s_innate.svg" % id):
+			odd.append("%s has no icon for it" % id)
+	ok("every innate passive has a name, a text and an icon", odd.is_empty(), odd)
 
 func _brush() -> void:
 	fresh(6)
@@ -504,13 +702,21 @@ func _leshy() -> void:
 	ok("and hurts only the poisoned", a.hp < ah - 50 and b.hp == bh, [ah - a.hp, bh - b.hp])
 
 	var sides := true
+	var helpers := Data.HEROES.keys().filter(func(k): return Data.HEROES[k].has("support"))
+	var met := {}
 	for pick in Data.HEROES:
 		for n in [1, 2, 4, 6]:
-			var both := Game.line_up(pick, n)
-			var helpers: Array = both.map(func(s): return s.count("leshy"))
-			if both[0].size() != n or both[1].size() != n or both[0][0] != pick or n > 1 and helpers != [1, 1]:
-				sides = false
-	ok("each side of two, four or six brings one Leshy", sides)
+			for roll in 4:
+				var both := Game.line_up(pick, n, roll)
+				if both[0].size() != n or both[1].size() != n or both[0][0] != pick:
+					sides = false
+				if n > 1:
+					var got: Array = both.map(func(s): return s.filter(func(k): return k in helpers))
+					sides = sides and got[0].size() == 1 and got[1].size() == 1 and got[0] != got[1]
+					if not pick in helpers:
+						met[got[0][0]] = true
+	ok("each side of two, four or six brings one support, and never the same one", sides)
+	ok("and who stands by you changes from match to match", met.size() == helpers.size(), met)
 	sides = true
 	for pick in Data.HEROES:
 		for roll in 5:
@@ -525,14 +731,15 @@ func _leshy() -> void:
 		for roll in 5:
 			var both := Game.line_up(pick, 6, roll)
 			for k in Data.HEROES:
-				sides = sides and both[0].has(k) and both[0].count(k) == both[1].count(k) and both[0].count(k) <= (1 if k == "leshy" else ceili(5.0 / (Data.HEROES.size() - 1)))
+				var n: Array = both.map(func(s): return s.count(k))
+				sides = sides and (n[0] + n[1] == 1 if k in helpers else n[0] == n[1] and n[0] > 0 and n[0] <= ceili(5.0 / (Data.HEROES.size() - helpers.size())))
 			for team in 2:
 				var post := Game.posts(team, 6)
 				for i in 6:
 					for n in i:
 						apart = apart and (both[team][i] != both[team][n] or post[i] != post[n])
 	ok("and the two of a kind start in different lanes", apart)
-	ok("six a side means everyone plays, and both sides repeat the same heroes", sides)
+	ok("six a side means everyone plays, and both sides have the same fighters", sides)
 	for team in 2:
 		var lanes := Game.posts(team, 6)
 		ok("six watch every lane, two in each middle one", [0, 1, 2, 3].map(func(x): return lanes.count(x)) == [1, 2, 2, 1], lanes)
