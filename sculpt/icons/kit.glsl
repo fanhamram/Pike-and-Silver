@@ -1,12 +1,15 @@
-// What every item icon is made with: shapes, materials, light and the painted background.
-// An item is a file beside this one with `Hit map(vec3 p)`, its solid as a distance formula. It may also have
+// What every icon of an item or an ability is made with: shapes, materials, light and the painted background.
+// Each is a file, an item's beside this one and an ability's in abilities/, with `Hit map(vec3 p)`, its solid as a distance formula. It may also have
 //   void paint(float m, vec3 q, vec3 p, vec3 n, inout Mat a)   to change a material where it likes
 //   float glass(vec3 p)                                 a clear shell in front of the rest
 //   vec4 haze(vec3 p)                                   light that hangs in the air: colour, and how much
-//   #define VIEW vec3(yaw, pitch, roll)                 how the thing is turned: to the right, from above, and leaning left
+//   void behind(vec2 u, inout vec3 c)                   painted straight onto the wall behind it, and
+//   void before(vec2 u, inout vec3 c)                   onto the picture in front of it: streaks, flames, sparks. u is x and y as the screen has them
+//   #define VIEW vec3(yaw, pitch, roll)                 how the thing is turned: to the right, from above, and leaning right
 //   #define RIM, #define SHINE                          less than 1 for less light from behind, or a duller glass
 //   #define HUE, #define ZOOM, #define SHIFT            the glow behind it, its size, its place. Without HUE it is the category's colour:
-//                                                       keep near that (steel amber to red, health green to teal, magic violet to blue or pink)
+//                                                       keep near that (steel amber to red, health green to teal, magic violet to blue or pink).
+//                                                       For an ability it is the colour of its hero's magic
 // The picture shows x and y from about -1 to 1. +Y is up and +Z comes toward you.
 shader_type canvas_item;
 render_mode unshaded, blend_disabled;
@@ -69,6 +72,24 @@ float bez(vec3 p, vec3 a, vec3 b, vec3 c, float r0, float r1, out float t) {   /
 	return d;
 }
 float edge(float x, float z, float w, float th) { return (abs(x) * th + abs(z) * w - w * th) / length(vec2(th, w)); }   // a blade's section: a flat diamond
+
+// ---- light and fire for `behind` and `before`, flat on the screen
+float streak(vec2 u, vec2 head, vec2 tail, float w) { vec2 q = tail - head; float t = clamp(dot(u - head, q) / dot(q, q), 0., 1.), k = w * (1. - t) + .003; return sst(k, k * .15, length(u - head - q * t)) * (1. - t); }   // what flies leaves this behind it
+float swipe(vec2 u, float R, float from, float to, float w) {   // an arc round (0,0), thickest and brightest where it ends. Angles go clockwise from the top
+	float a = mod(atan(u.x, u.y) - min(from, to), 2. * PI), span = abs(to - from), t = clamp(a / span, 0., 1.); if (to < from) { t = 1. - t; } if (a > span) { return 0.; }
+	float k = w * sqrt(t) * sst(1., .96, t) + .002, r = length(u) - R; return sst(k, k * .1, abs(r + k * .5)) * t;
+}
+float burst(vec2 u, float n, float R, float r) { float a = atan(u.x, u.y), k = hash(vec3(floor(a / (2. * PI) * n + .5), 3., 7.)); return sst(.02, -.03, star2(u, R * (.72 + .55 * k), r, n)); }   // a flash with uneven points
+vec2 fire(vec2 u, float w, float h, float seed) {   // tongues of flame rising from (0,0): how hot, 0 at the edge to 1, and how much of it there is
+	float y = max(u.y, 0.), f = -1e3; u.x += (fbm(vec3(u.x * 2.2, u.y * 1.8 - 3., seed)) - .5) * .55 * min(y * 1.6, .7) + (fbm(vec3(u.x * 6., u.y * 3.5, seed + 4.)) - .5) * .16;
+	for (int i = 0; i < 9; i++) {
+		float a = float(i) / 4. - 1., r = hash(vec3(float(i), seed, 1.)), r2 = hash(vec3(float(i), seed, 2.)), x = a * w * .74, H = h * (1. - .55 * a * a) * (.62 + .50 * r), t = u.y / H;
+		float mid = x * (1. - .30 * clamp(t, 0., 1.)) + .16 * w * sin(t * 4.2 + r2 * 6.3) * clamp(t, 0., 1.), wide = w * (.24 + .14 * r2) * (1. - t) * sst(-.20, .14, t); f = smax(f, wide - abs(u.x - mid) - .02 * step(t, -.2), .05);
+	}
+	return vec2(clamp(f / (w * .30) * (1.15 - .45 * y / h), 0., 1.), sst(-.004, .022, f));
+}
+vec3 flame(float k) { return mix(mix(vec3(.62, .03, .01), vec3(1.5, .30, .02), sst(.02, .38, k)), vec3(2.3, 1.35, .45), sst(.35, .95, k)); }   // the colour of ordinary fire
+vec3 ghost(vec3 c, float k) { return mix(mix(c * c * .55, c * 1.15, sst(.02, .50, k)), c * .8 + 1.1, sst(.50, 1., k)); }                                         // and of fire in a hero's own colour
 
 struct Hit { float d; float m; vec3 q; };
 void add(inout Hit h, float d, float m, vec3 q) { if (d < h.d) { h.d = d; h.m = m; h.q = q; } }
@@ -156,10 +177,15 @@ void fragment() {
 	if (tier > 2.5) { vec3 k = vec3(g / max(r, .01), 0.); float ray = noise(k * 3.4 + 9.) * .6 + noise(k * 9. + 3.) * .4; bg += (HUE * .85 + .15) * .42 * sst(.46, .78, ray) * exp(-r * 1.3); }
 	bg *= 1. - .62 * sst(.75, 1.45, r);
 
+	float air = 0.;
+#ifdef BEHIND
+	{ vec3 c = bg; behind(s, c); vec3 k = c - bg; air = clamp(max(k.r, max(k.g, k.b)) * 1.5, 0., 1.); bg = c; }
+#endif
+
 	// walk along the ray until it meets the thing
 	float t = 4., hit = 0.; Hit h;
 	for (int i = 0; i < 170; i++) { h = map(ro + rd * t); if (h.d < .0012) { hit = 1.; break; } t += h.d * .72; if (t > 8.2) { break; } }
-	vec3 col = bg; float mask = hit;
+	vec3 col = bg; float mask = max(hit, .5 * air);
 	if (hit > .5) {
 		vec3 p = ro + rd * t, n = normal(p, .0015); Mat a = stuff(h.m, h.q);
 #ifdef PAINT
@@ -192,6 +218,9 @@ void fragment() {
 #endif
 #ifdef HAZE
 	{ float a = 1.; vec3 add_up = vec3(0); float j = hash(vec3(uv * 91., 3.)); for (int i = 0; i < 64; i++) { float u = 4.4 + (float(i) + j) * 3.2 / 64.; if (u > t) { break; } vec4 f = haze(ro + rd * u); add_up += f.rgb * f.a * .05; a *= 1. - clamp(f.a * .02, 0., 1.); } col = col * a + add_up; mask = max(mask, .5 * clamp(max(add_up.r, max(add_up.g, add_up.b)) * 2., 0., 1.)); }
+#endif
+#ifdef BEFORE
+	{ vec3 c = col; before(s, c); vec3 k = c - col; mask = max(mask, .5 * clamp(max(k.r, max(k.g, k.b)) * 1.5, 0., 1.)); col = c; }
 #endif
 	col = max(col, 0.); col = (col * (2.51 * col + .03)) / (col * (2.43 * col + .59) + .14);   // like film: bright places roll off instead of burning out
 	col = pow(clamp(col, 0., 1.), vec3(1. / 2.2)); float lum = dot(col, vec3(.3, .59, .11)); col = clamp(mix(vec3(lum), col, 1.18), 0., 1.);

@@ -176,7 +176,7 @@ func enter(list: Array, index: int, way: int) -> void:
 	told = {}
 	hud.show_shape()
 	hud.show_innate(who)
-	hud.skills.B.b.icon = load("res://ui/recall.svg")
+	AbilityIcon.put(hud.skills.B.b, "", "recall")
 	hud.clear_start()
 	hud.start.visible = false
 	hud.play.visible = true
