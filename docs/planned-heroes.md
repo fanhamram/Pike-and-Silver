@@ -23,11 +23,11 @@ Osman is not on this page because he is already being added, in [pull request 17
 - The vines pull him to the enemy, not the enemy to him.
 - The health he drains heals him.
 - His third ability slams the ground and stuns every enemy it hits.
-- His ultimate goes off by itself. When an ally falls within its radius, or he does, they are revived after 3 seconds with half their health. It revives one hero, then has a 90 second cooldown.
+- His ultimate goes off by itself. When an ally falls within its radius, or he does, they are revived after 3 seconds with half their health. It revives one hero, then has a 90 second cooldown. Each rank widens the radius, and the last one shortens the cooldown to 80 seconds.
 - His innate passive: he moves and attacks faster for 3 seconds after leaving brush.
 
 **Still open**
-- What does the ultimate gain with each rank? The cooldown, the wait and the health are set, so perhaps its radius.
+- Nothing about what his abilities do, only their names and the remaining numbers.
 
 ## Wolfe
 
