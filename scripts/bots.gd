@@ -189,7 +189,7 @@ func think(h: Unit, dt: float) -> void:
 			return
 
 	for z in g.zones:  # out of the fire, and away from where one is about to start
-		if z.look in ["cinders", "pyre", "omen", "brand", "wall", "rain"] and z.team != h.team and h.cast.is_empty() and h.veil <= 0:
+		if z.look in ["cinders", "pyre", "omen", "brand", "wall", "rain"] and z.team != h.team and h.cast.is_empty() and h.hid < 1:
 			var from: Vector2 = z.pos
 			var clear: float = z.r + h.r
 			if z.look == "wall":
@@ -222,7 +222,7 @@ func think(h: Unit, dt: float) -> void:
 			g.use(h, "W", h.pos)
 		if h.sub == "condamne" and foe and fd < 600 and h.cast.is_empty() and g.rng.randf() < skill.abil:
 			g.use(h, "E", h.pos.lerp(foe.pos, 0.6))
-		if h.sub == "kratt" and foe and fd > 250 and fd < 1000 and h.veil <= 0 and g.rng.randf() < skill.abil:
+		if h.sub == "kratt" and foe and fd > 250 and fd < 1000 and h.combat <= 3.5 and h.veil <= 0 and g.rng.randf() < skill.abil:
 			g.use(h, "W", h.pos)
 		if fd > 1150 and threat == 0:
 			_slip_home(h)
@@ -302,7 +302,10 @@ func think(h: Unit, dt: float) -> void:
 			return
 	if h.sub in ["condamne", "osman"] and g.ready(h, "Q") and h.mana > h.max_mana * 0.55 and g.rng.randf() < skill.abil and _burn_wave(h):
 		return
-	if h.veil > 0 and foe and brave and not covered:  # unseen, so walk right up
+	if h.veil > 0 and h.hid < 1 and foe and fd < 1400:  # out of reach until he has faded
+		g.move(h, h.pos + ((h.pos - foe.pos).normalized() + (home - h.pos).normalized()) * 130) if fd < 750 else g.stop(h)
+		return
+	if h.hid >= 1 and foe and brave and not covered:  # unseen, so walk right up
 		_go(h, foe.pos)
 		return
 
@@ -476,7 +479,7 @@ func _cast(h: Unit, foe: Unit, fd: float, brave: bool, covered: bool, skill: Dic
 			return true
 		if fd < 760 and fd > 230 and (brave or h.hp > h.max_hp * 0.5) and g.ready(h, "E") and g.use(h, "E", lead.call(1500.0, 0.38)):
 			return true
-		return fd < 2200 and fd > 500 and brave and h.veil <= 0 and g.ready(h, "E") and h.mana > 140 and g.ready(h, "W") and g.use(h, "W", h.pos)
+		return fd < 2200 and fd > 650 and h.combat <= 3 and brave and h.veil <= 0 and g.ready(h, "E") and h.mana > 140 and g.ready(h, "W") and g.use(h, "W", h.pos)
 	if fd < 270 and g.ready(h, "Q") and g.use(h, "Q", foe.pos):
 		return true
 	if fd < 600 and fd > 170 and brave and g.ready(h, "E") and g.use(h, "E", lead.call(1000.0, 0.18)):

@@ -609,6 +609,11 @@ func _events() -> void:
 					world.puff(e.pos, 20, null, 14, Color("d2b482"), 260, 14, 0.7, true)
 					sounds.play("boom", 0.7)
 					world.shake = 7
+			"veil":
+				if me == null or g.heroes.any(func(h): return h.id == e.id and h.team == me.team):
+					if seen:
+						world.puff(e.pos, 50, null, 8, Winds.AIR, 150, 9, 0.7, true)
+						sounds.play("wind", 0.5)
 			"unveil":
 				if seen and (me == null or e.id == me.id or g.heroes.any(func(h): return h.id == e.id and world.shown(h))):
 					world.puff(e.pos, 70, null, 12, Winds.STRAW, 190, 5, 0.6)

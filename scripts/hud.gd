@@ -376,13 +376,17 @@ func refresh() -> void:
 	shop_button.text = "%d\nShop (P)" % me.offerings
 	shop_button.pivot_offset = shop_button.size / 2
 	shop_button.modulate = Color(1.35, 1.2, 0.8) if g.at_shop(me) else Color.WHITE
-	channel.visible = me.recall > 0 or not me.cast.is_empty()
+	var fading := me.veil > 0 and me.hid < 1
+	channel.visible = me.recall > 0 or not me.cast.is_empty() or fading
 	if me.recall > 0:
 		channel_name.text = "Recall %.1f" % me.recall
 		channel_bar.value = 1 - me.recall / me.recall_max
 	elif me.cast:
 		channel_name.text = Data.HEROES[me.sub].abilities[me.cast.key].name
 		channel_bar.value = 1 - me.cast.t / me.cast.dur
+	elif fading:
+		channel_name.text = "Fading from sight"
+		channel_bar.value = me.hid
 	var k := [0, 0]
 	for h in g.heroes:
 		k[0 if h.team == me.team else 1] += h.kills

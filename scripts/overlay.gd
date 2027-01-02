@@ -43,8 +43,8 @@ func tick(dt: float) -> void:
 	texts = texts.filter(func(t): return t.l > 0)
 	var me := world.me if world else null
 	var on := me != null and not me.dead and me.veil > 0
-	hid = move_toward(hid, 1.0 if on else 0.0, dt * (2.5 if on else 5.0))
-	spotted = move_toward(spotted, 1.0 if on and world.closest(me) > 0 else 0.0, dt * 5)
+	hid = move_toward(hid, me.hid * (0.5 if me.hid < 1 else 1.0) if on else 0.0, dt * (2.5 if on else 5.0))  # it closes in as they fade, and shuts once they are gone
+	spotted = move_toward(spotted, 1.0 if on and me.hid >= 1 and world.closest(me) > 0 else 0.0, dt * 5)
 	mist.visible = hid > 0
 	if hid > 0:
 		mist.material.set_shader_parameter("noise", world.noise_tex)
@@ -117,7 +117,7 @@ func _cracked(p: Vector2, k: float, c: Color) -> void:
 func _bar(u: Unit) -> void:
 	var me := world.me
 	var a := 1.0
-	if u.veil > 0 and me and u.team != me.team:  # no clearer than the shade it hangs over
+	if u.hid >= 1 and me and u.team != me.team:  # no clearer than the shade it hangs over
 		a = smoothstep(0.3, 0.9, world.closest(u))
 		if a <= 0:
 			return

@@ -68,7 +68,7 @@ Every ability has five ranks. Q, W and E can never go past half your level, roun
 | What Osman's dead and his growing strength look like | `scripts/risen.gd` |
 | How long Osman's dead and his banner last, and how fast his strength grows and fades | `OSMAN`, `DEAD` and `BANNER` in `scripts/data.gd` |
 | How long things burn, and how much armor melts | `CONDAMNE` in `scripts/data.gd` |
-| How near Kratt is seen, and how far he drags and pulls | `KRATT` in `scripts/data.gd` |
+| How long Kratt takes to fade, how near he is seen after that, and how far he drags and pulls | `KRATT` in `scripts/data.gd` |
 | Hero and troop models | drop `.glb` files in `models/`, see `models/README.md` |
 | Where trees, rocks and ruins stand, and their sizes | `scripts/scenery.gd` |
 | The ground's look: how rocky, how sandy | `shaders/ground.gdshader` |
@@ -91,6 +91,8 @@ Jacques, Augustine, Leshy, Kratt, Condamne and Osman are sculpted and painted by
 To rebuild one, inside `sculpt/`: `python jacques.py out.pkl final`, then `python rig.py out.pkl ../models/jacques.glb`. For a troop: `python troops.py hoplite out.pkl`, then `python rig.py out.pkl ../models/pike_0.glb`. For a tower: `python towers.py mirror out.pkl`, then `python rig.py out.pkl ../models/tower2_0.glb`. For a guardian: `python guardians.py bull out.pkl`, then `python rig.py out.pkl ../models/guardian_0.glb`
 (needs numpy, scipy, scikit-image, fast_simplification, trimesh, embreex, xatlas and Pillow, and pymeshlab for the towers and guardians).
 To change only how a hero moves, edit their `_moves.py` and run `python move.py ../models/jacques.glb`, which leaves the shape and the paint alone and takes seconds.
+
+**New heroes.** [docs/making-a-hero.md](docs/making-a-hero.md) goes through making one, from references to testing, and [docs/planned-heroes.md](docs/planned-heroes.md) lists who is still to come and what is undecided about them.
 
 Osman is a dead Janissary officer, and proud of both: a tall cap of white felt with a plume of bird-of-paradise feathers, a plain iron Kipchak war mask with a hooked nose and bronze ears, a red kaftan edged with sable whose front corners are tucked up into a striped sash, yellow boots, and a bare ribcage with his soul burning in it. He never runs: he walks, chest out and chin up, with long heel-first steps, his shoulders rolling (a real man's swagger, measured, with longer steps). He shoots the Turkish way, with the string drawn by the thumb. His bow bends as it is drawn (the `BowU` and `BowD` bones in `rig.py`), and the arrow in his hand is the `Arrow` bone.
 

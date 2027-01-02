@@ -294,7 +294,20 @@ func kratt() -> void:
 	await frames(40)
 	key(KEY_W)
 	m.g.move(m.me, at - along * 400)
-	await frames(50)
+	await frames(85)
+	await snap("kratt_fading")
+	m.world.me = foes[1]
+	await frames(30)
+	await snap("kratt_fading_foe")
+	m.world.me = m.me
+	print("  fading: ", m.me.hid, " enemy sees him=", m.g.sees(1, m.me))
+	m.g.damage(foes[1], m.me, 40, "phys")
+	await frames(12)
+	await snap("kratt_cancelled")
+	print("  cancelled: ", m.me.hid, " ", m.me.veil)
+	m.me.cd.W = 0
+	key(KEY_W)
+	await frames(175)
 	await snap("kratt_unseen")
 	print("  unseen: enemy sees him=", m.g.sees(1, m.me), " left=", m.me.veil)
 	m.me.veil = 99

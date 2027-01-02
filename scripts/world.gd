@@ -474,7 +474,7 @@ func frame(dt: float) -> void:
 		f.pose(u, p, clock, dt, clock - last_hit.get(u.id, -9.0))
 		_ripples(u, p)
 		if u.kind == "hero":
-			f.glow(u, "me" if u == me else "foe" if me and u.team != me.team else "ally", u == pointed, dt, closest(u) if u.veil > 0 else 0.0)
+			f.glow(u, "me" if u == me else "foe" if me and u.team != me.team else "ally", u == pointed, dt, closest(u) if u.hid >= 1 else 0.0)
 			_hero_marks(u, p)
 	for id in figures.keys():
 		if not live.has(id):
@@ -525,7 +525,7 @@ func _fell(id: int) -> bool:
 	return g.units.any(func(u): return u.id == id and u.dead)
 
 func _slipped(id: int) -> bool:
-	return g.heroes.any(func(u): return u.id == id and u.veil > 0)
+	return g.heroes.any(func(u): return u.id == id and u.hid >= 1)
 
 ## How near the closest enemy who could see through Kratt's veil is: 0 at the edge of the ring or beyond, 1 beside him.
 func closest(u: Unit) -> float:
@@ -610,9 +610,9 @@ func _brush(dt: float) -> void:
 
 func _hero_marks(u: Unit, p: Vector2) -> void:
 	var foe := me != null and u.team != me.team
-	if u == me and (u.brush >= 0 or u.veil > 0) and u.hidden[1 - u.team] and u.revealed <= 0:   # broken and pale: the enemy cannot see you
+	if u == me and (u.brush >= 0 or u.hid >= 1) and u.hidden[1 - u.team] and u.revealed <= 0:   # broken and pale: the enemy cannot see you
 		marks.reach(p, u.r * 1.5 + 8, Color("d9fff0"), 1, 6, clock * 0.06, 6)
-	elif foe and u.veil > 0:
+	elif foe and u.hid >= 1:
 		marks.reach(p, u.r * 1.5 + 3, Marks.THEIRS, 0.5 * closest(u), 0, 0, 6)
 	else:
 		marks.reach(p, u.r * 1.5 + 3, Color("6fe04a") if u == me else Marks.THEIRS if foe else Marks.YOURS, 1, 0, 0, 6)

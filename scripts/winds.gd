@@ -104,13 +104,18 @@ func _sweep(h: Unit, p: Vector2) -> void:
 			w.ink.line(q, q + Vector2.from_angle(a + 1.2) * 26, 3, STRAW, 1 - i / 8.0, 70)
 
 ## The ring from which he can be seen, hot once an enemy is inside it, and the time he has left. An enemy gets neither.
+## While he still fades, a pale circle closes round him instead, and the ring comes up with it.
 func _veil(h: Unit, p: Vector2) -> void:
 	if _foe(h.team):
 		return
 	if h == w.me:
-		var near_ := w.closest(h) > 0
-		w.marks.reach(p, Data.KRATT.seen_from, EMBER if near_ else AIR, 1.0 if near_ else 0.6, 24, w.clock * 0.012)
-	w.ink.wedge(p, 62, 70, -PI / 2, TAU * clampf(h.veil / Data.KRATT.stalk_time, 0.001, 0.999), STRAW, 0.95)
+		var near_ := h.hid >= 1 and w.closest(h) > 0
+		w.marks.reach(p, Data.KRATT.seen_from, EMBER if near_ else AIR, 1.0 if near_ else 0.6 if h.hid >= 1 else 0.35 * h.hid, 24, w.clock * 0.012)
+	if h.hid < 1:
+		w.ink.wedge(p, 62, 70, -PI / 2, TAU * 0.999, AIR, 0.2)
+		w.ink.wedge(p, 62, 70, -PI / 2, TAU * clampf(h.hid, 0.001, 0.999), AIR, 0.95)
+	else:
+		w.ink.wedge(p, 62, 70, -PI / 2, TAU * clampf(h.veil / Data.KRATT.stalk_time, 0.001, 0.999), STRAW, 0.95)
 
 ## Quick hot wisps while he attacks faster, and the time that has left.
 func _haste(h: Unit, p: Vector2) -> void:
