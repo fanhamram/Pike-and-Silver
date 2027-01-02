@@ -82,6 +82,7 @@ var smite := 2.0
 # heroes only
 var bot := ""             ## how well the computer plays it, or "" for a person. Everything from here on is only told about heroes: see `feed.gd`
 var player := ""          ## the name of the person who plays it, in a match with others
+var skin := ""            ## what it wears, see Skins. Only to look at
 var offerings := 0.0
 var earned := 0.0
 var level := 1

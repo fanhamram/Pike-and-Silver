@@ -150,7 +150,7 @@ func begin() -> void:
 	var list := []
 	for team in 2:
 		for i in size:
-			list.append({ id = both[team][i], team = team, bot = "" if team == 0 and i == 0 else skill, post = Game.posts(team, size, lane)[i] })
+			list.append({ id = both[team][i], team = team, bot = "" if team == 0 and i == 0 else skill, skin = Skins.worn(pick) if team == 0 and i == 0 else Skins.drawn(both[team][i]), post = Game.posts(team, size, lane)[i] })
 	enter(list, 0, lane)
 
 ## Starts a match between those heroes, playing the one with that place in the list.
