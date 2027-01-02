@@ -14,7 +14,7 @@ func _init() -> void:
 	root.add_child.call_deferred(m)
 	await frames(20)
 	RenderingServer.render_loop_enabled = false  # only draw the frames that are saved; needs --fixed-fps 60
-	for s in ["start", "lanes", "lane", "fight", "jacques", "leshy", "kratt", "condamne", "osman", "swan", "innates", "learn", "base", "enemy", "shop", "end"]:
+	for s in ["start", "lanes", "lane", "fight", "jacques", "leshy", "kratt", "condamne", "osman", "swan", "innates", "innates_more", "learn", "base", "enemy", "shop", "end"]:
 		if want.is_empty() or s in want:
 			var t := Time.get_ticks_msec()
 			await call(s)
@@ -598,6 +598,85 @@ func innates() -> void:
 			m.g._release(me, { key = "W", lock = null, dir = along.angle(), to = foe.pos })
 			await frames(45)
 			await snap("innate_softened_and_melted")
+
+## Three more of them: Augustine surrounded, the mushroom Leshy's poison leaves, and Osman after a killing blow.
+func innates_more() -> void:
+	for hero in ["augustine", "leshy", "osman"]:
+		await new_match(hero, 4)
+		var me := m.me
+		var at := GameMap.at(1, 5300)
+		var along := (GameMap.at(1, 5700) - at).normalized()
+		for h in m.g.heroes:
+			h.bot = ""
+			m.g.stop(h)
+			h.level = 7
+			h.know(3)
+			m.g.recalc(h)
+			h.hp = h.max_hp
+			put(h, h.home)
+		var foes := m.g.heroes.filter(func(h): return h.team != me.team)
+		put(me, at)
+		for i in 3:
+			put(foes[i], at + along.rotated((i - 1) * 0.9) * 330)
+			foes[i].face = along.angle() + PI
+		me.face = along.angle()
+		await frames(12)
+		aim(m.hud.innate.box.get_global_rect().get_center())
+		await frames(4)
+		await snap("innate_%s_tooltip" % hero)
+		aim(Vector2(200, 200))
+		if hero == "augustine":
+			await frames(6)
+			print("  counts ", me.crowd)
+			await snap("innate_surrounded")
+		elif hero == "leshy":
+			me.hp = me.max_hp * 0.5
+			m.g._spawn_wave(1 - me.team, 1)
+			var troop: Unit = m.g.units.filter(func(u): return u.kind == "troop" and u.team != me.team)[0]
+			put(troop, at - along.rotated(1.2) * 300)
+			for u in [troop, foes[1]]:
+				m.g.poison(me, u, 1, 4, { key = "Q", paid = true })
+				m.g.kill(u, me)
+			await frames(40)
+			await snap("innate_mushrooms")
+			m.g.move(me, foes[1].pos)
+			var was := me.healed
+			while me.healed == was:
+				await process_frame
+			await frames(8)
+			print("  the big one healed ", me.healed - was)
+			await snap("innate_mushroom_eaten")
+		else:
+			me.hp = 90
+			m.g.damage(foes[1], me, 160, "phys")
+			m.g.attack(me, foes[1])
+			await frames(50)
+			print("  fights on: ", not me.dead, ", ", me.doomed.t, " left")
+			await snap("innate_fights_on")
+			while not me.dead:
+				await process_frame
+			await frames(10)
+			await snap("innate_then_falls")
+	# and the same three on the enemy's side, in red
+	await new_match("jacques", 1)
+	var g := m.g
+	var at := GameMap.at(1, 5300)
+	var side := (GameMap.at(1, 5700) - at).normalized().orthogonal()
+	put(m.me, at)
+	g.stop(g.heroes[1])
+	put(g.heroes[1], GameMap.HOME[1])
+	for i in 3:
+		var h := g.add_hero(["augustine", "leshy", "osman"][i], 1, "", 0)
+		put(h, at + side.orthogonal() * -260 + side * (i - 1) * 230)
+	g.heroes[1].bot = ""
+	g._spawn_wave(0, 1)
+	var troop: Unit = g.units.filter(func(u): return u.kind == "troop" and u.team == 0)[0]
+	put(troop, at + side * 260)
+	g.poison(g.heroes[3], troop, 1, 4, { key = "Q", paid = true })
+	g.kill(troop, g.heroes[3])
+	g.damage(m.me, g.heroes[4], 1e4, "pure")
+	await frames(30)
+	await snap("innate_enemies")
 
 ## Learning abilities: the + above each, the tooltip, the keys, and the ultimate at level 6.
 func learn() -> void:
