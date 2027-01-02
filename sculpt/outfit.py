@@ -38,15 +38,15 @@ def dye(K, names, **to):
         now = {b[0]: RAMPS[b[0]] for b in to.values()}; p['paint'] = paint; p['stuff'] = {**p['stuff'], **{a: b[1] for a, b in to.items()}}
     return K
 def drop(K, names): K.parts[:] = [p for p in K.parts if p['name'] not in Names(names)]   # for a piece that was only needed to measure by
-def inner(K, part, name):
-    "a function or a number the hero's file keeps to itself, found through the shape of one of its pieces: inner(K, 'shirt', 'body')"
-    f = next(p for p in K.parts if p['name'] == part)['f']; return dict(zip(f.__code__.co_freevars, f.__closure__))[name].cell_contents
+def inner(K, part, name, of='f'):
+    "a function or a number the hero's file keeps to itself, found through the shape (or the 'paint') of one of its pieces: inner(K, 'shirt', 'body')"
+    f = next(p for p in K.parts if p['name'] == part)[of]; return dict(zip(f.__code__.co_freevars, f.__closure__))[name].cell_contents
 def over(K, names, f):
     "paints something more on these pieces: f(t, colour) gives the new colour"
     for p in pick(K, names): p['paint'] = lambda t, old=p['paint']: f(t, old(t))
 def slim(K, names, by):
-    "these pieces that much thinner, to keep them under what is now worn over them"
-    for p in pick(K, names): p['f'] = lambda P, old=p['f']: old(P) + by
+    "these pieces that much thinner, to keep them under what is now worn over them. by: a number, or a function of the place"
+    for p in pick(K, names): p['f'] = lambda P, old=p['f']: old(P) + (by(P) if callable(by) else by)
 def knees(K, names, much=.45):
     "lets the front of a skirt ride on the knee behind it, so that no knee comes through on a long step"
     J = K.J; L, R = K.Wt(Thigh_L=1), K.Wt(Thigh_R=1)
