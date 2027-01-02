@@ -42,7 +42,7 @@ def tone(k, col):
 def joints(S):
     k, w = S['leg'], S['wide']; up = (k - 1) * .95; j = dict(hips=(0, .98, 0), spine=(0, 1.13, 0), chest=(0, 1.29, 0), neck=(0, 1.55 - S.get('sunk', 0) / 2, S.get('ahead', 0) / 2 - .005), head=(0, 1.66 - S.get('sunk', 0), S.get('ahead', 0) + .01), shoulder=(.262 * w, 1.475, -.01), elbow=(.262 * w + .223, 1.225, -.035), wrist=(.262 * w + .413, 1.015, .03))
     a_ = S.get('arm', 1.); sh0 = j['shoulder']; j.update({n: tuple(sh0[i] + (j[n][i] - sh0[i]) * a_ for i in range(3)) for n in ('elbow', 'wrist')}); j = {n: A([x, y + up, z]) for n, (x, y, z) in j.items()}
-    j.update({n: A([x, y * k, z]) for n, (x, y, z) in dict(thigh=(.13, .95, 0), knee=(.175, .53, .02), ankle=(.195, .115, -.025)).items()}); return j
+    j.update({n: A([x, y * k, z]) for n, (x, y, z) in dict(thigh=(.13, .95, 0), knee=(.175, .53, .02), ankle=(.195, .115, -.025)).items()}); j.update({n: A(v, float) for n, v in S.get('place', {}).items()}); return j   # place: joints that are somewhere else, for a body that is not a person's
 
 def kit(S, extra):
     "extra(J, HC): the hero's own bones, as (name, parent, place)"
