@@ -573,6 +573,7 @@ func _open(kind: String, title: String, extra: Control = null) -> VBoxContainer:
 
 func close() -> void:
 	shop_pick = ""  # the next visit opens on what to buy next
+	shop_hover = "" # before it is hidden: the item under the mouse is told that the mouse has left, and would draw the shop again
 	sheet.visible = false
 	sheet_is = ""
 
