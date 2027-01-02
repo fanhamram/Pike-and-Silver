@@ -50,7 +50,7 @@ func _init() -> void:
 	cam.make_current()
 	if from != "game":
 		for x in m.world.find_children("*", "MultiMeshInstance3D", true, false):  # no tree in the way
-			x.visible = x is Ink
+			x.visible = x is Ink or x.get_parent() is Risen
 	for act in a.slice(3):
 		ready()
 		for i in 20:
@@ -89,8 +89,9 @@ func film(seconds: float) -> void:
 	for i in int(seconds * 60):
 		f += 1
 		var p := m.world.at(m.me)
+		var tall := maxf(1, Figures.HEIGHT[m.me.sub] / 152.0)  # all of them, from hat to boots
 		var o := Vector3(560, 230, 430) if from == "side" else Vector3(-560, 420, 300)
-		cam.position = Vector3(p.x, 130, p.y) + (o.rotated(Vector3.UP, -look) * 1.05 if from != "game" else Vector3(0, sin(deg_to_rad(World.PITCH)), cos(deg_to_rad(World.PITCH))) * 950)
+		cam.position = Vector3(p.x, 130, p.y) + (o.rotated(Vector3.UP, -look) * 1.05 * tall if from != "game" else Vector3(0, sin(deg_to_rad(World.PITCH)), cos(deg_to_rad(World.PITCH))) * 950 * tall)
 		cam.look_at(Vector3(p.x, 130, p.y))
 		if f % EVERY == 0:
 			RenderingServer.render_loop_enabled = true
@@ -126,7 +127,7 @@ func cast(key: String) -> void:
 	for i in 12:
 		await process_frame
 	m.g.use(m.me, key, foe.pos)
-	await film((3.4 if key == "R" else 1.7) if m.me.sub == "condamne" else 0.9 if key != "R" else 1.4)
+	await film((3.4 if key == "R" else 1.7) if m.me.sub == "condamne" else 2.3 if m.me.sub == "osman" else 0.9 if key != "R" else 1.4)
 	if key == "W" and m.me.veil > 0:
 		m.g.move(m.me, spot + way * 500)
 		await film(1.6)

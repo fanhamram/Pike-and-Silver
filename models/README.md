@@ -5,7 +5,8 @@ No code needs to change. Godot imports it the next time the project is opened.
 
 | File | What it is |
 | --- | --- |
-| `jacques.glb`, `augustine.glb`, `leshy.glb`, `kratt.glb`, `condamne.glb` | the heroes |
+| `jacques.glb`, `augustine.glb`, `leshy.glb`, `kratt.glb`, `condamne.glb`, `osman.glb` | the heroes |
+| `risen.glb`, `archer.glb`, `banner.glb` | the swordsmen Osman raises, the archers who shoot with him, and his banner |
 | `leshy_roots.glb`, `leshy_shrooms.glb` | the roots and mushrooms that Leshy's abilities grow, drawn by `scripts/growths.gd` |
 | `pike_0.glb`, `shot_0.glb`, `cannon_0.glb` | The Pantheon's troops |
 | `pike_1.glb`, `shot_1.glb`, `cannon_1.glb` | The Balance's troops |
@@ -19,11 +20,13 @@ upright and face forward the usual glTF way (+Z). In Blender that means facing t
 A mesh whose name begins with `Weapon` is left out of that measurement, so a long weapon does not shrink its owner.
 
 **Animations.** Name them `idle`, `walk`, `attack`, `ability_q`, `ability_w`, `ability_e`, `ability_r`, `stun` and `die`.
-Jacques, Augustine and Condamne also have `ready`, how they stand while there is a fight on. Augustine has `charge`, his run with the halberd levelled. Kratt has `stalk`, his walk while unseen, and `whirl`, one turn of his storm.
+Jacques, Augustine, Condamne and Osman also have `ready`, how they stand while there is a fight on. Augustine has `charge`, his run with the halberd levelled. Kratt has `stalk`, his walk while unseen, and `whirl`, one turn of his storm.
 Kratt's wheel is turned by the game, not by the animations, except in `whirl` and `die`. Condamne's fires are lit by the game at the `Basket` bone and in her left hand. Troops can have `aim`, played while they take aim.
 Towers and guardians have `idle`, `aim` and `attack`, and the second tower has `beam` instead of `attack`. The game turns every bone directly under `Root` to face the target, so weight whatever should stand still to `Root` itself.
 A bone called `Mirror` is also tipped down at the target, and shots leave from a bone called `Muzzle`. A bone called `Sun` is the shot itself: it vanishes when it is thrown and grows back.
 Any that are missing fall back to `attack` or `idle`, and a model with no animations simply stands still.
 
-**Budget.** Heroes here have about 25,000 triangles (Condamne, with the most detailed face, has 28,000) and one 2048 colour texture. That is about twice what
+Osman's swordsmen also have `aim`, `rise` (0.6 seconds, as long as `rise` in `OSMAN` in `scripts/data.gd`) and `die`. His archers have one clip, `volley`, in which they shoot at 0.4 seconds, when Osman does. His banner has `plant`, `idle` and `die`.
+
+**Budget.** Heroes here have about 25,000 triangles (Condamne, with the most detailed face, has 28,000, and Osman, with the most layers, has 28,000) and one 2048 colour texture. That is about twice what
 fan-made League of Legends skins use (around 11,000 to 13,000). Troops come in crowds, so they have about 3,000 to 4,000 triangles and one 1024 colour texture each.

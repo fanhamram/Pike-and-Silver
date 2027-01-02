@@ -15,6 +15,7 @@ var marks := Marks.new()
 var growths := Growths.new(self)  ## what Leshy's abilities look like
 var winds := Winds.new(self)      ## and what Kratt's do
 var flames := Flames.new(self)    ## and Condamne's fire
+var risen := Risen.new(self)      ## and Osman's dead
 var beams := Beams.new(self)      ## and the towers'
 var impacts := Impacts.new(self)  ## what a blow does to whoever it hits
 var sun := DirectionalLight3D.new()
@@ -66,6 +67,7 @@ func _ready() -> void:
 	add_child(growths)
 	add_child(winds)
 	add_child(flames)
+	add_child(risen)
 	add_child(beams)
 	add_child(impacts)
 
@@ -384,6 +386,7 @@ func set_game(game: Game, hero: Unit) -> void:
 	growths.clear()
 	winds.clear()
 	flames.clear()
+	risen.clear()
 	beams.clear()
 	impacts.clear()
 	for f in falling:
@@ -444,7 +447,7 @@ func frame(dt: float) -> void:
 	var live := {}
 	for u in g.units:
 		if u.dead:
-			if u.kind == "struct":
+			if u.kind == "struct" and u.sub != "banner":
 				_struct_down(u, live)
 			continue
 		if not shown(u):
@@ -479,6 +482,8 @@ func frame(dt: float) -> void:
 				fading.append(figures[id])
 			elif figures[id].mats and figures[id].visible and _slipped(id):
 				slipping.append(figures[id])
+			elif figures[id].sub in ["risen", "banner"] and figures[id].visible and not g.units.any(func(u): return u.id == id and not u.dead):
+				risen.drop(figures[id])
 			else:
 				figures[id].queue_free()
 			figures.erase(id)
@@ -506,6 +511,7 @@ func frame(dt: float) -> void:
 	growths.frame(dt)
 	winds.frame(dt)
 	flames.frame(dt)
+	risen.frame(dt)
 	beams.frame(dt)
 	impacts.frame(dt)
 
@@ -543,6 +549,12 @@ func _struct_down(u: Unit, live: Dictionary) -> void:
 
 func _struct(u: Unit, f: Figure, dt: float) -> void:
 	f.position = Vector3(u.pos.x, 0, u.pos.y)
+	if u.sub == "banner":
+		f.player.active = f.visible
+		f.pose(u, u.pos, clock, dt, 9.0)
+		f.scale = Vector3.ONE * (1.03 if u.hurt > 0 else 1.0)
+		f.rotation.y = -PI / 2 - 0.2  # the flag flies across the view, whoever planted it
+		return
 	if f.turret:
 		f.player.active = f.visible
 		if f.visible:
@@ -697,6 +709,9 @@ func _shots() -> void:
 			"arrow":
 				p.node.rotation = Vector3(0, -p.a, -0.05)
 				_tail(q, back, 60, 4, Color("fff6dc"), 0.45, h)
+			"reed":
+				p.node.rotation = Vector3(0, -p.a, -0.03)
+				_tail(q, back, 75, 4, Color("fff6dc"), 0.5, h)
 			"flame":
 				p.node.rotation = Vector3(clock * 9, -p.a, 0)
 				_tail(q, back, 70, 22, Color("ff6a1a"), 0.5, h)

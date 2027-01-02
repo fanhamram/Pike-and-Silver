@@ -361,6 +361,8 @@ func refresh() -> void:
 			elif me.cd[k] > 0:
 				wait = me.cd[k] / me.cd_max[k]
 				text = str(ceili(me.cd[k])) if me.cd[k] > 9.5 else "%.1f" % me.cd[k]
+			elif k == "W" and me.sub == "osman" and me.fervor > 0:
+				text = "%d%%" % roundi(me.fervor * 100)
 			s.b.modulate = Color(0.55, 0.55, 0.55) if locked or me.dead else Color(0.6, 0.72, 1.2) if me.mana < g.num(me, k, "mana") else Color.WHITE
 			for i in s.pips.get_child_count():
 				s.pips.get_child(i).color = Look.GOLD if i < me.ranks[k] else Color(0.03, 0.06, 0.04, 0.9)
@@ -877,7 +879,7 @@ func take_portraits() -> void:
 		vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 		var env := Environment.new()
 		env.background_mode = Environment.BG_COLOR
-		env.background_color = { jacques = Color("35604a"), leshy = Color("4a4060"), kratt = Color("5e4a34"), condamne = Color("3a3148") }.get(id, Color("44566a"))
+		env.background_color = { jacques = Color("35604a"), leshy = Color("4a4060"), kratt = Color("5e4a34"), condamne = Color("3a3148"), osman = Color("4b3a36") }.get(id, Color("44566a"))
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 		env.ambient_light_color = Color("c8d6f0")
 		env.ambient_light_energy = 0.95

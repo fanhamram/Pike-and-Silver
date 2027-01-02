@@ -33,6 +33,10 @@ func _ready() -> void:
 	clips.sheet = _fire(0.95, 0.16, 0.36, 90)
 	clips.kindle = _fire(1.25, 0.05, 0.5, 130, true)
 	clips.pyre = _fire(2.4, 0.035, 0.95, 260)
+	clips.volley = _mix([_notes([330, 247], 0.09), _notes([294, 220], 0.09), _noise(0.4, 0.5, 0.22)], 0.018)
+	clips.patter = _mix(range(14).map(func(i): return _noise(0.09, 0.05 + 0.2 * (i % 3), 0.34)), 0.019)
+	clips.bones = _knocks(0.5, 13)
+	clips.drum = _drum(0.9)
 	clips.coin = _notes([1150, 1550], 0.22)
 	clips.land = _notes([660, 990], 0.22)
 	clips.level = _notes([440, 550, 660, 880], 0.22)
@@ -161,6 +165,40 @@ func _fire(time: float, open: float, gain: float, cracks: int, swell := false) -
 		var hit := randf_range(0.03, 0.16) * (k if swell else 1 - k)
 		for j in mini(70, s.size() - at):
 			s[at + j] += randf_range(-hit, hit) * exp(-j / 14.0)
+	return _wav(s)
+
+## Several sounds at once, each a moment after the last.
+func _mix(parts: Array, apart: float) -> AudioStreamWAV:
+	var s := PackedFloat32Array()
+	for n in parts.size():
+		var b: PackedByteArray = parts[n].data
+		var from := int(n * apart * RATE)
+		s.resize(maxi(s.size(), from + b.size() / 2))
+		for i in b.size() / 2:
+			s[from + i] += b.decode_s16(i * 2) / 32000.0
+	return _wav(s)
+
+## Dry bones knocking together: short hollow clicks, close at first and then fewer.
+func _knocks(time: float, count: int) -> AudioStreamWAV:
+	var s := PackedFloat32Array()
+	s.resize(int(time * RATE))
+	for c in count:
+		var at := int(pow(randf(), 1.5) * (s.size() - 900))
+		var hz := randf_range(620, 1900)
+		var loud := randf_range(0.10, 0.3) * (1 - float(at) / s.size() * 0.6)
+		for i in 900:
+			s[at + i] += loud * exp(-i / 130.0) * (sin(i * TAU * hz / RATE) + 0.5 * sin(i * TAU * hz * 2.7 / RATE))
+	return _wav(s)
+
+## A big kettledrum: the skin is tightest as it is struck, so the note falls.
+func _drum(time: float) -> AudioStreamWAV:
+	var s := PackedFloat32Array()
+	s.resize(int(time * RATE))
+	var turn := 0.0
+	for i in s.size():
+		var t := float(i) / RATE
+		turn += (68 + 60 * exp(-t * 22)) / RATE
+		s[i] = (sin(turn * TAU) + 0.35 * sin(turn * TAU * 1.51) * exp(-t * 9)) * 0.62 * exp(-t * 5.5) + randf_range(-0.3, 0.3) * exp(-t * 160)
 	return _wav(s)
 
 func _notes(notes: Array, time: float, horn := false) -> AudioStreamWAV:

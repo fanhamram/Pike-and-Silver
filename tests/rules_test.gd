@@ -180,6 +180,7 @@ func _init() -> void:
 	_brush()
 	_kratt()
 	_condamne()
+	_osman()
 	_items()
 	print("%d failed" % failed)
 	quit(1 if failed else 0)
@@ -269,7 +270,7 @@ func _learning() -> void:
 		for k in Data.HEROES[id].abilities:
 			var A: Dictionary = Data.HEROES[id].abilities[k]
 			for what in A:
-				if A[what] is Array and (A[what].size() != Data.most_rank(k) or what in ["range", "w", "cast"] or not what in Data.RANKED):
+				if A[what] is Array and (A[what].size() != Data.most_rank(k) or what in ["range", "cast"] or what == "w" and not id + k in ["osmanQ"] or not what in Data.RANKED):
 					odd.append("%s %s %s" % [id, k, what])
 			if Data.growing(A).is_empty() or "{" in Data.ability_text(A) or "{" in Data.ability_text(A, 1):
 				odd.append("%s %s text" % [id, k])
@@ -885,6 +886,166 @@ func _condamne() -> void:
 	run(0.8)
 	ok("fire cannot touch Kratt inside his storm", k.fire.is_empty() and k.hp == kh)
 
+
+func _with_osman(far := 400.0) -> Unit:
+	fresh(6)
+	var o := g.add_hero("osman", 0, "", 0)
+	o.level = 9
+	o.know(5)
+	g.recalc(o)
+	o.hp = o.max_hp
+	o.mana = o.max_mana
+	put(o, GameMap.at(1, GameMap.lengths[1] / 2))
+	put(j, GameMap.HOME[0])
+	put(a, o.pos + Vector2(far, 0))
+	g.stop(a)
+	a.regen = 0
+	run(0.1)
+	return o
+
+func _dead(of: Unit) -> Array:
+	return g.units.filter(func(u): return u.sub == "risen" and u.maker == of and not u.dead)
+
+func _osman() -> void:
+	var K := Data.OSMAN
+	var A: Dictionary = Data.HEROES.osman.abilities
+	# War Drums
+	var o := _with_osman()
+	var calm := Game.might(o)
+	g.attack(o, a)
+	run(6, func(): a.hp = a.max_hp)
+	ok("fighting a hero makes Osman stronger", o.fervor > 0.4 and o.fervor < 0.55 and Game.might(o) > calm * 1.1, o.fervor)
+	var hits := [0, 0]
+	run(2, func(): a.hp = a.max_hp)
+	run(7, func(): a.hp = a.max_hp)
+	ok("to full strength after 12 seconds", o.fervor == 1.0 and absf(Game.might(o) / calm - 1 - A.W.war[4]) < 0.001, o.fervor)
+	g.stop(o)
+	run(K.hold + K.fade / 2)
+	ok("it fades once he leaves the fight", o.fervor > 0.3 and o.fervor < 0.7, o.fervor)
+	run(K.fade)
+	ok("and is gone a few seconds later", o.fervor == 0.0 and Game.might(o) == calm)
+	g.damage(a, o, 10, "phys", { atk = true })
+	run(1)
+	ok("being hit counts as fighting", o.fervor > 0)
+	g.damage(a, o, 1e6, "phys")
+	ok("death ends it", o.dead and o.fervor == 0.0)
+
+	# Dead Men's Volley
+	o = _with_osman()
+	var full := a.hp
+	g.use(o, "Q", a.pos)
+	run(A.Q.cast + 0.05)
+	g.stop(o)
+	run(K.rain * 0.7)
+	ok("the arrows are in the air first, and the circle is there to see", a.hp == full and g.zones.size() == 1 and g.zones[0].look == "rain" and g.zones[0].r == A.Q.w[4])
+	run(0.4)
+	ok("then they come down on him, once", o.landed == 1 and a.hp < full - 50 and g.zones.is_empty(), full - a.hp)
+	put(o, o.pos - Vector2(1500, 0))  # out of bowshot
+	g.projs.clear()
+	g.events.clear()
+	run(1)
+	ok("and that is all", g.events.filter(func(e): return e.k == "hit" and e.id == a.id).is_empty())
+	o = _with_osman()
+	put(a, o.pos + Vector2(400, A.Q.w[4] + a.r - 6))
+	g.use(o, "Q", o.pos + Vector2(400, 0))
+	run(1.2)
+	ok("a body is hit once its edge is inside", a.hp < full)
+	for rank in [1, 5]:
+		o = _with_osman()
+		o.ranks.Q = rank
+		put(a, o.pos + Vector2(400, 200))
+		g.use(o, "Q", o.pos + Vector2(400, 0))
+		run(A.Q.cast + 0.1)
+		ok("rank %d brings %d archers" % [rank, rank + 1], g.zones[0].archers == rank + 1 and Risen.places(g.zones[0].archers).size() == rank + 1)
+		run(1)
+		ok("and their circle %s this far" % ("does not reach" if rank == 1 else "reaches"), (a.hp < full) == (rank == 5), full - a.hp)
+	o = _with_osman()
+	g.use(o, "Q", a.pos)
+	run(A.Q.cast + 0.05)
+	g.move(a, a.pos + Vector2(600, 0))
+	put(a, a.pos + Vector2(A.Q.w[4] + 60, 0))
+	run(1)
+	ok("whoever gets out of the circle is safe", a.hp == full and o.landed == 0)
+
+	# Raise Swordsmen
+	for rank in 5:
+		o = _with_osman()
+		o.ranks.E = rank + 1
+		g.use(o, "E", o.pos + Vector2(200, 300))
+		run(A.E.cast + 0.1)
+		var men := _dead(o)
+		ok("rank %d raises %d" % [rank + 1, A.E.men[rank]], men.size() == A.E.men[rank] and men[0].max_hp == A.E.dead_hp[rank], men.size())
+		if rank:
+			ok("each stronger together than the last rank's, weaker alone", A.E.dead_hp[rank] < A.E.dead_hp[rank - 1] and A.E.dead_hp[rank] * A.E.men[rank] > A.E.dead_hp[rank - 1] * A.E.men[rank - 1])
+	o = _with_osman()
+	o.ranks.E = 1
+	g.use(o, "E", a.pos)
+	run(A.E.cast + 0.1)
+	var up := _dead(o)
+	ok("a swordsman comes up under the enemy", up.size() == 1 and a.hp < full and a.slow_t > 0 and o.landed == 1)
+	g.stop(o)
+	put(o, o.pos - Vector2(400, 0))
+	var after := a.hp
+	run(0.4)
+	ok("he does nothing until he is out of the ground", up[0].rise > 0 and a.hp > after - 12, after - a.hp)  # some of the blow from below reaches Augustine late
+	run(3)
+	ok("then he fights", a.hp < after - 20, after - a.hp)
+	ok("but his blows do not keep Osman's drums going", o.fervor == 0, o.fervor)
+	put(a, GameMap.HOME[1])
+	g.stop(a)
+	run(1)
+	ok("left alone he goes back to Osman", up[0].pos.distance_to(o.pos) < 560)
+	run(K.dead_time)
+	ok("and falls apart after 10 seconds", _dead(o).is_empty())
+	o = _with_osman()
+	var s := g.raise(o, o.pos + Vector2(200, 0), 0, 10.0)
+	var kin := g.raise(o, o.pos + Vector2(200, 60), 0, 10.0)
+	put(a, o.pos + Vector2(200, 300))
+	run(K.rise + 0.1)
+	j.pos = o.pos + Vector2(-60, 0)
+	var foe2 := g.add_hero("jacques", 1, "", 0)
+	put(foe2, o.pos + Vector2(500, 0))
+	g.attack(o, foe2)
+	run(0.2)
+	ok("he goes for whoever Osman attacks", s.target == foe2 and kin.target == foe2)
+	s.hp = 1
+	g.attack(j, s)
+	ok("nobody can deny him", j.target != s and not g.one_hit(j, s))
+	var gold := a.offerings
+	g.kill(s, a)
+	ok("the enemies near share a little gold for him", roundi(a.offerings - gold) == Data.DEAD.pay / 2, a.offerings - gold)
+
+	# Banner of the Dead
+	o = _with_osman(700)
+	g.use(o, "R", o.pos + Vector2(500, 0))
+	run(A.R.cast + 0.1)
+	var b: Unit = g.units.filter(func(u): return u.sub == "banner")[0]
+	ok("the banner raises two at once", _dead(o).size() == K.first and b.life > 11)
+	run(0.3)
+	ok("and slows enemies near it", a.slow == A.R.slow[o.ranks.R - 1] and a.slow_t > 0)
+	var held := o.pos
+	put(o, GameMap.HOME[0])
+	a.immune = 99
+	run(K.every * 3)
+	ok("then one more every 2 seconds", _dead(o).size() == K.first + 3, _dead(o).size())
+	ok("nobody had to die for it", o.pos != held and a.deaths == 0)
+	var whole := b.hp
+	g.damage(a, b, 100, "phys", { cast = { key = "Q", paid = true } })
+	g.damage(null, b, 100, "phys")
+	g.damage(g.structs[1][1].tower1, b, 100, "phys", { atk = true })
+	ok("abilities, troops and towers cannot hurt it", b.hp == whole)
+	put(a, b.pos + Vector2(120, 0))
+	g.attack(a, b)
+	run(1)
+	ok("an enemy hero can", b.hp < whole)
+	g.damage(a, b, 1e6, "phys", { atk = true })
+	ok("its dead fall with it", b.dead and _dead(o).is_empty())
+	run(0.1)
+	ok("and nothing is left standing", not g.units.any(func(u): return u.sub == "banner"))
+	o = _with_osman(900)
+	g.use(o, "R", o.pos + Vector2(300, 0))
+	run(A.R.cast + K.banner_time + 0.2)
+	ok("it comes down by itself after 12 seconds", not g.units.any(func(u): return u.sub in ["banner", "risen"]))
 
 ## Jacques, carrying these, beside Augustine, out in the open with nobody else about.
 func _with(items: Array[String], level := 6, his: Array[String] = []) -> void:

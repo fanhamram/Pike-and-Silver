@@ -189,13 +189,13 @@ func think(h: Unit, dt: float) -> void:
 			return
 
 	for z in g.zones:  # out of the fire, and away from where one is about to start
-		if z.look in ["cinders", "pyre", "omen", "brand", "wall"] and z.team != h.team and h.cast.is_empty() and h.hid < 1:
+		if z.look in ["cinders", "pyre", "omen", "brand", "wall", "rain"] and z.team != h.team and h.cast.is_empty() and h.hid < 1:
 			var from: Vector2 = z.pos
 			var clear: float = z.r + h.r
 			if z.look == "wall":
 				from = Geometry2D.get_closest_point_to_segment(h.pos, z.ends[0], z.ends[1])
 				clear = Data.CONDAMNE.wall_half + h.r
-			if h.pos.distance_to(from) < clear + 10 and g.rng.randf() < skill.dodge * (1.2 if z.look == "omen" else 0.6):
+			if h.pos.distance_to(from) < clear + 10 and g.rng.randf() < skill.dodge * (1.2 if z.look == "omen" else 0.8 if z.look == "rain" else 0.6):
 				g.move(h, from + (h.pos - from + (home - h.pos).normalized() * 30).normalized() * (clear + 90))
 				return
 
@@ -216,7 +216,7 @@ func think(h: Unit, dt: float) -> void:
 		elif u.team == 1 - h.team and u.dmg > 0 and u.kind != "hero":
 			threat += 1
 	if h.flee:
-		if foe and fd < 450 and h.sub in ["jacques", "leshy"] and g.rng.randf() < skill.abil:
+		if foe and fd < 450 and h.sub in ["jacques", "leshy", "osman"] and g.rng.randf() < skill.abil:
 			g.use(h, "E", foe.pos)
 		if h.sub == "leshy" and foe and fd < 900 and h.cast.is_empty():
 			g.use(h, "W", h.pos)
@@ -297,7 +297,10 @@ func think(h: Unit, dt: float) -> void:
 				mid += u.pos
 		if n >= 3 and g.use(h, "Q", mid / n):
 			return
-	if h.sub == "condamne" and g.ready(h, "Q") and h.mana > h.max_mana * 0.55 and g.rng.randf() < skill.abil and _burn_wave(h):
+	if h.sub == "osman" and weak_wave(h, around) and g.ready(h, "E") and h.mana > h.max_mana * 0.65 and g.rng.randf() < skill.abil:
+		if g.use(h, "E", around.filter(func(u): return u.kind == "troop" and u.team != h.team)[0].pos):
+			return
+	if h.sub in ["condamne", "osman"] and g.ready(h, "Q") and h.mana > h.max_mana * 0.55 and g.rng.randf() < skill.abil and _burn_wave(h):
 		return
 	if h.veil > 0 and h.hid < 1 and foe and fd < 1400:  # out of reach until he has faded
 		g.move(h, h.pos + ((h.pos - foe.pos).normalized() + (home - h.pos).normalized()) * 130) if fd < 750 else g.stop(h)
@@ -315,6 +318,10 @@ func think(h: Unit, dt: float) -> void:
 	if foe and not covered and (fd < reach + 250 if killable else (fd < reach + 60 and brave)):
 		_hit(h, foe)
 		return
+	for u in around:  # a banner that goes on raising the dead comes before the troops
+		if u.sub == "banner" and u.team != h.team and h.pos.distance_to(u.pos) < h.attack_range + 250 and not (tower and soak < 2 and u.pos.distance_to(tower.pos) < tower.attack_range - h.attack_range + 40):
+			_hit(h, u)
+			return
 	var white: Unit = null
 	var weak: Unit = null
 	for u in around:
@@ -406,19 +413,23 @@ func _hold(h: Unit, l: int, goal: Unit, tower: Unit, soak: int, skill: Dictionar
 		return
 	_go(h, spot + GameMap.dir(l, GameMap.along(l, spot)).orthogonal() * sin(g.t * 0.7 + h.id) * 90 * skill.aggr)
 
-## A firebrand for the thickest knot of enemy troops, when there are three or more in reach of it.
+## Condamne's firebrand or Osman's arrows for the thickest knot of enemy troops, when there are three or more in reach.
 func _burn_wave(h: Unit) -> bool:
-	var a: Dictionary = Data.HEROES.condamne.abilities.Q
+	var a: Dictionary = Data.HEROES[h.sub].abilities.Q
 	var most := 2
 	var at := Vector2.ZERO
 	for u in g.near(h.pos, a.range):
 		if u.kind != "troop" or u.team == h.team or u.pos.distance_to(h.pos) > a.range or not g.sees(h.team, u):
 			continue
-		var n := g.near(u.pos, a.w).filter(func(o): return o.kind == "troop" and o.team != h.team).size()
+		var n := g.near(u.pos, Game.wide(h, "Q")).filter(func(o): return o.kind == "troop" and o.team != h.team).size()
 		if n > most:
 			most = n
-			at = u.pos + u.vel * (a.cast + Data.CONDAMNE.flight)
+			at = u.pos + u.vel * (a.cast + (Data.OSMAN.rain if h.sub == "osman" else Data.CONDAMNE.flight))
 	return most > 2 and g.use(h, "Q", at)
+
+## Whether enough enemy troops are close for a raised swordsman to be worth it.
+func weak_wave(h: Unit, around: Array[Unit]) -> bool:
+	return around.filter(func(u): return u.kind == "troop" and u.team == 1 - h.team and u.pos.distance_to(h.pos) < 680).size() >= 4
 
 func _cast(h: Unit, foe: Unit, fd: float, brave: bool, covered: bool, skill: Dictionary) -> bool:
 	var lead := func(sp: float, delay: float) -> Vector2:
@@ -450,6 +461,12 @@ func _cast(h: Unit, foe: Unit, fd: float, brave: bool, covered: bool, skill: Dic
 		if fd < 420 and foe.attack_range < 300 and g.ready(h, "E") and g.use(h, "E", h.pos.lerp(foe.pos, 0.65)):  # keep the halberd off her
 			return true
 		return brave and fd > 350 and fd < 650 and foe.hp < foe.max_hp * 0.4 and g.ready(h, "E") and g.use(h, "E", foe.pos + (foe.pos - h.pos).normalized() * 90)
+	if h.sub == "osman":
+		if fd < 640 and not covered and (brave or h.fervor > 0.5) and foe.hp > foe.max_hp * 0.25 and g.ready(h, "R") and g.use(h, "R", h.pos.lerp(foe.pos, 0.6)):
+			return true
+		if fd < 680 and h.mana > h.max_mana * 0.2 and g.ready(h, "E") and g.use(h, "E", lead.call(1e6, 0.3)):
+			return true
+		return fd < 880 + Game.wide(h, "Q") * 0.5 and g.ready(h, "Q") and g.use(h, "Q", lead.call(1e6, (0.4 + Data.OSMAN.rain) * 0.7))
 	if covered:
 		return false
 	if h.sub == "kratt":

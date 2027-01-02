@@ -128,7 +128,7 @@ func _bar(u: Unit) -> void:
 	var hero := u.kind == "hero"
 	var st := u.kind == "struct"
 	var k := maxf(size.y / World.VIEW_HEIGHT * world.zoom, 0.72)
-	var w := (118.0 if hero else 150.0 if st else 50.0) * k
+	var w := (118.0 if hero else 96.0 if u.sub == "banner" else 150.0 if st else 50.0) * k
 	var h := (13.0 if hero or st else 7.0) * k
 	var o := q - Vector2(w / 2, h)
 	draw_rect(Rect2(o - Vector2(2, 2), Vector2(w + 4, h + 4 + (6 * k if hero else 0.0))), Color(Color("0a120d"), a))
@@ -146,6 +146,9 @@ func _bar(u: Unit) -> void:
 	draw_rect(Rect2(o, Vector2(w * f, h)), Color(c, a))
 	if white:
 		draw_rect(Rect2(o - Vector2(3, 3), Vector2(w + 6, h + 6)), Color.WHITE, false, 2)
+	if u.sub == "banner":  # how long it still stands
+		draw_rect(Rect2(o + Vector2(-2, h), Vector2(w + 4, 6 * k)), Color("0a120d"))
+		draw_rect(Rect2(o + Vector2(0, h + 1), Vector2(w * u.life / Data.OSMAN.banner_time, 4 * k)), Risen.SOUL)
 	if not hero:
 		return
 	if u.shield > 0:

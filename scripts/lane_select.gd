@@ -10,7 +10,7 @@ const ABOUT := ["The long road, along the left and top edges.", "A shorter road,
 const OURS := 0.40            ## how far up a lane your side is drawn, as a share of it
 const THEIRS := 0.62
 const FACE_R := 27.0
-const LOW := { leshy = 0.47 }   ## how far down the portrait a hero's face is, for those with something tall on their head
+const LOW := { leshy = 0.47, osman = 0.42 }   ## how far down the portrait a hero's face is, for those with something tall on their head
 const ALLY := Color("6db8ff")
 const FOE := Color("ff5a45")
 const DARK := Color("0a120d")
