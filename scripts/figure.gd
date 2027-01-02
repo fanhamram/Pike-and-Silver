@@ -9,9 +9,10 @@ const CLIPS := {
 	beam = ["beam", "aim"], aim = ["aim", "idle"], ready = ["ready", "idle"], stalk = ["stalk", "walk"], whirl = ["whirl", "ability_r"], die = ["die", "stun"], rise = ["rise", "idle"], plant = ["plant", "idle"],
 	press = ["walk_aim", "walk"], guard = ["guard", "ability_w"], spit = ["spit", "attack"], wave = ["wave", "attack"], lift = ["lift", "idle"], wake = ["wake", "idle"],
 	hold = ["hold", "idle"], carry = ["carry", "walk"], throw = ["throw", "ability_w"], pound = ["pound", "ability_r"],
+	riposte = ["riposte", "attack"],
 }
 ## The speed at which the feet in a hero's walk keep hold of the ground. It is the speed the clip was made for, see sculpt/.
-const STRIDE := { jacques = 325.0, augustine = 345.0, leshy = 330.0, kratt = 342.0, condamne = 328.0, osman = 330.0, corvino = 325.0, swan = 330.0, greenman = 340.0, golem = 340.0, jacinto = 330.0, kalthoff = 325.0, wolfe = 330.0, werewolf = 375.0 }
+const STRIDE := { jacques = 325.0, augustine = 345.0, leshy = 330.0, kratt = 342.0, condamne = 328.0, osman = 330.0, corvino = 325.0, swan = 330.0, greenman = 340.0, golem = 340.0, jacinto = 330.0, kalthoff = 325.0, wolfe = 330.0, werewolf = 375.0, ruthven = 345.0 }
 ## The same for Osman's dead.
 const DEAD_STRIDE := 273.0
 ## The same for the creatures of the neutral camps.
@@ -175,9 +176,10 @@ const REST := {
 	golem = { Q = 0.74, W = 0.58, throw = 0.7, E = 0.58, R = 0.42 },
 	wolfe = { Q = 0.43, W = 0.38, E = 0.48, R = 0.0 }, werewolf = { Q = 0.39, W = 0.66, E = 0.8, R = 0.0 },
 	jacinto = { Q = 0.54, W = 0.52, E = 0.58, R = 0.72 },
+	ruthven = { Q = 0.5, riposte = 0.44, E = 0.6, R = 0.64 },
 }
 ## The ability behind a spin, a sweep or a flight through the air, for somebody who comes into view in the middle of it.
-const MIDWAY := { augustine = "Q", kratt = "Q", wolfe = "W", werewolf = "Q", golem = "Q" }
+const MIDWAY := { augustine = "Q", kratt = "Q", wolfe = "W", werewolf = "Q", golem = "Q", ruthven = "Q" }
 ## And how long after a blow, standing still.
 const FOLLOW := { leshy = 0.6, golem = 0.6 }
 ## How long after a fight a hero stays ready for the next, before they stand at ease.

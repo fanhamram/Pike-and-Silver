@@ -251,6 +251,15 @@ func _cracked(p: Vector2, k: float, c: Color) -> void:
 		pts.append(pts[0])
 		draw_polyline(pts, Color(0.06, 0.05, 0.05, 0.9 * c.a), 1.6 * k, true)
 
+## Two rapiers, crossed.
+func _crossed(p: Vector2, k: float, c: Color) -> void:
+	for back in [Color(0.06, 0.05, 0.05, 0.9 * c.a), c]:
+		var fat := 2.6 * k if back != c else 0.0
+		for s in [-1.0, 1.0]:
+			var d := Vector2(0.66 * s, 0.75) * k
+			draw_line(p - d * 14, p + d * 13, back, 2.2 * k + fat, true)
+			draw_line(p + d * 6 - d.orthogonal() * 5, p + d * 6 + d.orthogonal() * 5, back, 2.0 * k + fat, true)
+
 func _bar(u: Unit) -> void:
 	var me := world.me
 	var a := 1.0
@@ -306,6 +315,9 @@ func _bar(u: Unit) -> void:
 	draw_rect(Rect2(o + Vector2(0, h + 1), Vector2(w * u.mana / u.max_mana, 5 * k)), Color(Color("5b8cff"), a))
 	for i in range(200, int(full), 200):
 		draw_rect(Rect2(o + Vector2(w * i / full, 0), Vector2(1.5, h)), Color(0, 0, 0, 0.45 * a))
+	var duel := world.g.heroes.any(func(h): return not h.duel.is_empty() and h.duel.on == u)
+	if duel:  # two blades crossed for as long as Ruthven has them in a duel
+		_crossed(o + Vector2(-17 * k, 7 * k), k, Color(Sides.mark(1 - u.team, Crimson.MOON), a))
 	if u.melt_t > 0:  # a cracked shield for as long as their armor is melted
 		_cracked(o + Vector2(w + 15 * k, 7 * k), k, Color(Flames.FIRE if u.melt_hot else Flames.GOLD, a * clampf(u.melt_t * 3, 0, 1)))
 	if u.shred_t > 0:  # how much of their armor Condamne has softened, beside the shield if it has melted too

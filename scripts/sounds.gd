@@ -57,6 +57,11 @@ func _ready() -> void:
 	clips.bellow = _throat(1.0, [[0.0, 62], [0.12, 104], [0.45, 92], [1.0, 48]], 0.30)
 	clips.toll = _toll(2.6, 174.0)
 	clips.hush = _mix([_throat(0.5, [[0.0, 128], [0.18, 150], [0.5, 112], [1.0, 82]], 0.5), _noise(0.7, 0.75, 0.22)], 0.05)
+	clips.parry = _mix([_noise(0.05, 0.95, 0.30), _bell([2093, 3340, 5010, 6620], 0.5)], 0.004)   # Ruthven's blade turns another aside
+	clips.slap = _mix([_noise(0.07, 0.55, 0.7), _noise(0.13, 0.08, 0.5)], 0.006)                  # his glove, in somebody's face
+	clips.duel = _mix([_drum(0.5), _drum(0.35), _drum(0.35), _bell([784, 1568, 2350], 0.9)], 0.09)
+	clips.bats = _mix(range(12).map(func(i): return _bell([5200 + 430 * (i % 3), 6900], 0.03) if i % 4 == 3 else _noise(0.05, 0.34, 0.20 + 0.06 * (i % 2))), 0.036)
+	clips.exchange = _mix([_drum(0.5), _drum(0.9), _throat(1.5, [[0.0, 58], [0.35, 132], [0.6, 110], [1.0, 44]], 0.34), _bell([311, 466, 622, 932], 1.5), _noise(1.2, 0.10, 0.34)], 0.14)   # two hearts, and one of them gets louder
 	clips.ping = _bell([2350, 3710, 5260], 0.28)
 	clips.bell = _bell([392, 784, 941, 1176, 1568, 2090], 1.5)
 	clips.ringing = _bell([2780, 2793], 1.3)
