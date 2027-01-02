@@ -9,6 +9,7 @@ uniform sampler2DArray tiles : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float map_size = 10400.0;
 uniform float base_r = 2150.0;
 #include "res://shaders/land.gdshaderinc"
+#include "res://shaders/hours.gdshaderinc"
 varying vec3 where;
 
 void vertex() { where = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
@@ -107,9 +108,9 @@ void fragment() {
 
 	c.rgb *= shade(noise, p, TIME, rv.x);
 
-	float seen = texture(sight, uv).r;
+	vec4 s = texture(sight, uv);
 	// The painting already has its own contrast, so only a little is added; heroes keep more and stand out against it.
-	ALBEDO = pow(c.rgb, vec3(1.3)) * 0.60 * mix(vec3(0.42, 0.47, 0.54), vec3(1.0), seen);
+	ALBEDO = pow(c.rgb, vec3(1.3)) * 0.60 * hour(s) * mix(vec3(0.42, 0.47, 0.54), vec3(1.0), s.r);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 }

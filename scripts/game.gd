@@ -11,6 +11,13 @@ const HASH_N := 27
 
 var t := 0.0
 var tick := 0
+var gloom: float:            ## how dark it is, from 0 by day to 1 by night
+	get:
+		if t != gloom_at:
+			gloom_at = t
+			gloom = Hours.dark(t)
+		return gloom
+var gloom_at := -1.0
 var wave := 0
 var next_wave: float = R.first_wave
 var units: Array[Unit] = []
@@ -1532,17 +1539,18 @@ static func dimmed(o: Unit, p: Vector2, r := 0.0) -> bool:
 	return o.smoke_t > 0 and o.smoke.pos.distance_to(p) >= o.smoke.r + r
 
 ## What one unit sees for its side: the middle of it, and how far from there. Small while it is blinded or stands in an enemy's smoke.
-static func view(u: Unit) -> Array:
+func view(u: Unit) -> Array:
 	if u.blind_t > 0:
 		return [u.pos, Data.CORVINO.blind_sight]
 	if u.smoke_t > 0:
 		return [u.smoke.pos, u.smoke.r]
 	return [u.pos, sight(u)]
 
-static func sight(u: Unit) -> float:
+## How far `u` sees at this hour.
+func sight(u: Unit) -> float:
 	match u.kind:
-		"hero": return R.sight_hero
-		"troop": return R.sight_troop
+		"hero": return lerpf(R.sight_hero, R.night_hero, gloom)
+		"troop": return lerpf(R.sight_troop, R.night_troop, gloom)
 		"struct": return R.sight_struct
 	return 0.0
 

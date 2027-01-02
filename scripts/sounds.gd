@@ -41,6 +41,8 @@ func _ready() -> void:
 	clips.land = _notes([660, 990], 0.22)
 	clips.level = _notes([440, 550, 660, 880], 0.22)
 	clips.horn = _notes([196, 294], 0.9, true)
+	clips.dusk = _notes([147, 110, 73], 2.4)
+	clips.dawn = _notes([294, 370, 440, 587], 1.3)
 	clips.bad = _notes([220, 165], 0.22)
 	clips.catch = _noise(0.4, 0.45, 0.3)
 	clips.bellow = _throat(1.0, [[0.0, 62], [0.12, 104], [0.45, 92], [1.0, 48]], 0.30)

@@ -115,7 +115,7 @@ func _lit(p: Vector2) -> bool:
 	if Game.dimmed(w.me, p, 200):
 		return false
 	return w.g.near(p, 1500).any(func(u):
-		var v := Game.view(u)
+		var v := w.g.view(u)
 		return u.team == w.me.team and not u.dead and v[0].distance_to(p) < v[1] + 250)
 
 func _cloud(z: Dictionary) -> void:

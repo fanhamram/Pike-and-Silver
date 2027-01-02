@@ -11,6 +11,8 @@ const RULES := {
 	slots = 4, bonus_slots_max = 4,   # item slots to start with, and how many more second towers can open; boots have a slot of their own
 	skillshot_refund = 0.3, skillshot_mana = 0.5, skillshot_offerings = 15,
 	sight_hero = 1100.0, sight_troop = 700.0, sight_struct = 950.0, brush_stir = 1.2,
+	day = 240.0, night = 150.0, dusk = 16.0,  # how long the day and the night last, and how long the light takes to go or come back. See scripts/hours.gd
+	night_hero = 800.0, night_troop = 550.0,  # how far they see in the dark. Towers and guardians have fires and see as far as ever
 	bounty = 200, bounty_per_level = 20,      # what a fallen hero is worth
 	final_blow = 0.5, took_part = 10.0,       # the final blow's own share; the rest is split evenly between all who took part in these last seconds
 	backdoor_cut = 0.6, sell_back = 0.6,
