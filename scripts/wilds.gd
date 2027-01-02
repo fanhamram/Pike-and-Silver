@@ -1,0 +1,124 @@
+class_name Wilds
+## What the map does by itself during a match: the ship of Isis on the river. Only the host's computer runs this.
+## All there is to know about it is in its zone, so that every player's computer draws the same. Numbers are in `SHIP` and `GIFTS` in scripts/data.gd.
+
+const S := Data.SHIP
+const LOOKS := ["ship"]   ## zones that are looked after here
+
+static func step(g: Game, dt: float) -> void:
+	g.next_ship -= dt
+	if g.next_ship <= 0:
+		g.next_ship = INF
+		launch(g)
+
+static func tick(g: Game, z: Dictionary, dt: float) -> void:
+	match z.look:
+		"ship": _ship(g, z, dt)
+
+# ---------------------------------------------------------------- the ship of Isis
+
+## Sends one out. It comes down the river from the north-west and up it from the south-east by turns, and the first one comes from either.
+static func launch(g: Game, gift := "") -> Dictionary:
+	if g.ships == 0:
+		g.ships = g.rng.randi() % 2
+	g.ships += 1
+	var from := -1 if g.ships % 2 else 1
+	var spot := 0.0
+	for i in 20:
+		spot = from * g.rng.randf_range(S.near, S.far)
+		if GameMap.brush_near(Scenery.river_at(spot), 130) < 0:   # not in among the plants that grow in the river
+			break
+	g.uid += 1
+	var sail: float = (S.out - absf(spot)) / S.pace + S.slows / 2
+	var z := {
+		id = g.uid, look = "ship", pos = Scenery.river_at(spot), r = S.r, t = sail + S.waits, dur = sail + S.waits, team = -1,
+		gift = gift if gift else String(Data.GIFTS.keys()[g.rng.randi() % Data.GIFTS.size()]),
+		from = from, spot = spot,   # which end of the river it comes from, and where it lands
+		sail = sail,                # seconds until it does
+		side = -1, held = 0.0,      # who is claiming it, and for how long
+		won = -1,                   # who it gave its gift to
+	}
+	g.zones.append(z)
+	g.emit("ship", { pos = z.pos, what = "comes", gift = z.gift, team = -1 })
+	return z
+
+## How far along the river it is `left` seconds before it lands. It slows down at the end.
+static func _along(z: Dictionary, left: float) -> float:
+	return z.spot + z.from * S.pace * (left - S.slows / 2 if left > S.slows else left * left / S.slows / 2)
+
+static func ship_at(z: Dictionary, left: float) -> Vector2:
+	return Scenery.river_at(_along(z, left))
+
+## Which way its bow points.
+static func ship_way(z: Dictionary, left: float) -> float:
+	var a := _along(z, left)
+	return (Scenery.river_at(a - z.from * 90) - Scenery.river_at(a + z.from * 90)).angle()
+
+static func _ship(g: Game, z: Dictionary, dt: float) -> void:
+	if z.won >= 0 or z.t <= S.leaves:
+		if z.t <= 0:
+			g.next_ship = S.every
+		return
+	var at := ship_at(z, maxf(z.sail, 0))
+	var along := Vector2.from_angle(ship_way(z, maxf(z.sail, 0))) * S.long
+	for u in g.near(at, S.long + 90):   # nobody stands in the hull
+		if u.kind != "struct" and not u.dash:
+			g._push(u, Geometry2D.get_closest_point_to_segment(u.pos, at - along, at + along), S.wide + u.r)
+	if z.sail > 0:
+		z.sail = maxf(0, z.sail - dt)
+		if z.sail == 0:
+			g.emit("ship", { pos = z.pos, what = "lands", gift = z.gift, team = -1 })
+		return
+	var by := [0, 0]
+	for h in g.heroes:
+		if not h.dead and not h.doomed and h.pos.distance_to(z.pos) < z.r:
+			by[h.team] += 1
+	if by[0] + by[1] == 0:
+		z.held = maxf(0, z.held - dt)
+		return
+	z.t += dt   # it waits for as long as somebody is there
+	if by[0] and by[1]:
+		return
+	var side := 0 if by[0] else 1
+	if z.side != side:   # first what the other side has done comes undone
+		z.held = maxf(0, z.held - dt)
+		if z.held == 0:
+			z.side = side
+		return
+	z.held += dt
+	if z.held >= S.take:
+		z.won = side
+		z.t = S.leaves
+		give(g, side, z.gift)
+		g.emit("ship", { pos = z.pos, what = "taken", gift = z.gift, team = side })
+
+## The goddess thanks a whole side, wherever they are.
+static func give(g: Game, team: int, gift: String) -> void:
+	var d: Dictionary = Data.GIFTS[gift]
+	for h in g.heroes:
+		if h.team != team:
+			if gift == "sight":
+				h.revealed = maxf(h.revealed, d.time)
+			continue
+		if h.dead:
+			continue
+		h.boon = gift
+		h.boon_t = d.time
+		if gift == "wealth":
+			var n := riches(g.t)
+			g.pay(h, n)
+			g.emit("coin", { pos = h.pos, n = n, id = h.id, own = true })
+
+static func riches(t: float) -> int:
+	return roundi((Data.GIFTS.wealth.n + Data.GIFTS.wealth.more * t / 60) / 10) * 10
+
+## What a gift adds while it lasts, and 0 for anyone without it.
+static func boon(u: Unit, gift: String) -> float:
+	return Data.GIFTS[gift].n if u.boon_t > 0 and u.boon == gift else 0.0
+
+static func tick_boon(g: Game, h: Unit, dt: float) -> void:
+	h.boon_t -= dt
+	if h.boon == "health":
+		var k: float = Data.GIFTS.health.n / Data.GIFTS.health.time * dt
+		g.heal(h, h.max_hp * k)
+		h.mana = minf(h.max_mana, h.mana + h.max_mana * k)
