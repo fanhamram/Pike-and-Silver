@@ -5,7 +5,7 @@ They come in crowds and are seen small, so they are chunky, light on triangles, 
 What the references say, and where it went:
 - Hoplite: a bronze cuirass hammered into the shape of a chest, flaring at the waist over strips of leather; a helmet of one piece with almond
   eyes and a long nose guard; a shield dished like a bowl with a flat rim, the forearm through its middle and the hand at its edge. Its sign is
-  a Gorgon's head, like the bronze one from a shield found at Olympia and the painted one on the Chigi vase.
+  the lambda of Lacedaemon, which a line of the comic poet Eupolis gives the Spartans.
 - Putto: Duquesnoy's, pudgy babies with large heads, round bellies and soft creases instead of joints.
 - Jackal: the black jackal of Anubis in a striped headcloth. His sickle sword goes by Tutankhamun's, a handle a fifth of its length, then a
   straight shank, then a half-moon sharpened on the outside. A cowhide shield 1.7 times as high as wide with a round top, and a bull's tail at his belt.
@@ -108,26 +108,13 @@ def plane2(q): return np.stack([np.abs(q[:, 0]), np.abs(q[:, 1]), 0 * q[:, 0]], 
 def waist(X, y, R, flat=.84):
     "keeps the hips from swelling out over a belt of this radius"
     return np.where(X[:, 0] < .36, (np.hypot(X[:, 0], X[:, 2] / flat) - prof(y, [(.86, .45), (.93, .26), (.97, R), (1.08, R), (1.16, .45)])) * .6, -1.)
+def inside(x, y, pts):
+    "how far outside a flat shape with straight edges"
+    p = A(pts, float); d = np.full(len(x), 9.); s = np.ones(len(x))
+    for a, b in zip(p, np.roll(p, 1, 0)):
+        e = b - a; w = np.stack([x - a[0], y - a[1]], 1); k = np.clip(w @ e / (e @ e), 0, 1); d = np.minimum(d, np.linalg.norm(w - k[:, None] * e, axis=1)); c = np.stack([y >= a[1], y < b[1], e[0] * w[:, 1] > e[1] * w[:, 0]]); s[c.all(0) | ~c.any(0)] *= -1
+    return s * d
 def gilt(t, k0=0.): k = .5 + .5 * (t['N'] @ nrm(A([.3, .8, .5]))); return tone(.40 + .34 * k + k0, 'gold')   # gold for signs: bright all over, so that they read from afar
-
-# ---- a Gorgon's head, the sign on the hoplites' shields: staring eyes under heavy brows, a wide grin with tusks, the tongue out, snakes for hair
-SNAKES = [curve([(np.sin(a) * r + np.cos(a) * w, np.cos(a) * r - np.sin(a) * w, 0) for r, w in ((.12, 0), (.150, .012), (.190, .026), (.225, .006), (.255, -.012), (L, .010))], 18) for a, L in ((.24, .290), (.70, .296), (1.15, .296), (1.60, .296), (2.05, .290), (2.52, .276))]
-def gorgon(q):
-    "how far outside the face, and outside the snakes"
-    x, y = np.abs(q[:, 0]), q[:, 1]; X = np.stack([x, y, 0 * x], 1); h = np.full(len(x), 9.)
-    for c in SNAKES: T, O, D = along(X, c); h = np.minimum(h, np.minimum(np.sqrt((O * O).sum(1)) - .0285 + .012 * T, cap(X, c[-3], c[-1] + (c[-1] - c[-3]) * .4, .0225, .0100)))
-    return (((x / .176) ** 2.3 + (np.abs(y + .004) / np.where(y > 0, .168, .176)) ** 2.3) ** (1 / 2.3) - 1) * .17, h
-def gorgon_face(c, q):
-    f, h = gorgon(q); x, y = np.abs(q[:, 0]), q[:, 1]; one = np.ones(len(x)); on = sst(.003, -.001, f); ink = tone(one * .12, 'red'); line = lambda c, d, w, k=1.: mix(c, ink, k * sst(w, w * .45, np.abs(d)) * on); shape = lambda c, d, col, w=.007: mix(mix(c, ink, sst(w + .002, w - .001, d) * on), col, sst(.0015, -.001, d) * on)
-    ivory = tone(.80 - .9 * np.abs(y - .03), 'yellow') * .25 + tone(one * .84, 'white') * .75; c = mix(c, c * [.86, .62, .50], .75 * on * np.maximum(sst(-.045, -.002, f), np.exp(-((x - .075) / .060) ** 2 - ((y - .040) / .044) ** 2)))   # hollow eyes, a round face
-    curl = np.hypot((x + .021) % .042 - .021, y - .132 + 1.9 * x * x); c = np.where((y > .116 - 1.9 * x * x)[:, None], mix(c, c * [.80, .52, .42], on), c); c = shape(c, np.where(f < -.012, curl - .0150, 9.), tone(one * .66, 'yellow'), .005); c = line(c, np.where(f < -.012, curl - .004, 9.), .005)
-    slit = np.maximum(np.hypot(x - .072, y - .006) - .050, np.hypot(x - .078, y - .078) - .054); c = shape(c, slit, ivory, .009); c = mix(c, tone(one * .42, 'red'), sst(.0205, .0185, np.hypot(x - .071, y - .038)) * (slit < 0)); c = mix(c, ink, sst(.0115, .0095, np.hypot(x - .071, y - .038)) * (slit < 0))
-    c = mix(c, ink, on * sst(.0125, .0085, np.abs(y - .066 - .34 * (x - .05) + 4.2 * np.maximum(x - .075, 0) ** 2)) * sst(.006, .012, x) * sst(.136, .118, x))   # brows knit over the nose
-    c = shape(c, np.maximum(np.hypot(x - .021, y + .026) - .0165, -1.), tone(one * .70, 'yellow'), .006); c = shape(c, np.maximum(x - .0125 - .10 * (.03 - y), np.abs(y - .005) - .033), tone(one * .80, 'yellow'), .0045); c = line(c, np.where((y < -.018) & (y > -.075), x - .050 - .95 * np.maximum(-.018 - y, 0) ** .9, 9.), .0055, .85)
-    my = y + .088 - 1.9 * x * x; m = np.maximum(np.abs(my) - .034 * np.sqrt(np.clip(1.02 - (x / .128) ** 2, .02, 1)), x - .126); c = shape(c, m, mix(ivory, tone(one * .30, 'red'), sst(.0085, .0045, np.abs(my))), .009); c = mix(c, ink, .85 * (m < -.001) * sst(.0040, .0018, np.abs((x + .0145) % .029 - .0145)))
-    fang = lambda X, up: np.maximum(np.abs(x - X) - .34 * (.050 - up * my), -.004 - up * my) * .9; c = shape(c, fang(.058, -1), ivory, .005); c = shape(c, fang(.094, 1), ivory, .005)
-    c = shape(c, np.maximum(np.hypot(x, np.maximum(-.126 - y, 0)) - .033, y + .088), tone(.50 + .2 * sst(.0, .03, x), 'red'), .008); c = line(line(c, np.where((y < -.092) & (y > -.140), x, 9.), .0045), f, .009); off = sst(.0, .004, f)
-    eye = np.min([np.hypot(x - p[0], y - p[1]) for p in [k[-2] for k in SNAKES]], 0); return mix(c, ink, np.maximum(.9 * off * sst(.0060, .0035, np.abs(h - .003)), off * sst(.0062, .0044, eye)))
 
 def hoplite():
     S = dict(hand=1.45, head=1.34, leg=.86, tris=.62, wide=1.10, arm=.98); K = kit(S, lambda J, HC: [('Plume', 'Head', HC + A([0, .22, -.05])), ('PlumeTip', 'Plume', HC + A([0, .16, -.26])), ('Cape', 'Chest', J['chest'] + A([0, .16, -.14])), ('CapeTip', 'Cape', J['chest'] + A([0, -.18, -.20])), ('Shield', 'Root', A([1.4, 1., 0]))]); K.idn = {b[0] for b in K.bones}
@@ -206,12 +193,12 @@ def hoplite():
     # ---- the shield: a deep bowl with a flat rim
     sc = A([1.4, 1., 0]); R = .42
     def dish(P): q = P - sc; r = np.hypot(q[:, 0], q[:, 1]); return q, r, .105 * np.sqrt(np.clip(1 - (r / (R * .88)) ** 2, 0, 1)) ** .8 * sst(R * .90, R * .84, r) - .03
-    sign = lambda q: np.minimum(*gorgon(q))
+    sign = lambda q: inside(np.abs(q[:, 0]), q[:, 1], [(-.3, .235), (.040, .235), (.190, -.225), (.105, -.225), (0, .115), (-.3, .115)])   # a lambda
     def shield(P):
         q, r, z = dish(P); d = smax(np.abs(q[:, 2] - z) * .75 - .013, r - R, .008); rim = smax(np.abs(q[:, 2] + .020) - .020, np.maximum(r - R, R * .83 - r), .009); return blend(.006, d, rim)
     an_ = np.linspace(0, 2 * pi, 28, endpoint=False)[::-1]; disc = plate(sc, np.column_stack([np.sin(an_), np.cos(an_)]) * R, (1., .84, .76, .42), lambda x, y: np.where(np.hypot(x, y) > R * .82, 0., dish(np.stack([x + sc[0], y + sc[1], 0 * x], 1))[2] + .016), lambda x, y: np.where(np.hypot(x, y) > R * .82, -.040, dish(np.stack([x + sc[0], y + sc[1], 0 * x], 1))[2] - .016))
     def shp(t):
-        q, r, z = dish(t['P']); a = np.arctan2(q[:, 0], q[:, 1]); k = value(t); bk = (t['N'][:, 2] < -.2) * 1.; b = sign(q); c = tone(k + .04 - .16 * sst(.035, .0, b), 'red'); c = rimmed(c, gilt(t, -.10), sst(R * .775, R * .79, r), .45); c = rimmed(c, tone(.74 + .16 * t['N'][:, 1] + .12 * (k - .5), 'yellow'), sst(.004, .0, b), .6); c = gorgon_face(c, q)
+        q, r, z = dish(t['P']); a = np.arctan2(q[:, 0], q[:, 1]); k = value(t); bk = (t['N'][:, 2] < -.2) * 1.; b = sign(q); c = tone(k + .04 - .16 * sst(.035, .0, b), 'red'); dots = sst(.0155, .0120, np.hypot(((a / (2 * pi) * 24) % 1 - .5) * 2 * pi * .292 / 24, r - .292)) * (b > .03); c = rimmed(c, gilt(t, -.10), np.maximum(sst(R * .775, R * .79, r), dots), .45); c = rimmed(c, tone(.74 + .16 * t['N'][:, 1] + .12 * (k - .5), 'yellow'), sst(.004, .0, b), .6)
         w = ((a / (2 * pi) * 20) % 1 - .5) * 2; wave = sst(.30, .18, np.abs((r - R * .915) / .024 - .55 * np.sin(w * pi))) * (r > R * .84) * (r < R * .99); c = mix(c, tone(k - .22, 'bronze'), .8 * wave); return mix(c, tone(k - .1, 'leather'), bk)
     add('shield', shield, sc - [.44, .44, .07], sc + [.44, .44, .13], disc, Wt(Shield=1), shp, h=(.0078, .0078, .006), group=1, res=1.6, stuff=dict(red='none', yellow='none')); return K
 
