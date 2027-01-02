@@ -3,6 +3,7 @@ extends RefCounted
 ## What the computer players make of the match: who would win a fight, whom to go for, who needs help, and what to do with a quiet moment.
 ## They know only what their side can see, and for a short while remember where they last saw somebody. What they do about it is in bots.gd.
 
+const MIND := Data.MIND
 const NEAR := 700.0      ## who is this close to a fight is in it
 const FAR := 1500.0      ## and who is further away than this will not get there in time
 
@@ -112,7 +113,7 @@ func in_need(h: Unit) -> Unit:
 		if o == h or o.team != h.team or o.dead or o.combat < 3.5 or o.flee and o.hp < o.max_hp * 0.2:
 			continue
 		var d := h.pos.distance_to(o.pos)
-		if d < NEAR or d > 2600 or GameMap.in_base(o.pos) == 1 - h.team:
+		if d < NEAR or d > MIND.help or GameMap.in_base(o.pos) == 1 - h.team:
 			continue
 		var foes := g.heroes.any(func(u): return u.team != h.team and not u.dead and g.sees(h.team, u) and u.pos.distance_to(o.pos) < 800)
 		if not foes:
@@ -126,6 +127,46 @@ func in_need(h: Unit) -> Unit:
 			best = v
 			b = o
 	return b
+
+## A camp of creatures worth a quiet moment: alive as far as anyone knows, close, out of the enemy's way, and not too strong for h. -1 when there is none.
+func camp_for(h: Unit, now := -1) -> int:
+	var b := -1
+	var best := 0.0
+	for i in g.camps.size():
+		var c := g.camps[i]
+		var d := h.pos.distance_to(c.pos)
+		if c.alive == 0 or d > (2400 if i == now else 1900):
+			continue
+		if g.heroes.any(func(o): return o != h and o.team == h.team and not o.dead and o.target and o.target.kind == "neutral" and o.target.camp == i):
+			continue
+		var life := 0.0
+		var hurt := 0.0
+		for u in g.near(c.pos, 400):
+			if u.kind == "neutral" and u.camp == i:
+				life += u.hp
+				hurt += u.dmg * u.rate
+			elif u.kind == "struct" and u.team != h.team:
+				life = 1e9
+		var time := life / maxf(1, bite(h, true))
+		if hurt * time * 0.6 * 100 / (100 + h.armor) > h.hp * (0.5 if i == now else 0.35) or time + d / h.ms > MIND.camp:
+			continue
+		if g.near(c.pos, 760).any(func(u): return u.kind == "struct" and u.team != h.team and u.dmg > 0) or not safe(h.team, c.pos):
+			continue
+		var v := 1 / (time + d / h.ms + 4)
+		if i == now:
+			v *= 2
+		if v > best:
+			best = v
+			b = i
+	return b
+
+## Whether no enemy hero was seen near that place in the last few seconds.
+func safe(team: int, at: Vector2, rad := 1400.0) -> bool:
+	for id in memory[team]:
+		var m: Dictionary = memory[team][id]
+		if g.t - m.t < 8 and at.distance_to(m.pos) < rad:
+			return false
+	return true
 
 ## Shares out the lanes for a whole side: every few seconds, each to where they do the most good, given where the others go.
 ## Before the first minutes are over everyone keeps to their post, and that is left to the caller.
@@ -227,6 +268,10 @@ func _lane_worth(team: int, l: int) -> Array:
 	elif mine and mine.sub == "throne":
 		out[0] += 600
 		out[1] += 400
+	var down := g.heroes.filter(func(u): return u.team != team and u.dead and u.respawn > 6).size()
+	if goal and down:
+		for i in out.size():
+			out[i] += MIND.rush * down * [0.3, 1.0, 1.0, 0.6, 0.3][i] * (1.0 if goal.sub != "tower1" else 0.6)
 	# strength in numbers: one more than they have there is worth most
 	for i in range(1, out.size()):
 		if i <= foes:

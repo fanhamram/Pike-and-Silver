@@ -738,6 +738,23 @@ const BOT := {
 	normal = { react = 0.28, dodge = 0.35, aim = 0.8, noise = 65.0, last = 0.7, abil = 0.7, aggr = 1.0, team = true },
 	hard = { react = 0.14, dodge = 0.7, aim = 1.0, noise = 22.0, last = 0.97, abil = 1.0, aggr = 1.15, team = true },
 }
+## What the computer players hold to when they judge a match. Shares of health, or how good the odds of a fight are, where 1 is even.
+const MIND := {
+	flee = 0.3, mended = 0.7,                  # with this little health they go home, and with this much they turn back
+	dare = 0.95, cede = 0.6,                  # they attack when the odds are better than this, and give ground when they are worse than that
+	siege = 0.0,                               # 1: a tower comes before the troops around it when no enemy hero is near
+	deny = 0.0,                                # 1: their own dying troops come before the enemy's
+	urge = 1.5, trip = 1000.0,                 # how many times the price of what they want they carry before they leave their troops to buy it, and the least a trip is made for
+	help = 2600.0,                             # how far they go to help a friend
+	guard = 0.0,                               # 1: they stand by their tower when the enemy is at it
+	rush = 0.0,                                # how much more a lane is worth to them while enemies are down
+	kite = 0.0,                                # 1: whoever shoots steps back from someone who has to come closer, between shots
+	press = 0.0,                               # 1: and steps after someone who is running
+	sweep = 0.0,                               # with more than this share of their mana they spend an ability on a line of troops; 0 is never
+	dive = 0.0,                                # how good the odds must be to go under a tower after someone almost dead; 0 is never
+	rest = 0.0,                                # in a quiet moment they go home with less health than this
+	camp = 0.0,                                # the longest they spend on a camp of creatures, in seconds
+}
 ## What the computer buys for each hero, in this order, part by part. The shop suggests the same to you.
 const BUILD := {
 	jacques = ["dmg1", "boot1", "ls1", "crit", "boot2", "over", "boot6", "ramp", "finish", "cheat", "siege"],
