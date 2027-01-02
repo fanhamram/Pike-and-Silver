@@ -1,12 +1,12 @@
 extends SceneTree
-## Every ability cast by one of your own, on the left, and by an enemy, on the right, at four moments: winding up, just let go, and twice after that. One sheet for each hero.
-## xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/side_pictures.gd -- out_folder [grass sand] [kratt condamneR ...]
+## Every ability cast by a teammate (or by you, with the word own), on the left, and by an enemy, on the right, at four moments: winding up, just let go, and twice after that. One sheet for each hero.
+## xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/side_pictures.gd -- out_folder [own] [grass sand] [kratt condamneR ...]
 
 const MOMENTS := [-0.06, 0.14, 0.5, 1.3]   ## seconds after the ability goes off
 
 func _init() -> void:
 	var words := OS.get_cmdline_user_args()
-	var asked := Array(words.slice(1)).filter(func(w): return not w in ["grass", "sand"])
+	var asked := Array(words.slice(1)).filter(func(w): return not w in ["own", "grass", "sand"])
 	var m: Main = load("res://scenes/main.tscn").instantiate()
 	root.add_child.call_deferred(m)
 	RenderingServer.render_loop_enabled = false  # only draw the frames that are saved
@@ -22,7 +22,7 @@ func _init() -> void:
 		var sheet := Image.create(800 * MOMENTS.size(), 450 * keys.size(), false, Image.FORMAT_RGB8)
 		for row in keys.size():
 			var k: String = keys[row]
-			_stage(m, hero, at)
+			_stage(m, hero, at, "own" in words)
 			var g := m.g
 			for i in 30: await process_frame   # the newcomers' light has gone
 			var a: Dictionary = Data.HEROES[hero].abilities[k]
@@ -48,12 +48,12 @@ func _init() -> void:
 	quit()
 
 ## You stand at the back. In front of you one of yours faces an enemy, and beside them an enemy faces one of yours.
-func _stage(m: Main, hero: String, at: Vector2) -> void:
+func _stage(m: Main, hero: String, at: Vector2, own: bool) -> void:
 	var list := []
 	for who in [["augustine", 0], [hero, 0], [hero, 1], ["jacques", 0], ["jacques", 1]]:
 		list.append({ id = who[0], team = who[1], bot = "", post = 1 })
 	m.g = Game.new(list, 7)
-	m.me = m.g.heroes[0]
+	m.me = m.g.heroes[1 if own else 0]
 	m.world.set_game(m.g, m.me)
 	m.hud.play.visible = false
 	m.locked = false

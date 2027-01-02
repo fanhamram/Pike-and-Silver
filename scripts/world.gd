@@ -382,6 +382,7 @@ func set_game(game: Game, hero: Unit) -> void:
 	g = game
 	me = hero
 	Sides.mine = hero.team if hero else -1
+	Sides.who = hero.id if hero else -1
 	for d in [figures, shots, traps]:
 		for k in d:
 			d[k].queue_free()
@@ -646,11 +647,11 @@ func _hero_marks(u: Unit, p: Vector2) -> void:
 		if shown(u.cast.lock):  # spores gather round whoever gets the cloud
 			var q: float = 1 - u.cast.t / u.cast.dur
 			var r: float = Data.HEROES[u.sub].abilities[u.cast.key].w
-			marks.area(at(u.cast.lock), r, Sides.mark(u.team, Growths.MINT), 0.4 + q * 0.6, q, clock * 0.02)
+			marks.area(at(u.cast.lock), r, Sides.area(u.team, u.id), 0.4 + q * 0.6, q, clock * 0.02)
 	elif u.cast and u.cast.lock and shown(u.cast.lock):
 		var tg := at(u.cast.lock)
 		var q: float = 1 - u.cast.t / u.cast.dur
-		var c := Sides.mark(u.team, Color("ffe9b0"))
+		var c := Sides.area(u.team, u.id)
 		ink.line(p, tg, 6 + q * 10, c, 0.35 + q * 0.4, 60)
 		marks.sight(tg, 150 - q * 70, c, 1, q * 2)
 
@@ -665,7 +666,7 @@ func _zones() -> void:
 			if Sides.foe(z.team):
 				marks.reach(z.pos, z.r, Marks.THEIRS, 0.8, 0, 0, 4)
 		elif z.look == "smite":
-			marks.area(z.pos, z.r - 15, Sides.mark(z.team), 1, 1 - z.t / z.dur, clock * 0.02)
+			marks.area(z.pos, z.r - 15, Sides.area(z.team, -1), 1, 1 - z.t / z.dur, clock * 0.02)
 	for h in g.heroes:
 		if not h.dead and h.root > 0 and h.root_look == "snare" and shown(h):
 			keep[-h.id] = true

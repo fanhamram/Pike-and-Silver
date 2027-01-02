@@ -102,7 +102,7 @@ func frame(dt: float) -> void:
 func _ground(u: Unit) -> void:
 	var age: float = Data.OSMAN.banner_time - u.life
 	var a := clampf(u.life * 3, 0, 1)
-	var c := Sides.mark(u.team, SOUL)
+	var c := Sides.area(u.team, u.maker.id, SOUL)
 	var wide: float = u.splash * clampf(age * 5, 0.05, 1)
 	w.marks.area(u.pos, wide, c, 0.8 * a, 0, w.clock * 0.008)
 	var k := clampf(1 - u.beat / Data.OSMAN.every, 0, 1)  # a wave runs out from the pole each time it is about to raise another
@@ -173,7 +173,7 @@ func _rain(dt: float) -> void:
 		if z.look != "rain" or not w.in_view(z.pos, z.r + 200) or not w.growths._lit(z.pos):
 			continue
 		var k := clampf(1 - (z.t - w.blend * Game.STEP) / z.dur, 0, 1)
-		w.marks.area(z.pos, z.r, Sides.mark(z.team), 1, k, w.clock * 0.02)
+		w.marks.area(z.pos, z.r, Sides.area(z.team, z.src.id), 1, k, w.clock * 0.02)
 		w.ink.disc(z.pos, z.r * 0.96, Color("10181c"), 0.28 * k, 3)  # the shadow of what is coming
 		if z.has("shown"):
 			continue

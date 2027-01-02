@@ -485,21 +485,19 @@ func _aim(h: Unit, key: String, to: Vector2, foe: bool) -> void:
 	var on := world.marks
 	var a: Dictionary = Data.HEROES[h.sub].abilities[key]
 	var wide := Game.wide(h, key)
-	var c := Marks.THEIRS if foe else Marks.YOURS
+	var c := Sides.area(h.team, h.id)
 	var p := world.at(h)
 	var d := (to - p).normalized() if to.distance_to(p) > 1 else Vector2.from_angle(h.face)
 	var done: float = 1 - h.cast.t / h.cast.dur if h.cast and h.cast.key == key else 0.0
 	var turn := world.clock * 0.02
 	if a.has("lock"):
 		on.reach(p, a.range, c, 0.8)
-		c = Marks.THEIRS if foe else Color("ffb42e")
 		var t := g.lock_target(h, to)
 		if t:  # anyone in this line takes the bullet instead
 			on.lane(p + (world.at(t) - p).normalized() * Game.MUZZLE, world.at(t), wide / 2, c, 0.8)
 			on.sight(world.at(t), 84, c, 1, turn * 8)
 	elif a.has("pick"):
 		on.reach(p, a.range, c, 0.7)
-		c = Marks.THEIRS if foe else Growths.MINT
 		var t := g.pick_target(h, to, a.range)
 		on.area(world.at(t), wide, c, 1, done, turn)
 		on.sight(world.at(t), t.r + 34, c, 1, turn * 8)

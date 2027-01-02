@@ -113,7 +113,7 @@ func _edge(z: Dictionary, a: float) -> void:
 func _brand(z: Dictionary) -> void:
 	var k := clampf(1 - (z.t - w.blend * Game.STEP) / z.dur, 0, 1)
 	var far: float = z.from.distance_to(z.pos)
-	w.marks.area(z.pos, z.r, Sides.mark(z.team), 0.9, k, w.clock * 0.02)
+	w.marks.area(z.pos, z.r, Sides.area(z.team, z.src.id), 0.9, k, w.clock * 0.02)
 	var p: Vector2 = z.from.lerp(z.pos, k)
 	var h := lerpf(150, 20, k) + sin(k * PI) * (60 + far * 0.12)
 	var back: Vector2 = (z.from - z.pos) / maxf(far, 1)
@@ -145,7 +145,7 @@ func _ground(z: Dictionary, n: int, high: float, whole: float) -> void:
 ## The ground glows where the pyre is about to stand, and sparks run in to its middle.
 func _omen(z: Dictionary) -> void:
 	var k := clampf(1 - (z.t - w.blend * Game.STEP) / z.dur, 0, 1)
-	w.marks.area(z.pos, z.r, Sides.mark(z.team), 1, k, w.clock * 0.02)
+	w.marks.area(z.pos, z.r, Sides.area(z.team, z.src.id), 1, k, w.clock * 0.02)
 	burnt._put(burnt._round(z.pos, z.r, 3.2), Sides.mark(whose, Color.WHITE), 0.3 + 0.7 * k, Color(0, 0, k * 1.2, 0.35 + 0.65 * k))
 	shine(z.pos, 20, z.r * (0.5 + 0.5 * k), FIRE, 0.45 * k)
 	for i in 30:

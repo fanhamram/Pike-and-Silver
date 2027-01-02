@@ -67,7 +67,7 @@ func frame(dt: float) -> void:
 func _ring(z: Dictionary) -> void:
 	var t: float = z.t - w.blend * Game.STEP
 	var age: float = z.dur - t
-	var c := Sides.mark(z.team)
+	var c := Sides.area(z.team, z.src.id)
 	var k := clampf(age / ROLL, 0, 1)
 	var out := 1 - k * k * (3 - 2 * k) + pow(1 - clampf(t / ROLL, 0, 1), 2)  # 0 when they stand in the ring
 	w.marks.reach(z.pos, z.r, c, 0.9 * clampf(t * 4, 0, 1), 0, 0, 7)
@@ -95,7 +95,7 @@ func _ring(z: Dictionary) -> void:
 ## The ground in front of the shield, and how long it will stand.
 func _cover(h: Unit) -> void:
 	var p := w.at(h)
-	var c := Sides.mark(h.team)
+	var c := Sides.area(h.team, h.id)
 	var wide: float = Data.SWAN.arc
 	cover(p, h.brace.dir, c)
 	w.ink.wedge(p, REACH + 6, REACH + 13, h.brace.dir - wide / 2, wide * clampf(h.brace.t / h.brace.dur, 0, 1), Sides.of(h.team, STEEL), 0.95, 5)
