@@ -6,22 +6,9 @@ Each has three parts. **From the design document** is the original text. **Decid
 
 | Hero | Fights | In short |
 | --- | --- | --- |
-| [The Green Man](#the-green-man) | Melee | slows with brambles, pulls himself in with vines and drains |
 | [Wolfe](#wolfe) | Both | blunderbuss, and a werewolf for a limited time |
 | [Kalthoff](#kalthoff) | Ranged | fast gun at shorter range, builds turrets |
 | [Jacinto](#jacinto) | Ranged | silences and weakens enemies, mages above all |
-
-## The Green Man
-
-**From the design document:** "A wild spirit of the forest, has interacted with humans for centuries, deploys large masses of bramble to slow his enemies down, latches onto them with his vines to pull him towards them and drain them of his health."
-
-**Decided since**
-- The vines pull him to the enemy, not the enemy to him.
-
-**Still open**
-- Does the health he drains heal him?
-- What is his ultimate?
-- How does he look different from Leshy, who is already the game's forest spirit?
 
 ## Wolfe
 

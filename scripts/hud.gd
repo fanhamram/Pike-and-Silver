@@ -872,7 +872,11 @@ func _card(id: String) -> Control:
 	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(pic)
-	v.add_child(Look.label(d.name, 30, Look.GOLD if on else Look.INK, Look.title))
+	var long := Look.title.get_string_size(d.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x
+	var named := Look.label(d.name, mini(30, floori(30 * wide / long)), Look.GOLD if on else Look.INK, Look.title)  # a long name gets smaller letters, so that every card is as wide as the next
+	named.custom_minimum_size.y = Look.title.get_height(30)
+	named.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	v.add_child(named)
 	v.add_child(Look.wrap(Look.label(d.role, 15, Look.DIM), wide))
 	p.gui_input.connect(func(e):
 		if e is InputEventMouseButton and e.pressed:

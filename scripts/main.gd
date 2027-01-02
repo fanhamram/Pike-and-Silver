@@ -683,6 +683,8 @@ func _events() -> void:
 			"rouse":
 				if seen:
 					_ring(e.pos, 110, 0.6, Sides.mark(e.team, Thickets.SPRING))
+					if e.by != e.id and e.by in world.figures:
+						world.figures[e.by].gesture("R")
 					sounds.play("roots", 0.8)
 			"wake":
 				if seen:

@@ -30,6 +30,7 @@ var player: AnimationPlayer
 var stride := 345.0  # the walking speed at which a troop's feet keep hold of the ground
 var clip := ""
 var was_cast := ""  # the last ability they used
+var unasked := false             ## whether that went off by itself
 var mats: Array[ShaderMaterial] = []  # a hero's own materials, see shaders/hero.gdshader
 var shown := {}  # what each effect in them stands at
 var flash := 0.0  # power let go when an ability goes off, fading
@@ -126,7 +127,7 @@ const REST := {
 	leshy = { Q = 0.6, W = 0.5, E = 0.7, R = 0.94 }, kratt = { Q = 0.54, W = 0.36, E = 0.62, R = 0.0 },
 	augustine = { Q = 0.3, R = 0.85 }, jacques = { Q = 0.45, W = 0.35, E = 0.36, R = 0.7 },
 	condamne = { Q = 0.42, W = 0.48, E = 0.5, R = 1.4 }, osman = { Q = 0.55, E = 0.5, R = 0.9 },
-	swan = { Q = 0.48, W = 0.3, R = 0.64 }, greenman = { Q = 0.64, W = 0.66, E = 0.7 },
+	swan = { Q = 0.48, W = 0.3, R = 0.64 }, greenman = { Q = 0.64, W = 0.66, E = 0.7, R = 1.6 },
 }
 ## And how long after a blow, standing still.
 const FOLLOW := { leshy = 0.6 }
@@ -208,12 +209,19 @@ func _strike(u: Unit, since: float) -> void:
 		player.seek(lands + maxf(since, 0))
 	winding = u.wind > 0
 
+## The gesture of an ability that went off by itself. It gives way to whatever they do next.
+func gesture(key: String) -> void:
+	kick = 0.0
+	was_cast = key
+	unasked = true
+
 ## What a sculpted hero is doing. sp: how fast they go.
 func _hero(u: Unit, sp: float, moving: bool, dt: float, since: float) -> void:
 	kick += dt
 	var casts: bool = not u.cast.is_empty() and not u.cast.get("turn", false)  # while they still turn toward it the gesture has not begun
 	if casts:
 		was_cast = u.cast.key
+		unasked = false
 	if casts or u.spin or u.dash:
 		kick = 0.0
 	lifted = 0.0 if u.brace else lifted + dt
@@ -234,8 +242,8 @@ func _hero(u: Unit, sp: float, moving: bool, dt: float, since: float) -> void:
 		player.stop()
 		quirks.loose = false
 		quirks.turned = 0.0
-	var after: bool = kick < REST[who].get(was_cast, 0.0) and not moving
 	var struck: bool = since < (0.3 if moving else FOLLOW.get(who, 0.45)) and kick > since + 0.05
+	var after: bool = kick < REST[who].get(was_cast, 0.0) and not moving and not (unasked and (u.wind > 0 or struck))
 	var wary: bool = (u.target != null or minf(since, kick) < WARY) and _find("ready") != ""
 	_play("stun" if u.stun > 0 else "charge" if u.dash else was_cast if casts or u.sweep or u.spin or after else "guard" if u.brace else "lift" if lifted < 0.42 and not moving else "attack" if u.wind > 0 or struck
 		else ("stalk" if u.hid > 0.5 else "walk") if moving else "ready" if wary else "idle")
