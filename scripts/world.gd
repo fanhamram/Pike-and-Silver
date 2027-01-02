@@ -381,6 +381,8 @@ static var clouds: ImageTexture
 func set_game(game: Game, hero: Unit) -> void:
 	g = game
 	me = hero
+	Sides.mine = hero.team if hero else -1
+	Sides.who = hero.id if hero else -1
 	for d in [figures, shots, traps]:
 		for k in d:
 			d[k].queue_free()
@@ -460,6 +462,8 @@ func frame(dt: float) -> void:
 		var f: Figure = figures.get(u.id)
 		if f == null:
 			f = Figures.make(u)
+			if u.maker:
+				Figures.dye(f, u.team)
 			f.rotation.y = -u.face
 			add_child(f)
 			figures[u.id] = f
@@ -622,11 +626,29 @@ func _hero_marks(u: Unit, p: Vector2) -> void:
 		marks.reach(p, u.r * 1.5 + 3, Color("6fe04a") if u == me else Marks.THEIRS if foe else Marks.YOURS, 1, 0, 0, 6)
 	if u.rally > 0:
 		var k := fmod(clock * 2.3, 1.0)
-		ink.ring(p, 58 + k * 26, 6, Color("ffd54a"), 0.9 - k * 0.8, 6)
-		ink.disc(p, 54, Color("ffd54a"), 0.2)
+		ink.ring(p, 58 + k * 26, 6, Sides.of(u.team, Color("ffd54a")), 0.9 - k * 0.8, 6)
+		ink.disc(p, 54, Sides.mark(u.team, Color("ffd54a")), 0.2)
 	if u.revealed > 0 and foe:
 		marks.reach(p, 72, Color("ffc21a"), 1, 4, clock * 0.1, 7)
-	if u.immune > 0:
+	if u.exposed_t > 0 and u.exposed_to == me and me:  # yours to shoot in the head
+		marks.sight(p, 84, Color("ffd257"), clampf(u.exposed_t * 4, 0, 1), clock * 0.5)
+	if u == me and Game.gift(u, "every") > 0:  # his count toward the next headshot, all gold when it is there
+		var n := int(Game.gift(u, "every"))
+		for i in u.tally:
+			ink.arc(p, u.r * 1.5 + 11, u.r * 1.5 + 17, -PI / 2 + TAU * (i + 0.08) / n, TAU * 0.84 / n, Color("ffd257") if u.tally >= n else Color("fff0c8"), 0.95 if u.tally >= n else 0.6, 5)
+	if u.crowd > 0:  # Augustine, set against each of those around him
+		for o in g.heroes:
+			if o.team != u.team and not o.dead and shown(o) and o.pos.distance_to(u.pos) < Game.gift(u, "near"):
+				ink.arc(p, u.r * 1.5 + 14, u.r * 1.5 + 25, (at(o) - p).angle() - 0.3, 0.6, Sides.of(u.team, Winds.STEEL), 0.9, 6)
+	if u.doomed:
+		var k := fmod(clock * 1.6, 1.0)
+		var soul := Sides.mark(u.team, Risen.SOUL)
+		ink.disc(p, 66, soul, 0.35, 6)
+		ink.ring(p, 40 + k * 50, 6, soul, 0.9 * (1 - k), 6)
+		for i in 5:
+			var q := fmod(clock * 0.8 + i / 5.0, 1.0)
+			ink.disc(p + Vector2.from_angle(i * 2.4 + clock) * 34, 9 * (1 - q * 0.6), soul, 0.9 * (1 - q), 20 + q * height_of(u))
+	elif u.immune > 0:
 		ink.disc(p, 70, Color("fff6c8"), 0.45, 6)
 	if u.stun > 0:
 		for i in 4:
@@ -638,16 +660,16 @@ func _hero_marks(u: Unit, p: Vector2) -> void:
 	if u.spin:
 		var turn: float = (1 - u.spin.t / Data.SPIN_TIME) * TAU
 		var tail := minf(turn, 2.4)
-		ink.arc(p, 95, Data.HEROES.augustine.abilities.Q.w, u.spin.dir + turn - tail, maxf(tail, 0.05), Color("fff0b0"), 0.75, 76)
+		ink.arc(p, 95, Data.HEROES.augustine.abilities.Q.w, u.spin.dir + turn - tail, maxf(tail, 0.05), Sides.of(u.team, Color("fff0b0")), 0.75, 76)
 	if u.cast and u.cast.lock and Data.HEROES[u.sub].abilities[u.cast.key].has("pick"):
 		if shown(u.cast.lock):  # spores gather round whoever gets the cloud
 			var q: float = 1 - u.cast.t / u.cast.dur
 			var r: float = Data.HEROES[u.sub].abilities[u.cast.key].w
-			marks.area(at(u.cast.lock), r, Growths.FOE if foe else Growths.MINT, 0.4 + q * 0.6, q, clock * 0.02)
+			marks.area(at(u.cast.lock), r, Sides.area(u.team, u.id), 0.4 + q * 0.6, q, clock * 0.02)
 	elif u.cast and u.cast.lock and shown(u.cast.lock):
 		var tg := at(u.cast.lock)
 		var q: float = 1 - u.cast.t / u.cast.dur
-		var c := Color("ff5a45") if foe else Color("ffe9b0")
+		var c := Sides.area(u.team, u.id)
 		ink.line(p, tg, 6 + q * 10, c, 0.35 + q * 0.4, 60)
 		marks.sight(tg, 150 - q * 70, c, 1, q * 2)
 
@@ -659,8 +681,10 @@ func _zones() -> void:
 				continue  # hidden from the enemy once it is set
 			keep[z.id] = true
 			_trap(z.id, z.pos, 1.0)
+			if Sides.foe(z.team):
+				marks.reach(z.pos, z.r, Marks.THEIRS, 0.8, 0, 0, 4)
 		elif z.look == "smite":
-			marks.area(z.pos, z.r - 15, Marks.THEIRS, 1, 1 - z.t / z.dur, clock * 0.02)
+			marks.area(z.pos, z.r - 15, Sides.area(z.team, -1), 1, 1 - z.t / z.dur, clock * 0.02)
 	for h in g.heroes:
 		if not h.dead and h.root > 0 and h.root_look == "snare" and shown(h):
 			keep[-h.id] = true
@@ -721,15 +745,18 @@ func _shots() -> void:
 				_tail(q, back, 70, 22, Color("ff6a1a"), 0.5, h)
 				_tail(q, back, 40, 11, Color("ffd34a"), 0.85, h)
 			"ember":
-				flames.brand(q, h, back)
+				flames.brand(q, h, back, p.team)
 			"spore":
-				_tail(q, back, 70, 15, Color("7df0b0"), 0.5, h)
-				_tail(q, back, 34, 7, Color("e2ffee"), 0.9, h)
+				_tail(q, back, 70, 15, Sides.of(p.team, Color("7df0b0")), 0.5, h)
+				_tail(q, back, 34, 7, Sides.of(p.team, Color("e2ffee")), 0.9, h)
 			"rot":
 				p.node.rotation = Vector3(clock * 7, -p.a, clock * 5)
-				_tail(q, back, 170, 40, Color("9a3fc0"), 0.5, h)
-				_tail(q, back, 95, 17, Color("7df0b0"), 0.75, h)
+				_tail(q, back, 170, 40, Sides.of(p.team, Color("9a3fc0")), 0.5, h)
+				_tail(q, back, 95, 17, Sides.of(p.team, Color("7df0b0")), 0.75, h)
 			"ball": _tail(q, back, 40, 6, Color("fff0c8"), 0.7, h)
+			"head":
+				_tail(q, back, 150, 22, Sides.of(p.team, Color("ffb52e")), 0.5, h)
+				_tail(q, back, 95, 10, Sides.of(p.team, Color("fff4cc")), 0.95, h)
 			"bolt":
 				var big := (1.6 if p.src.sub == "guardian" else 1.0) * clampf((clock - p.born) / 0.16, 0.1, 1)  # the tail grows as it flies
 				p.node.rotation = Vector3(clock * 9, -p.a, 0) if p.src.sub != "guardian" or p.team == 0 else Vector3(0, -p.a, -clock * 11)  # the sun rolls
@@ -737,14 +764,14 @@ func _shots() -> void:
 				_tail(q, back, 105 * big, 21 * big, Beams.GLOW[p.team], 0.85, h)
 				_tail(q, back, 48 * big, 10 * big, Beams.CORE[p.team], 0.95, h)
 			"pierce":
-				_tail(q, back, 190, 38, Color("ffd66e"), 0.45, h)
-				_tail(q, back, 120, 15, Color("fff4cc"), 0.9, h)
+				_tail(q, back, 190, 38, Sides.of(p.team, Color("ffd66e")), 0.45, h)
+				_tail(q, back, 120, 15, Sides.of(p.team, Color("fff4cc")), 0.9, h)
 			"wound":
-				_tail(q, back, 150, 32, Color("e0282c"), 0.5, h)
-				_tail(q, back, 90, 13, Color("ff9a86"), 0.9, h)
+				_tail(q, back, 150, 32, Sides.of(p.team, Color("e0282c")), 0.5, h)
+				_tail(q, back, 90, 13, Sides.of(p.team, Color("ff9a86")), 0.9, h)
 			"pact":
-				_tail(q, back, 340, 64, Color("9fb8e8"), 0.35, h)
-				_tail(q, back, 210, 26, Color("f2f6ff"), 0.8, h)
+				_tail(q, back, 340, 64, Sides.of(p.team, Color("9fb8e8")), 0.35, h)
+				_tail(q, back, 210, 26, Sides.of(p.team, Color("f2f6ff")), 0.8, h)
 	for n in shots.keys():
 		if not keep.has(n):
 			shots.erase(n)

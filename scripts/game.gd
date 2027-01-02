@@ -390,6 +390,8 @@ func _push(u: Unit, c: Vector2, rad: float) -> void:
 		u.pos = c + n * rad + Vector2(-n.y, n.x) * side * 1.4
 
 func vulnerable(u: Unit) -> bool:
+	if u.doomed:
+		return false
 	if u.kind != "struct" or u.sub == "banner":
 		return true
 	if u.sub == "throne":
@@ -414,7 +416,7 @@ func next_target(team: int, l: int) -> Unit:
 # ---------------------------------------------------------------- combat
 
 func mitigate(src: Unit, tg: Unit, amt: float, type: String) -> float:
-	var a := (tg.mres if type == "magic" else tg.armor + (tg.lent if tg.lent_t > 0 else 0.0)) * (1 - tg.melt if tg.melt_t > 0 else 1.0)
+	var a := ((tg.mres if type == "magic" else tg.armor + (tg.lent if tg.lent_t > 0 else 0.0)) + tg.crowd * gift(tg, "tough")) * (1 - tg.melt if tg.melt_t > 0 else 1.0) * (1 - tg.shred if tg.shred_t > 0 else 1.0)
 	var hero := src != null and src.kind == "hero"
 	if hero and type == "phys":
 		a *= 1 - src.s.pen
@@ -434,11 +436,11 @@ func mitigate(src: Unit, tg: Unit, amt: float, type: String) -> float:
 
 ## Drives the white health bars.
 func one_hit(h: Unit, tg: Unit) -> bool:
-	return (tg.maker == null or tg.team != h.team) and mitigate(h, tg, might(h) * _boost(h), "phys") >= tg.hp
+	return (tg.maker == null or tg.team != h.team) and mitigate(h, tg, might(h) * (_boost(h) + headshot(h, tg)), "phys") >= tg.hp
 
-## A hero's attack damage at this moment, with what Osman has gained by fighting.
+## A hero's attack damage at this moment, with what Osman has gained by fighting and what Kratt has stolen.
 static func might(h: Unit) -> float:
-	return h.dmg * (1 + h.fervor * _drums(h))
+	return h.dmg * (1 - h.robbed if h.robbed_t > 0 else 1.0) * (1 + h.fervor * _drums(h)) + h.loot
 
 ## What War Drums adds at its height, by its rank.
 static func _drums(h: Unit) -> float:
@@ -449,6 +451,97 @@ func _boost(h: Unit) -> float:
 	if h.kind != "hero":
 		return 1.0
 	return (1 + h.s.follow if h.follow_t > 0 else 1.0) * (1 + h.s.gallop if h.walk_t >= FX.gallop_after else 1.0)
+
+## What an attack of Jacques's on that target would gain as a headshot, as a share of his attack damage, and 0 when it is not one.
+func headshot(h: Unit, tg: Unit) -> float:
+	var every := gift(h, "every")
+	if every <= 0 or h.tally < every and not lined_up(h, tg):
+		return 0.0
+	return gift(h, "more" if tg.kind == "hero" else "more_other")
+
+## Whether `tg` has just been trapped or wounded by h, so that he can shoot them in the head without waiting for his count.
+static func lined_up(h: Unit, tg: Unit) -> bool:
+	return tg.exposed_t > 0 and tg.exposed_to == h
+
+## How far off h can attack that target.
+static func reach_to(h: Unit, tg: Unit) -> float:
+	return maxf(h.attack_range, gift(h, "far")) if lined_up(h, tg) else h.attack_range
+
+func _expose(src: Unit, tg: Unit) -> void:
+	if gift(src, "window") > 0 and tg.kind == "hero" and not tg.dead:
+		tg.exposed_to = src
+		tg.exposed_t = gift(src, "window")
+
+## Kratt's innate passive: a little more of their attack damage is his, and the time starts over.
+func _rob(h: Unit, tg: Unit) -> void:
+	var part := gift(h, "steal")
+	tg.robbed = minf((tg.robbed if tg.robbed_t > 0 and tg.robbed_by == h else 0.0) + part, part * gift(h, "times"))
+	tg.robbed_t = gift(h, "time")
+	tg.robbed_by = h
+	_count_loot(h)
+	emit("steal", { id = h.id, pos = h.pos, at = tg.pos })
+
+func _count_loot(h: Unit) -> void:
+	h.loot = 0
+	for o in heroes:
+		if o.robbed_t > 0 and o.robbed_by == h:
+			h.loot += o.dmg * o.robbed
+
+## Augustine's innate passive: who of the other side stands near him, where his own side can see them.
+func _count_crowd(h: Unit) -> void:
+	h.crowd = heroes.filter(func(o): return o.team != h.team and not o.dead and o.pos.distance_to(h.pos) < gift(h, "near") and sees(h.team, o)).size()
+
+## Leshy's innate passive: a mushroom where someone he had poisoned fell, for the first hurt hero of his side who gets there.
+func _sprout(tg: Unit) -> void:
+	for p in tg.poisons:
+		if gift(p.src, "mushroom") <= 0 or tg.maker:
+			continue
+		var old := zones.filter(func(z): return z.look == "mushroom" and z.src == p.src and z.t > 0)
+		if old.size() >= gift(p.src, "most"):
+			old[0].t = 0
+		uid += 1
+		var hero := tg.kind == "hero"
+		zones.append({ id = uid, look = "mushroom", pos = tg.pos, r = 60.0, t = gift(p.src, "time"), dur = gift(p.src, "time"), src = p.src, team = p.src.team, big = hero,
+			heal = gift(p.src, "mushroom") * p.src.power * (gift(p.src, "big") if hero else 1.0) })
+		return
+
+func _tick_mushroom(z: Dictionary) -> void:
+	var b: Unit = null
+	for h in heroes:
+		if h.team == z.team and not h.dead and not h.doomed and h.hp < h.max_hp - 1 and h.pos.distance_to(z.pos) < z.r + h.r and (b == null or h.hp / h.max_hp < b.hp / b.max_hp):
+			b = h
+	if b:
+		z.t = 0
+		mend(z.src, b, z.heal)
+		emit("pluck", { pos = z.pos, team = z.team, id = b.id, big = z.big })
+
+## Osman's innate passive: the blow that would have killed him only starts the clock. Nothing touches his health until it runs out.
+func _fights_on(tg: Unit, n: float, by: Unit) -> bool:
+	var time := gift(tg, "last")
+	if time <= 0 or tg.hp > n:
+		return false
+	_sprout(tg)
+	tg.hp = 1
+	tg.immune = time + 1  # kill ends it
+	tg.doomed = { t = time, dur = time, by = by }
+	tg.poisons.clear()
+	tg.fire = {}
+	tg.burn = {}
+	tg.recall = 0
+	if tg.carried == null:
+		tg.stun = 0
+		tg.root = 0
+		tg.slow_t = 0
+	tg.last_hero_t += time  # so that whoever took part now still has when he falls
+	for id in tg.fought_by:
+		tg.fought_by[id] += time
+	emit("doom", { id = tg.id, team = tg.team, pos = tg.pos })
+	return true
+
+## Condamne's innate passive: each time she hurts someone, a little more of their armor goes, and the time starts over.
+func _soften(src: Unit, tg: Unit) -> void:
+	tg.shred = minf((tg.shred if tg.shred_t > 0 else 0.0) + gift(src, "shred"), gift(src, "most"))
+	tg.shred_t = gift(src, "time")
 
 ## opt: atk (an auto attack), dead (dealt by someone the hero raised), cast (which ability), crit, dot (a beat of something lasting), burn, echo (an item's own damage, which sets off nothing more), from (where the blow came from, if not from src), over (it came down from above or up from the ground, so no shield or wagon stops it)
 func damage(src: Unit, tg: Unit, amt: float, type: String, opt := {}) -> float:
@@ -467,6 +560,8 @@ func damage(src: Unit, tg: Unit, amt: float, type: String, opt := {}) -> float:
 	amt = mitigate(src, tg, amt, type) * passes
 	var by_hero := src != null and src.kind == "hero"
 	var on_hero := tg.kind == "hero"
+	if by_hero and passes >= 1 and gift(src, "shred") > 0:  # what a planted shield takes does not reach their armor
+		_soften(src, tg)
 	var by_ability: bool = by_hero and (opt.has("cast") or opt.has("burn"))
 	if src and src.weak_t > 0:
 		amt *= 1 - src.weak
@@ -508,6 +603,8 @@ func damage(src: Unit, tg: Unit, amt: float, type: String, opt := {}) -> float:
 	var through := _soak(tg, amt)
 	if _cheats(tg, through):
 		return amt
+	if _fights_on(tg, through, src):
+		through = 0
 	tg.hp -= through
 	_saves(tg)
 	tg.hurt = 0.04 if opt.has("dot") or opt.has("beam") else 0.12
@@ -517,6 +614,8 @@ func damage(src: Unit, tg: Unit, amt: float, type: String, opt := {}) -> float:
 			_lifesteal(src, amt * src.s.ls)
 		if opt.has("atk"):
 			_attack_landed(src, tg, raw)
+			if on_hero and passes >= 1 and gift(src, "steal") > 0:
+				_rob(src, tg)
 		if on_hero and cast:
 			if src.s.als > 0:
 				_ability_lifesteal(src, amt * src.s.als)
@@ -528,7 +627,7 @@ func damage(src: Unit, tg: Unit, amt: float, type: String, opt := {}) -> float:
 				_landed(src, cast)
 		if on_hero or src == heroes[0]:
 			emit("dmg", { pos = tg.pos, r = tg.r, n = roundi(amt), crit = opt.get("crit", false), dot = opt.has("dot"), fire = opt.has("fire"), src = src.id, id = tg.id })
-	emit("hit", { id = tg.id, pos = tg.pos, kind = tg.kind, sub = tg.sub, dot = opt.has("dot"), burn = opt.has("burn"), fire = opt.has("fire"), beam = opt.has("beam"),
+	emit("hit", { id = tg.id, team = src.team if src else 2, pos = tg.pos, kind = tg.kind, sub = tg.sub, dot = opt.has("dot"), burn = opt.has("burn"), fire = opt.has("fire"), beam = opt.has("beam"),
 		by = src.id if src else -1, with = src.sub if src else "", from = src.pos if src else tg.pos, n = amt, share = amt / tg.max_hp,
 		crit = opt.get("crit", false), cast = opt.has("cast"), echo = opt.has("echo") })
 	if tg.hp <= 0:
@@ -544,7 +643,7 @@ func damage(src: Unit, tg: Unit, amt: float, type: String, opt := {}) -> float:
 
 ## Shields do not add up: the bigger one stays.
 func give_shield(u: Unit, n: float, time: float) -> void:
-	if u.dead or n < u.shield:
+	if u.dead or u.doomed or n < u.shield:
 		return
 	u.shield = n
 	u.shield_t = time
@@ -556,7 +655,7 @@ func _soak(u: Unit, n: float) -> float:
 	return n - took
 
 func _saves(u: Unit) -> void:
-	if u.kind == "hero" and u.hp > 0 and u.s.save > 0 and u.save_cd <= 0 and u.hp < u.max_hp * FX.save_below:
+	if u.kind == "hero" and u.hp > 0 and not u.doomed and u.s.save > 0 and u.save_cd <= 0 and u.hp < u.max_hp * FX.save_below:
 		u.save_cd = FX.save_every
 		give_shield(u, u.max_hp * u.s.save, FX.save_time)
 		emit("text", { id = u.id, pos = u.pos, s = "Shielded", c = "gold" })
@@ -660,7 +759,7 @@ func _landed(h: Unit, c: Dictionary) -> void:
 	emit("landed", { pos = h.pos, id = h.id })
 
 func heal(u: Unit, n: float) -> void:
-	if not u.dead:
+	if not u.dead and not u.doomed:
 		u.hp = minf(u.max_hp, u.hp + n)
 
 ## Notes for the bounty: who fought a hero, and who healed or boosted one.
@@ -713,7 +812,7 @@ func _lately(notes: Dictionary, o: Unit) -> bool:
 ## Health given by an ability. It counts toward what the healer has done, and shows.
 func mend(src: Unit, u: Unit, n: float, from: Unit = null) -> void:
 	n = minf(n, u.max_hp - u.hp)
-	if u.dead or n <= 0:
+	if u.dead or u.doomed or n <= 0:
 		return
 	u.hp += n
 	src.healed += n
@@ -754,7 +853,7 @@ func most_wounded(h: Unit, rad: float) -> Unit:
 	var b: Unit = null
 	var low := 0.999
 	for o in heroes:
-		if o.team == h.team and not o.dead and o.pos.distance_to(h.pos) < rad and o.hp / o.max_hp < low:
+		if o.team == h.team and not o.dead and not o.doomed and o.pos.distance_to(h.pos) < rad and o.hp / o.max_hp < low:
 			low = o.hp / o.max_hp
 			b = o
 	return b
@@ -805,6 +904,7 @@ func pay(h: Unit, n: float) -> void:
 		emit("level", { pos = h.pos, id = h.id, level = h.level })
 
 func kill(tg: Unit, src: Unit) -> void:
+	_sprout(tg)
 	tg.dead = true
 	tg.hp = 0
 	var hero: Unit = src if src and src.kind == "hero" else null
@@ -880,6 +980,15 @@ func _hero_down(h: Unit, by: Unit) -> void:
 	h.poisons.clear()
 	h.fire = {}
 	h.melt_t = 0
+	h.shred_t = 0
+	h.exposed_t = 0
+	h.loot = 0
+	h.crowd = 0
+	h.doomed = {}
+	h.immune = 0
+	for o in heroes:  # what Kratt stole goes back
+		if o.robbed_by == h:
+			o.robbed_t = 0
 	h.burn = {}
 	h.shield = 0
 	h.fervor = 0
@@ -930,6 +1039,17 @@ func _strike(u: Unit, tg: Unit) -> void:
 			crit = true  # shown as a big hit
 		u.follow_t = 0
 		u.walk_t = 0
+	var head := headshot(u, tg)
+	if head > 0:
+		dmg += might(u) * head  # added after any critical hit, so it is never doubled
+		crit = true
+	if gift(u, "every") > 0:
+		if head > 0 and not lined_up(u, tg):
+			u.tally = 0
+		else:  # one that a trap or a wound allowed costs nothing of the count
+			u.tally = mini(int(gift(u, "every")), u.tally + (2 if u.brush >= 0 else 1))
+		if lined_up(u, tg):
+			tg.exposed_t = 0
 	if u.kind == "struct" and not u.beam:
 		if tg.kind == "hero":  # each shot in a row at a hero hurts more
 			dmg *= 1 + u.heat * 0.25
@@ -938,10 +1058,12 @@ func _strike(u: Unit, tg: Unit) -> void:
 			u.heat = 0
 			dmg *= 1.35
 	_stir(u)
-	emit("atk", { pos = u.pos, a = u.face, kind = u.kind, sub = u.sub, id = u.id, team = u.team })
+	emit("atk", { pos = u.pos, a = u.face, kind = u.kind, sub = u.sub, id = u.id, team = u.team, head = head > 0 })
 	var sp := 950.0 if u.kind == "struct" else u.proj
 	if sp > 0:
 		var look: String = "bolt" if u.kind == "struct" else "cannonball" if u.sub == "cannon" else ["arrow", "flame"][u.team] if u.sub == "shot" else Data.HEROES[u.sub].get("shot", "ball")
+		if head > 0:
+			look = "head"
 		projs.append({ homing = tg, pos = u.pos + Vector2.from_angle(u.face) * u.r, sp = sp, dmg = dmg, crit = crit, src = u, team = u.team, r = 6.0, look = look, a = u.face, done = false,
 			splash = u.splash if u.kind == "struct" else 70.0 if u.sub == "cannon" else 0.0 })
 	elif u.maker:
@@ -1134,7 +1256,7 @@ func _release(h: Unit, c: Dictionary) -> void:
 	var d := Vector2.from_angle(c.dir)
 	var cast := { key = c.key, paid = false }
 	var shot := { pos = h.pos + d * MUZZLE, left = a.range, r = wide(h, c.key) / 2, src = h, team = h.team, hit = [], cast = cast, a = c.dir, done = false, pierce = false, fall = 1.0 }
-	emit("use", { id = h.id, sub = h.sub, key = c.key, pos = h.pos, a = c.dir, to = c.to })
+	emit("use", { id = h.id, team = h.team, sub = h.sub, key = c.key, pos = h.pos, a = c.dir, to = c.to })
 	match h.sub + c.key:
 		"jacquesQ":
 			shot.merge({ look = "pierce", vel = d * 2100, pierce = true, fall = 0.65, dmg = dmg }, true)
@@ -1146,7 +1268,7 @@ func _release(h: Unit, c: Dictionary) -> void:
 			uid += 1
 			zones.append({ id = uid, look = "snare", pos = free_near(c.to, h.team), r = a.w, t = 70.0, arm = 0.7, hold = num(h, c.key, "hold"), src = h, team = h.team, cast = cast, dmg = dmg })
 		"jacquesE":
-			shot.merge({ look = "wound", vel = d * 1900, slow = [num(h, c.key, "slow"), 1.5], reveal = 5.0, dmg = dmg }, true)
+			shot.merge({ look = "wound", exposes = true, vel = d * 1900, slow = [num(h, c.key, "slow"), 1.5], reveal = 5.0, dmg = dmg }, true)
 			projs.append(shot)
 		"jacquesR":
 			cast.paid = true
@@ -1158,7 +1280,7 @@ func _release(h: Unit, c: Dictionary) -> void:
 		"augustineE":
 			h.dash = { dir = c.dir, t = a.range / Data.CHARGE_SPEED, hit = [], cast = cast, dmg = dmg }
 		"augustineR":
-			emit("cry", { pos = h.pos, r = a.w })
+			emit("cry", { pos = h.pos, r = a.w, team = h.team })
 			for u in heroes:
 				if u.team == h.team and not u.dead and u.pos.distance_to(h.pos) < a.w:
 					u.rally_by = maxf(num(h, c.key, "boost"), u.rally_by if u.rally > 0 else 0.0)
@@ -1415,7 +1537,7 @@ func _unveil(u: Unit) -> void:
 		u.veil = 0
 		u.hid = 0
 		_watch(u)
-		emit("unveil", { pos = u.pos, id = u.id })
+		emit("unveil", { pos = u.pos, id = u.id, team = u.team })
 
 # ---------------------------------------------------------------- shop
 
@@ -1558,6 +1680,9 @@ func step() -> void:
 		if u.aggro > 0:
 			u.aggro -= dt
 		u.melt_t -= dt
+		u.shred_t -= dt
+		u.exposed_t -= dt
+		u.robbed_t -= dt
 		u.weak_t -= dt
 		u.lent_t -= dt
 		if u.poisons:
@@ -1727,10 +1852,19 @@ func _tick_hero(h: Unit, dt: float) -> void:
 		elif h.bot:
 			bots.shop(h)
 		return
+	if h.doomed:
+		h.doomed.t -= dt
+		if h.doomed.t <= 0:
+			kill(h, h.doomed.by)
+			return
 	for k in h.cd:
 		if h.cd[k] > 0:
 			h.cd[k] -= dt
 	h.haste -= dt
+	if h.loot > 0:
+		_count_loot(h)
+	if gift(h, "tough") > 0:
+		_count_crowd(h)
 	if h.sub == "osman":  # the drums: louder while he fights, fading once he stops
 		h.fray -= dt
 		h.fervor = clampf(h.fervor + (dt / Data.OSMAN.full if h.fray > 0 else -dt / Data.OSMAN.fade), 0, 1)
@@ -1741,7 +1875,7 @@ func _tick_hero(h: Unit, dt: float) -> void:
 			h.hid = minf(1, h.hid + dt / Data.KRATT.fade_time)
 			if h.hid >= 1:
 				_watch(h)
-				emit("veil", { pos = h.pos, id = h.id })
+				emit("veil", { pos = h.pos, id = h.id, team = h.team })
 		if h.veil <= dt:
 			_unveil(h)
 		h.veil -= dt
@@ -1823,7 +1957,7 @@ func _tick_hero(h: Unit, dt: float) -> void:
 		_follow(h, dt)
 		return
 	if h.order == "amove":
-		if h.target == null or h.target.dead or h.pos.distance_to(h.target.pos) > h.attack_range + 350:
+		if h.target == null or h.target.dead or h.pos.distance_to(h.target.pos) > reach_to(h, h.target) + 350:
 			h.target = closest(h, h.attack_range + 200)
 			if h.target and not sees(h.team, h.target):
 				h.target = null
@@ -1845,7 +1979,7 @@ func _tick_hero(h: Unit, dt: float) -> void:
 			h.path = find_path(h, h.goal)
 			h.path_i = 0
 		return
-	if h.pos.distance_to(tg.pos) - tg.r <= h.attack_range:
+	if h.pos.distance_to(tg.pos) - tg.r <= reach_to(h, tg):
 		_swing(h, tg, dt)
 		return
 	h.wind = 0
@@ -1918,7 +2052,7 @@ func _tick_dash(h: Unit, dt: float) -> void:
 				u.carried = null
 				u.stun = 0
 				collide(u)
-		emit("slam", { pos = h.pos, r = 90.0, god = false })
+		emit("slam", { pos = h.pos, r = 90.0, god = false, team = h.team })
 
 ## The blade travels once around him and hits each enemy as it passes.
 func _tick_spin(h: Unit, dt: float) -> void:
@@ -2125,6 +2259,8 @@ func _tick_homing(p: Dictionary, dt: float) -> void:
 		return
 	p.done = true
 	damage(p.src, tg, p.dmg, "phys", { atk = true, crit = p.crit, from = p.pos })
+	if p.look == "head" and tg.kind == "hero" and not guards(tg, p.pos):
+		emit("text", { id = tg.id, pos = tg.pos + Vector2(0, 110), s = "Headshot", c = "gold" })
 	if p.splash > 0:
 		emit("boom", { pos = tg.pos, r = p.splash })
 		for u in near(tg.pos, p.splash):
@@ -2184,6 +2320,8 @@ func _tick_shot(p: Dictionary, dt: float) -> void:
 			u.dash = {}
 		if p.has("poison"):
 			poison(p.src, u, p.poison[0], p.poison[1], p.cast, true)
+		if p.has("exposes"):
+			_expose(p.src, u)
 		if p.has("reveal"):
 			u.revealed = p.reveal
 			if u.kind == "hero":
@@ -2206,22 +2344,25 @@ func _tick_zones(dt: float) -> void:
 					h.root = z.hold
 					h.root_look = "snare"
 					h.dash = {}
-					emit("snap", { pos = z.pos })
+					emit("snap", { pos = z.pos, team = z.team })
+					_expose(z.src, h)
 					damage(z.src, h, z.dmg, "magic", { cast = z.cast, over = true })
 					break
+		elif z.look == "mushroom":
+			_tick_mushroom(z)
 		elif z.look in ["spores", "bloom"]:
 			_tick_growth(z, dt)
 		elif z.look in FIRES:
 			_tick_blaze(z)
 		elif z.look == "rain":
 			if z.t <= 0:
-				emit("rain", { pos = z.pos, r = z.r })
+				emit("rain", { pos = z.pos, r = z.r, team = z.team })
 				for u in _caught(z.pos, z.r, z.team):
 					damage(z.src, u, z.dmg, "phys", { cast = z.cast, over = true })
 		elif z.look == "fort":
 			pass  # it only stands there
 		elif z.t <= 0:
-			emit("slam", { pos = z.pos, r = z.r, god = true })
+			emit("slam", { pos = z.pos, r = z.r, god = true, team = z.team })
 			for u in near(z.pos, z.r - 15):
 				if u.team == 1 - z.team and u.kind != "struct":
 					damage(null, u, 210, "magic")
@@ -2257,7 +2398,7 @@ func _tick_blaze(z: Dictionary) -> void:
 		"brand", "omen":
 			if z.t > 0:
 				return
-			emit("blast", { pos = z.pos, r = z.r, big = z.look == "omen" })
+			emit("blast", { pos = z.pos, r = z.r, big = z.look == "omen", team = z.team })
 			for u in _caught(z.pos, z.r, z.team):
 				ignite(z.src, u, z.dps, K.linger, z.cast)
 				damage(z.src, u, z.dmg, "magic", { cast = z.cast, crit = z.look == "omen", over = true })

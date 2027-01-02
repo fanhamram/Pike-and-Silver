@@ -148,7 +148,7 @@ func _bar(u: Unit) -> void:
 		draw_rect(Rect2(o - Vector2(3, 3), Vector2(w + 6, h + 6)), Color.WHITE, false, 2)
 	if u.sub == "banner":  # how long it still stands
 		draw_rect(Rect2(o + Vector2(-2, h), Vector2(w + 4, 6 * k)), Color("0a120d"))
-		draw_rect(Rect2(o + Vector2(0, h + 1), Vector2(w * u.life / Data.OSMAN.banner_time, 4 * k)), Risen.SOUL)
+		draw_rect(Rect2(o + Vector2(0, h + 1), Vector2(w * u.life / Data.OSMAN.banner_time, 4 * k)), Sides.mark(u.team, Risen.SOUL))
 	if not hero:
 		return
 	if u.shield > 0:
@@ -156,11 +156,20 @@ func _bar(u: Unit) -> void:
 	if u.owed > 1:  # the damage Augustine has put off
 		var part := minf(f, u.owed / full)
 		draw_rect(Rect2(o + Vector2(w * (f - part), 0), Vector2(w * part, h)), Color("ffb347"))
+	if u.doomed:  # how long Osman still fights on
+		draw_rect(Rect2(o, Vector2(w * clampf(u.doomed.t / u.doomed.dur, 0, 1), h)), Color(Risen.SOUL, a))
 	draw_rect(Rect2(o + Vector2(0, h + 1), Vector2(w * u.mana / u.max_mana, 5 * k)), Color(Color("5b8cff"), a))
 	for i in range(200, int(full), 200):
 		draw_rect(Rect2(o + Vector2(w * i / full, 0), Vector2(1.5, h)), Color(0, 0, 0, 0.45 * a))
 	if u.melt_t > 0:  # a cracked shield for as long as their armor is melted
 		_cracked(o + Vector2(w + 15 * k, 7 * k), k, Color(Flames.FIRE if u.melt_hot else Flames.GOLD, a * clampf(u.melt_t * 3, 0, 1)))
+	if u.shred_t > 0:  # how much of their armor Condamne has softened, beside the shield if it has melted too
+		_say(o + Vector2(w + (50 if u.melt_t > 0 else 26) * k, 14 * k), "-%d%%" % roundi(u.shred * 100), int(19 * k), Flames.FIRE, a * clampf(u.shred_t * 3, 0, 1))
+	var stolen := "-%d%% attack" % roundi(u.robbed * 100) if u.robbed_t > 0 else "+%d attack" % roundi(u.loot) if u.loot >= 1 else ""
+	if stolen:  # what Kratt has taken from them, or holds himself
+		_say(o + Vector2(w / 2, 34 * k), stolen, int(16 * k), Winds.STEEL, a * (clampf(u.robbed_t * 3, 0, 1) if u.robbed_t > 0 else 1.0))
+	if u.crowd > 0:  # what Augustine gains from being surrounded
+		_say(o + Vector2(w / 2, (50 if stolen else 34) * k), "+%d armor" % roundi(u.crowd * Game.gift(u, "tough")), int(16 * k), Winds.STEEL, a)
 	draw_circle(o + Vector2(-13, 8) * k, 14 * k, Color(Color("0a120d"), a))
 	_say(o + Vector2(-13, 14) * k, str(u.level), int(17 * k), Look.GOLD, a)
 	_say(q + Vector2(0, -h - 7 * k), u.name, int(18 * k), Look.INK, a)

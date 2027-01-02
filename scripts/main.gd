@@ -485,7 +485,7 @@ func _aim(h: Unit, key: String, to: Vector2, foe: bool) -> void:
 	var on := world.marks
 	var a: Dictionary = Data.HEROES[h.sub].abilities[key]
 	var wide := Game.wide(h, key)
-	var c := Marks.THEIRS if foe else Marks.YOURS
+	var c := Sides.area(h.team, h.id)
 	var p := world.at(h)
 	var d := (to - p).normalized() if to.distance_to(p) > 1 else Vector2.from_angle(h.face)
 	var done: float = 1 - h.cast.t / h.cast.dur if h.cast and h.cast.key == key else 0.0
@@ -494,12 +494,11 @@ func _aim(h: Unit, key: String, to: Vector2, foe: bool) -> void:
 		on.reach(p, a.range, c, 0.8)
 		var t := g.lock_target(h, to)
 		if t:  # anyone in this line takes the bullet instead
-			on.lane(p + (world.at(t) - p).normalized() * Game.MUZZLE, world.at(t), wide / 2, Color("ffb42e"), 0.8)
-			on.sight(world.at(t), 84, Color("ffb42e"), 1, turn * 8)
+			on.lane(p + (world.at(t) - p).normalized() * Game.MUZZLE, world.at(t), wide / 2, c, 0.8)
+			on.sight(world.at(t), 84, c, 1, turn * 8)
 	elif a.has("pick"):
 		on.reach(p, a.range, c, 0.7)
 		var t := g.pick_target(h, to, a.range)
-		c = Growths.MINT if t.team == h.team else Growths.FOE
 		on.area(world.at(t), wide, c, 1, done, turn)
 		on.sight(world.at(t), t.r + 34, c, 1, turn * 8)
 	elif a.range <= 0:
@@ -556,7 +555,7 @@ func _events() -> void:
 					if e.get("fire") and e.get("dot"):
 						continue  # Flames shows them burning
 					if e.get("dot"):
-						world.puff(e.pos, 60, null, 2, FIRE if e.burn else Growths.ROT, 90, 5, 0.5)
+						world.puff(e.pos, 60, null, 2, FIRE if e.burn else Sides.of(e.team, Growths.ROT), 90, 5, 0.5)
 						continue
 					_hit_seen(e)
 			"dmg":
@@ -572,6 +571,21 @@ func _events() -> void:
 				if e.from >= 0:
 					world.growths.flow(e.at, to)
 				told_mend[e.id] = told_mend.get(e.id, 0.0) + e.n
+			"steal":
+				var thief: Unit = g.heroes.filter(func(h): return h.id == e.id)[0]
+				if seen and world.shown(thief):
+					world.growths.flow(e.at, thief, Winds.STEEL)
+			"pluck":
+				if seen:
+					world.puff(e.pos, 30, null, 12 if e.big else 7, Sides.of(e.team, Growths.MINT), 150, 7, 0.7)
+					sounds.play("land", 0.9, 1.3)
+			"doom":
+				if seen:
+					_ring(e.pos, 150, 0.5, Sides.mark(e.team, Risen.SOUL))
+					world.risen.dig(e.pos, 46, e.team, true)
+					sounds.play("drum", 1.5)
+				if seen or mine:
+					hud.overlay.word(e.pos + Vector2(0, -110), "Fights on", Sides.mark(e.team, Risen.SOUL), 26)
 			"text": hud.overlay.word(e.pos, e.s, { bad = Look.BAD, deny = Color("d9a6ff"), gold = Color("ffd54a"), fire = Flames.FIRE }[e.c], 24)
 			"coin":
 				if mine:
@@ -596,8 +610,8 @@ func _events() -> void:
 					_ability_seen(e)
 			"cry":
 				for i in 3:
-					_ring(e.pos, e.r * (1 - i * 0.3), 0.9 - i * 0.2, Color("ffd54a"))
-				world.puff(e.pos, 40, null, 26, Color("ffd65a"), 420, 7, 0.8)
+					_ring(e.pos, e.r * (1 - i * 0.3), 0.9 - i * 0.2, Sides.mark(e.team, Color("ffd54a")))
+				world.puff(e.pos, 40, null, 26, Sides.of(e.team, Color("ffd65a")), 420, 7, 0.8)
 				if seen:
 					sounds.play("horn", 1.5)
 			"boom":
@@ -607,29 +621,29 @@ func _events() -> void:
 					sounds.play("boom", 0.4)
 			"blast":
 				if seen:
-					world.flames.blast(e.pos, e.r, e.big)
+					world.flames.blast(e.pos, e.r, e.big, e.team)
 					world.puff(e.pos, 30, null, 16 if e.big else 8, Color("4a3a38"), 210 if e.big else 130, 24 if e.big else 15, 1.1, true)
 					sounds.play("pyre" if e.big else "burst", 1.5 if e.big else 0.9)
 					world.shake = maxf(world.shake, 10 if e.big else 3)
 			"slam":
 				if seen:
-					_ring(e.pos, e.r, 0.45, Color("ff785a") if e.god else Color("ffe082"))
+					_ring(e.pos, e.r, 0.45, Sides.mark(e.team, Color("ff785a") if e.god else Color("ffe082")))
 					world.puff(e.pos, 20, null, 14, Color("d2b482"), 260, 14, 0.7, true)
 					sounds.play("boom", 0.7)
 					world.shake = 7
 			"veil":
 				if me == null or g.heroes.any(func(h): return h.id == e.id and h.team == me.team):
 					if seen:
-						world.puff(e.pos, 50, null, 8, Winds.AIR, 150, 9, 0.7, true)
+						world.puff(e.pos, 50, null, 8, Sides.of(e.team, Winds.AIR), 150, 9, 0.7, true)
 						sounds.play("wind", 0.5)
 			"unveil":
 				if seen and (me == null or e.id == me.id or g.heroes.any(func(h): return h.id == e.id and world.shown(h))):
-					world.puff(e.pos, 70, null, 12, Winds.STRAW, 190, 5, 0.6)
+					world.puff(e.pos, 70, null, 12, Sides.of(e.team, Winds.STRAW), 190, 5, 0.6)
 					world.puff(e.pos, 30, null, 5, Color("cdb98f"), 110, 16, 0.7, true)
 					sounds.play("wind", 0.4)
 			"snap":
 				if seen:
-					_ring(e.pos, 80, 0.4, Color("dce4e8"))
+					_ring(e.pos, 80, 0.4, Sides.mark(e.team, Color("dce4e8")))
 					sounds.play("thud", 1.5)
 			"spawn", "summon":
 				if e.k == "spawn":
@@ -640,7 +654,7 @@ func _events() -> void:
 					_ring(e.pos, 110, 0.7, Color("aae1ff"))
 			"fort":
 				if seen:
-					_ring(e.pos, e.r, 0.5, Bulwark.STEEL)
+					_ring(e.pos, e.r, 0.5, Sides.mark(e.team, Bulwark.STEEL))
 					sounds.play("horn", 1.3)
 					sounds.play("roots", 1.2)
 					world.shake = maxf(world.shake, 7)
@@ -652,29 +666,29 @@ func _events() -> void:
 					world.puff(e.pos, 10, null, 4, Bulwark.DUST, 90, 12, 0.5, true)
 			"rain":
 				if seen:
-					_ring(e.pos, e.r, 0.35, Risen.SOUL)
-					world.risen.land(e.pos, e.r)
+					_ring(e.pos, e.r, 0.35, Sides.mark(e.team, Risen.SOUL))
+					world.risen.land(e.pos, e.r, e.team)
 					world.shake = maxf(world.shake, 3)
 					sounds.play("patter", 1.2)
 			"grave":
 				if seen:
-					_ring(e.pos, e.r, 0.4, Risen.SOUL)
-					world.risen.dig(e.pos, 46, true)
+					_ring(e.pos, e.r, 0.4, Sides.mark(e.team, Risen.SOUL))
+					world.risen.dig(e.pos, 46, e.team, true)
 					sounds.play("roots", 1.0)
 			"rise":
 				if seen:
-					world.risen.dig(e.pos, 32)
+					world.risen.dig(e.pos, 32, e.team)
 					sounds.play("bones", 0.5)
 			"plant":
 				if seen:
-					_ring(e.pos, e.r, 0.6, Risen.SOUL)
-					world.risen.dig(e.pos, 52, true)
+					_ring(e.pos, e.r, 0.6, Sides.mark(e.team, Risen.SOUL))
+					world.risen.dig(e.pos, 52, e.team, true)
 					sounds.play("drum", 1.5)
 					world.shake = maxf(world.shake, 6)
 			"die" when e.sub in ["risen", "banner"]:
 				if seen:
 					world.puff(e.pos, 30, null, 5, Color("e8dcc0"), 110, 5, 0.6)
-					world.puff(e.pos, 40, null, 4, Risen.SOUL, 90, 6, 0.8)
+					world.puff(e.pos, 40, null, 4, Sides.of(e.team, Risen.SOUL), 90, 6, 0.8)
 					sounds.play("bones", 0.5 if e.sub == "risen" else 1.2)
 			"die":
 				if seen and e.kind != "struct":
@@ -786,13 +800,13 @@ func _attack_seen(e: Dictionary) -> void:
 		var big: bool = e.sub == "cannon"
 		var p: Vector2 = e.pos + Vector2.from_angle(e.a) * (150 if e.kind == "hero" else 66)
 		world.puff(p, 34 if big else 110 if e.kind == "hero" else 52, e.a, 8 if big else 4, SMOKE, 130, 16 if big else 11, 1.0, true)
-		world.puff(p, 34 if big else 110 if e.kind == "hero" else 52, e.a, 3, FIRE, 200, 6, 0.18)
-		sounds.play("boom" if big else "bang", 0.8 if e.kind == "hero" else 0.22)
+		world.puff(p, 34 if big else 110 if e.kind == "hero" else 52, e.a, 9 if e.head else 3, Sides.of(e.team, FIRE) if e.head else FIRE, 300 if e.head else 200, 8 if e.head else 6, 0.25 if e.head else 0.18)
+		sounds.play("boom" if big else "bang", 1.3 if e.head else 0.8 if e.kind == "hero" else 0.22)
 
 func _ability_seen(e: Dictionary) -> void:
 	if e.sub == "leshy":
 		if e.key in ["Q", "W"]:
-			world.puff(e.pos + Vector2.from_angle(e.a) * 60, 100, e.a, 8, Growths.ROT if e.key == "Q" else Growths.MINT, 200, 9, 0.5)
+			world.puff(e.pos + Vector2.from_angle(e.a) * 60, 100, e.a, 8, Sides.of(e.team, Growths.ROT if e.key == "Q" else Growths.MINT), 200, 9, 0.5)
 		sounds.play({ Q = "spit", W = "spores", E = "roots", R = "bloom" }[e.key], 1.2 if e.key in ["E", "R"] else 0.9)
 		if e.key == "R":
 			world.shake = 7
@@ -800,7 +814,7 @@ func _ability_seen(e: Dictionary) -> void:
 	if e.sub == "kratt":
 		sounds.play({ Q = "scythe", W = "wind", E = "wind", R = "storm" }[e.key], { Q = 1.4, W = 0.6, E = 1.2, R = 1.5 }[e.key])
 		if e.key in ["W", "R"]:
-			world.puff(e.pos, 60, null, 16 if e.key == "R" else 10, Winds.STRAW, 300, 5, 0.7)
+			world.puff(e.pos, 60, null, 16 if e.key == "R" else 10, Sides.of(e.team, Winds.STRAW), 300, 5, 0.7)
 			world.puff(e.pos, 16, null, 8, Color("cdb98f"), 200, 20, 0.8, true)
 		if e.key == "R":
 			world.shake = 6
@@ -814,7 +828,7 @@ func _ability_seen(e: Dictionary) -> void:
 		return
 	if e.sub == "swan":
 		if e.key == "Q":
-			world.bulwark.bash(e.pos, e.a)
+			world.bulwark.bash(e.pos, e.a, e.team)
 			sounds.play("thud", 1.5)
 		elif e.key == "W":
 			world.puff(e.pos + Vector2.from_angle(e.a) * 62, 8, null, 9, Bulwark.DUST, 130, 15, 0.6, true)
@@ -823,7 +837,7 @@ func _ability_seen(e: Dictionary) -> void:
 	if e.sub == "jacques" and e.key != "W":
 		var p: Vector2 = e.pos + Vector2.from_angle(e.a) * 150
 		world.puff(p, 110, e.a, 14, SMOKE, 260, 20, 1.2, true)
-		world.puff(p, 110, e.a, 8, FIRE, 320, 9, 0.25)
+		world.puff(p, 110, e.a, 8, Sides.of(e.team, FIRE), 320, 9, 0.25)
 		sounds.play("bang", 1.4)
 		if e.key == "R":
 			world.shake = 8

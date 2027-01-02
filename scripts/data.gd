@@ -126,6 +126,8 @@ const HEROES := {
 		name = "Jacques", role = "Ranged skirmisher",
 		hp = 590.0, hp_l = 86.0, dmg = 58.0, dmg_l = 5.0, rate = 0.68, rate_l = 0.025, mana = 300.0, mana_l = 28.0, mana_regen = 3.2,
 		range = 610.0, ms = 325.0, armor = 20.0, armor_l = 3.0, mres = 25.0, regen = 1.6, r = 28.0, proj = 1900.0, turn = 0.17, wind = 0.2,
+		innate = { name = "Headshot", every = 5, more = [0.6, 0.7, 0.8], more_other = 1.1, far = 1200.0, window = 1.8,   # after Caitlyn in League of Legends: see _strike and lined_up in game.gd
+			text = "After 5 attacks, Jacques's next one is a headshot for {more} more damage, or 110% more to anyone who is not a hero. Attacks from brush count twice. A hero he traps or wounds can be shot in the head at once, from up to twice as far." },
 		abilities = {
 			Q = { name = "Long Shot", cd = [9.0, 8.5, 8.0, 7.5, 7.0], mana = 45, range = 1350.0, w = 46.0, cast = 0.55,
 				dmg = [60, 105, 150, 195, 240], share = 0.7,
@@ -145,6 +147,8 @@ const HEROES := {
 		name = "Augustine", role = "Melee vanguard",
 		hp = 735.0, hp_l = 110.0, dmg = 62.0, dmg_l = 4.5, rate = 0.7, rate_l = 0.022, mana = 280.0, mana_l = 24.0, mana_regen = 3.0,
 		range = 150.0, ms = 345.0, armor = 32.0, armor_l = 4.0, mres = 32.0, regen = 4.0, r = 32.0, proj = 0.0, turn = 0.18, wind = 0.24,
+		innate = { name = "Against the Odds", tough = [6, 9, 12], near = 700.0,
+			text = "Augustine gains {tough} armor against attacks and abilities for each enemy hero near him. Those his side cannot see do not count." },
 		abilities = {
 			Q = { name = "Halberd Spin", cd = [8.0, 7.5, 7.0, 6.5, 6.0], mana = 40, range = 0.0, w = 290.0, cast = 0.12,
 				dmg = [80, 135, 190, 245, 300], share = 0.8,
@@ -164,6 +168,8 @@ const HEROES := {
 		name = "Leshy", role = "Support, heals and poisons", support = true, shot = "spore",
 		hp = 610.0, hp_l = 88.0, dmg = 48.0, dmg_l = 3.0, rate = 0.66, rate_l = 0.018, mana = 340.0, mana_l = 34.0, mana_regen = 4.2,
 		range = 525.0, ms = 330.0, armor = 22.0, armor_l = 3.0, mres = 30.0, regen = 2.5, r = 30.0, proj = 1200.0, turn = 0.23, wind = 0.22,
+		innate = { name = "New Growth", mushroom = [30, 45, 60], big = 3.0, time = 10.0, most = 6,
+			text = "When anyone Leshy has poisoned dies, a mushroom grows where they fell. The first hurt hero of his side to reach it within 10 seconds gets {mushroom} health back, or three times as much if a hero died there." },
 		abilities = {
 			Q = { name = "Draining Rot", cd = [8.0, 7.5, 7.0, 6.5, 6.0], mana = 50, range = 950.0, w = 60.0, cast = 0.3,
 				dmg = [20, 34, 48, 62, 76], dps = [15, 23, 31, 39, 47],
@@ -183,6 +189,8 @@ const HEROES := {
 		name = "Kratt", role = "Melee ambusher",
 		hp = 690.0, hp_l = 102.0, dmg = 62.0, dmg_l = 4.8, rate = 0.66, rate_l = 0.022, mana = 290.0, mana_l = 26.0, mana_regen = 3.2,
 		range = 225.0, ms = 342.0, armor = 29.0, armor_l = 3.5, mres = 28.0, regen = 3.0, r = 30.0, proj = 0.0, turn = 0.15, wind = 0.24,
+		innate = { name = "Light Fingers", steal = [0.03, 0.04, 0.05], times = 5, time = 5.0,
+			text = "Each of Kratt's attacks on an enemy hero steals {steal} of their attack damage and adds it to his own, up to 5 times. He keeps it until he has not hit them for 5 seconds, or falls." },
 		abilities = {
 			Q = { name = "Scythe Sweep", cd = [8.0, 7.5, 7.0, 6.5, 6.0], mana = 45, range = 330.0, w = 330.0, cast = 0.3,
 				dmg = [85, 140, 195, 250, 305], share = 0.8,
@@ -202,6 +210,8 @@ const HEROES := {
 		name = "Condamne", role = "Ranged mage, burns wide areas", shot = "ember",
 		hp = 565.0, hp_l = 82.0, dmg = 50.0, dmg_l = 3.2, rate = 0.66, rate_l = 0.018, mana = 360.0, mana_l = 36.0, mana_regen = 4.6,
 		range = 550.0, ms = 328.0, armor = 18.0, armor_l = 2.8, mres = 28.0, regen = 1.6, r = 28.0, proj = 1250.0, turn = 0.19, wind = 0.22,
+		innate = { name = "Softened Steel", shred = 0.03, most = 0.24, time = 4.0,
+			text = "Everything Condamne does that hurts an enemy also softens their armor by 3% for 4 seconds, up to 24%. Each beat of her fire counts. They take more damage from everyone, and Melt Armor comes on top." },
 		abilities = {
 			Q = { name = "Firebrand", cd = [9.0, 8.5, 8.0, 7.5, 7.0], mana = 50, range = 900.0, w = 165.0, cast = 0.28, aim = "spot",
 				dmg = [65, 85, 105, 125, 145], dps = [12, 15.5, 19, 22.5, 26],
@@ -221,6 +231,8 @@ const HEROES := {
 		name = "Osman", role = "Ranged summoner, strongest in long fights", shot = "reed",
 		hp = 600.0, hp_l = 90.0, dmg = 52.0, dmg_l = 4.0, rate = 0.66, rate_l = 0.022, mana = 320.0, mana_l = 30.0, mana_regen = 3.6,
 		range = 575.0, ms = 330.0, armor = 21.0, armor_l = 3.0, mres = 26.0, regen = 1.8, r = 28.0, proj = 1700.0, wind = 0.22,
+		innate = { name = "Not Buried Yet", last = [2.5, 3.25, 4.0],
+			text = "A killing blow does not stop Osman at once. He fights on for {last}, and nothing can hurt or heal him. Then he falls." },
 		abilities = {
 			Q = { name = "Dead Men's Volley", cd = [9.0, 8.5, 8.0, 7.5, 7.0], mana = 50, range = 900.0, w = [150, 170, 190, 210, 230], cast = 0.4, aim = "spot",
 				dmg = [70, 105, 140, 175, 210], share = 0.5, archers = [2, 3, 4, 5, 6],
@@ -262,6 +274,11 @@ const HEROES := {
 ## How the numbers that grow are named to the player. pct shows a share as a percentage, unit follows the number.
 const RANKED := {
 	reach = { label = "Weapon reach" },
+	more = { label = "Headshot damage", pct = true },
+	steal = { label = "Attack damage stolen", pct = true },
+	tough = { label = "Armor for each enemy hero" },
+	mushroom = { label = "Mushroom's healing" },
+	last = { label = "Fights on", unit = " seconds" },
 	w = { label = "Radius" },
 	archers = { label = "Archers" },
 	men = { label = "Swordsmen" },
