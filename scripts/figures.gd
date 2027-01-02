@@ -4,14 +4,18 @@ class_name Figures
 ## Each figure looks for a sculpted model first: res://models/<name>.glb (see models/README.md for the names).
 ## When there is none it builds a plain stand-in from a few blocks, so the game always runs.
 
-const HEIGHT := { jacques = 150.0, augustine = 160.0, leshy = 190.0, kratt = 252.0, condamne = 160.0, osman = 190.0, risen = 100.0, banner = 250.0, pike = 100.0, shot = 104.0, cannon = 60.0, sprite = 60.0, stump = 120.0,
+const HEIGHT := { jacques = 150.0, augustine = 160.0, leshy = 190.0, kratt = 252.0, condamne = 160.0, osman = 190.0, swan = 168.0, risen = 100.0, banner = 250.0, pike = 100.0, shot = 104.0, cannon = 60.0, sprite = 60.0, stump = 120.0,
 	tower1 = 300.0, tower2 = 390.0, guardian = 430.0, circle = 80.0, throne = 390.0 }
 
 ## How tall each sculpted troop is from foot to crown, where that differs from the height its health bar needs (putti and ba-birds hover, the scarab rears up).
-const SIZE := { pike_0 = 98.0, pike_1 = 104.0, shot_0 = 72.0, shot_1 = 64.0, guardian_1 = 335.0 }
+const SIZE := { pike_0 = 100.0, pike_1 = 105.0, shot_0 = 72.0, shot_1 = 64.9, guardian_1 = 335.0 }
+
+## The creatures of the neutral camps, one myth to a lane: Norse, Celtic, Slavic, Basque. A camp has one of the big and two of the small.
+const CAMPS := { stump = ["draugr", "boar", "idol", "basajaun"], sprite = ["dwarf", "reborn", "domovoi", "lamia"] }
+const CREATURE := { draugr = 150.0, boar = 155.0, idol = 160.0, basajaun = 158.0, dwarf = 78.0, reborn = 84.0, domovoi = 72.0, lamia = 84.0 }  ## how tall each is
 
 ## The colour of each hero's power.
-const MAGIC := { jacques = Color("a8bcf0"), augustine = Color("ffb938"), leshy = Color("7df0b0"), kratt = Color("ff8434"), condamne = Color("ff5a24"), osman = Color("3fe0e6") }
+const MAGIC := { jacques = Color("a8bcf0"), augustine = Color("ffb938"), leshy = Color("7df0b0"), kratt = Color("ff8434"), condamne = Color("ff5a24"), osman = Color("3fe0e6"), swan = Color("8fd0ff") }
 
 static var sight_mats: Array[ShaderMaterial] = []
 static var cache := {}
@@ -26,7 +30,7 @@ static func setup(sight: Texture2D) -> void:
 	bright = _mat(0.0, 1.0)
 	for m in sight_mats:
 		m.set_shader_parameter("sight", sight)
-	for k in ["pike", "shot", "risen", "archer", "banner"]:
+	for k in ["pike", "shot", "risen", "archer", "banner"] + CAMPS.stump + CAMPS.sprite:
 		for t in 2:
 			var f := file_for(k, t)
 			if f and not scenes.has(f):
@@ -217,10 +221,25 @@ static func part(parent: Node3D, key: String, make: Callable, mat: Material = nu
 # ---------------------------------------------------------------- figures
 
 ## A Figure node for a unit: `body` bobs, `arm` swings, `legs` walk. A sculpted model plays its own animations instead.
+## Which creature a neutral trooper is. Empty for everyone else, and where there is no model of it.
+static func creature(u: Unit) -> String:
+	var beast: String = CAMPS[u.sub][GameMap.camp_lane(u.camp)] if u.camp >= 0 and CAMPS.has(u.sub) else ""
+	return beast if beast and file_for(beast, u.team) else ""
+
+static func height_of(u: Unit) -> float:
+	var beast := creature(u)
+	return CREATURE[beast] if beast else HEIGHT[u.sub]
+
 static func make(u: Unit) -> Figure:
 	var f := Figure.new()
 	f.height = HEIGHT[u.sub]
 	f.sub = u.sub
+	var beast := creature(u)
+	if beast:
+		f.height = CREATURE[beast]
+		f.stride = Figure.CREATURE_STRIDE[beast]
+		f.sculpt(_sculpted(file_for(beast, u.team), f.height))
+		return f
 	var file := file_for(u.sub, u.team)
 	if file:
 		if u.kind == "hero":

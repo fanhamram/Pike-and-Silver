@@ -5,14 +5,18 @@ No code needs to change. Godot imports it the next time the project is opened.
 
 | File | What it is |
 | --- | --- |
-| `jacques.glb`, `augustine.glb`, `leshy.glb`, `kratt.glb`, `condamne.glb`, `osman.glb` | the heroes |
+| `jacques.glb`, `augustine.glb`, `leshy.glb`, `kratt.glb`, `condamne.glb`, `osman.glb`, `swan.glb` | the heroes |
+| `swan_wagon.glb` | one war wagon of Swan's fort, drawn by `scripts/bulwark.gd` |
 | `risen.glb`, `archer.glb`, `banner.glb` | the swordsmen Osman raises, the archers who shoot with him, and his banner |
 | `leshy_roots.glb`, `leshy_shrooms.glb` | the roots and mushrooms that Leshy's abilities grow, drawn by `scripts/growths.gd` |
 | `pike_0.glb`, `shot_0.glb`, `cannon_0.glb` | The Pantheon's troops |
 | `pike_1.glb`, `shot_1.glb`, `cannon_1.glb` | The Balance's troops |
 | `tower1_0.glb`, `tower2_0.glb`, `guardian_0.glb`, `circle_0.glb`, `throne_0.glb` | The Pantheon's structures (`_1` for The Balance) |
 | `rubble_0.glb`, `rubble_1.glb` | what is left of a fallen tower or guardian |
-| `sprite.glb`, `stump.glb` | neutral creatures |
+| `draugr.glb`, `dwarf.glb` | the neutral camps beside the first lane, Norse: one big, two small |
+| `boar.glb`, `reborn.glb` | beside the second lane, Celtic |
+| `idol.glb`, `domovoi.glb` | beside the third lane, Slavic |
+| `basajaun.glb`, `lamia.glb` | beside the fourth lane, Basque. Which creature stands where is `CAMPS` in `scripts/figures.gd` |
 
 **Size and direction.** Any size works, because the game scales each model to the right height. The model should stand
 upright and face forward the usual glTF way (+Z). In Blender that means facing the front view (Numpad 1).
@@ -20,7 +24,7 @@ upright and face forward the usual glTF way (+Z). In Blender that means facing t
 A mesh whose name begins with `Weapon` is left out of that measurement, so a long weapon does not shrink its owner.
 
 **Animations.** Name them `idle`, `walk`, `attack`, `ability_q`, `ability_w`, `ability_e`, `ability_r`, `stun` and `die`.
-Jacques, Augustine, Condamne and Osman also have `ready`, how they stand while there is a fight on. Augustine has `charge`, his run with the halberd levelled. Kratt has `stalk`, his walk while unseen, and `whirl`, one turn of his storm.
+Jacques, Augustine, Condamne, Osman and Swan also have `ready`, how they stand while there is a fight on. Augustine has `charge`, his run with the halberd levelled. Swan has `guard`, how he kneels behind his planted shield, and `lift`, taking it up again. Kratt has `stalk`, his walk while unseen, and `whirl`, one turn of his storm.
 Kratt's wheel is turned by the game, not by the animations, except in `whirl` and `die`. Condamne's fires are lit by the game at the `Basket` bone and in her left hand. Troops can have `aim`, played while they take aim.
 Towers and guardians have `idle`, `aim` and `attack`, and the second tower has `beam` instead of `attack`. The game turns every bone directly under `Root` to face the target, so weight whatever should stand still to `Root` itself.
 A bone called `Mirror` is also tipped down at the target, and shots leave from a bone called `Muzzle`. A bone called `Sun` is the shot itself: it vanishes when it is thrown and grows back.
@@ -28,5 +32,6 @@ Any that are missing fall back to `attack` or `idle`, and a model with no animat
 
 Osman's swordsmen also have `aim`, `rise` (0.6 seconds, as long as `rise` in `OSMAN` in `scripts/data.gd`) and `die`. His archers have one clip, `volley`, in which they shoot at 0.4 seconds, when Osman does. His banner has `plant`, `idle` and `die`.
 
-**Budget.** Heroes here have about 25,000 triangles (Condamne, with the most detailed face, has 28,000, and Osman, with the most layers, has 28,000) and one 2048 colour texture. That is about twice what
-fan-made League of Legends skins use (around 11,000 to 13,000). Troops come in crowds, so they have about 3,000 to 4,000 triangles and one 1024 colour texture each.
+**Budget.** Heroes here have about 25,000 triangles (Condamne, with the most detailed face, has 28,000, Osman, with the most layers, has 28,000, and Swan, with a shield and a flail to carry, has 28,600) and one 2048 colour texture. That is about twice what
+fan-made League of Legends skins use (around 11,000 to 13,000). Troops come in crowds, so they have about 3,400 to 5,500 triangles and one 1024 colour texture each.
+Towers have 5,500 to 9,000 triangles and guardians 12,500 to 16,600, with one 2048 colour texture each, because they stand twice as tall as a hero. Their rubble has a 1024 one.

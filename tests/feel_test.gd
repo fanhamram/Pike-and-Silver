@@ -117,6 +117,20 @@ func _init() -> void:
 		m.world.frame(0.016)
 	var i := m.world.impacts
 	ok("and all of it clears away", i.purse.is_empty() and i.fallen.is_empty() and i.sparks.is_empty() and i.knocks.is_empty())
+	var seen := {}
+	var same := true
+	for c in m.g.camps.size():
+		if m.g.camps[c].alive == 0:
+			m.g._spawn_camp(c)
+	for n in m.g.units.filter(func(n): return n.kind == "neutral"):
+		var beast := Figures.creature(n)
+		var key: String = n.sub + str(GameMap.camp_lane(n.camp))
+		same = same and beast != "" and seen.get(key, beast) == beast
+		seen[key] = beast
+		var f := Figures.make(n)
+		same = same and f.player != null and f.height == Figures.CREATURE[beast]
+		f.free()
+	ok("each lane's two camps hold the creatures of one myth", same and seen.size() == 8, str(seen.values()))
 	for what in Sounds.TAKES:
 		if m.sounds.made[what].is_empty():
 			ok("there is a sound for " + what, false)

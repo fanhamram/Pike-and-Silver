@@ -7,11 +7,14 @@ const CLIPS := {
 	idle = ["idle"], walk = ["walk", "run"], attack = ["attack", "attack1"], Q = ["ability_q", "attack"], E = ["ability_e", "attack"],
 	R = ["ability_r", "attack"], W = ["ability_w", "attack"], stun = ["stun", "idle"], charge = ["charge", "ability_e", "run", "walk"],
 	beam = ["beam", "aim"], aim = ["aim", "idle"], ready = ["ready", "idle"], stalk = ["stalk", "walk"], whirl = ["whirl", "ability_r"], die = ["die", "stun"], rise = ["rise", "idle"], plant = ["plant", "idle"],
+	guard = ["guard", "ability_w"], lift = ["lift", "idle"],
 }
 ## The speed at which the feet in a hero's walk keep hold of the ground. It is the speed the clip was made for, see sculpt/.
-const STRIDE := { jacques = 325.0, augustine = 345.0, leshy = 330.0, kratt = 342.0, condamne = 328.0, osman = 330.0 }
+const STRIDE := { jacques = 325.0, augustine = 345.0, leshy = 330.0, kratt = 342.0, condamne = 328.0, osman = 330.0, swan = 330.0 }
 ## The same for Osman's dead.
 const DEAD_STRIDE := 273.0
+## The same for the creatures of the neutral camps.
+const CREATURE_STRIDE := { draugr = 210.0, boar = 228.0, idol = 204.0, basajaun = 219.0, dwarf = 162.0, reborn = 180.0, domovoi = 130.0, lamia = 211.0 }
 ## How long a clip takes to take over from the last. Kratt jerks from one to the next.
 const EASE := { kratt = 0.05 }
 
@@ -24,6 +27,7 @@ var height := 100.0
 var float_by := 0.0
 var walk := 0.0
 var player: AnimationPlayer
+var stride := 345.0  # the walking speed at which a troop's feet keep hold of the ground
 var clip := ""
 var was_cast := ""  # the last ability they used
 var mats: Array[ShaderMaterial] = []  # a hero's own materials, see shaders/hero.gdshader
@@ -38,6 +42,7 @@ var sub := ""
 var quirks: Quirks
 var turret: Turret  # on towers and guardians: what turns toward the target
 var hurt := 0.0
+var lifted := 9.0        ## how long ago a planted shield was taken up
 var drawn := 0.0  # how far into a wind-up the clip is
 var winding := false
 var fires: Array[Dictionary] = []  # the flames Condamne carries, see Flames
@@ -70,7 +75,7 @@ func sculpt(model: Node3D) -> void:
 	var found := model.find_children("*", "AnimationPlayer", true, false)
 	if found:
 		player = found[0]
-		for a in ["idle", "walk", "run", "stun", "stalk", "ready", "charge", "beam"]:
+		for a in ["idle", "walk", "run", "stun", "stalk", "ready", "charge", "beam", "guard"]:
 			var n := _find(a)
 			if n:
 				player.get_animation(n).loop_mode = Animation.LOOP_LINEAR
@@ -121,6 +126,7 @@ const REST := {
 	leshy = { Q = 0.6, W = 0.5, E = 0.7, R = 0.94 }, kratt = { Q = 0.54, W = 0.36, E = 0.62, R = 0.0 },
 	augustine = { Q = 0.3, R = 0.85 }, jacques = { Q = 0.45, W = 0.35, E = 0.36, R = 0.7 },
 	condamne = { Q = 0.42, W = 0.48, E = 0.5, R = 1.4 }, osman = { Q = 0.55, E = 0.5, R = 0.9 },
+	swan = { Q = 0.48, W = 0.3, R = 0.64 },
 }
 ## And how long after a blow, standing still.
 const FOLLOW := { leshy = 0.6 }
@@ -207,6 +213,7 @@ func _hero(u: Unit, sp: float, moving: bool, dt: float, since: float) -> void:
 		was_cast = u.cast.key
 	if casts or u.spin or u.dash:
 		kick = 0.0
+	lifted = 0.0 if u.brace else lifted + dt
 	if u.whirl:  # kept in step with the rules: he has to be whole again when it ends
 		var t: float = Data.KRATT.whirl_time - u.whirl.t
 		storm = t if clip != "whirl" or absf(storm + dt - t) > 0.08 else storm + dt
@@ -224,7 +231,7 @@ func _hero(u: Unit, sp: float, moving: bool, dt: float, since: float) -> void:
 	var after: bool = kick < REST[who].get(was_cast, 0.0) and not moving
 	var struck: bool = since < (0.3 if moving else FOLLOW.get(who, 0.45)) and kick > since + 0.05
 	var wary: bool = (u.target != null or minf(since, kick) < WARY) and _find("ready") != ""
-	_play("stun" if u.stun > 0 else "charge" if u.dash else was_cast if casts or u.sweep or u.spin or after else "attack" if u.wind > 0 or struck
+	_play("stun" if u.stun > 0 else "charge" if u.dash else was_cast if casts or u.sweep or u.spin or after else "guard" if u.brace else "lift" if lifted < 0.42 and not moving else "attack" if u.wind > 0 or struck
 		else ("stalk" if u.hid > 0.5 else "walk") if moving else "ready" if wary else "idle")
 	player.speed_scale = clampf(sp / STRIDE[who] / (1 + Data.KRATT.stalk_speed * u.hid if clip == "stalk" else 1.0), 0.5, 2.0) if clip in ["walk", "stalk"] else 1.0
 	if clip == "attack":
@@ -326,8 +333,8 @@ func pose(u: Unit, at: Vector2, clock: float, dt: float, since: float) -> void:
 		if u.sub == "banner":
 			_play("plant" if Data.OSMAN.banner_time - u.life < 0.85 else "idle")
 			return
-		_play("rise" if u.rise > 0 else "stun" if u.stun > 0 else "attack" if since < 0.4 else "aim" if u.sub in ["pike", "shot", "risen"] and u.wind > 0 and not moving else "walk" if moving else "idle")
-		player.speed_scale = clampf(sp / (DEAD_STRIDE if u.sub == "risen" else 345.0), 0.6, 1.6) if clip == "walk" else 1.0
+		_play("rise" if u.rise > 0 else "stun" if u.stun > 0 else "attack" if since < 0.4 else "aim" if u.sub in ["pike", "shot", "risen", "stump", "sprite"] and u.wind > 0 and not moving else "walk" if moving else "idle")
+		player.speed_scale = clampf(sp / (DEAD_STRIDE if u.sub == "risen" else stride), 0.6, 2.0 if u.kind == "neutral" else 1.6) if clip == "walk" else 1.0
 		if held > 0:
 			player.speed_scale = 0.03
 		return
