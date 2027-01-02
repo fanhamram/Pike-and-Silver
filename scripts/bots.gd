@@ -3,9 +3,12 @@ extends RefCounted
 ## The computer players. They only know what their team can see.
 
 var g: Game
+var wits: Wits
+var chores := {}   ## hero id -> the camp of creatures they are busy with
 
 func _init(game: Game) -> void:
 	g = game
+	wits = Wits.new(game)
 
 func shop(h: Unit) -> String:
 	var id := g.next_buy(h)
@@ -139,6 +142,7 @@ func think(h: Unit, dt: float) -> void:
 	h.plan_t -= dt
 	if h.think > 0:
 		return
+	wits.look(h.team)
 	var skill: Dictionary = Data.BOT[h.bot]
 	h.think = skill.react * g.rng.randf_range(0.7, 1.3)
 	var foe: Unit = null
@@ -252,17 +256,12 @@ func think(h: Unit, dt: float) -> void:
 			h.recall = 0
 		else:
 			return
-	var cost := maxf(g.quote(h, next).price, 1000.0) if next else 0.0  # a single part is not worth the walk
-	if cost > 0 and h.offerings >= cost and (fd > 1000 or h.offerings > cost + 600) and friends == 0:
-		for s in GameMap.SHOPS:
-			if h.pos.distance_to(s) < 1900:
-				_go(h, s + (home - s).normalized() * 150)
-				return
-		if threat == 0 and fd > 1200:
-			_slip_home(h)
-			return
+	if _errand_to_shop(h, next, foe, fd, threat, friends, hpf):
+		return
 
 	if foe == null and _flush(h, hpf, skill):
+		return
+	if hpf > 0.45 and not ward and h.cast.is_empty() and h.hid <= 0 and not h.whirl and _hunt(h, fd, around):
 		return
 
 	if h.whirl:  # stay on top of whoever is caught in it
@@ -279,17 +278,16 @@ func think(h: Unit, dt: float) -> void:
 	var killable := false
 	var brave := false
 	var covered := false
+	var losing := false
+	var close := foe  # the nearest enemy; `foe` from here on is the one worth going for
+	var closest := fd
 	if foe:
+		var odds := wits.odds(h.team, h.pos.lerp(foe.pos, 0.5)) if h.doomed.is_empty() else 9.0
+		brave = odds * skill.aggr > 0.95
+		losing = odds * skill.aggr < 0.6
+		foe = wits.prey(h, foe)
+		fd = h.pos.distance_to(foe.pos)
 		killable = foe.hp < foe.max_hp * 0.35
-		var ours := h.hp + h.dmg * 4
-		var theirs := foe.hp + foe.dmg * 4
-		for o in g.heroes:
-			if o != h and not o.dead and o.pos.distance_to(foe.pos) < 900:
-				if o.team == h.team:
-					ours += (o.hp + o.dmg * 4) * 0.7
-				elif g.sees(h.team, o):
-					theirs += (o.hp + o.dmg * 4) * 0.7
-		brave = ours * skill.aggr > theirs * 0.85 or not h.doomed.is_empty()
 		var bait := tower != null and h.pos.distance_to(tower.pos) < tower.attack_range + h.r + 20  # troops are no shield for whoever hits a hero there
 		covered = tower != null and foe.pos.distance_to(tower.pos) < tower.attack_range + 40 and (soak < 2 or bait) and not (foe.hp < h.dmg * 1.6 and hpf > 0.7 and fd < h.attack_range + 60) and h.doomed.is_empty()
 		if h.cast.is_empty() and not (covered and bait) and g.rng.randf() < skill.abil and _cast(h, foe, fd, brave, covered, skill):
@@ -304,8 +302,11 @@ func think(h: Unit, dt: float) -> void:
 		var away := tower.pos + (h.pos - tower.pos).normalized() * (tower.attack_range + 260)
 		_go(h, away.lerp(_at(h.team, l, _prog(h.team, l, tower.pos) - tower.attack_range - 260), 0.5))
 		return
-	if h.attack_range > 300 and foe and fd < 400 and h.atk_cd > 0.3 and h.doomed.is_empty():  # keep the halberd at arm's length
-		g.move(h, h.pos + ((h.pos - foe.pos).normalized() + (home - h.pos).normalized()) * 130)
+	if losing and not killable and closest < close.attack_range + 420 and h.hid < 1:  # too many of them, so give ground and wait for friends
+		_go(h, _back(h, l, close))
+		return
+	if h.attack_range > 300 and close and closest < 400 and h.atk_cd > 0.3 and h.doomed.is_empty():  # keep the halberd at arm's length
+		g.move(h, h.pos + ((h.pos - close.pos).normalized() + (home - h.pos).normalized()) * 130)
 		return
 	if h.sub in ["augustine", "kratt"] and h.veil <= 0 and g.ready(h, "Q") and h.mana > (h.max_mana * 0.55 if h.sub == "augustine" else 230.0):  # Kratt keeps enough for an ambush
 		var n := 0
@@ -331,6 +332,12 @@ func think(h: Unit, dt: float) -> void:
 	if ward and h.pos.distance_to(ward.pos) > 620:
 		_go(h, _behind(h, ward, foe, tower, soak))
 		return
+
+	if not ward and hpf > 0.45 and (foe == null or fd > 1000):
+		var friend := wits.in_need(h)
+		if friend:
+			_go(h, friend.pos)
+			return
 
 	# targets, best first
 	if foe and not covered and Game.lined_up(h, foe) and fd - foe.r < Game.reach_to(h, foe):  # a headshot is there for the taking
@@ -369,6 +376,67 @@ func think(h: Unit, dt: float) -> void:
 		_go(h, _behind(h, ward, foe, tower, soak))
 		return
 	_hold(h, l, goal, tower, soak, skill)
+
+## Where to fall back to: down the lane toward home, but away from who is after it when they stand in between.
+func _back(h: Unit, l: int, foe: Unit) -> Vector2:
+	var s := _prog(h.team, l, h.pos)
+	var p := _at(h.team, l, maxf(s - 700, 0))
+	if p.distance_to(h.pos) > 1200 or (p - h.pos).normalized().dot((foe.pos - h.pos).normalized()) > 0.3:
+		return h.pos + ((h.pos - foe.pos).normalized() + (GameMap.HOME[h.team] - h.pos).normalized()) * 300
+	return p
+
+## Nothing going on in the lane: the creatures of a camp close by are worth something too.
+func _hunt(h: Unit, fd: float, around: Array[Unit]) -> bool:
+	var now: int = chores.get(h.id, -1)
+	chores.erase(h.id)
+	if fd < 1300 or g.t < Data.RULES.camp_first:
+		return false
+	for u in around:
+		if u.team == 1 - h.team and u.kind in ["troop", "struct"] and u.pos.distance_to(h.pos) < (350.0 if now >= 0 else 760.0):
+			return false
+	var i := wits.camp_for(h, now)
+	if i < 0:
+		return false
+	chores[h.id] = i
+	var prey: Unit = null
+	var n := 0
+	for u in g.near(g.camps[i].pos, 560):
+		if u.kind == "neutral" and u.camp == i and g.sees(h.team, u):
+			n += 1
+			if prey == null or u.hp < prey.hp:
+				prey = u
+	if prey == null or h.pos.distance_to(prey.pos) > 700:
+		_go(h, g.camps[i].pos)
+		return true
+	if n > 1 and h.mana > h.max_mana * 0.5 and h.pos.distance_to(prey.pos) < 260 + h.attack_range * 0.5 and g.ready(h, "Q") and g.use(h, "Q", prey.pos):
+		return true
+	_hit(h, prey)
+	return true
+
+## Off to spend what it has earned. The more there is to spend, and the more it is hurt, the sooner it leaves its troops for that.
+func _errand_to_shop(h: Unit, next: String, foe: Unit, fd: float, threat: int, friends: int, hpf: float) -> bool:
+	if next == "":
+		return false
+	var cost := maxf(g.quote(h, next).price, 1000.0)  # a single part is not worth the walk
+	var urge := h.offerings / cost + (0.5 - hpf if hpf < 0.5 else 0.0)
+	if h.offerings < cost or urge < 1.5 and friends > 0 or foe and foe.hp < foe.max_hp * 0.35 and fd < 700:
+		return false
+	var goal := g.next_target(h.team, h.lane)
+	if goal and friends > 1 and h.pos.distance_to(goal.pos) < 1000 and goal.hp < goal.max_hp * 0.5 and hpf > 0.4 and urge < 4:
+		return false  # it is about to fall
+	if fd < 1000 and urge < 1.6:
+		return false
+	for s in GameMap.SHOPS:
+		if h.pos.distance_to(s) < 1900:
+			_go(h, s + (GameMap.HOME[h.team] - s).normalized() * 150)
+			return true
+	if threat == 0 and fd > 1200:
+		_slip_home(h)
+	elif urge > 1.9 and h.combat <= 0 or h.order == "move" and urge > 1.5:  # back to where the gods can be called
+		_go(h, GameMap.HOME[h.team])
+	else:
+		return false
+	return true
 
 ## A healing mushroom close by, nearer to h than to the enemy and out of reach of their towers.
 func _forage(h: Unit, foe: Unit) -> bool:
