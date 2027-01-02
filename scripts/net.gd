@@ -9,7 +9,7 @@ signal changed             ## who is here, what they picked, or how the connecti
 const PORT := 16220        ## UDP. The host's router has to let this through for players outside the house
 const MOST := 11           ## besides the host
 const WAIT := 10.0         ## seconds to wait for an answer when joining
-const ORDERS := ["move", "attack", "attack_move", "stop", "start_recall", "learn", "buy", "sell", "use"]
+const ORDERS := ["move", "attack", "attack_move", "stop", "start_recall", "learn", "buy", "sell", "use", "call_out"]
 const NAME := 16           ## letters in a player's name
 
 var main: Main
@@ -440,7 +440,7 @@ static func order(g: Game, press: Press, what: String, args: Array) -> void:
 	var h := press.h
 	var a: Variant = args[0] if args else null
 	match what:
-		"move", "attack_move" when a is Vector2 and a.is_finite():
+		"move", "attack_move", "call_out" when a is Vector2 and a.is_finite():
 			g.call(what, h, a.clamp(Vector2.ZERO, Vector2.ONE * GameMap.SIZE))
 		"attack" when a is int:
 			for u in g.units:

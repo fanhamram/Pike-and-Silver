@@ -151,6 +151,9 @@ func think(h: Unit, dt: float) -> void:
 	var ward := _ward(h) if _supports(h) else null
 	if ward:
 		h.lane = GameMap.nearest_lane(ward.pos)
+	var call := Calls.heard(g, h)
+	if call and call.on and call.on.kind == "struct" and call.on.lane >= 0:
+		h.lane = call.on.lane
 	var l := h.lane
 	var home: Vector2 = GameMap.HOME[h.team]
 	var hpf := h.hp / h.max_hp if h.doomed.is_empty() else 1.0  # nothing left to lose
@@ -274,7 +277,15 @@ func think(h: Unit, dt: float) -> void:
 			h.recall = 0
 		else:
 			return
-	if _errand_to_shop(h, next, foe, fd, threat, friends, hpf):
+	if call and h.cast.is_empty() and h.whirl.is_empty():   # somebody asked for them, and that comes before anything of their own
+		var to: Variant = Calls.answer(g, h, call, fd)
+		if to is Unit:
+			_hit(h, to)
+			return
+		if to != null:
+			_go(h, to)
+			return
+	elif _errand_to_shop(h, next, foe, fd, threat, friends, hpf):
 		return
 
 	if foe == null and _flush(h, hpf, skill):

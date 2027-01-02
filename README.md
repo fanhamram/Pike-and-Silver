@@ -46,6 +46,7 @@ Matches count once they have been played to the end, unless the testing tools in
 | R again, as the werewolf | turns back into Wolfe before the time is over |
 | Ctrl or Shift + Q, W, E, R | spend a point on that ability, or click the + above it. Use Shift in a browser, where Ctrl+W closes the tab |
 | A | walk toward the cursor and attack anything on the way. A left click right after it does the same where you click |
+| G | call your side to the cursor, or to that spot on the minimap. Up to three computer players who are near and fit enough come: to attack the enemy hero there, take the tower, hold your own tower, fight the serpent, or just be there |
 | S | stop |
 | B | recall to base |
 | P | shop, in your base or at either jungle shop |
@@ -98,6 +99,7 @@ The match runs on the host's computer, so it ends if the host leaves, and nobody
 | The lane screen | `scripts/lane_select.gd` |
 | How a hero's face is framed at the bottom of the screen | `FACE` for everyone and `FACES` for one hero, in `scripts/hud.gd`. It follows the model's `Head` bone, so a new hero with one often needs nothing |
 | How long everyone keeps to the lane they start in | `lane_time` in `scripts/data.gd` |
+| Calling for help with G | `scripts/calls.gd` |
 | How the computer plays | `scripts/bots.gd` for what it does, `scripts/wits.gd` for how it judges a fight, picks a target and shares out the lanes, `MIND` in `scripts/data.gd` for when it gives ground, attacks and shops |
 | What Leshy's spores, roots and mushrooms look like | `scripts/growths.gd` |
 | What Kratt's wind, scythe sweep and storm look like | `scripts/winds.gd`, `shaders/storm.gdshader` |

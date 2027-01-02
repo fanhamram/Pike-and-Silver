@@ -29,6 +29,8 @@ var events: Array[Dictionary] = []
 var camps: Array[Dictionary] = []
 var structs := [[], []]           ## [team][lane] -> { tower1, tower2, guardian, circle }
 var thrones: Array[Unit] = []
+var calls: Array[Dictionary] = [{}, {}]   ## the last call for help on each side. See scripts/calls.gd
+var called_at := {}                       ## hero id -> when they last called
 var solid_structs: Array[Unit] = []
 var solid_near := {}       ## those of them close to each square of 200 by 200
 var next_ship: float = Data.SHIP.first   ## seconds until the ship of Isis comes again
@@ -861,6 +863,10 @@ func took_part(h: Unit) -> Array[Unit]:
 
 func _lately(notes: Dictionary, o: Unit) -> bool:
 	return t - notes.get(o.id, -99.0) <= R.took_part
+
+## Calls the computer players of h's side to a place.
+func call_out(h: Unit, at: Vector2) -> bool:
+	return Calls.make(self, h, at)
 
 ## Health given by an ability. It counts toward what the healer has done, and shows.
 func mend(src: Unit, u: Unit, n: float, from: Unit = null) -> void:
@@ -3355,7 +3361,7 @@ func let_go(h: Unit) -> void:
 func _hurl(h: Unit, to: Vector2, wide_: float, dmg: float, cast: Dictionary) -> void:
 	var u: Unit = h.grip.on
 	let_go(h)
-	to = free_near(to, u.team)
+	to = free_near(to, u.team if u.team < 2 else h.team)   # creatures have no side, and no gates of their own
 	var time: float = Data.GOLEM.flight
 	u.shove = { v = (to - u.pos) / time, t = time, dur = time, to = to, lands = wide_, by = h, dmg = dmg, cast = cast }
 	u.stun = maxf(u.stun, time)

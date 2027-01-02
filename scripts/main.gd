@@ -19,10 +19,12 @@ const TIPS := {
 	beacon = "An old signal fire. Stand under the tower to light it, and your side sees everything around it while it burns. Rain puts it out.",
 	ship = "The ship of Isis lands where the minimap shows. Stand by it, with no enemy hero near, and your whole side gets its gift.",
 	serpent = "Jörmungandr is up in the middle of the river. Fight it with others: the side that kills it gets offerings, and stronger troops for two minutes.",
+	call = "Point at a place and press G to call your side there: to attack a hero, or to take or hold a tower. It works on the minimap too.",
 	shop = "You can afford an item. Walk to a jungle shop, or press B to recall.",
 }
 const SMOKE := Color("e8e4d6")
 const FIRE := Color("ffbe50")
+const CALL := 6.0          ## seconds a call for help stays on the ground and on the minimap
 const HUNT := 1.5          ## seconds after A in which a left click is an attack on the way too
 
 var world := World.new()
@@ -107,6 +109,7 @@ func _reset() -> void:
 	fallen = 0.0
 	pan = Vector2.ZERO
 	marks.clear()
+	world.calls.clear()
 	rings.clear()
 	told_mend.clear()
 	acc = 0
@@ -347,6 +350,9 @@ func _key(e: InputEventKey) -> void:
 			marks.append({ p = mouse, l = 0.5, c = Color("ff6a55") })
 			hunting = HUNT
 			held = false
+		KEY_G:
+			var spot := hud.minimap.spot()   # the cursor may be on the small map
+			give("call_out", [mouse if spot == Vector2.INF else spot])
 		KEY_M:
 			sounds.mute = not sounds.mute
 			hud.feed("Sound off" if sounds.mute else "Sound on")
@@ -598,6 +604,32 @@ func _beacon(e: Dictionary, seen: bool) -> void:
 			if seen:
 				sounds.play("hiss", 0.4, 0.9)
 
+## Somebody on your side calls for help.
+func _called(e: Dictionary) -> void:
+	world.calls = world.calls.filter(func(c): return c.by != e.by)
+	world.calls.append({ pos = e.pos, r = maxf(e.r, 40.0), by = e.by, l = CALL })
+	_ring(e.pos, 300, 0.8, Look.GOLD)
+	sounds.play("ping", 1.3, 0.8)
+	hud.overlay.word(e.pos + Vector2(0, -60), Calls.SAYS[e.what], Look.GOLD, 30)
+	for h in g.heroes:
+		if h.id in e.who:
+			hud.overlay.word(h.pos + Vector2(0, -75), "On my way", Marks.OURS, 22)
+	if e.by == me.id:
+		hud.feed("Nobody is near and well enough to come" if e.who.is_empty() else "%s will come" % _all(e.who.map(_name_of)))
+	else:
+		for h in g.heroes:
+			if h.id == e.by:
+				hud.feed("%s calls for help: %s" % [Game.called(h), Calls.SAYS[e.what]])
+
+func _name_of(id: int) -> String:
+	for h in g.heroes:
+		if h.id == id:
+			return h.name
+	return ""
+
+static func _all(names: Array) -> String:
+	return names[0] if names.size() < 2 else ", ".join(names.slice(0, -1)) + " and " + names[-1]
+
 func _serpent(e: Dictionary, seen: bool) -> void:
 	match e.what:
 		"stirs":
@@ -670,6 +702,10 @@ func _draw_ground(dt: float) -> void:
 		var k := clampf(r.l / r.m, 0, 1)
 		ink.ring(r.p, r.r * (1.1 - k * 0.8), 18 * k + 2, r.c, k, 7)
 	rings = rings.filter(func(r): return r.l > 0)
+	for c in world.calls:
+		c.l -= dt
+		world.marks.sight(c.pos, c.r + 46 + 16 * absf(sin(c.l * 4)), Look.GOLD, clampf(c.l, 0, 1), world.clock * 0.1)
+	world.calls = world.calls.filter(func(c): return c.l > 0)
 	for h in g.heroes:
 		if h.cast and h != me and world.shown(h) and not h.dead and not h.cast.lock and (Data.of(h).abilities[h.cast.key].range > 0 or h.cast.key == "Q" or h.sub == "leshy" or h.shape() + h.cast.key in ["krattR", "greenmanE", "werewolfE", "golemR"]):
 			_aim(h, h.cast.key, h.cast.to, me != null and h.team != me.team)
@@ -1069,6 +1105,9 @@ func _events() -> void:
 					hud.feed(_fall_text(e))
 					if e.sub == "circle" and g.vulnerable(g.thrones[e.team]):
 						hud.feed(("%s wakes. Now he can be killed, and he strikes at heroes who come near" if e.team != me.team else "%s wakes to defend his throne. Now he can be killed") % Idols.NAMES[e.team])
+			"call":
+				if me and e.team == me.team:
+					_called(e)
 			"say":
 				if me:
 					hud.feed(e.s)
@@ -1376,6 +1415,7 @@ func _tip_due(k: String) -> bool:
 		"beacon": return not Beacons.too_wet(g) and GameMap.beacons.any(func(p): return p.distance_to(me.pos) < 700)
 		"ship": return g.zones.any(func(z): return z.look == "ship" and z.won < 0)
 		"serpent": return g.serpent_up
+		"call": return g.t > 90 and g.heroes.any(func(h): return h.team == me.team and h != me and h.bot != "")
 		"shop":
 			var id := g.next_buy(me)
 			return id != "" and me.offerings >= g.quote(me, id).price and g.t > 60 and not g.at_shop(me)
