@@ -45,6 +45,6 @@ Wolfe's animations are ready for abilities that are not written yet. Which key e
 | `werewolf.glb` | `ability_w` | the maul. His jaws shut, and then he shakes what is in them | 0.24 s |
 | `werewolf.glb` | `ability_e` | the howl | 0.28 s |
 
-**Budget.** Heroes here have about 25,000 triangles (Condamne, with the most detailed face, has 28,000, Osman, with the most layers, has 28,000, and Swan, with a shield and a flail to carry, has 28,600) and one 2048 colour texture. That is about twice what
+**Budget.** Heroes here have about 25,000 triangles (Condamne, with the most detailed face, has 28,000, Osman, with the most layers, has 28,000, Swan, with a shield and a flail to carry, has 28,600, and Wolfe has 28,700 as a man and 26,900 as a werewolf) and one 2048 colour texture. That is about twice what
 fan-made League of Legends skins use (around 11,000 to 13,000). Troops come in crowds, so they have about 3,400 to 5,500 triangles and one 1024 colour texture each.
 Towers have 5,500 to 9,000 triangles and guardians 12,500 to 16,600, with one 2048 colour texture each, because they stand twice as tall as a hero. Their rubble has a 1024 one.
