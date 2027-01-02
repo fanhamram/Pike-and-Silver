@@ -2032,6 +2032,7 @@ func _tick_hero(h: Unit, dt: float) -> void:
 		if h.cd[k] > 0:
 			h.cd[k] -= dt
 	h.haste -= dt
+	h.crossed -= dt
 	if h.boon_t > 0:
 		Wilds.tick_boon(self, h, dt)
 	if h.loot > 0:
