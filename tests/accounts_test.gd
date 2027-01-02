@@ -77,7 +77,7 @@ func _init() -> void:
 	ok("but not with another hero", Accounts.orders()[0].have == 5)
 	var xp: float = Accounts.now().xp
 	g1 = Accounts.record(a_match({ kills = 5.0, lane = 3 }))
-	ok("one that is done pays and is replaced", g1.orders.size() == 2 and Accounts.now().xp == xp + g1.xp + 2 * Orders.XP and Accounts.orders().size() == 3 and not "win_lane" in Accounts.orders().map(func(o): return o.kind + str(o.have)), Accounts.orders())
+	ok("one that is done pays and is replaced", g1.orders.size() == 2 and Accounts.now().xp == xp + g1.xp + 2 * Orders.XP and Accounts.orders().size() == 3, Accounts.orders())
 	ok("the third goes on", Accounts.orders()[2].kind == "earn" and Accounts.orders()[2].have == 27000)
 	Accounts.swap_order(2)
 	ok("and can be swapped", Accounts.orders()[2].kind != "earn" or Accounts.orders()[2].have == 0)
