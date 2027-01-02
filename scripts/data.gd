@@ -49,6 +49,14 @@ const RING := {
 	c = Color("b9a4ff"),
 }
 
+## The signal fires in the jungle. See scripts/beacons.gd. Where the towers stand is in scripts/map.gd.
+const BEACON := {
+	r = 200.0, takes = 2.5,   # a side lights one by standing this near for this long with no enemy hero there
+	burns = 75.0,             # how long it burns once they leave
+	sees = 1250.0,            # how far around it that side sees
+	wet = 0.5,                # how hard it has to rain, from 0 to 1, to put it out
+}
+
 ## Storms come and go. See scripts/weather.gd.
 const STORM := {
 	first = 140.0, every = 130.0, more = 60.0,   # when the first clouds gather, and the least and the most added dry time between two storms

@@ -23,6 +23,8 @@ func _init() -> void:
 					spots[k] = n
 				elif not GameMap.is_outside(o.p):
 					loose.append([n, o.p])
+	for p in GameMap.beacons:   # the signal fires, which scripts/pyres.gd draws
+		spots[Vector2i(roundi(p.x), roundi(p.y))] = "beacon"
 	ok("nothing tall stands where you can walk", loose.is_empty(), str(loose.slice(0, 5)))
 	ok("everything that blocks the way can be seen", not "" in spots.values())
 	var odd := 0
@@ -30,7 +32,7 @@ func _init() -> void:
 		var a: String = spots[Vector2i(roundi(t.x), roundi(t.y))]
 		var q := GameMap.mir(Vector2(t.x, t.y))
 		var b: String = spots[Vector2i(roundi(q.x), roundi(q.y))]
-		odd += int(Scenery.TWIN.get(a, "") != b and Scenery.TWIN.get(b, "") != a)
+		odd += int(Scenery.TWIN.get(a, "") != b and Scenery.TWIN.get(b, "") != a and not (a == "beacon" and b == a))
 	ok("both sides give the same cover", odd == 0, "%d of %d differ" % [odd, GameMap.trees.size()])
 	var bent := 0.0
 	var close := 1e9

@@ -39,6 +39,11 @@ const RING_R := 240.0
 const RING_STONES := [[28.0, 0], [80.0, 2], [133.0, 1], [154.0, 0], [206.0, 1], [257.0, 2], [310.0, 0], [332.0, 1]]
 const STONE_R := 36.0         ## how much room a stone takes
 
+## The towers of the signal fires: each of these, and one more at the mirrored spot. All stand in the jungle beside a trail, one between an outer and a middle lane on either side of a base.
+const BEACONS := [Vector2(2190, 4720), Vector2(5350, 8300)]
+const BEACON_R := 66.0        ## how much room a tower takes
+const BEACON_CLEAR := 250.0   ## how far from it no tree stands
+
 const FAIRWAY := 130.0        ## how far from the river's middle no boulder lies, so that a ship gets through
 
 const LANE_HALF := 165.0      ## half the width of the road
@@ -73,6 +78,7 @@ static var camps: Array[Vector2] = []
 static var trees: PackedVector3Array = []   ## x, y, radius
 static var rings: Array[Vector2] = []       ## the middles of the two rings of standing stones
 static var stones: Array[Dictionary] = []   ## theirs: { kind, turn }, for the last of `trees`
+static var beacons: Array[Vector2] = []     ## the towers of the signal fires, which come right before the stones in `trees`
 static var forest: PackedVector3Array = []  ## scenery outside the playable edge
 static var lane_dist := PackedFloat32Array()
 static var trails: Array[PackedVector2Array] = []   ## the line down the middle of each
@@ -106,6 +112,8 @@ static func build() -> void:
 		for l in LANES:
 			var g := _crossing(l, team)
 			gates[team].append((g - CORNER[team]).angle())
+	for p in BEACONS:
+		beacons.append_array([p, mir(p)])
 	for c in CAMP_SPOTS:
 		camps.append(beside(c[0], c[1] * lengths[c[0]], c[2]))
 	for i in CAMP_SPOTS.size():
@@ -295,10 +303,15 @@ static func _plant() -> void:
 			for s in SHOPS:
 				if p.distance_to(s) < 420:
 					ok = false
+			for b in beacons:
+				if p.distance_to(b) < BEACON_CLEAR:
+					ok = false
 			if ok:
 				trees.append(Vector3(p.x, p.y, size))
 				var q := mir(p)
 				trees.append(Vector3(q.x, q.y, size))
+	for b in beacons:
+		trees.append(Vector3(b.x, b.y, BEACON_R))
 	_raise()
 	for i in trees.size():
 		var t := trees[i]

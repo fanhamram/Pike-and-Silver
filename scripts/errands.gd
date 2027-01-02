@@ -1,10 +1,12 @@
 class_name Errands
-## What a computer player leaves its lane for. `Bots.think` asks here before it turns to the lane's fight: about the great serpent and the ship of Isis, and the standing stones when they are the quicker way to the ship.
+## What a computer player leaves its lane for. `Bots.think` asks here before it turns to the lane's fight: about the great serpent, the ship of Isis and the signal fires, and the standing stones when they are the quicker way to the ship.
 
 const FAR := 4200.0        ## nobody walks farther than this for it
 const WELL := 0.5          ## nor with less than this share of their health
 const HUNT := 4000.0       ## and from how far they come to fight the serpent
 const CAMP := 640.0        ## how far from it they wait for each other
+const STROLL := 1700.0     ## how far they walk to light a signal fire in their own half
+const ALONE := 1300.0      ## and how far off every enemy they know of has to be
 
 ## Where h should walk to now instead of fighting in its lane, or the Unit to attack, or null. foe: the nearest enemy hero it knows of, fd: how far off they are.
 static func of(g: Game, h: Unit, foe: Unit, fd: float) -> Variant:
@@ -18,8 +20,31 @@ static func of(g: Game, h: Unit, foe: Unit, fd: float) -> Variant:
 		return hunt
 	for z in g.zones:
 		if z.look == "ship" and z.won < 0:
-			return _ship(g, h, z)
-	return null
+			var berth: Variant = _ship(g, h, z)
+			if berth != null:
+				return berth
+	return _beacon(g, h) if foe == null or fd > ALONE else null
+
+## A signal fire that does not burn for their side yet. The nearest of them goes, and only when nothing else is near. Those in their own half are worth a longer walk, and only there do they undo the enemy's.
+static func _beacon(g: Game, h: Unit) -> Variant:
+	if g.t < 45 or Weather.dull(g) > 0.1 or not Data.BOT[h.bot].team:   # it would go out again in a moment
+		return null
+	var best: Variant = null
+	var bd := INF
+	for n in GameMap.beacons.size():
+		var p := GameMap.beacons[n]
+		var d := h.pos.distance_to(p)
+		var home := p.distance_to(GameMap.HOME[h.team]) < p.distance_to(GameMap.HOME[1 - h.team])
+		if d > (STROLL if home else STROLL / 2) or d > bd:
+			continue
+		var z := Beacons.at(g, n)
+		if z and (z.team == h.team and z.t > 8 or z.team == 1 - h.team and not home):
+			continue
+		if g.heroes.any(func(o): return o != h and not o.dead and (o.team == h.team and o.pos.distance_to(p) < d and o.hp > o.max_hp * WELL or o.team != h.team and g.sees(h.team, o) and o.pos.distance_to(p) < 900)):
+			continue
+		best = p + (h.pos - p).normalized() * (Data.BEACON.r - 60)
+		bd = d
+	return best
 
 ## The serpent takes several of them together. They go when those nearest to it would win, wait for each other close by, and turn back when the enemy has the better of them there.
 static func _serpent(g: Game, h: Unit) -> Variant:

@@ -106,6 +106,7 @@ func _marks() -> void:
 	_current(k)
 	_ashes(k)
 	_rings(k, dark)
+	_fires(k, dark)
 	_coil(k, dark)
 	for z in g.zones:
 		if z.look == "ship":
@@ -162,6 +163,27 @@ func _rings(k: float, dark: Color) -> void:
 			marks.draw_circle(p * k + Vector2.from_angle(TAU * (i + 0.5) / 8) * r, 1.6, c)
 		if open:
 			marks.draw_circle(p * k, 2.4, c)
+
+## The towers of the signal fires, with a flame in the color of the side that lit it, and how far that side sees from there.
+func _fires(k: float, dark: Color) -> void:
+	for n in GameMap.beacons.size():
+		var p := GameMap.beacons[n] * k
+		var z := Beacons.at(world.g, n)
+		var side: int = z.team if z else -1
+		var c := Color("a59c8c") if side < 0 else Color("ff5a45") if Sides.foe(side) else Color("6db8ff")
+		if side >= 0:
+			marks.draw_arc(p, Data.BEACON.sees * k, 0, TAU, 40, Color(c, 0.28 * clampf(z.t / 8, 0, 1)), 1.2, true)
+		var s := 1.0 + (0.3 * absf(sin(world.clock * 7)) if z and z.held > 0 else 0.0)
+		var base := PackedVector2Array([Vector2(-3.4, 6), Vector2(-2.2, 0), Vector2(2.2, 0), Vector2(3.4, 6)])
+		var fire := PackedVector2Array([Vector2(-3.6, -1), Vector2(-3.2, -4), Vector2(-1.4, -5.6), Vector2(0.4, -9), Vector2(2.6, -5.4), Vector2(3.6, -2.6), Vector2(3.2, -1)]) if side >= 0 else PackedVector2Array([Vector2(-3.2, -2), Vector2(3.2, -2), Vector2(2.2, 0), Vector2(-2.2, 0)])
+		for shape in [base, fire]:
+			for i in shape.size():
+				shape[i] = p + shape[i] * s
+			var edge: PackedVector2Array = shape.duplicate()
+			edge.append(shape[0])
+			marks.draw_polyline(edge, dark, 3.5, true)
+		marks.draw_colored_polygon(base, Color("cfc6b4"))
+		marks.draw_colored_polygon(fire, c)
 
 ## While it rains, marks that run down the river show which way it carries you.
 func _current(k: float) -> void:
