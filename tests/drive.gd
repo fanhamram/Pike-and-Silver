@@ -14,7 +14,7 @@ func _init() -> void:
 	root.add_child.call_deferred(m)
 	await frames(20)
 	RenderingServer.render_loop_enabled = false  # only draw the frames that are saved; needs --fixed-fps 60
-	for s in ["start", "lanes", "lane", "fight", "jacques", "leshy", "kratt", "condamne", "osman", "swan", "learn", "base", "enemy", "shop", "end"]:
+	for s in ["start", "lanes", "lane", "fight", "jacques", "leshy", "kratt", "condamne", "osman", "swan", "innates", "learn", "base", "enemy", "shop", "end"]:
 		if want.is_empty() or s in want:
 			var t := Time.get_ticks_msec()
 			await call(s)
@@ -522,6 +522,82 @@ func swan() -> void:
 	while m.g.forts and m.g.forts[0].t > 0.2:
 		await process_frame
 	await snap("swan_R_leave")
+
+## The innate passives: how they are told to you, Jacques's count and headshots, and armor going soft under Condamne.
+func innates() -> void:
+	m.pick = "jacques"
+	m.to_start()
+	await frames(4)
+	await snap("innate_choose_jacques")
+	m.pick = "condamne"
+	m.hud.first_screen()
+	await frames(4)
+	await snap("innate_choose_condamne")
+	for hero in ["jacques", "condamne", "kratt"]:
+		await new_match(hero, 1)
+		var me := m.me
+		var foe: Unit = m.g.heroes[1]
+		for h in m.g.heroes:
+			h.bot = ""
+			m.g.stop(h)
+			h.level = 7
+			h.know(3)
+			m.g.recalc(h)
+			h.hp = h.max_hp
+			h.mana = h.max_mana
+		var at := GameMap.at(1, 5300)
+		var along := (GameMap.at(1, 5700) - at).normalized()
+		put(me, at)
+		put(foe, at + along * (420 if hero != "kratt" else 220))
+		me.face = along.angle()
+		foe.face = me.face + PI
+		await frames(10)
+		aim(m.hud.innate.box.get_global_rect().get_center())
+		await frames(4)
+		await snap("innate_%s_tooltip" % hero)
+		aim(Vector2(200, 200))
+		m.g.attack(me, foe)
+		if hero == "jacques":
+			while me.tally < 3:
+				await process_frame
+			await snap("innate_count")
+			while me.tally < 5:
+				await process_frame
+			await frames(12)
+			await snap("innate_ready")
+			while not m.g.projs.any(func(p): return p.look == "head"):
+				await process_frame
+			await frames(5)
+			await snap("innate_headshot")
+			await frames(12)
+			await snap("innate_headshot_lands")
+			m.g.stop(me)
+			foe.hp = foe.max_hp
+			put(foe, at + along * 980)
+			m.g._release(me, { key = "E", lock = null, dir = along.angle(), to = foe.pos })
+			while not Game.lined_up(me, foe):
+				await process_frame
+			await frames(6)
+			await snap("innate_exposed")
+			m.g.attack(me, foe)
+			var from := me.pos
+			while foe.exposed_t > 0:
+				await process_frame
+			print("  shot from ", roundi(me.pos.distance_to(foe.pos)), " away without a step: ", me.pos.distance_to(from) < 2, ", count ", me.tally)
+		elif hero == "kratt":
+			while foe.robbed < 0.085:
+				await process_frame
+			await frames(10)
+			print("  stole ", me.loot)
+			await snap("innate_stolen")
+		else:
+			m.g._release(me, { key = "Q", lock = null, dir = along.angle(), to = foe.pos })
+			await frames(110)
+			print("  softened by ", foe.shred)
+			await snap("innate_softened")
+			m.g._release(me, { key = "W", lock = null, dir = along.angle(), to = foe.pos })
+			await frames(45)
+			await snap("innate_softened_and_melted")
 
 ## Learning abilities: the + above each, the tooltip, the keys, and the ultimate at level 6.
 func learn() -> void:
