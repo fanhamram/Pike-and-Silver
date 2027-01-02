@@ -131,6 +131,7 @@ func to_start(quietly := false) -> void:
 	world.set_game(g, null)
 	world.look_at_point = GameMap.at(1, GameMap.lengths[1] / 2)
 	hud.play.visible = false
+	hud.overlay.visible = false  # bars and numbers would only run through the words of the menus
 	hud.start.visible = true
 	if not quietly:
 		hud.first_screen()
@@ -187,6 +188,7 @@ func enter(list: Array, index: int, way: int) -> void:
 	hud.clear_start()
 	hud.start.visible = false
 	hud.play.visible = true
+	hud.overlay.visible = true
 	hud.feed(("You fight for %s" % Data.TEAMS[me.team].name if net.online() else "The Pantheon against The Balance") + ". Troops march in %d seconds" % Data.RULES.first_wave)
 
 ## Has the player's hero do something. Every command goes through here: in somebody else's match it is the host who does it, and we see it once it is done.
