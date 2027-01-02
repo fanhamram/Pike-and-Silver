@@ -132,5 +132,39 @@ func _init() -> void:
 	for i in 12:
 		decide(h)
 	ok("it runs when the serpent is about to come down on it", h.order == "move" and h.goal.distance_to(h.pos + Vector2(60, 0)) > 300, h.goal)
+	meet(["jacques", "augustine"], ["jacques", "augustine", "osman"])
+	h = g.heroes[0]
+	h.lane = 1
+	h.plan_t = 99.0
+	var own := g.next_target(1, 1)
+	var back := (GameMap.HOME[0] - own.pos).normalized()
+	put(g.heroes[1], g.heroes[1].home)
+	put(h, own.pos - back * 800)
+	for i in [2, 3, 4]:
+		put(g.heroes[i], h.pos - back * 350 + Vector2(80 * i - 240, 0))
+	h.cd = { Q = 9.0, W = 9.0, E = 9.0, R = 9.0 }
+	look()
+	decide(h)
+	ok("outnumbered, it gets behind its own tower", h.order == "move" and h.goal.distance_to(own.pos + back * 200) < 1, h.goal)
+
+	meet(["jacques"], ["jacques"])
+	put(g.heroes[1], g.heroes[1].home)
+	h = g.heroes[0]
+	h.lane = 1
+	h.plan_t = 99.0
+	h.hp = h.max_hp * 0.45
+	look()
+	decide(h)
+	ok("hurt and with nothing going on, it goes home to heal", h.recall > 0 or h.order == "move" and h.goal == GameMap.brush_middle(g.brush_near(h.pos, 550)), [h.recall, h.order])
+
+	put(h, h.home)
+	var all := []
+	h.offerings = 1e6
+	for i in 40:
+		g.bots.shop(h)
+		all = Data.ITEMS.keys().filter(func(k): return Data.ITEMS[k].cost == 3000 and not Data.is_boots(k) and g.owns(h, k))
+		if all.size() == 2:
+			break
+	ok("its second great item keeps it alive", "crit" in all and "cheat" in all, all)
 	print("%d failed" % failed)
 	quit(failed)

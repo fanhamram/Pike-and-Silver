@@ -12,6 +12,7 @@ var memory := [{}, {}]   ## for each side: an enemy hero's id -> where, when and
 var looked := [-1.0, -1.0]
 var drawn := [-99.0, -99.0]     ## when each side last shared out its lanes
 var lane_of := [{}, {}]         ## hero id -> the lane they were given
+var focus := [-1, -1]           ## the lane each side gathers in
 
 func _init(game: Game) -> void:
 	g = game
@@ -149,6 +150,11 @@ func share_out(team: int) -> void:
 	for l in GameMap.LANES:
 		worth.append(_lane_worth(team, l))
 	var alone: bool = free.size() == 1 and there.max() == 0
+	if g.t > MIND.party_from:
+		focus[team] = _gather(team)
+		if focus[team] >= 0:
+			for i in [1, 2, 3]:
+				worth[focus[team]][i] += MIND.party
 	while free:  # the surest choice first
 		var b: Unit = null
 		var bl := 0
@@ -160,7 +166,7 @@ func share_out(team: int) -> void:
 				var n := int(there[l])
 				var w: Array = worth[l]
 				var v: float = w[mini(n, w.size() - 1)]
-				v -= _walk(h, l) * 0.1
+				v -= _walk(h, l) * MIND.walk
 				if old.get(h.id, h.post) == l:
 					v += 120
 				if alone and l == h.post:  # where the only enemy is
@@ -173,6 +179,23 @@ func share_out(team: int) -> void:
 		there[bl] += 1
 		free.erase(b)
 	lane_of[team] = given
+
+## The lane where a side is closest to getting through: how far its troops have come, how much has fallen there and how little is left of what stands next.
+func _gather(team: int) -> int:
+	var b := -1
+	var best := -1e9
+	for l in GameMap.LANES:
+		var goal := g.next_target(team, l)
+		if goal == null or goal.sub == "throne" or g.structs[team][l].circle.dead:
+			continue
+		var s := GameMap.along(l, front(team, l)) / GameMap.lengths[l]
+		var v := 600 * (1 - s if team else s) + 250 * (1 - goal.hp / goal.max_hp) + 120 * Data.STRUCT_ORDER.find(goal.sub)
+		if l == focus[team]:
+			v += 150
+		if v > best:
+			best = v
+			b = l
+	return b
 
 ## How far it is for a hero to where that lane's fight is.
 func _walk(h: Unit, l: int) -> float:

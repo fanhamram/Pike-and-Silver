@@ -11,8 +11,21 @@ func _init(game: Game) -> void:
 	g = game
 	wits = Wits.new(game)
 
+## What it buys next: the usual list, with something that keeps it alive moved up behind the first great item.
+func next(h: Unit) -> String:
+	var list: Array = Data.BUILD[h.sub]
+	var first := list.find_custom(func(k): return Data.ITEMS[k].cost == 3000 and not Data.is_boots(k))
+	if Data.ITEMS[list[first]].cat != "health":
+		for id in ["cheat", "weaken", "save"]:
+			if id in list:
+				list = list.duplicate()
+				list.erase(id)
+				list.insert(first + 1, id)
+				break
+	return g.next_buy(h, list)
+
 func shop(h: Unit) -> String:
-	var id := g.next_buy(h)
+	var id := next(h)
 	if id and not g.why_not(h, id):
 		g.buy(h, id)
 	return id
@@ -141,7 +154,7 @@ func think(h: Unit, dt: float) -> void:
 	var l := h.lane
 	var home: Vector2 = GameMap.HOME[h.team]
 	var hpf := h.hp / h.max_hp if h.doomed.is_empty() else 1.0  # nothing left to lose
-	var next := shop(h) if g.at_shop(h) else g.next_buy(h)
+	var next := shop(h) if g.at_shop(h) else next(h)
 
 	# sidestep what is coming
 	for p in g.projs:
@@ -253,6 +266,9 @@ func think(h: Unit, dt: float) -> void:
 			h.recall = 0
 			_go(h, home)
 		return
+	if hpf < MIND.rest and h.recall <= 0 and fd > 1500 and threat == 0 and friends == 0 and h.combat <= 0 and h.cast.is_empty() and not h.form and not _due(h, 6):
+		_slip_home(h)
+		return
 	if h.recall > 0:
 		if fd < 900:
 			h.recall = 0
@@ -314,6 +330,14 @@ func think(h: Unit, dt: float) -> void:
 		var away := tower.pos + (h.pos - tower.pos).normalized() * (tower.attack_range + 260)
 		_go(h, away.lerp(_at(h.team, l, _prog(h.team, l, tower.pos) - tower.attack_range - 260), 0.5))
 		return
+	if losing and not killable and closest < close.attack_range + 420 and h.hid < 1:  # with a tower of their own close by they stand behind that
+		var own := g.next_target(1 - h.team, l)
+		if own and own.dmg > 0 and h.pos.distance_to(own.pos) < 1300 and hpf > 0.4:
+			var post := own.pos + (home - own.pos).normalized() * 200
+			if h.pos.distance_to(post) > 120 and close.pos.distance_to(post) > closest * 0.6:
+				_go(h, post)
+				return
+			losing = false
 	if losing and not killable and closest < close.attack_range + 420 and h.hid < 1:  # too many of them, so give ground and wait for friends
 		_go(h, _back(h, l, close))
 		return
@@ -407,6 +431,14 @@ func _back(h: Unit, l: int, foe: Unit) -> Vector2:
 	if p.distance_to(h.pos) > 1200 or (p - h.pos).normalized().dot((foe.pos - h.pos).normalized()) > 0.3:
 		return h.pos + ((h.pos - foe.pos).normalized() + (GameMap.HOME[h.team] - h.pos).normalized()) * 300
 	return p
+
+## Whether the enemy's troops will be at the front of h's lane within that many seconds.
+func _due(h: Unit, time: float) -> bool:
+	var at := wits.front(h.team, h.lane)
+	for u in g.units:
+		if u.kind == "troop" and u.team != h.team and u.lane == h.lane and not u.dead and u.pos.distance_to(at) < 400 + u.ms * time:
+			return true
+	return false
 
 ## Off to spend what it has earned. The more there is to spend, and the more it is hurt, the sooner it leaves its troops for that.
 func _errand_to_shop(h: Unit, next: String, foe: Unit, fd: float, threat: int, friends: int, hpf: float) -> bool:

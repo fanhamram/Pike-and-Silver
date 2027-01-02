@@ -1905,11 +1905,11 @@ func sell(h: Unit, id: String) -> bool:
 	return true
 
 ## The next thing to buy on the way to this hero's build: a missing part, or the upgrade itself once its parts are there.
-func next_buy(h: Unit) -> String:
+func next_buy(h: Unit, list: Array = Data.BUILD[h.sub]) -> String:
 	var have := bag(h)
 	for id in bag(h):
 		have.append_array(Data.all_parts(id))
-	for want in Data.BUILD[h.sub]:
+	for want in list:
 		if not want in have:
 			var id := _next_part(h, want)
 			if id:
