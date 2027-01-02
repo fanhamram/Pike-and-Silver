@@ -915,6 +915,11 @@ func _ruthven() -> void:
 	ok("and a stun breaks it off", a.hp == a.max_hp and h.hp < h.max_hp * 0.3)
 	g.kill(h, a)
 	ok("nothing stays with him when he falls", h.duel.is_empty() and h.brace.is_empty() and h.dash.is_empty())
+	h = _with_ruthven(560)
+	h.hp = h.max_hp * 0.25
+	ok("played by the computer he goes for the health of whoever has more", g.bots._claw_back(h, 0.25) and h.cast.get("key") == "Q")
+	run(0.5)
+	ok("and takes it", g.bots._claw_back(h, h.hp / h.max_hp) and h.cast.get("key") == "R", h.pos.distance_to(a.pos))
 
 ## The passives heroes have from the start, besides the four they learn.
 ## Jacinto facing Augustine, who stands `far` to the right of him, both with everything learned.

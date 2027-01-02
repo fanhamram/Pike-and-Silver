@@ -244,6 +244,8 @@ func think(h: Unit, dt: float) -> void:
 	if h.pos.distance_to(home) < 340 and hpf < 0.92:
 		g.stop(h)
 		return
+	if h.sub == "ruthven" and hpf < 0.45 and h.cast.is_empty() and g.ready(h, "R") and _claw_back(h, hpf):
+		return
 	if hpf < 0.75 and h.cast.is_empty() and _forage(h, foe):
 		return
 	if hpf < MIND.flee:
@@ -732,6 +734,28 @@ func _trade(h: Unit) -> bool:
 			best = n
 			b = u
 	return b != null and best > (0.15 if h.hp < h.max_hp * 0.25 else most * 0.7) and g.use(h, "R", b.pos)
+
+## Badly hurt, Ruthven does not run as long as somebody healthy is within his reach: he goes and takes their health instead, with a lunge if it is too far to walk.
+func _claw_back(h: Unit, hpf: float) -> bool:
+	if _trade(h):
+		return true
+	var A: Dictionary = Data.of(h).abilities
+	var leaps: bool = g.ready(h, "Q") and h.mana >= A.Q.mana + A.R.mana
+	var b: Unit = null
+	var best := 0.3
+	for u in g.heroes:
+		if u.team == h.team or u.dead or u.whirl or not g.makes_out(h, u) or u.pos.distance_to(h.pos) > A.R.range + (A.Q.range if leaps else 120.0) or g.guards(u, h.pos) or g.walled(h.team, h.pos, u.pos):
+			continue
+		if g.near(u.pos, 900).any(func(s): return s.kind == "struct" and s.team != h.team and s.dmg > 0 and not s.dead and s.pos.distance_to(u.pos) < s.attack_range + 60):
+			continue
+		if u.hp / u.max_hp - hpf > best:
+			best = u.hp / u.max_hp - hpf
+			b = u
+	if b == null:
+		return false
+	if not (leaps and b.pos.distance_to(h.pos) > A.R.range * 0.7 and g.use(h, "Q", b.pos)):
+		_go(h, b.pos)
+	return true
 
 ## Ruthven on guard, when somebody close is about to strike him, or something that would stop him is on its way.
 func _parry(h: Unit, foe: Unit, fd: float, skill: Dictionary) -> bool:

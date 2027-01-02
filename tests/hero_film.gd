@@ -130,6 +130,7 @@ func ruthven(key: String) -> void:
 		u.hp = 1000
 	if key == "R":
 		m.me.hp = 250
+	look = (-way).angle() - 1.7   # from his side, so that neither his back nor the enemy's is all there is to see
 	put(foe, spot - way * { Q = 380, W = 170, E = 320, R = 240 }[key])
 	for i in 12:
 		await process_frame
