@@ -3,7 +3,7 @@ extends Node3D
 ## What Osman's dead leave on the ground, the archers who shoot with him, and the arrows they bring down. The swordsmen and the banner themselves are figures like any other unit.
 ## Reads the match and never changes it.
 
-const SOUL := Color("3fe0e6")    ## the light in the dead. Sides turns it blue or red
+const SOUL := Color("3fe0e6")    ## the light in the dead. Sides turns an enemy's red
 const EARTH := Color("7a5a3c")
 const CLOD := Color("4e3826")
 const MANY := 300                ## arrows drawn at a time
@@ -102,7 +102,7 @@ func frame(dt: float) -> void:
 func _ground(u: Unit) -> void:
 	var age: float = Data.OSMAN.banner_time - u.life
 	var a := clampf(u.life * 3, 0, 1)
-	var c := Sides.mark(u.team)
+	var c := Sides.mark(u.team, SOUL)
 	var wide: float = u.splash * clampf(age * 5, 0.05, 1)
 	w.marks.area(u.pos, wide, c, 0.8 * a, 0, w.clock * 0.008)
 	var k := clampf(1 - u.beat / Data.OSMAN.every, 0, 1)  # a wave runs out from the pole each time it is about to raise another
@@ -214,7 +214,7 @@ func _rain(dt: float) -> void:
 			var x: Vector3 = dir.normalized()
 			var z_: Vector3 = x.cross(Vector3.UP if absf(x.y) < 0.99 else Vector3.RIGHT).normalized()
 			flock.multimesh.set_instance_transform(n, Transform3D(Basis(x, z_.cross(x), z_).scaled_local(Vector3.ONE * 1.35), at - x * (36 if left <= 0 else 0)))
-			flock.multimesh.set_instance_color(n, c)
+			flock.multimesh.set_instance_color(n, Sides.of(r.team, Color.WHITE))
 			n += 1
 			if left > 0:
 				tails.multimesh.set_instance_transform(far, Transform3D(Basis(x * 170, z_.cross(x) * 1.5, z_ * 1.5), at - x * 115))

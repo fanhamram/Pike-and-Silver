@@ -3,11 +3,10 @@ extends Node3D
 ## Everything Leshy makes grow: the spore cloud, the mushrooms, the roots, the poison on its victims and the health flowing back.
 ## Reads the match and never changes it.
 
-# The light and the dark of his growths. Sides turns them blue or red.
 const MINT := Color("7df0b0")    ## health, and the numbers that tell of it
 const ROT := Color("c45ae0")     ## poison
 
-const DYED := { shrooms = 0.9, roots = 0.7 }   ## how far they take the colour of his side
+const DYED := { shrooms = 0.9, roots = 0.7 }   ## how far an enemy's turn red
 
 static var soft: StandardMaterial3D
 
@@ -36,7 +35,7 @@ func _mesh(what: String) -> Mesh:
 		var m: MeshInstance3D = inner.find_children("*", "MeshInstance3D", true, false)[0]
 		var mat: ShaderMaterial = Figures._sighted(m.get_active_material(0))
 		if what == "shrooms":
-			mat.set_shader_parameter("tint", Color(0.8, 0.8, 0.8))  # so that the sun does not bleach the caps
+			mat.set_shader_parameter("tint", Color(0.8, 0.66, 0.8))  # so that the sun does not bleach the caps
 		meshes[what] = [m.mesh, mat]
 		inner.free()
 	return meshes[what][0]
@@ -119,7 +118,7 @@ func _cloud(z: Dictionary) -> void:
 		c.preprocess = 0.35
 		clouds[z.id] = c
 	c.position = Vector3(p.x, 26, p.y)
-	var edge := Sides.mark(z.team)
+	var edge := Sides.mark(z.team, MINT)
 	var a := clampf(z.t * 2, 0, 1)
 	w.marks.area(p, z.r, edge, 0.85 * a, 0, w.clock * 0.02)
 	var k := fmod(w.clock * 0.9, 1.0)
@@ -183,7 +182,7 @@ func _spores(n: int, r: float, life: float, size: float, team: int) -> CPUPartic
 func _bloom(z: Dictionary) -> void:
 	var age: float = Data.LESHY.bloom_time - z.t
 	var a := clampf(z.t * 2, 0, 1)
-	var edge := Sides.mark(z.team)
+	var edge := Sides.mark(z.team, MINT)
 	var wide: float = z.r * minf(1, age * 4)
 	w.marks.area(z.pos, wide, edge, 0.9 * a, 0, w.clock * 0.01)
 	var k := fmod(age / Data.LESHY.beat * 0.5, 1.0)

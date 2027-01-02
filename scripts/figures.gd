@@ -41,7 +41,6 @@ static func _mat(shine: float, glow: float) -> ShaderMaterial:
 	m.shader = preload("res://shaders/model.gdshader")
 	m.set_shader_parameter("shine", shine)
 	m.set_shader_parameter("glow", glow)
-	m.set_shader_parameter("yours", Marks.YOURS)
 	m.set_shader_parameter("theirs", Marks.THEIRS)
 	sight_mats.append(m)
 	return m
@@ -101,10 +100,10 @@ static func _heroic(from: BaseMaterial3D, mats: Array, magic: Color) -> ShaderMa
 	mats.append(m)
 	return m
 
-## For what an ability makes: its red cloth and its glowing parts take the colour of the side it belongs to. rest: how much of everything else does too.
+## For what an ability makes: an enemy's glows red. rest: how much of everything else turns red too. Your own side's keeps its colours.
 static func dye(n: Node3D, team: int, rest := 0.0) -> void:
 	for m: GeometryInstance3D in n.find_children("*", "GeometryInstance3D", true, false) + ([n] if n is GeometryInstance3D else []):
-		m.set_instance_shader_parameter("side", -1.0 if Sides.foe(team) else 1.0)
+		m.set_instance_shader_parameter("foe", 1.0 if Sides.foe(team) else 0.0)
 		m.set_instance_shader_parameter("dyed", rest)
 
 static func _towering(from: BaseMaterial3D, mats: Array, magic: Color) -> ShaderMaterial:
@@ -422,7 +421,7 @@ static func shot(p: Dictionary) -> Node3D:
 		else:
 			part(n, "shot_bolt%d" % p.team, func(): return [P(ball(9.5, 8, 5), Beams.CORE[p.team].to_html(false), Vector3.ZERO, Vector3.ZERO, Vector3(1.3, 1, 1))], bright)
 		return n
-	if look in ["reed", "deadshot"]:  # a Turkish flight arrow: short, light, fletched red and white. The dead men's are white, for Risen to light in the colour of their side
+	if look in ["reed", "deadshot"]:  # a Turkish flight arrow: short, light, fletched red and white. The dead men's are white, and red from an enemy's
 		part(n, "shot_" + look, func(): return [L(Vector3(-26, 0, 0), Vector3(20, 0, 0), 1.4, 1.2, "a87b45"), L(Vector3(18, 0, 0), Vector3(36, 0, 0), 4.4, 0.1, "dfe8ee" if look == "reed" else "ffffff"), P(box(13, 7.5, 0.8), "d23a36" if look == "reed" else "ffffff", Vector3(-20, 0, 0)), P(box(13, 0.8, 7.5), "fff6e6", Vector3(-20, 0, 0))], plain if look == "reed" else bright)
 		return n
 	if look == "arrow":

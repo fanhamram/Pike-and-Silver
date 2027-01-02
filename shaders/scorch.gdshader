@@ -2,7 +2,7 @@ shader_type spatial;
 render_mode unshaded, depth_draw_never, cull_disabled, blend_premul_alpha, shadows_disabled, fog_disabled;
 // Burning ground: a charred patch with fire running through its cracks.
 // INSTANCE_CUSTOM: x: 0 round, 4 a strip with round ends, z: how hot the cracks are, w: how far it has spread, 0 to 1
-// The instance's colour is that of the side that lit it.
+// The instance's colour is white for natural fire, and red for an enemy's.
 #include "res://shaders/side.gdshaderinc"
 uniform sampler2D noise : repeat_enable, filter_linear_mipmap;
 varying flat vec4 k;

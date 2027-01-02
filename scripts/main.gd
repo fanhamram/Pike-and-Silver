@@ -492,12 +492,14 @@ func _aim(h: Unit, key: String, to: Vector2, foe: bool) -> void:
 	var turn := world.clock * 0.02
 	if a.has("lock"):
 		on.reach(p, a.range, c, 0.8)
+		c = Marks.THEIRS if foe else Color("ffb42e")
 		var t := g.lock_target(h, to)
 		if t:  # anyone in this line takes the bullet instead
 			on.lane(p + (world.at(t) - p).normalized() * Game.MUZZLE, world.at(t), wide / 2, c, 0.8)
 			on.sight(world.at(t), 84, c, 1, turn * 8)
 	elif a.has("pick"):
 		on.reach(p, a.range, c, 0.7)
+		c = Marks.THEIRS if foe else Growths.MINT
 		var t := g.pick_target(h, to, a.range)
 		on.area(world.at(t), wide, c, 1, done, turn)
 		on.sight(world.at(t), t.r + 34, c, 1, turn * 8)
@@ -595,7 +597,7 @@ func _events() -> void:
 					_ability_seen(e)
 			"cry":
 				for i in 3:
-					_ring(e.pos, e.r * (1 - i * 0.3), 0.9 - i * 0.2, Sides.mark(e.team))
+					_ring(e.pos, e.r * (1 - i * 0.3), 0.9 - i * 0.2, Sides.mark(e.team, Color("ffd54a")))
 				world.puff(e.pos, 40, null, 26, Sides.of(e.team, Color("ffd65a")), 420, 7, 0.8)
 				if seen:
 					sounds.play("horn", 1.5)
@@ -612,7 +614,7 @@ func _events() -> void:
 					world.shake = maxf(world.shake, 10 if e.big else 3)
 			"slam":
 				if seen:
-					_ring(e.pos, e.r, 0.45, Sides.mark(e.team))
+					_ring(e.pos, e.r, 0.45, Sides.mark(e.team, Color("ff785a") if e.god else Color("ffe082")))
 					world.puff(e.pos, 20, null, 14, Color("d2b482"), 260, 14, 0.7, true)
 					sounds.play("boom", 0.7)
 					world.shake = 7
@@ -628,7 +630,7 @@ func _events() -> void:
 					sounds.play("wind", 0.4)
 			"snap":
 				if seen:
-					_ring(e.pos, 80, 0.4, Sides.mark(e.team))
+					_ring(e.pos, 80, 0.4, Sides.mark(e.team, Color("dce4e8")))
 					sounds.play("thud", 1.5)
 			"spawn", "summon":
 				if e.k == "spawn":
@@ -639,7 +641,7 @@ func _events() -> void:
 					_ring(e.pos, 110, 0.7, Color("aae1ff"))
 			"fort":
 				if seen:
-					_ring(e.pos, e.r, 0.5, Sides.mark(e.team))
+					_ring(e.pos, e.r, 0.5, Sides.mark(e.team, Bulwark.STEEL))
 					sounds.play("horn", 1.3)
 					sounds.play("roots", 1.2)
 					world.shake = maxf(world.shake, 7)
@@ -651,13 +653,13 @@ func _events() -> void:
 					world.puff(e.pos, 10, null, 4, Bulwark.DUST, 90, 12, 0.5, true)
 			"rain":
 				if seen:
-					_ring(e.pos, e.r, 0.35, Sides.mark(e.team))
+					_ring(e.pos, e.r, 0.35, Sides.mark(e.team, Risen.SOUL))
 					world.risen.land(e.pos, e.r, e.team)
 					world.shake = maxf(world.shake, 3)
 					sounds.play("patter", 1.2)
 			"grave":
 				if seen:
-					_ring(e.pos, e.r, 0.4, Sides.mark(e.team))
+					_ring(e.pos, e.r, 0.4, Sides.mark(e.team, Risen.SOUL))
 					world.risen.dig(e.pos, 46, e.team, true)
 					sounds.play("roots", 1.0)
 			"rise":
@@ -666,7 +668,7 @@ func _events() -> void:
 					sounds.play("bones", 0.5)
 			"plant":
 				if seen:
-					_ring(e.pos, e.r, 0.6, Sides.mark(e.team))
+					_ring(e.pos, e.r, 0.6, Sides.mark(e.team, Risen.SOUL))
 					world.risen.dig(e.pos, 52, e.team, true)
 					sounds.play("drum", 1.5)
 					world.shake = maxf(world.shake, 6)

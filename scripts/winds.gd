@@ -3,10 +3,10 @@ extends Node3D
 ## Everything Kratt's wind does: the scythe's path, the gust that drags, the storm he turns into, and the ring he is seen from.
 ## Reads the match and never changes it.
 
-# How light each part is. Sides turns them blue or red.
 const AIR := Color("dff3ea")
 const STRAW := Color("f0c95a")
 const STEEL := Color("cfe0f5")
+const EMBER := Color("ff8a3a")
 
 var w: World
 var gusts: Array[Dictionary] = []   ## lines the wind is still blowing along
@@ -75,7 +75,7 @@ func _gust(s: Dictionary) -> void:
 	var air := Sides.of(s.team, AIR)
 	var chaff := Sides.of(s.team, STRAW)
 	var wide: float = Data.HEROES.kratt.abilities.E.w
-	w.ink.line(s.from, s.from + d * s.far, wide, Sides.mark(s.team), 0.22 * fade)
+	w.ink.line(s.from, s.from + d * s.far, wide, Sides.mark(s.team, AIR), (0.22 if Sides.foe(s.team) else 0.16) * fade)
 	for i in 20:
 		var k := fmod(i * 0.618 + s.seed + w.clock * (1.5 + 0.5 * fmod(i * 0.37, 1.0)), 1.0)
 		var at: float = s.far * (1 - k)
@@ -93,7 +93,7 @@ func _sweep(h: Unit, p: Vector2) -> void:
 	var gone: float = clampf(1 - t / K.sweep_time, 0.03, 1) * K.sweep_arc
 	var from: float = h.sweep.dir + K.sweep_arc / 2
 	w.ink.arc(p, 90, K.tip, from, -gone, Sides.of(h.team, AIR), 0.5, 60)
-	w.ink.arc(p, K.tip, far, from, -gone, Sides.mark(h.team), 0.7, 62)
+	w.ink.arc(p, K.tip, far, from, -gone, Sides.mark(h.team, STEEL), 0.7, 62)
 	w.ink.arc(p, far - 16, far + 4, from, -gone, Color.WHITE, 1.0, 64)
 	for i in 7:
 		var a: float = from - gone + i * 0.13
@@ -101,35 +101,34 @@ func _sweep(h: Unit, p: Vector2) -> void:
 			var q: Vector2 = p + Vector2.from_angle(a) * (K.tip + 110 * fmod(i * 0.618, 1.0))
 			w.ink.line(q, q + Vector2.from_angle(a + 1.2) * 26, 3, Sides.of(h.team, STRAW), 1 - i / 8.0, 70)
 
-## The ring from which he can be seen, unbroken once an enemy is inside it, and the time he has left. An enemy gets neither.
+## The ring from which he can be seen, hot once an enemy is inside it, and the time he has left. An enemy gets neither.
 ## While he still fades, a pale circle closes round him instead, and the ring comes up with it.
 func _veil(h: Unit, p: Vector2) -> void:
 	if Sides.foe(h.team):
 		return
-	var air := Sides.of(h.team, AIR)
 	if h == w.me:
 		var near_ := h.hid >= 1 and w.closest(h) > 0
-		w.marks.reach(p, Data.KRATT.seen_from, Sides.mark(h.team), 1.0 if near_ else 0.6 if h.hid >= 1 else 0.35 * h.hid, 0 if near_ else 24, w.clock * 0.012)
+		w.marks.reach(p, Data.KRATT.seen_from, EMBER if near_ else AIR, 1.0 if near_ else 0.6 if h.hid >= 1 else 0.35 * h.hid, 24, w.clock * 0.012)
 	if h.hid < 1:
-		w.ink.wedge(p, 62, 70, -PI / 2, TAU * 0.999, air, 0.2)
-		w.ink.wedge(p, 62, 70, -PI / 2, TAU * clampf(h.hid, 0.001, 0.999), air, 0.95)
+		w.ink.wedge(p, 62, 70, -PI / 2, TAU * 0.999, AIR, 0.2)
+		w.ink.wedge(p, 62, 70, -PI / 2, TAU * clampf(h.hid, 0.001, 0.999), AIR, 0.95)
 	else:
-		w.ink.wedge(p, 62, 70, -PI / 2, TAU * clampf(h.veil / Data.KRATT.stalk_time, 0.001, 0.999), Sides.of(h.team, STRAW), 0.95)
+		w.ink.wedge(p, 62, 70, -PI / 2, TAU * clampf(h.veil / Data.KRATT.stalk_time, 0.001, 0.999), STRAW, 0.95)
 
-## Quick wisps while he attacks faster, and the time that has left.
+## Quick hot wisps while he attacks faster, and the time that has left.
 func _haste(h: Unit, p: Vector2) -> void:
 	var left := clampf(h.haste / Data.KRATT.haste_time, 0.001, 0.999)
 	if h == w.me:
-		w.ink.wedge(p, 62, 70, -PI / 2, TAU * left, Sides.mark(h.team), 0.95)
+		w.ink.wedge(p, 62, 70, -PI / 2, TAU * left, EMBER, 0.95)
 	for i in 4:
 		var a := w.clock * (8.0 + i) + i * 1.6
-		w.ink.arc(p, 40 + i * 9, 46 + i * 9, a, 1.5, Sides.mark(h.team) if i % 2 else Sides.of(h.team, STRAW), 0.85 * minf(1, left * 4), 40 + i * 32)
+		w.ink.arc(p, 40 + i * 9, 46 + i * 9, a, 1.5, Sides.mark(h.team, EMBER) if i % 2 else Sides.of(h.team, STRAW), 0.85 * minf(1, left * 4), 40 + i * 32)
 
 func _storm(h: Unit, p: Vector2, t: float) -> void:
 	var K := Data.KRATT
 	var far: float = Data.HEROES.kratt.abilities.R.w
 	var a := clampf(t * 6, 0, 1) * clampf(h.whirl.t * 5, 0, 1)
-	var edge := Sides.mark(h.team)
+	var edge := Sides.mark(h.team, AIR)
 	var air := Sides.of(h.team, AIR)
 	var steel := Sides.of(h.team, STEEL)
 	var straws := [Sides.of(h.team, Color("b98a34")), Sides.of(h.team, STRAW)]

@@ -10,10 +10,9 @@ uniform float glow = 0.0;
 uniform float painted = 0.0; // how much of the light is already in the texture
 uniform float shine : hint_range(0.0, 1.0) = 0.15;
 instance uniform float hit = 0.0; // a blow flashes white
-uniform vec3 yours : source_color = vec3(0.18, 0.69, 1.0); // the colours of the two sides, from Marks
-uniform vec3 theirs : source_color = vec3(1.0, 0.24, 0.13);
-instance uniform float side = 0.0; // for what an ability makes: 1 your side's, -1 the enemy's. Red cloth and whatever glows is dyed
-instance uniform float dyed = 0.0; // how much of all the rest is dyed too
+uniform vec3 theirs : source_color = vec3(1.0, 0.24, 0.13); // the enemy's red, from Marks
+instance uniform float foe = 0.0; // 1 for what an enemy's ability makes: whatever glows on it is red
+instance uniform float dyed = 0.0; // and how much of all the rest
 varying vec3 where;
 
 void vertex() {
@@ -25,13 +24,10 @@ void fragment() {
 	float seen = texture(sight, where.xz / map_size).r;
 	c.rgb *= mix(vec3(0.34, 0.4, 0.46), vec3(1.0), seen);
 	vec3 f = texture(feel_tex, UV).rgb;
-	if (side != 0.0) {
+	if (foe > 0.0) {
 		float light = dot(c.rgb, vec3(0.3, 0.59, 0.11));
-		float cloth = smoothstep(0.55, 0.85, (c.r - max(c.g, c.b)) / max(c.r, 0.001));
 		float lit = smoothstep(0.12, 0.75, 1.0 - f.r) * feel;
-		vec3 dye = side > 0.0 ? yours : theirs;
-		dye = mix(dye * (light * 2.1 + 0.02), vec3(light * 1.5), smoothstep(0.45, 1.0, light));
-		c.rgb = mix(c.rgb, dye, max(max(cloth, lit), dyed));
+		c.rgb = mix(c.rgb, mix(theirs * (light * 2.1 + 0.02), vec3(light * 1.5), smoothstep(0.45, 1.0, light)), max(lit, dyed));
 	}
 	float metal = f.b * feel;
 	ALBEDO = c.rgb * (1.0 - painted) * (1.0 - 0.25 * metal);

@@ -82,7 +82,7 @@ Every ability has five ranks. Q, W and E can never go past half your level, roun
 | The water's colours, foam and speed | `shaders/water.gdshader` |
 | The wind and the cloud shadows | `shaders/land.gdshaderinc` |
 | Where abilities land, range circles, the rings under heroes | `shaders/marks.gdshader` for the look, `scripts/marks.gd` for the shapes, `_aim` in `scripts/main.gd` for which ability gets which |
-| The blue of your side's abilities and the red of the enemy's | `YOURS` and `THEIRS` in `scripts/marks.gd`. `scripts/sides.gd` turns every effect into one or the other |
+| The red of the enemy's abilities | `THEIRS` in `scripts/marks.gd`. `scripts/sides.gd` turns every effect of theirs red, and leaves your own side's in the hero's colours |
 | Petals and dust in the air | `shaders/motes.gdshader` |
 | What a hit looks like: the flash, the jolt, how troops fall, the coins that fly to you | `scripts/impacts.gd`, `shaders/spark.gdshader`. How hard and how loud each hit is: `_hit_seen` in `scripts/main.gd` |
 | What hits, kills and coins sound like | `sculpt/sounds.py`, which makes `sounds/`. Or put your own recordings there under the same names, `coins_0.wav`, `coins_1.wav` and so on |
@@ -140,7 +140,7 @@ xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --
 xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/neutral_pictures.gd -- out_folder   # a fight at the neutral camps of every lane
 xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/tower_pictures.gd -- out_folder game   # the towers shooting, leave out game for the models by themselves
 xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/marks_pictures.gd -- out_folder   # every ability's marker on grass, sand and river
-xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/side_pictures.gd -- out_folder   # every ability used by your side and by the enemy, blue and red
+xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/side_pictures.gd -- out_folder   # every ability used by your side and by the enemy
 xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/hero_effects.gd -- out_folder   # the heroes in every state
 xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/face_pictures.gd -- out_folder kratt   # every face side by side, and Kratt's in a match
 xvfb-run -s "-screen 0 1280x720x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/hero_film.gd -- out_folder kratt side walk idle attack Q   # films how a hero moves, see the top of the file

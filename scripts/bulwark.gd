@@ -3,7 +3,7 @@ extends Node3D
 ## What keeps Swan's side safe: the ring of war wagons, the ground his planted shield covers, and the links along which his armor is shared.
 ## Reads the match and never changes it.
 
-const STEEL := Color("bcd8f4")   ## how light it is: Sides turns it blue or red
+const STEEL := Color("bcd8f4")
 const DUST := Color("a8906a")
 const REACH := 135.0             ## how far out the cover of the planted shield is drawn
 const TALL := 240.0              ## from the ground to the top of a wagon's flagpole

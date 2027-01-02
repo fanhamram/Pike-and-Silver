@@ -4,7 +4,7 @@ render_mode unshaded, depth_draw_never, cull_disabled, blend_premul_alpha, shado
 // It stands on the middle of its lower edge. INSTANCE_CUSTOM:
 //   x: kind (0 flame, 1 glow, 2 spark, 3 a flame lying the way it is laid, 4 a fan of fire blown along the ground) + a number of its own from 0 to 1,  y: how hot, 0 dying to 1,  z, w: how far its tip leans along x and z, in heights,
 //   or for a fan how far its front has come (1 is all the way, more is how long ago that was) and half its width in radians
-// Its colour is that of the side that lit it, see side.gdshaderinc.
+// White is fire in its natural colours, anything else an enemy's: see side.gdshaderinc.
 #include "res://shaders/side.gdshaderinc"
 uniform sampler2D noise : repeat_enable, filter_linear_mipmap;
 uniform vec4 alone = vec4(-1.0); // the same four numbers for a single flame that is not one of many
@@ -38,7 +38,7 @@ void fragment() {
 	if (kind > 1.5 && kind < 2.5) {
 		float d = length(UV * 2.0 - 1.0);
 		float a = smoothstep(1.0, 0.6, d) * k.y;
-		ALBEDO = mix(tint.rgb, mix(tint.rgb, vec3(1.0), 0.8), smoothstep(0.6, 0.0, d)) * a;
+		ALBEDO = mix(tint.rgb, vec3(1.0, 0.95, 0.7), smoothstep(0.6, 0.0, d)) * a;
 		ALPHA = a * 0.8;
 	} else if (kind > 0.5 && kind < 1.5) {
 		float d = length(UV * 2.0 - 1.0);

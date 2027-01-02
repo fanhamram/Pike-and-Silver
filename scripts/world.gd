@@ -626,9 +626,9 @@ func _hero_marks(u: Unit, p: Vector2) -> void:
 	if u.rally > 0:
 		var k := fmod(clock * 2.3, 1.0)
 		ink.ring(p, 58 + k * 26, 6, Sides.of(u.team, Color("ffd54a")), 0.9 - k * 0.8, 6)
-		ink.disc(p, 54, Sides.mark(u.team), 0.2)
+		ink.disc(p, 54, Sides.mark(u.team, Color("ffd54a")), 0.2)
 	if u.revealed > 0 and foe:
-		marks.reach(p, 72, Sides.of(1 - u.team, Color("ffc21a")), 1, 4, clock * 0.1, 7)
+		marks.reach(p, 72, Color("ffc21a"), 1, 4, clock * 0.1, 7)
 	if u.immune > 0:
 		ink.disc(p, 70, Color("fff6c8"), 0.45, 6)
 	if u.stun > 0:
@@ -646,11 +646,11 @@ func _hero_marks(u: Unit, p: Vector2) -> void:
 		if shown(u.cast.lock):  # spores gather round whoever gets the cloud
 			var q: float = 1 - u.cast.t / u.cast.dur
 			var r: float = Data.HEROES[u.sub].abilities[u.cast.key].w
-			marks.area(at(u.cast.lock), r, Sides.mark(u.team), 0.4 + q * 0.6, q, clock * 0.02)
+			marks.area(at(u.cast.lock), r, Sides.mark(u.team, Growths.MINT), 0.4 + q * 0.6, q, clock * 0.02)
 	elif u.cast and u.cast.lock and shown(u.cast.lock):
 		var tg := at(u.cast.lock)
 		var q: float = 1 - u.cast.t / u.cast.dur
-		var c := Sides.mark(u.team)
+		var c := Sides.mark(u.team, Color("ffe9b0"))
 		ink.line(p, tg, 6 + q * 10, c, 0.35 + q * 0.4, 60)
 		marks.sight(tg, 150 - q * 70, c, 1, q * 2)
 
@@ -662,7 +662,8 @@ func _zones() -> void:
 				continue  # hidden from the enemy once it is set
 			keep[z.id] = true
 			_trap(z.id, z.pos, 1.0)
-			marks.reach(z.pos, z.r, Sides.mark(z.team), 0.8, 0, 0, 4)
+			if Sides.foe(z.team):
+				marks.reach(z.pos, z.r, Marks.THEIRS, 0.8, 0, 0, 4)
 		elif z.look == "smite":
 			marks.area(z.pos, z.r - 15, Sides.mark(z.team), 1, 1 - z.t / z.dur, clock * 0.02)
 	for h in g.heroes:
