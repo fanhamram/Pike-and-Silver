@@ -83,10 +83,10 @@ def build():
             x, y, d = ((tl(t['P']) - p) @ M3 / z).T; k = value(t); c = gold(t); g = sst(1.02, .96, np.hypot(x / .0225, (y + .004) / .0275)); c = mix(c, tone(k - .14, 'ruby' if i else 'emerald'), g); a_ = np.arctan2(x, y); rr = np.hypot(x, y * .80 + .10 * np.abs(x)); pr = np.hypot(((a_ * 10 / (2 * pi)) % 1 - .5) * 2 * pi / 10 * .0355, rr - .0355); c = mix(c, tone(k + .25, 'muslin'), sst(.0072, .0060, pr) * (y < .05)); return mix(c, tone(k - .12, 'ruby'), y < -.058)
         b0 = world(p); add('brooch%d' % i, brooch, b0 - .13 * z, b0 + .15 * z, int(700 * z), Wt(Head=1), broochp, h=.0036, res=1.9, stuff={'muslin': 'ice'})
         q = lambda s, o, l=0.: world(p + M3 @ A([l, s, o])); sd = np.sin(a)
-        for j, (l, hgt, bk) in enumerate([(0, .47, .10), (.06, .38, .05), (-.06, .40, .07)][:3 if i == 0 else 2]): l = l if i == 0 else (l * .5 + .012); feather(K, 'heron%d%d' % (i, j), [q(.07 * z, .008, l * .15), world(p + A([sd * .02 + l * .5, hgt * z * .42, .020 * np.cos(a)])), world(p + A([sd * .06 + l, hgt * z * .76, -.010])), world(p + A([sd * .11 + l * 1.5, hgt * z, -bk])), world(p + A([sd * .15 + l * 1.9, hgt * z * 1.02, -bk - .10]))], .030 * z if j else .036 * z, 'jet', W3, int(560 * z), tip='jet', lean=.25)
+        for j, (l, hgt, bk) in enumerate([(0, .35, .08), (.05, .28, .04), (-.05, .30, .06)][:3 if i == 0 else 2]): l = l if i == 0 else (l * .5 + .012); feather(K, 'heron%d%d' % (i, j), [q(.07 * z, .008, l * .15), world(p + A([sd * .02 + l * .5, hgt * z * .42, .020 * np.cos(a)])), world(p + A([sd * .06 + l, hgt * z * .76, -.010])), world(p + A([sd * .11 + l * 1.5, hgt * z, -bk])), world(p + A([sd * .15 + l * 1.9, hgt * z * 1.02, -bk - .10]))], .026 * z if j else .031 * z, 'jet', W3, int(560 * z), tip='jet', lean=.25)
     PE = []
     for s in (-1, 1):
         for sag in (.052, .088):
             for f in np.linspace(.10, .90, 9): PE.append(onto(s * .80 * f, .012 - .010 * (1 - f) + .028 * f - sag * np.sin(pi * f))[0] + [0, 0, .004])
     PE = A(PE); add('pearls', lambda P: (lambda q: np.min([np.linalg.norm(q - p, axis=1) for p in PE], 0) - .0088)(tl(P)) * hk, H(-.25, .0, .0), H(.25, .25, .27), 900, Wt(Head=1), lambda t: tone(value(t) + .18, 'muslin'), h=.0042, res=1.2, stuff={'*': 'ice'})
-    return K
+    smaller(K, ['turban', 'kavuk', 'brooch?', 'heron*', 'pearls'], H(0, .050, -.010), .84); return K

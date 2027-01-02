@@ -87,4 +87,5 @@ def build():
         def grv(P, Q=Q, x=x): t, r, th = Q(P); return smax((r - prof(t, [(.10, .100), (.22, .104), (.40, .102), (.70, .078), (.92, .070), (1.0, .076)]) - .010 * np.sin(-th * x) * np.exp(-((t - .35) / .2) ** 2) + .006 * np.exp(-(th / .15) ** 2) * -1) * .85, np.maximum(.10 - t, t - .97) * Q.L, .010)
         lo, hi = around([Q.at(.08), Q.at(1.)], .13); add('greave' + s, grv, lo, hi, 460, Wt(**{'Shin_' + s: 1}), plates(lambda t, Q=Q: (lambda u, r, th: np.maximum(sst(.165, .150, u), np.maximum(sst(.915, .930, u), sst(.0055, .0035, np.abs(np.abs(th) - 1.45) * r))))(*Q(t['P']))), h=.0056)
         boot(K, s, x, 'white harness', top=.72, wide=.064, stuff='steel', tris=760, toe=.20)
+    smaller(K, ['swancrest', 'wing?'], H(0, .120, -.010), .70)
     return K
