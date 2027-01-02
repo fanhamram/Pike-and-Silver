@@ -169,6 +169,14 @@ const KRATT := {
 	pull = 170.0, whirl_speed = 0.85,          # how fast it draws people in, and his own speed meanwhile
 }
 
+## Ruthven.
+const RUTHVEN := {
+	lunge = 1700.0, back = 0.2,                # Lunge: how fast he goes, and how much of its recharge a hero run through gives back, on top of what every skillshot does
+	arc = 2.7, stands = 0.25,                  # Riposte: how wide his blade covers him, in radians, and how long he stays on guard after he has struck back
+	flight = 1500.0, apart = 1500.0,           # Satisfaction: how fast the glove flies, and how far apart the two can be before the duel is off
+	slips = 170.0, again = 5.0,                # A Fair Exchange: how much farther than its range they may get while he reaches for them, and how long he waits to try again if they got away
+}
+
 ## Condamne. All her fire sets people alight. Being alight hurts once every `beat` seconds, and only the strongest flame on someone counts.
 const CONDAMNE := {
 	beat = 0.5, linger = 1.5,                  # how long someone stays alight after stepping out of a fire
@@ -350,6 +358,27 @@ const HEROES := {
 			R = { name = "Whirlwind", cd = [100.0, 92.5, 85.0, 77.5, 70.0], mana = 100, range = 0.0, w = 480.0, cast = 0.25,
 				dmg = [63, 79.5, 96, 112.5, 129], share = 0.14,
 				text = "Come apart into a storm of flying tools for 2.25 seconds. It draws in everyone around, cuts them and interrupts their abilities. Nothing can target or hurt Kratt meanwhile." },
+		},
+	},
+	ruthven = {
+		name = "Ruthven", role = "Melee duelist, drinks health",
+		hp = 660.0, hp_l = 98.0, dmg = 62.0, dmg_l = 4.9, rate = 0.76, rate_l = 0.026, mana = 290.0, mana_l = 26.0, mana_regen = 3.2,
+		range = 165.0, ms = 345.0, armor = 28.0, armor_l = 3.4, mres = 28.0, regen = 1.6, r = 29.0, proj = 0.0, turn = 0.14, wind = 0.18,
+		innate = { name = "The Thirst", thirst = [0.12, 0.16, 0.2],
+			text = "Ruthven drinks from everyone he wounds. {thirst} of the damage his attacks and abilities do comes back to him as health. Towers have nothing to drink." },
+		abilities = {
+			Q = { name = "Lunge", cd = [12.0, 11.0, 10.0, 9.0, 8.0], mana = 40, range = 430.0, w = 76.0, cast = 0.1,
+				dmg = [60, 100, 140, 180, 220], share = 0.7,
+				text = "Ruthven is across the gap before they see him move, and runs the first enemy in his way through. A hero he strikes gives him half of the recharge back." },
+			W = { name = "Riposte", cd = [17.0, 16.0, 15.0, 14.0, 13.0], mana = 50, range = 250.0, w = 250.0, cast = 0.05, aim = "guard",
+				dmg = [50, 90, 130, 170, 210], share = 0.5, guard = [0.8, 0.9, 1.0, 1.1, 1.2], stun = [0.7, 0.8, 0.9, 1.0, 1.1],
+				text = "For {guard} his blade turns aside every attack and ability from the front, a tower's apart. The first enemy hero who strikes him from close by is stabbed in return and stunned for {stun}. He can't move meanwhile." },
+			E = { name = "Satisfaction", cd = [18.0, 17.0, 16.0, 15.0, 14.0], mana = 50, range = 750.0, w = 70.0, cast = 0.22,
+				dmg = [40, 65, 90, 115, 140], lasts = [5.0, 5.5, 6.0, 6.5, 7.0], scorn = [0.1, 0.13, 0.16, 0.19, 0.22], ward = [0.2, 0.25, 0.3, 0.35, 0.4],
+				text = "Throws his glove at the first enemy hero in a line, and the two fight a duel for {lasts}. Ruthven hurts them {scorn} more, and everyone else hurts him {ward} less, towers apart. If they fall before it is over, he can throw it again at once." },
+			R = { name = "A Fair Exchange", cd = [110.0, 102.5, 95.0, 87.5, 80.0], mana = 100, range = 330.0, w = 0.0, cast = 0.45, lock = true, richer = true,
+				trade = [0.3, 0.35, 0.4, 0.45, 0.5],
+				text = "Ruthven takes an enemy hero by the throat and trades health bars with them: what share of their health they had left is now his, and his is theirs. No more than {trade} of a full bar changes hands, and it can't be used on someone worse off than he is." },
 		},
 	},
 	condamne = {
@@ -609,6 +638,11 @@ const RANKED := {
 	most = { label = "Most armor softened", pct = true },
 	tough = { label = "Armor for each enemy hero" },
 	mushroom = { label = "Mushroom's healing" },
+	thirst = { label = "Damage that heals him", pct = true },
+	trade = { label = "Most of a full bar that changes hands", pct = true },
+	scorn = { label = "More damage to them", pct = true },
+	ward = { label = "Less damage from the rest", pct = true },
+	guard = { label = "On guard", unit = " seconds" },
 	last = { label = "Fights on", unit = " seconds" },
 	hunt = { label = "More damage to the weak", pct = true },
 	scent = { label = "Smells them from" },
@@ -663,6 +697,7 @@ const LEARN := {
 	augustine = ["Q", "E", "W"],
 	leshy = ["W", "Q", "E"],
 	kratt = ["Q", "E", "W"],
+	ruthven = ["Q", "E", "W"],
 	condamne = ["Q", "W", "E"],
 	osman = ["Q", "W", "E"],
 	corvino = ["Q", "E", "W"],
@@ -901,6 +936,7 @@ const BUILD := {
 	augustine = ["hp1", "boot1", "arm", "ls2", "weaken", "boot5", "over", "boot9", "cheat", "finish", "splash"],
 	leshy = ["mana", "boot1", "ap1", "guard", "als", "boot4", "share", "huge", "boot8", "save", "reset", "burn"],
 	kratt = ["dmg1", "boot1", "pen", "finish", "boot2", "over", "weaken", "boot6", "reset", "cheat"],
+	ruthven = ["dmg1", "boot1", "ls1", "ramp", "boot2", "over", "weaken", "boot6", "finish", "cheat"],
 	condamne = ["mana", "boot1", "ap1", "burn", "boot4", "huge", "boot8", "save", "reset"],
 	osman = ["dmg1", "boot1", "ls1", "ramp", "boot2", "over", "boot6", "crit", "save", "finish"],
 	corvino = ["dmg1", "boot1", "ls1", "finish", "boot2", "over", "boot6", "crit", "save", "reset"],

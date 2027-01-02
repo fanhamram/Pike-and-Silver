@@ -423,7 +423,9 @@ func _fire(k: String) -> void:
 	if hands.would(k, mouse) and give("use", [k, mouse]) if net.guest() else hands.fire(k, mouse):
 		return
 	sounds.play("bad")
-	if Data.of(me).abilities[k].has("lock"):
+	if Data.of(me).abilities[k].has("richer"):
+		hud.overlay.word(me.pos, "Nobody in reach has more", Look.BAD)
+	elif Data.of(me).abilities[k].has("lock"):
 		hud.overlay.word(me.pos, "No enemy hero in sight", Look.BAD)
 	elif Data.of(me).abilities[k].has("prey"):
 		hud.overlay.word(me.pos, "No enemy in reach", Look.BAD)
@@ -808,7 +810,9 @@ func _aim(h: Unit, key: String, to: Vector2, foe: bool) -> void:
 	if a.has("lock"):
 		on.reach(p, a.range, c, 0.8)
 		var t := g.lock_target(h, to)
-		if t:  # anyone in this line takes the bullet instead
+		if t and a.has("richer"):
+			on.sight(world.at(t), 84, c, 1, turn * 8)
+		elif t:  # anyone in this line takes the bullet instead
 			on.lane(p + (world.at(t) - p).normalized() * Game.MUZZLE, world.at(t), wide / 2, c, 0.8)
 			on.sight(world.at(t), 84, c, 1, turn * 8)
 	elif a.has("prey"):
@@ -844,6 +848,8 @@ func _aim(h: Unit, key: String, to: Vector2, foe: bool) -> void:
 			on.reach(p, a.range, c, 0.7)
 		var q := p + d * minf(a.range, p.distance_to(to))
 		on.lane(q - d.orthogonal() * wide / 2, q + d.orthogonal() * wide / 2, Data.CONDAMNE.wall_half, c, 1, 0, done)
+	elif h.sub + key == "ruthvenW":
+		on.sweep(p, 52, a.range, d.angle() - Data.RUTHVEN.arc / 2, Data.RUTHVEN.arc, c, 1, done)
 	elif a.get("aim") == "guard":
 		world.bulwark.cover(p, d.angle(), c, 0.6 + 0.4 * done)
 	elif h.shape() + key in ["swanQ", "werewolfW"] or h.sub + key == "golemW":

@@ -283,6 +283,9 @@ func think(h: Unit, dt: float) -> void:
 				return
 		if h.sub == "wolfe" and foe and fd < 700 and h.cast.is_empty() and g.rng.randf() < skill.abil and _break_away(h, foe, fd, home):
 			return
+		if h.sub == "ruthven" and foe and fd < 700 and h.cast.is_empty() and g.rng.randf() < skill.abil:
+			if _trade(h) or _parry(h, foe, fd, skill) or g.use(h, "Q", h.pos + (home - h.pos).normalized() * Data.of(h).abilities.Q.range):
+				return
 		if h.sub == "golem" and foe and fd < 700 and h.cast.is_empty() and g.rng.randf() < skill.abil:  # away in one leap, or else a stone in their way
 			if g.use(h, "Q", h.pos + (home - h.pos).normalized() * Data.of(h).abilities.Q.range) or fd > 250 and g.use(h, "E", foe.pos):
 				return
@@ -703,6 +706,36 @@ func _break_away(h: Unit, foe: Unit, fd: float, home: Vector2) -> bool:
 		return true
 	return fd < 480 and g.ready(h, "W") and g.use(h, "W", foe.pos) or foe.slow_t < 0.3 and g.ready(h, "Q") and g.use(h, "Q", h.pos.lerp(foe.pos, 0.75))
 
+## Ruthven trades health with whoever it pays most to trade with: when he is nearly done for, or when as much as can change hands does.
+func _trade(h: Unit) -> bool:
+	if not g.ready(h, "R"):
+		return false
+	var a: Dictionary = Data.of(h).abilities.R
+	var most := g.num(h, "R", "trade")
+	var b: Unit = null
+	var best := 0.0
+	for u in g.heroes:
+		if u.team == h.team or u.dead or u.whirl or not g.makes_out(h, u) or not Game.better_off(u, h) or u.pos.distance_to(h.pos) > a.range - 10 or g.guards(u, h.pos) or g.walled(h.team, h.pos, u.pos):
+			continue
+		var n := minf(u.hp / u.max_hp - h.hp / h.max_hp, most) + (0.15 if u.hp / u.max_hp - most < 0.2 else 0.0)   # and it all but kills them
+		if n > best:
+			best = n
+			b = u
+	return b != null and best > (0.15 if h.hp < h.max_hp * 0.25 else most * 0.9) and g.use(h, "R", b.pos)
+
+## Ruthven on guard, when somebody close is about to strike him, or something that would stop him is on its way.
+func _parry(h: Unit, foe: Unit, fd: float, skill: Dictionary) -> bool:
+	if not g.ready(h, "W") or g.rng.randf() > 0.35 + skill.dodge:
+		return false
+	for u in g.heroes:
+		if u.team == h.team or u.dead or not g.makes_out(h, u):
+			continue
+		var d := u.pos.distance_to(h.pos)
+		var strikes: bool = u.target == h and u.attack_range < 300 and d < 230 and (u.wind > 0 or u.atk_cd < 0.15)
+		if strikes or u.cast and d < 700 and u.cast.t < 0.4 and (u.cast.lock == h or absf(angle_difference(u.cast.dir, (h.pos - u.pos).angle())) < 0.3):
+			return g.use(h, "W", u.pos)
+	return false
+
 ## Whether anyone else would catch what is thrown at `foe`.
 func _in_the_way(h: Unit, foe: Unit, wide: float) -> bool:
 	return g.near(h.pos.lerp(foe.pos, 0.5), h.pos.distance_to(foe.pos) / 2).any(func(u): return u != foe and u.team != h.team and u.kind != "struct" and Geometry2D.get_closest_point_to_segment(u.pos, h.pos, foe.pos).distance_to(u.pos) < u.r + wide)
@@ -831,6 +864,16 @@ func _cast(h: Unit, foe: Unit, fd: float, brave: bool, covered: bool, skill: Dic
 		if fd < 860 and foe.mana > foe.max_mana * 0.15 and h.mana > h.max_mana * 0.25 and g.ready(h, "W") and g.use(h, "W", lead.call(1800.0, A.W.cast)):
 			return true
 		return fd < A.E.range - 40 and foe.mute <= 0 and (brave or fd < 320) and h.mana > h.max_mana * 0.2 and g.ready(h, "E") and g.use(h, "E", order)
+	if h.sub == "ruthven":
+		var A: Dictionary = Data.of(h).abilities
+		if _trade(h) or _parry(h, foe, fd, skill):
+			return true
+		if covered:
+			return false
+		var ends: bool = foe.hp < foe.max_hp * 0.35
+		if fd < A.E.range - 40 and (brave or ends) and h.duel.is_empty() and g.ready(h, "E") and g.use(h, "E", lead.call(Data.RUTHVEN.flight, A.E.cast)):
+			return true
+		return fd < A.Q.range + foe.r and (fd > 210 or h.duel or ends) and (brave or ends) and g.ready(h, "Q") and not _in_the_way(h, foe, A.Q.w / 2) and g.use(h, "Q", lead.call(Data.RUTHVEN.lunge, A.Q.cast))
 	if covered:
 		return false
 	if h.sub == "kratt":
