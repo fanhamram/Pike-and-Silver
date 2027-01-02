@@ -43,7 +43,7 @@ Make `sculpt/<hero>.py`, starting from the finished hero closest to yours:
 | `jacques.py` | a person in layered clothes with a long gun |
 | `augustine.py` | a person in puffed clothes and plate with a long weapon |
 | `condamne.py` | a person whose face matters, a long skirt, something hanging from a weapon |
-| `leshy.py` | bone, bark and fungus |
+| `leshy.py` | bare bones, moss and fungus |
 | `kratt.py` | a body made of objects |
 
 - `S` at the top holds the proportions: hands, head, leg length, shoulder width, and `tris`, which scales the triangle count.
