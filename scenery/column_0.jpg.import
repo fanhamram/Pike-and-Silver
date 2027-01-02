@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b7nefwugx2c8s"
-path="res://.godot/imported/column_0.jpg-cb24636e891559be7a611dfaaf79250d.ctex"
+path.s3tc="res://.godot/imported/column_0.jpg-cb24636e891559be7a611dfaaf79250d.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "8c013eaa8361aee01c146766217db892"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://scenery/column_0.jpg"
-dest_files=["res://.godot/imported/column_0.jpg-cb24636e891559be7a611dfaaf79250d.ctex"]
+dest_files=["res://.godot/imported/column_0.jpg-cb24636e891559be7a611dfaaf79250d.s3tc.ctex"]
 
 [params]
 
-compress/mode=1
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.88

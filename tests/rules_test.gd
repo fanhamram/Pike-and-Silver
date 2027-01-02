@@ -182,6 +182,7 @@ func _init() -> void:
 	_condamne()
 	_osman()
 	_corvino()
+	_kalthoff()
 	_wolfe()
 	_werewolf()
 	_golem()
@@ -1521,12 +1522,18 @@ func _leshy() -> void:
 	sides = true
 	var apart := true
 	var unlike := 0
+	var fighters := Data.HEROES.size() - helpers.size()
 	for pick in Data.HEROES:
 		for roll in 5:
 			var both := Game.line_up(pick, 6, roll)
 			for k in Data.HEROES:
 				var n: Array = both.map(func(s): return s.count(k))
-				sides = sides and (n[0] + n[1] == 1 if k in helpers else n[0] + n[1] > 0 and maxi(n[0], n[1]) <= ceili(5.0 / (Data.HEROES.size() - helpers.size())))
+				if k in helpers:
+					sides = sides and n[0] + n[1] == 1
+				elif fighters > 10:  # more than there is room for: nobody comes twice, and you are always there
+					sides = sides and n[0] + n[1] <= 1 and (k != pick or n[0] == 1)
+				else:
+					sides = sides and n[0] + n[1] > 0 and maxi(n[0], n[1]) <= ceili(5.0 / fighters)
 			unlike = maxi(unlike, both[0].filter(func(k): return not k in helpers and not k in both[1]).size())
 			for team in 2:
 				var post := Game.posts(team, 6)
@@ -1534,7 +1541,7 @@ func _leshy() -> void:
 					for n in i:
 						apart = apart and (both[team][i] != both[team][n] or post[i] != post[n])
 	ok("and the two of a kind start in different lanes", apart)
-	ok("six a side means everyone plays, and the sides share as many fighters as they can", sides and unlike <= maxi(0, Data.HEROES.size() - helpers.size() - 5), unlike)
+	ok("six a side means everyone plays if there is room, nobody twice before that, and the sides share as many fighters as they can", sides and unlike <= maxi(0, fighters - 5), unlike)
 	for team in 2:
 		var lanes := Game.posts(team, 6)
 		ok("six watch every lane, two in each middle one", [0, 1, 2, 3].map(func(x): return lanes.count(x)) == [1, 2, 2, 1], lanes)
@@ -2099,6 +2106,241 @@ func _shots() -> Array:
 
 func _bounces() -> Array:
 	return g.events.filter(func(e): return e.k == "bounce")
+
+func _with_kalthoff(far := 400.0, level := 9) -> Unit:
+	fresh(6)
+	var k := g.add_hero("kalthoff", 0, "", 0)
+	k.level = level
+	k.know(5)
+	g.recalc(k)
+	k.hp = k.max_hp
+	k.mana = k.max_mana
+	put(k, GameMap.at(1, GameMap.lengths[1] / 2))
+	put(j, GameMap.HOME[0])
+	put(a, k.pos + Vector2(far, 0))
+	g.stop(a)
+	a.regen = 0
+	run(0.1)
+	g.events.clear()
+	return k
+
+func _told(k: String) -> Array:
+	return g.events.filter(func(e): return e.k == k)
+
+func _kalthoff() -> void:
+	var K := Data.KALTHOFF
+	var A: Dictionary = Data.HEROES.kalthoff.abilities
+	var his := func(e): return e.sub == "kalthoff"
+	# Never Reloads
+	var k := _with_kalthoff(200)
+	g.attack(k, a)
+	run(0.4)
+	var shots: int = _told("atk").filter(his).size()
+	g.events.clear()
+	var at := k.pos
+	g.move(k, k.pos + Vector2(0, 900))
+	run(1.2)
+	ok("Kalthoff shoots while he walks", shots == 1 and k.pos.distance_to(at) > 300 and _told("atk").filter(his).size() == 1 and k.aims, [shots, _told("atk").filter(his).size(), k.pos.distance_to(at)])
+	var e: Dictionary = _told("atk").filter(his)[0]
+	ok("toward them, not where he is going", absf(angle_difference(e.a, (a.pos - k.pos).angle())) < 0.3 and absf(angle_difference(k.face, PI / 2)) < 0.2, [e.a, k.face])
+	var did := [0.0, 0.0]
+	for walks in 2:
+		for level in [1, 7, 13]:
+			k = _with_kalthoff(300, level)
+			a.ranks.W = 0
+			var hp := a.hp
+			g.attack(k, a)
+			if walks:
+				g.move(k, k.pos + Vector2(0, 900))
+			run(0.5)
+			did[walks] = (hp - a.hp) / g.mitigate(k, a, k.dmg, "phys")
+			if walks:
+				ok("those shots do less, and less so as he grows", absf(did[1] - { 1: 0.6, 7: 0.75, 13: 0.9 }[level]) < 0.02, [level, did])
+			else:
+				ok("standing still they do it all", absf(did[0] - 1) < 0.02, did)
+	k = _with_kalthoff(300)
+	g.move(k, k.pos + Vector2(0, 900))
+	run(1.0)
+	ok("he shoots at nobody he was not told to", _told("atk").filter(his).is_empty() and not k.aims)
+	k = _with_kalthoff(300)
+	g.attack(k, a)
+	run(0.3)
+	g.move(k, k.pos - Vector2(900, 0))
+	run(2.4)
+	ok("once they are out of range he stops", not k.aims and k.pos.distance_to(a.pos) > A.Q.range and k.mark == a, k.pos.distance_to(a.pos))
+	run(K.forget)
+	ok("and a while later he has forgotten them", k.mark == null)
+	k = _with_kalthoff(300)
+	g.attack(k, a)
+	run(0.3)
+	g.stop(k)
+	g.move(k, k.pos + Vector2(0, 900))
+	g.events.clear()
+	run(1.2)
+	ok("stopping makes him forget at once", _told("atk").filter(his).is_empty())
+
+	# Rapid Fire
+	for rank in 5:
+		k = _with_kalthoff()
+		k.ranks.Q = rank + 1
+		ok("rapid fire is used on whoever is there", g.use(k, "Q", a.pos + Vector2(50, 50)))
+		run(1.4)
+		if _told("rapid").size() != A.Q.shots[rank]:
+			ok("as many shots as its rank says", false, [rank, _told("rapid").size()])
+	ok("four shots at first and eight at last", _told("rapid").size() == 8 and A.Q.shots[0] == 4)
+	k = _with_kalthoff()
+	a.ranks.W = 0
+	var full := a.hp
+	g.use(k, "Q", a.pos)
+	run(1.6)
+	ok("each of them hurts as it says", absf((full - a.hp) / (8 * g.mitigate(k, a, g.worth(k, "Q"), "phys")) - 1) < 0.03, full - a.hp)
+	k = _with_kalthoff()
+	g.use(k, "Q", a.pos)
+	run(0.25)
+	at = k.pos
+	g.move(k, k.pos + Vector2(0, 600))
+	run(0.7)
+	ok("he can walk while he empties them", k.pos.distance_to(at) > 150 and _told("rapid").size() == 8, [k.pos.distance_to(at), _told("rapid").size()])
+	k = _with_kalthoff()
+	g.use(k, "Q", a.pos)
+	run(0.35)
+	k.stun = 0.5
+	run(0.6)
+	ok("a stun cuts it short", _told("rapid").size() < 5 and k.burst.is_empty(), _told("rapid").size())
+	k = _with_kalthoff(1200)
+	ok("with nobody in reach it stays ready", not g.use(k, "Q", a.pos) and k.cd.Q <= 0)
+	var pike := _troop(1, k.pos + Vector2(200, 200))
+	ok("a troop will do when the cursor is on it", g.single_out(k, pike.pos, A.Q.range) == pike)
+	put(a, k.pos + Vector2(350, 200))
+	g.rehash()
+	run(0.1)
+	ok("but a hero close by comes first", g.single_out(k, pike.pos + Vector2(60, 0), A.Q.range) == a)
+
+	# Clockwork Turret
+	k = _with_kalthoff(900)
+	g.use(k, "W", k.pos + Vector2(300, 0))
+	run(0.5)
+	var t: Unit = g.turrets(k)[0]
+	ok("a turret stands where he put it", t.pos.distance_to(k.pos + Vector2(300, 0)) < 5 and t.maker == k and t.team == 0)
+	put(a, t.pos + Vector2(400, 0))
+	g.events.clear()
+	run(0.4)
+	ok("it needs a moment before it can shoot", _told("atk").is_empty() and t.rise > 0)
+	run(1.0)
+	ok("then it shoots whoever is near", _told("atk").any(func(x): return x.sub == "turret") and t.target == a)
+	var health := a.hp
+	run(1.5)
+	ok("and hurts them in his name", a.hp < health and a.last_hero == k)
+	var hp2 := t.hp
+	g.attack(a, t)
+	put(a, t.pos + Vector2(90, 0))
+	run(1.5)
+	ok("an enemy hero can attack it", t.hp < hp2, [hp2, t.hp])
+	at = t.pos
+	g.use(a, "E", t.pos - Vector2(200, 0))
+	run(0.8)
+	ok("but not carry it off", t.dead or t.pos == at, t.pos)
+	k = _with_kalthoff(900)
+	g.use(k, "W", k.pos + Vector2(200, 0))
+	run(1.6)
+	t = g.turrets(k)[0]
+	pike = _troop(1, t.pos + Vector2(100, 100))
+	var far := _troop(1, t.pos + Vector2(200, -200))
+	run(0.3)
+	ok("the nearest comes first", t.target == pike)
+	g.attack(k, far)
+	run(0.3)
+	ok("unless he is shooting at someone else", t.target == far)
+	t.life = 0.05
+	run(0.2)
+	ok("after 30 seconds it falls apart, and nobody is paid for it", t.dead and g.turrets(k).is_empty() and K.turret_time == 30)
+	for rank in 5:
+		k = _with_kalthoff(900)
+		k.ranks.W = rank + 1
+		for i in 4:
+			k.cd.W = 0
+			k.mana = k.max_mana
+			g.use(k, "W", k.pos + Vector2.from_angle(i * 1.5) * 250)
+			run(0.5)
+		var up: int = g.turrets(k).size()
+		if up != A.W.guns[rank]:
+			ok("as many turrets as its rank says", false, [rank, up])
+		if rank == 4:
+			ok("one turret at first and three at last, the oldest gives way", up == 3 and A.W.guns[0] == 1 and g.turrets(k).all(func(u): return u.pos.distance_to(k.pos + Vector2(250, 0)) > 20), up)
+	k = _with_kalthoff(900)
+	g.use(k, "W", k.pos + Vector2(200, 0))
+	run(1.5)
+	t = g.turrets(k)[0]
+	at = t.pos
+	_troop(0, t.pos + Vector2(4, 0))
+	_troop(1, t.pos - Vector2(4, 3))
+	run(1.0)
+	ok("troops walk round it", t.pos == at)
+	g.kill(t, a)
+	ok("whoever breaks one is paid a little", _told("coin").any(func(x): return x.id == a.id and x.n == Data.TURRET.pay))
+
+	# Powder Keg
+	k = _with_kalthoff(500)
+	var was := a.hp
+	var from := a.pos
+	g.use(k, "E", a.pos - Vector2(60, 0))
+	run(0.25 + K.flight + 0.1)
+	ok("the keg hurts them", a.hp < was, was - a.hp)
+	ok("and they are helpless while they fly", a.stun > 0 and not a.shove.is_empty())
+	run(K.fly + 0.1)
+	ok("they land further off, and are free again", a.pos.distance_to(from) > K.knock * 0.8 and a.pos.distance_to(from) < K.knock * 1.1 and a.pos.x > from.x and a.stun <= 0 and a.shove.is_empty(), [a.pos - from, a.stun])
+	k = _with_kalthoff(500)
+	from = a.pos
+	g.use(k, "E", a.pos + Vector2(60, 0))
+	run(1.3)
+	ok("it throws them the other way from behind", a.pos.x < from.x - 150, a.pos - from)
+	k = _with_kalthoff(500)
+	from = a.pos
+	g.use(k, "E", a.pos + Vector2(0, A.E.w + a.r + 20))
+	run(1.3)
+	ok("and nobody outside its circle", a.pos.distance_to(from) < 1)
+	k = _with_kalthoff(500)
+	var s := _foe("swan", a.pos + Vector2(0, 400))
+	s.brace = { t = 5.0, dur = 5.0, dir = PI, block = 0.95 }
+	from = s.pos
+	g.use(k, "E", s.pos - Vector2(100, 0))
+	run(1.2)
+	ok("a planted shield holds against it", s.pos.distance_to(from) < 1 and not s.brace.is_empty())
+	k = _with_kalthoff(500)
+	g.use(k, "W", k.pos + Vector2(200, 0))
+	run(1.0)
+	put(a, k.pos + Vector2(900, 0))
+	g.use(a, "Q", a.pos)
+	t = g.turrets(k)[0]
+	at = t.pos
+	ok("a turret cannot be thrown", not g.shove(a, t, t.pos + Vector2(50, 0), 200) and t.pos == at)
+
+	# Overwound
+	k = _with_kalthoff(300)
+	g.use(k, "W", k.pos + Vector2(100, 100))
+	run(1.3)
+	t = g.turrets(k)[0]
+	a.max_hp = 1e5
+	a.hp = 1e5
+	g.attack(k, a)
+	var n := [[0, 0], [0, 0]]
+	for fast in 2:
+		if fast:
+			t.life = 12
+			g.use(k, "R", k.pos)
+			run(0.5)
+			ok("his turrets start their time over", t.life > K.turret_time - 1)
+		g.events.clear()
+		run(7)
+		n[fast] = [_told("atk").filter(his).size(), _told("atk").filter(func(x): return x.sub == "turret").size()]
+	ok("he and his turret shoot twice as fast", absf(float(n[1][0]) / n[0][0] - 2) < 0.35 and absf(float(n[1][1]) / n[0][1] - 2) < 0.35, n)
+	run(A.R.lasts[4])
+	ok("until it runs out", not Game.overwound(k) and not Game.overwound(t))
+	k = _with_kalthoff(300)
+	g.use(k, "R", k.pos)
+	run(0.5)
+	g.kill(k, a)
+	ok("and it ends when he falls", not Game.overwound(k))
 
 func _corvino() -> void:
 	var K := Data.CORVINO

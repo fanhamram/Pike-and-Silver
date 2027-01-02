@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://jjk7nk68qddt"
-path="res://.godot/imported/jars_0.jpg-3ee4b975727c51dfd4f65c272986e74d.ctex"
+path.s3tc="res://.godot/imported/jars_0.jpg-3ee4b975727c51dfd4f65c272986e74d.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "11ebc1bcc8706d7d435568b220ef5b3f"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://scenery/jars_0.jpg"
-dest_files=["res://.godot/imported/jars_0.jpg-3ee4b975727c51dfd4f65c272986e74d.ctex"]
+dest_files=["res://.godot/imported/jars_0.jpg-3ee4b975727c51dfd4f65c272986e74d.s3tc.ctex"]
 
 [params]
 
-compress/mode=1
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.88

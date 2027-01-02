@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://wp6i83xdyxdm"
-path="res://.godot/imported/golem_boulder_0.jpg-618da18907b088bd1522dbc0ddf5d16e.ctex"
+path.s3tc="res://.godot/imported/golem_boulder_0.jpg-618da18907b088bd1522dbc0ddf5d16e.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "79a744358f75742f80866d08b0feb088"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/golem_boulder_0.jpg"
-dest_files=["res://.godot/imported/golem_boulder_0.jpg-618da18907b088bd1522dbc0ddf5d16e.ctex"]
+dest_files=["res://.godot/imported/golem_boulder_0.jpg-618da18907b088bd1522dbc0ddf5d16e.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

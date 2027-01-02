@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dlew57lyyrevy"
-path="res://.godot/imported/circle_1_1.jpg-a27cd00908a79027879648806210321a.ctex"
+path.s3tc="res://.godot/imported/circle_1_1.jpg-a27cd00908a79027879648806210321a.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "3bde8f023769ccdfc41611a725d4ea09"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/circle_1_1.jpg"
-dest_files=["res://.godot/imported/circle_1_1.jpg-a27cd00908a79027879648806210321a.ctex"]
+dest_files=["res://.godot/imported/circle_1_1.jpg-a27cd00908a79027879648806210321a.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

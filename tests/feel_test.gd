@@ -57,6 +57,20 @@ func _flocks() -> void:
 	go.call(f.at + Vector2(-120, 0), GameMap.HOME[1])
 	ok("and fly up when the player comes", f.state == "up" and f.birds.any(func(b): return b.h > 5))
 
+func key(k: Key) -> void:
+	var e := InputEventKey.new()
+	e.physical_keycode = k
+	e.pressed = true
+	m._key(e)
+
+func click(at: Vector2, button: MouseButton) -> void:
+	for down in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.position = at
+		e.button_index = button
+		e.pressed = down
+		m._click(e)
+
 func tick(n: int) -> void:
 	for i in n:
 		m._try_waiting(Game.STEP)
@@ -167,6 +181,67 @@ func _init() -> void:
 	ok("and the other way round for whoever plays the other side", Sides.of(1, Winds.AIR) == Winds.AIR and Sides.area(1, m.g.heroes[1].id) == Marks.YOURS and Sides.area(0, m.me.id) == Marks.THEIRS)
 	m.world.set_game(m.g, m.me)
 	_flocks()
+	fresh("jacques")
+	key(KEY_A)
+	ok("A walks toward the cursor and attacks on the way", m.me.order == "amove")
+	click(Vector2(1200, 300), MOUSE_BUTTON_LEFT)
+	ok("and so does a left click right after it", m.me.order == "amove" and not m.held, m.me.order)
+	click(Vector2(1200, 300), MOUSE_BUTTON_LEFT)
+	ok("but the click after that only walks", m.me.order == "move", m.me.order)
+	key(KEY_A)
+	click(Vector2(1200, 300), MOUSE_BUTTON_RIGHT)
+	ok("and a right click after A only walks", m.me.order == "move", m.me.order)
+	key(KEY_A)
+	m.hunting = 0
+	click(Vector2(1200, 300), MOUSE_BUTTON_LEFT)
+	ok("and so does a left click long after A", m.me.order == "move", m.me.order)
+	var told := m.hud.feed_box.get_child_count()
+	m.hud.feed("News")
+	var news: Node = m.hud.feed_box.get_child(-1)
+	ok("news shows", told < 3 and m.hud.feed_box.get_child_count() == told + 1)
+	Engine.time_scale = 50
+	for wait in 30:
+		await process_frame
+	Engine.time_scale = 1
+	ok("and goes again by itself", not is_instance_valid(news))
+	var midway := []
+	for who in Figure.MIDWAY:  # seen for the first time in the middle of an ability
+		fresh("wolfe" if who == "werewolf" else who)
+		if who == "werewolf":
+			m.me.know(3)
+			m.g.change(m.me, who)
+		if who == "augustine":
+			m.me.spin = { t = 0.2, hit = [], dir = 0.0 }
+		elif who == "kratt":
+			m.me.sweep = { t = 0.2, hit = [], dir = 0.0 }
+		else:
+			m.me.dash = { v = Vector2(500, 0), t = 0.2 }
+		var f := Figures.make(m.me)
+		root.add_child(f)
+		f.pose(m.me, m.me.pos, 0.0, 0.1, 9.0)
+		f.pose(m.me, m.me.pos, 0.1, 0.1, 9.0)
+		if f.clip != Figure.MIDWAY[who] or not f.player.is_playing():
+			midway.append([who, f.clip])
+		f.free()
+	ok("whoever comes into view in the middle of an ability is shown doing it", midway.is_empty(), str(midway))
+	m.size = 6
+	m.begin()
+	var late := []
+	for h in m.g.heroes:
+		h.skin = ""
+		for it: Dictionary in Skins.of(h.sub):
+			h.skin = it.id
+		for f in [Figures.file_for(h.sub, 0), Skins.file(h.sub, h.skin), Figures.file_for("werewolf", 0) if h.sub == "wolfe" else ""]:
+			Figures.scenes.erase(f)
+	m.world.set_game(m.g, m.me)
+	for h in m.g.heroes:
+		for f in [Figures.file_for(h.sub, 0), Skins.file(h.sub, h.skin), Figures.file_for("werewolf", 0) if h.sub == "wolfe" else ""]:
+			if f and not Figures.coming.has(f):
+				late.append(f)
+	ok("everyone's model is on its way before they come into view", late.is_empty(), str(late))
+	var worn := Figures.make(m.me)
+	ok("and is there when it is asked for", worn.player != null and not Figures.coming.has(Figures.file_for(m.me.sub, 0)))
+	worn.free()
 	for what in Sounds.TAKES:
 		if m.sounds.made[what].is_empty():
 			ok("there is a sound for " + what, false)

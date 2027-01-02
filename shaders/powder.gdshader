@@ -1,8 +1,8 @@
 shader_type spatial;
 render_mode unshaded, depth_draw_never, cull_disabled, blend_premul_alpha, shadows_disabled, fog_disabled, skip_vertex_transform;
-// Black powder and blessed light: what Corvino's musket, his smoke pot and his prayers look like. Smoke is painted in three flat greys, light is added to what is behind it.
+// Black powder and blessed light: what Corvino's musket, his smoke pot and his prayers look like, and Kalthoff's powder and clockwork. Smoke is painted in three flat greys, light is added to what is behind it.
 // INSTANCE_CUSTOM:
-//   x: kind (0 smoke, 1 glow, 2 speck, 3 flash, 4 a fan of light along the ground, 5 a cross of light, 6 a streak laid the way it flew, 7 a halo) + a number of its own from 0 to 1
+//   x: kind (0 smoke, 1 glow, 2 speck, 3 flash, 4 a fan of light along the ground, 5 a cross of light, 6 a streak laid the way it flew, 7 a halo, 8 a cogwheel lying on the ground) + a number of its own from 0 to 1
 //   y: how bright or thick, 0 to 1,  z: how far through its life, or for smoke how far it has turned,  w: for a fan half its width in radians
 // Smoke, glow, speck, flash, cross and halo turn to the camera and hang round their middle.
 uniform sampler2D noise : repeat_enable, filter_linear_mipmap;
@@ -14,7 +14,7 @@ void vertex() {
 	tint = COLOR;
 	vec3 at = MODEL_MATRIX[3].xyz;
 	float kind = floor(k.x);
-	if (kind == 4.0 || kind == 6.0) {
+	if (kind == 4.0 || kind == 6.0 || kind == 8.0) {
 		at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	} else {
 		vec2 size = vec2(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[2].xyz));
@@ -106,7 +106,7 @@ void fragment() {
 		float a = smoothstep(0.0, e, d) * k.y * smoothstep(0.0, 0.5, along);
 		ALBEDO = mix(hem, heart, smoothstep(0.42, 0.68, d)) * a;
 		ALPHA = a * 0.55;
-	} else {                                                                         // a ring with fine rays standing out of it
+	} else if (kind < 7.5) {                                                       // a ring with fine rays standing out of it
 		float t = atan(p.y, p.x) / TAU * 24.0;
 		float i = floor(t);
 		float far = 0.74 + 0.22 * mod(i, 2.0);
@@ -118,5 +118,17 @@ void fragment() {
 		float glow = smoothstep(1.0, 0.2, r) * 0.22 * k.y;
 		ALBEDO = mix(hem, heart, smoothstep(0.1, 0.5, d)) * a + hem * glow * (1.0 - a);
 		ALPHA = a * 0.7;
+	} else {                                                                         // k.z is how far it has turned
+		float t = atan(p.y, p.x) + k.z;
+		float tooth = smoothstep(-0.22, 0.22, cos(t * 12.0));                        // twelve of them
+		float rim = min((0.80 + 0.17 * tooth - r) * 6.0, (r - 0.64) * 6.0);
+		float spoke = min(min((0.066 - abs(sin(t * 2.5)) * r * 0.4) * 9.0, (0.70 - r) * 6.0), (r - 0.20) * 6.0);   // and five spokes
+		float hub = min((0.27 - r) * 6.0, (r - 0.11) * 6.0);
+		float d = max(max(rim, spoke), hub);
+		float e = fwidth(d) + 0.03;
+		float a = smoothstep(0.0, e, d) * k.y;
+		float glow = smoothstep(1.0, 0.1, r) * 0.20 * k.y;
+		ALBEDO = mix(hem * 0.92, heart, smoothstep(0.25, 0.60, d) * 0.38) * a + hem * glow * (1.0 - a);
+		ALPHA = a * 0.72;
 	}
 }

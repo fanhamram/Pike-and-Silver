@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://thsccejroq2i"
-path="res://.godot/imported/isis_ship_1.jpg-852ce20a7ee85f063988b2bcb048dc7e.ctex"
+path.s3tc="res://.godot/imported/isis_ship_1.jpg-852ce20a7ee85f063988b2bcb048dc7e.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "bf0a720e227c974d1016f9f4269975c6"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/isis_ship_1.jpg"
-dest_files=["res://.godot/imported/isis_ship_1.jpg-852ce20a7ee85f063988b2bcb048dc7e.ctex"]
+dest_files=["res://.godot/imported/isis_ship_1.jpg-852ce20a7ee85f063988b2bcb048dc7e.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bj0c0cn1g8653"
-path="res://.godot/imported/greenman_spring_1.jpg-ecea88a923c8428e86810f795c1073ee.ctex"
+path.s3tc="res://.godot/imported/greenman_spring_1.jpg-ecea88a923c8428e86810f795c1073ee.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "4752f9dc39b60f1b32663e539357ef9b"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/greenman_spring_1.jpg"
-dest_files=["res://.godot/imported/greenman_spring_1.jpg-ecea88a923c8428e86810f795c1073ee.ctex"]
+dest_files=["res://.godot/imported/greenman_spring_1.jpg-ecea88a923c8428e86810f795c1073ee.s3tc.ctex"]
 
 [params]
 
-compress/mode=1
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.9

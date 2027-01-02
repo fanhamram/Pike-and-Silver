@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ufuxji7vu5rc"
-path="res://.godot/imported/draugr_0.jpg-64b2a07526edd3ad42704d0b586dde03.ctex"
+path.s3tc="res://.godot/imported/draugr_0.jpg-64b2a07526edd3ad42704d0b586dde03.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "6c93627239c7619f9422467c8b19f7e7"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/draugr_0.jpg"
-dest_files=["res://.godot/imported/draugr_0.jpg-64b2a07526edd3ad42704d0b586dde03.ctex"]
+dest_files=["res://.godot/imported/draugr_0.jpg-64b2a07526edd3ad42704d0b586dde03.s3tc.ctex"]
 
 [params]
 
-compress/mode=1
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.9
