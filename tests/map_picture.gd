@@ -9,6 +9,7 @@ func _init() -> void:
 			var p := Vector2((i + 0.5) * 50, (j + 0.5) * 50)
 			var c := Color("5a8a45")
 			if GameMap.road(p) < GameMap.LANE_HALF: c = Color("d8b878")
+			elif GameMap.trail(p) < GameMap.TRAIL_HALF: c = Color("b09a58")
 			if g.nav[0].is_point_solid(Vector2i(i, j)): c = Color("20401f")
 			elif g.nav[1].is_point_solid(Vector2i(i, j)): c = Color("4060ff")
 			im.set_pixel(i, j, c)

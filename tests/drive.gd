@@ -12,9 +12,11 @@ func _init() -> void:
 	var want := a.slice(1)
 	m = load("res://scenes/main.tscn").instantiate()
 	root.add_child.call_deferred(m)
-	await frames(20)
+	while m.hud.from_above == null:  # the pictures of the heroes are being taken, and until then nothing can be clicked
+		await process_frame
+	await frames(4)
 	RenderingServer.render_loop_enabled = false  # only draw the frames that are saved; needs --fixed-fps 60
-	for s in ["start", "lanes", "lane", "fight", "jacques", "leshy", "kratt", "condamne", "osman", "corvino", "swan", "greenman", "innates", "innates_more", "learn", "base", "enemy", "shop", "end"]:
+	for s in ["start", "lanes", "lane", "fight", "jacques", "leshy", "kratt", "condamne", "osman", "corvino", "swan", "greenman", "jacinto", "silenced", "innates", "innates_more", "learn", "base", "enemy", "shop", "end", "account"]:
 		if want.is_empty() or s in want:
 			var t := Time.get_ticks_msec()
 			await call(s)
@@ -645,6 +647,83 @@ func greenman() -> void:
 			await snap("greenman_R_%d" % n)
 			n += 1
 
+## Jacinto: what he aims and fires, his ring round someone who has just used an ability, and what it looks like to be silenced by another one.
+func jacinto() -> void:
+	m.pick = "jacinto"
+	m.to_start()
+	RenderingServer.render_loop_enabled = true  # the cards are photographed one after the other
+	await frames(40)
+	await snap("jacinto_choose")
+	await new_match("jacinto", 2)
+	ff(24)
+	var at := GameMap.at(1, 5300)
+	var along := (GameMap.at(1, 5700) - at).normalized()
+	var foes := m.g.heroes.slice(2)
+	for h in m.g.heroes:
+		h.bot = ""
+		h.level = 9
+		h.know(3)
+		m.g.recalc(h)
+		h.mana = h.max_mana
+		h.max_hp = 20000
+		h.hp = h.max_hp
+		h.regen = 0
+		put(h, GameMap.HOME[h.team])
+		m.g.stop(h)
+	for u in m.g.units:
+		if u.kind == "troop":
+			put(u, u.pos + along * 2600)
+	put(m.me, at)
+	m.me.face = along.angle()
+	for i in 2:
+		put(foes[i], at + along * (330 + 90 * i) + along.orthogonal() * (200 * i - 60))
+		foes[i].face = along.angle() + PI
+	await frames(40)
+	m.g.attack(m.me, foes[0])
+	for i in 4:
+		await frames(12 if i % 2 == 0 else 74)
+		await snap("jacinto_A_%d" % i)
+	m.g.stop(m.me)
+	foes[0].acted = m.g.t
+	for k in ["Q", "W", "E", "R"]:
+		await frames(50)
+		key(OS.find_keycode_from_string(k))
+		var to := m.world.on_screen(foes[0].pos)
+		aim(to)
+		await frames(3)
+		await snap("jacinto_%s_aim" % k)
+		click(to)
+		for i in [10, 8, 4, 12, 40]:
+			await frames(i)
+			await snap("jacinto_%s_%d" % [k, n])
+			n += 1
+
+## What you see when someone has silenced you.
+func silenced() -> void:
+	await new_match("jacinto", 2)
+	ff(24)
+	for h in m.g.heroes:
+		h.bot = ""
+		h.level = 9
+		h.know(3)
+		m.g.recalc(h)
+		h.mana = h.max_mana
+		m.g.stop(h)
+	var at := GameMap.at(1, 5300)
+	put(m.me, at)
+	put(m.g.heroes[2], at + Vector2(330, -160))
+	m.me.acted = m.g.t
+	await frames(20)
+	key(KEY_Q)
+	await frames(3)
+	m.g.silence(m.g.heroes[2], m.me, 1.6)
+	for i in [6, 20]:
+		await frames(i)
+		await snap("silenced_%d" % i)
+	key(KEY_W)
+	await frames(4)
+	await snap("silenced_refused")
+
 ## The innate passives: how they are told to you, Jacques's count and headshots, and armor going soft under Condamne.
 func innates() -> void:
 	m.pick = "jacques"
@@ -910,3 +989,77 @@ func end() -> void:
 	m.begin()
 	await frames(3)
 	print("  play again: t=", m.g.t, " ended=", m.ended)
+
+## Presses the first button on the screen that begins with `what`.
+func press(what: String) -> void:
+	for b in m.hud.root.find_children("*", "Button", true, false):
+		if b.is_visible_in_tree() and b.text.begins_with(what):
+			click(b.get_global_rect().get_center())
+			await frames(4)
+			return
+	print("  FAIL  there is no button ", what)
+
+## A guest plays, makes an account that keeps the match, plays again and looks at every page. Nothing of it is written to the disk.
+func account() -> void:
+	Accounts.leave()
+	await new_match("swan", 6)
+	_win()
+	await frames(200)
+	await snap("account_guest_end")
+	await press("Make an account")
+	for c in "Zizka":
+		var e := InputEventKey.new()
+		e.unicode = c.unicode_at(0)
+		e.keycode = OS.find_keycode_from_string(c.to_upper())
+		e.pressed = true
+		root.push_input(e)
+	await frames(2)
+	await snap("account_make")
+	m.to_start(true)  # the match behind the menus ended and began again
+	await frames(2)
+	await press("Make it")
+	print("  the account is made, with the match in it: ", Accounts.title_name() == "Zizka" and Accounts.total(Accounts.now(), "played") == 1)
+	var likely := [["swan", true], ["leshy", false], ["jacques", true], ["swan", true], ["kratt", false]]
+	for i in 17:
+		var l: Array = likely[i % 5]
+		Accounts.record({ hero = l[0], won = l[1], time = 900.0 + i * 47, level = 12.0 + i % 8, kills = float(i * 7 % 13), deaths = float(i * 3 % 7), assists = float(i * 5 % 11), denies = 12.0 + i, healed = 14000.0 if l[0] == "leshy" else 0.0, landed = 40.0 + i, thrown = 90.0, earned = 12000.0, size = 6, skill = ["easy", "normal", "hard"][i % 3], lane = i % 4 })
+	Accounts.create("Mathilde of Kent", "condamne")
+	m.hud.profile_screen("feats")
+	await frames(2)
+	await snap("account_new")
+	Accounts.choose(Accounts.all().filter(func(a): return a.name == "Zizka")[0].id)
+	Accounts.set_title("won1")
+	for t in ["Accounts", "Orders", "Heroes", "Feats", "Matches"]:
+		await press(t)
+		await snap("account_" + t.to_lower())
+	var given := Accounts.orders().duplicate(true)
+	key(KEY_ESCAPE)
+	await frames(3)
+	print("  Escape goes back: ", m.hud.start.find_children("*", "Profile", true, false).is_empty())
+	await snap("account_start")
+	print("  the orders stay as they were: ", Accounts.orders() == given)
+	Accounts._change(func(a): a.orders[0] = { kind = "kill", n = 8.0, have = 3.0, hero = "", lane = -1.0 })
+	await new_match("jacques", 6)
+	_win()
+	await frames(200)
+	await snap("account_end")
+	var n := Accounts.total(Accounts.now(), "played")
+	await new_match("jacques", 1)
+	m.cheat("gold")
+	_win()
+	await frames(4)
+	print("  a match with testing tools does not count: ", Accounts.total(Accounts.now(), "played") == n)
+	await snap("account_tested")
+	Accounts.leave()
+	m.to_start()
+
+func _win() -> void:
+	for h in m.g.heroes:
+		h.kills = h.id % 9
+		h.deaths = h.id % 4
+	m.me.kills = 11
+	m.me.assists = 6
+	m.me.landed = 45
+	m.me.thrown = 60
+	m.g.t = 1100
+	m.g.winner = m.me.team

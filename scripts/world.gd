@@ -22,6 +22,7 @@ var thickets := Thickets.new(self)  ## and what the Green Man makes grow
 var beams := Beams.new(self)      ## and the towers'
 var bases := Bases.new(self)      ## and the shrines'
 var impacts := Impacts.new(self)  ## what a blow does to whoever it hits
+var edicts := Edicts.new(self)    ## and what Jacinto orders
 var sun := DirectionalLight3D.new()
 var look_at_point := Vector2.ONE * GameMap.SIZE / 2
 var zoom := 1.0
@@ -78,6 +79,7 @@ func _ready() -> void:
 	add_child(beams)
 	add_child(bases)
 	add_child(impacts)
+	add_child(edicts)
 
 func _light() -> void:
 	var e := Environment.new()
@@ -194,6 +196,8 @@ func _ground() -> void:
 		open.append(Vector3(c.x, c.y, 210))
 	for c in GameMap.SHOPS:
 		open.append(Vector3(c.x, c.y, 300))
+	for c in GameMap.glades:
+		open.append(Vector3(c.x, c.y, c.z * 0.62))
 	var worn := PackedFloat32Array()
 	worn.resize(n * n)
 	for o in open:
@@ -210,7 +214,8 @@ func _ground() -> void:
 					wet[j * n + i] = minf(wet[j * n + i], Vector2(i * 50 + 25 - tr.x, j * 50 + 25 - tr.y).length() / 300)
 	for j in n:
 		for i in n:
-			im.set_pixel(i, j, Color(minf(1, GameMap.lane_dist[j * n + i] / 1200), worn[j * n + i], maxf(0, shade[j * n + i]), wet[j * n + i]))
+			im.set_pixel(i, j, Color(minf(1, minf(GameMap.lane_dist[j * n + i], GameMap.trail_dist[j * n + i] + GameMap.LANE_HALF - GameMap.TRAIL_HALF) / 1200),   # a trail is painted like a narrow road
+				 worn[j * n + i], maxf(0, shade[j * n + i]), wet[j * n + i]))
 	lane_tex = ImageTexture.create_from_image(im)
 	im = Image.create(n, n, false, Image.FORMAT_RGB8)
 	for j in n:
@@ -226,6 +231,8 @@ func _ground() -> void:
 			c = c.lerp(Color("34532c") if greek else Color("8a7a3e"), clampf(shade[j * n + i], 0, 1) * 0.75)
 			if GameMap.lane_dist[j * n + i] < GameMap.LANE_HALF + 20:
 				c = Color("e6d6b0") if greek else Color("a8703c")
+			elif GameMap.trail_dist[j * n + i] < GameMap.TRAIL_HALF + 8 and base < 0:
+				c = Color("bfb083") if greek else Color("b98450")
 			if absf(Scenery.river(p)) < Scenery.RIVER_HALF:
 				c = Color("63b5ae") if GameMap.lane_dist[j * n + i] < GameMap.LANE_HALF + 20 else Color("3a8a94")
 			if base < 0 and absf(p.distance_to(GameMap.CORNER[0 if p.y > p.x else 1]) - GameMap.BASE_R) < 45 and GameMap.lane_dist[j * n + i] > GameMap.LANE_HALF:
@@ -437,6 +444,7 @@ func set_game(game: Game, hero: Unit) -> void:
 	beams.clear()
 	bases.clear()
 	impacts.clear()
+	edicts.clear()
 	for f in falling:
 		f.node.queue_free()
 	falling.clear()
@@ -585,6 +593,7 @@ func frame(dt: float) -> void:
 	beams.frame(dt)
 	bases.frame(dt)
 	impacts.frame(dt)
+	edicts.frame(dt)
 
 func arrive(id: int) -> void:
 	arrived[id] = clock
@@ -797,6 +806,10 @@ func _shots() -> void:
 			p.off = Vector2.ZERO
 			p.born = clock
 			p.d0 = maxf(1, p.pos.distance_to(p.homing.pos)) if p.has("homing") else 1.0
+			if p.look == "silver" and figures.get(p.src.id) is Figure:  # from the pistol that was fired
+				var from: Vector3 = figures[p.src.id].muzzle(not p.src.left)
+				p.h0 = from.y
+				p.off = Vector2(from.x, from.z) - p.pos
 			add_child(p.node)
 		keep[p.node] = true
 		shots[p.node] = p.node
@@ -861,6 +874,8 @@ func _shots() -> void:
 			"wound":
 				_tail(q, back, 150, 32, Sides.of(p.team, Color("e0282c")), 0.5, h)
 				_tail(q, back, 90, 13, Sides.of(p.team, Color("ff9a86")), 0.9, h)
+			"silver", "penance", "tithe":
+				edicts.bullet(p, q, back, h)
 			"pact":
 				_tail(q, back, 340, 64, Sides.of(p.team, Color("9fb8e8")), 0.35, h)
 				_tail(q, back, 210, 26, Sides.of(p.team, Color("f2f6ff")), 0.8, h)

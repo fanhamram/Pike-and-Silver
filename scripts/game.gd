@@ -62,7 +62,7 @@ func _init(hero_list: Array, seed_value := 0) -> void:
 		nav.append(AStarGrid2D.new())
 	regrid()
 	for h in hero_list:
-		add_hero(h.id, h.team, h.get("bot", ""), h.get("post", 0))
+		add_hero(h.id, h.team, h.get("bot", ""), h.get("post", 0), h.get("skin", ""))
 	rehash()
 
 ## Who plays when you pick a hero: [your side, the other side]. Each side has one support as soon as there is an ally to help, a different one on each side,
@@ -154,7 +154,7 @@ func _add_struct(k: String, team: int, l: int, p: Vector2) -> Unit:
 	u.home = p + Vector2.from_angle(u.face) * 300  # what it looks at when there is no one to shoot
 	return u
 
-func add_hero(id: String, team: int, bot: String, post: int) -> Unit:
+func add_hero(id: String, team: int, bot: String, post: int, skin := "") -> Unit:
 	var d: Dictionary = Data.HEROES[id]
 	var h := Unit.new()
 	h.kind = "hero"
@@ -164,6 +164,7 @@ func add_hero(id: String, team: int, bot: String, post: int) -> Unit:
 	h.r = d.r
 	h.bot = bot
 	h.post = post
+	h.skin = Skins.ok(id, skin)
 	var n := heroes.filter(func(o): return o.team == team).size()
 	h.home = GameMap.HOME[team] + Vector2.from_angle(n * 1.9) * (40 + 24 * n)  # a spiral, the same for both sides
 	h.pos = h.home
@@ -540,6 +541,7 @@ func _fights_on(tg: Unit, n: float, by: Unit) -> bool:
 		tg.stun = 0
 		tg.root = 0
 		tg.slow_t = 0
+		tg.mute = 0
 	tg.last_hero_t += time  # so that whoever took part now still has when he falls
 	for id in tg.fought_by:
 		tg.fought_by[id] += time
@@ -573,6 +575,8 @@ func damage(src: Unit, tg: Unit, amt: float, type: String, opt := {}) -> float:
 	var by_ability: bool = by_hero and (opt.has("cast") or opt.has("burn"))
 	if src and src.weak_t > 0:
 		amt *= 1 - src.weak
+	if (opt.has("atk") or opt.has("cast")) and caught_out(src, tg):
+		amt *= 1 + gift(src, "caught")
 	if on_hero:
 		if by_ability and tg.s.ward > 0:
 			amt *= 100.0 / (100.0 + tg.s.ward)
@@ -633,8 +637,8 @@ func damage(src: Unit, tg: Unit, amt: float, type: String, opt := {}) -> float:
 				slow(tg, src.s.aslow, 1.2)
 			if not cast.paid:
 				_landed(src, cast)
-		if on_hero or src == heroes[0]:
-			emit("dmg", { pos = tg.pos, r = tg.r, n = roundi(amt), crit = opt.get("crit", false), dot = opt.has("dot"), fire = opt.has("fire"), src = src.id, id = tg.id })
+		if on_hero or src.bot == "":
+			emit("dmg", { hero = on_hero, pos = tg.pos, r = tg.r, n = roundi(amt), crit = opt.get("crit", false), dot = opt.has("dot"), fire = opt.has("fire"), src = src.id, id = tg.id })
 	emit("hit", { id = tg.id, team = src.team if src else 2, pos = tg.pos, kind = tg.kind, sub = tg.sub, dot = opt.has("dot"), burn = opt.has("burn"), fire = opt.has("fire"), beam = opt.has("beam"),
 		by = src.id if src else -1, with = src.sub if src else "", from = src.pos if src else tg.pos, n = amt, share = amt / tg.max_hp,
 		crit = opt.get("crit", false), cast = opt.has("cast"), echo = opt.has("echo") })
@@ -731,8 +735,7 @@ func _tick_items(h: Unit, dt: float) -> void:
 	if h.s.weaken > 0:
 		for u in heroes:
 			if u.team != h.team and not u.dead and u.pos.distance_to(h.pos) < FX.weaken_range:
-				u.weak = h.s.weaken
-				u.weak_t = 0.3
+				weaken(u, h.s.weaken, 0.3)
 
 func _tick_burn(u: Unit, dt: float) -> void:
 	var b := u.burn
@@ -905,6 +908,28 @@ func slow(u: Unit, a: float, time: float) -> void:
 		u.slow_t = maxf(time, u.slow_t if u.slow == a else 0.0)
 		u.slow = a
 
+## For that long everything it does hurts less, by that share. Only the strongest counts.
+func weaken(u: Unit, a: float, time: float) -> void:
+	if a >= u.weak or u.weak_t <= 0:
+		u.weak_t = maxf(time, u.weak_t if u.weak == a else 0.0)
+		u.weak = a
+
+## Silences a hero: an ability being wound up is broken off and its cost is lost, and no other can be used until it is over.
+## Passives go on, and so do attacks, recalling and whatever was already under way, such as a charge or a planted shield.
+## `from` is where it comes from, so that a planted shield facing that way stops it. Leave it out for what comes from above or below.
+func silence(src: Unit, u: Unit, time: float, from := Vector2.INF) -> bool:
+	if u.kind != "hero" or u.dead or u.whirl or u.immune > 0 or from.is_finite() and guards(u, from):
+		return false
+	fought(src, u, u.mute <= 0)
+	if u.mute <= 0:
+		u.mute_most = time
+		emit("mute", { id = u.id, pos = u.pos, team = src.team, cut = not u.cast.is_empty() })
+	if time > u.mute:
+		u.mute = time
+		u.mute_most = maxf(u.mute_most, time)
+	u.cast = {}
+	return true
+
 func pay(h: Unit, n: float) -> void:
 	h.offerings += n
 	h.earned += n
@@ -987,6 +1012,7 @@ func _hero_down(h: Unit, by: Unit) -> void:
 	h.stun = 0
 	h.root = 0
 	h.slow_t = 0
+	h.mute = 0
 	h.owed = 0
 	h.wind = 0
 	h.rally = 0
@@ -1038,9 +1064,13 @@ func _hero_down(h: Unit, by: Unit) -> void:
 			emit("coin", { pos = h.pos, n = roundi(n), id = o.id, assist = o != k, own = o == k, bounty = true })
 			if o != k:
 				o.assists += 1
-				helpers.append(o.name)
+				helpers.append(called(o))
 	h.fought_by.clear()
-	emit("say", { s = "%s has slain %s%s" % [k.name, h.name, ", helped by " + ", ".join(helpers) if helpers else ""] if k else "%s has fallen" % h.name, team = 1 - h.team })
+	emit("say", { s = "%s has slain %s%s" % [called(k), called(h), ", helped by " + ", ".join(helpers) if helpers else ""] if k else "%s has fallen" % called(h), team = 1 - h.team })
+
+## How news speaks of a hero: with the name of whoever plays it, in a match with others.
+static func called(h: Unit) -> String:
+	return "%s (%s)" % [h.player, h.name] if h.player else h.name
 
 ## An auto attack leaves the weapon.
 func _strike(u: Unit, tg: Unit) -> void:
@@ -1055,6 +1085,7 @@ func _strike(u: Unit, tg: Unit) -> void:
 			crit = true  # shown as a big hit
 		u.follow_t = 0
 		u.walk_t = 0
+		u.left = not u.left
 	var head := headshot(u, tg)
 	if head > 0:
 		dmg += might(u) * head  # added after any critical hit, so it is never doubled
@@ -1195,7 +1226,7 @@ func use(h: Unit, key: String, at: Vector2) -> bool:
 	if h.brace and key == "W" and h.stun <= 0 and h.brace.dur - h.brace.t > 0.25:  # the same key takes the shield up again
 		lift(h)
 		return true
-	if not can_act(h) or h.cast or not ready(h, key):
+	if not can_act(h) or h.mute > 0 or h.cast or not ready(h, key):
 		return false
 	if h.root > 0 and h.sub + key in ["augustineE", "greenmanW"]:  # held fast, he can't be carried anywhere
 		return false
@@ -1227,6 +1258,7 @@ func use(h: Unit, key: String, at: Vector2) -> bool:
 	if h.s.guard > 0:
 		give_shield(h, h.s.guard + FX.guard_level * (h.level - 1), FX.guard_time)
 	h.cast = { key = key, lock = lock, t = a.cast, dur = a.cast, turn = a.range > 0 and lock != h, dir = dir, to = h.pos + Vector2.from_angle(dir) * d }
+	h.acted = t
 	_stir(h)
 	emit("cast", { id = h.id, key = key, pos = h.pos })
 	return true
@@ -1394,6 +1426,18 @@ func _release(h: Unit, c: Dictionary) -> void:
 					u.stun = maxf(u.stun, num(h, "E", "stun"))
 				fought(h, u)
 				damage(h, u, dmg, "phys", { cast = cast, over = true })
+		"jacintoQ":
+			shot.merge({ look = "penance", vel = d * 2000, weaken = [num(h, "Q", "weaken"), Data.JACINTO.weak_time], dmg = dmg }, true)
+			projs.append(shot)
+		"jacintoW":
+			shot.merge({ look = "tithe", vel = d * 1800, tithe = num(h, "W", "tithe"), dmg = dmg }, true)
+			projs.append(shot)
+		"jacintoE":
+			_kindle(h, "hush", { pos = h.pos, a = c.dir, r = a.range, t = a.range / Data.JACINTO.voice, mute = num(h, "E", "mute"), hit = [], cast = cast, dmg = dmg })
+		"jacintoR":
+			cast.paid = true
+			_kindle(h, "interdict", { pos = c.to, a = c.dir, r = a.w, t = num(h, "R", "lasts") })
+			emit("interdict", { pos = c.to, r = a.w, team = h.team })
 
 ## A dead swordsman climbs out of the ground and fights for h. under: the banner that called him, if one did.
 func raise(h: Unit, p: Vector2, a: float, time: float, under: Unit = null) -> Unit:
@@ -1536,13 +1580,13 @@ func makes_out(o: Unit, u: Unit) -> bool:
 static func dimmed(o: Unit, p: Vector2, r := 0.0) -> bool:
 	if o.blind_t > 0 and o.pos.distance_to(p) >= Data.CORVINO.blind_sight + r:
 		return true
-	return o.smoke_t > 0 and o.smoke.pos.distance_to(p) >= o.smoke.r + r
+	return o.smoke_t > 0 and o.smoke and o.smoke.pos.distance_to(p) >= o.smoke.r + r
 
 ## What one unit sees for its side: the middle of it, and how far from there. Small while it is blinded or stands in an enemy's smoke.
 func view(u: Unit) -> Array:
 	if u.blind_t > 0:
 		return [u.pos, Data.CORVINO.blind_sight]
-	if u.smoke_t > 0:
+	if u.smoke_t > 0 and u.smoke:
 		return [u.smoke.pos, u.smoke.r]
 	return [u.pos, sight(u)]
 
@@ -1751,6 +1795,7 @@ func step() -> void:
 		u.exposed_t -= dt
 		u.robbed_t -= dt
 		u.weak_t -= dt
+		u.mute -= dt
 		u.lent_t -= dt
 		if u.poisons:
 			_tick_poison(u, dt)
@@ -2419,11 +2464,14 @@ func _tick_shot(p: Dictionary, dt: float) -> void:
 			poison(p.src, u, p.poison[0], p.poison[1], p.cast, true)
 		if p.has("exposes"):
 			_expose(p.src, u)
+		if p.has("weaken"):
+			weaken(u, p.weaken[0], p.weaken[1])
 		if p.has("reveal"):
 			u.revealed = p.reveal
 			if u.kind == "hero":
 				emit("text", { pos = u.pos, s = "Tracked", c = "gold" })
-		damage(p.src, u, p.dmg * k, "phys", { cast = p.cast, from = from })
+		var more: float = _tithe(p.src, u, p.tithe) if p.has("tithe") else 0.0
+		damage(p.src, u, p.dmg * k + more, "phys", { cast = p.cast, from = from })
 		if p.has("rebound"):
 			_rebound(p, u)
 		if p.has("leaps"):
@@ -2468,6 +2516,11 @@ func _tick_zones(dt: float) -> void:
 			pass  # it only stands there
 		elif z.look == "brambles":
 			_tick_brambles(z, dt)
+		elif z.look == "hush":
+			_tick_hush(z)
+		elif z.look == "interdict":
+			for u in _caught(z.pos, z.r, z.team):
+				silence(z.src, u, Data.JACINTO.linger)
 		elif z.t <= 0:
 			emit("slam", { pos = z.pos, r = z.r, god = true, team = z.team })
 			for u in near(z.pos, z.r - 15):
@@ -2878,7 +2931,33 @@ func _wake(h: Unit) -> void:
 	by.healed += h.hp
 	helped(by, h)
 	emit("wake", { id = h.id, pos = h.pos, team = h.team })
-	emit("say", { s = "%s rises again" % h.name if by == h else "%s brings %s back to life" % [by.name, h.name], team = h.team })
+	emit("say", { s = "%s rises again" % called(h) if by == h else "%s brings %s back to life" % [called(by), called(h)], team = h.team })
+
+# ---------------------------------------------------------------- Jacinto
+
+## Whether `tg` used an ability so lately that `h`, a Jacinto, hurts it more for it.
+func caught_out(h: Unit, tg: Unit) -> bool:
+	return h != null and h.kind == "hero" and h.team != tg.team and gift(h, "caught") > 0 and t - tg.acted <= gift(h, "window")
+
+## Burns as much of a hero's mana as they have, up to `n`, and returns how much more the shot hurts for it.
+func _tithe(h: Unit, u: Unit, n: float) -> float:
+	n = minf(n, u.mana) if u.kind == "hero" else 0.0
+	if n < 1 or u.immune > 0:
+		return 0.0
+	u.mana -= n
+	emit("tithe", { id = u.id, pos = u.pos, team = h.team, n = roundi(n) })
+	return n * Data.JACINTO.tithe_hurts
+
+## His voice spreads out from him in a wedge, and whoever it reaches falls silent.
+func _tick_hush(z: Dictionary) -> void:
+	for u in _caught(z.pos, z.r * (1 - maxf(0, z.t) / z.dur), z.team):
+		var wide := atan2(u.r, z.pos.distance_to(u.pos))  # the edge of a body counts
+		if u in z.hit or absf(angle_difference(z.a, (u.pos - z.pos).angle())) > Data.HEROES.jacinto.abilities.E.arc / 2 + wide:
+			continue
+		z.hit.append(u)
+		if not walled(z.team, z.pos, u.pos):
+			silence(z.src, u, z.mute, z.pos)
+		damage(z.src, u, z.dmg, "magic", { cast = z.cast, from = z.pos })
 
 ## A god defends itself with blows you can see coming.
 func _tick_thrones(dt: float) -> void:

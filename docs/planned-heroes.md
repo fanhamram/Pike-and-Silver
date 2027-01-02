@@ -8,7 +8,6 @@ Each has three parts. **From the design document** is the original text. **Decid
 | --- | --- | --- |
 | [Wolfe](#wolfe) | Both | blunderbuss, and a werewolf for a limited time |
 | [Kalthoff](#kalthoff) | Ranged | fast gun at shorter range, builds turrets |
-| [Jacinto](#jacinto) | Ranged | silences and weakens enemies, mages above all |
 
 ## Wolfe
 
@@ -40,6 +39,8 @@ Each has three parts. **From the design document** is the original text. **Decid
 - He does his damage at shorter range than Jacques.
 - He builds turrets to support him. They have low health, and enemies can target them.
 - His gun never reloads, because nothing in the game does.
+- He has a model: `models/kalthoff.glb`, made by `sculpt/kalthoff.py` and `kalthoff_moves.py`. He stands, walks, attacks (the ball leaves 0.14 seconds into `attack`), is stunned and dies. He is dressed as a burgher of the time, as Jason asked, which was read as about 1622. What exactly he wears, its colors (black and dark red-brown wool, white linen) and his face are suggestions.
+- His turret has one too: `models/kalthoff_turret.glb`, made by `sculpt/kalthoff_turret.py` and `kalthoff_turret_moves.py`. A small clockwork gun on a wooden tripod. It was a suggestion, and Jason likes it. It can be set up (`plant`), shoot (as `attack` starts) and fall apart (`die`).
 
 **Chosen by Claude**
 - One turret can stand at the first rank and three at the last, for 30 seconds each. They shoot his target first, otherwise the nearest enemy.
@@ -51,24 +52,7 @@ Each has three parts. **From the design document** is the original text. **Decid
 **Still open**
 - Whether the designer wants anything under **Chosen by Claude** changed.
 
-**To plan for:** the name `Turret` is taken in the code. `scripts/turret.gd` is the part of a tower that turns toward its target.
-
-## Jacinto
-
-**From the design document:** "A Spanish inquisitor specialised in disarming mages, armed with two flintlock pistols, specialized in silencing abilities and debuffing enemies."
-
-**Decided since**
-- He blends the look of a friar with Cromwell from the film.
-- His silence lasts 1 second at the first rank and 2 at the last. It stops an ability that is winding up, but not passives.
-- One shot makes an enemy deal less damage, and another burns their mana.
-- His ultimate is a circle where no enemy can use abilities.
-- His innate passive: he does more damage to anyone who just used an ability.
-- Whoever is silenced cannot use any ability, magic or not.
-
-**Still open**
-- Nothing about what his abilities do, only their names and the remaining numbers.
-
-**To plan for:** nothing in the game silences yet, and the werewolf's maul needs it too, so the rule has to be made, along with a sign that shows who is silenced.
+**To plan for:** the name `Turret` is taken in the code. `scripts/turret.gd` is the part of a tower that turns toward its target. It turns every bone directly under `Root`, and the tripod must stay put, so it has to skip the turret's `Stand` bone.
 
 ## The twelfth hero
 
