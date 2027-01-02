@@ -44,6 +44,7 @@ Make `sculpt/<hero>.py`, starting from the finished hero closest to yours:
 | `jacques.py` | a person in layered clothes with a long gun |
 | `augustine.py` | a person in puffed clothes and plate with a long weapon |
 | `condamne.py` | a person whose face matters, a long skirt, something hanging from a weapon |
+| `piper.py` | a pleated kilt that gets out of the way of the knees, something big held with both arms, fingers that move |
 | `leshy.py` | layers of bone, moss, and mushrooms of two kinds |
 | `greenman.py` | vines, bark and leaves. Its tools are in `foliage.py` |
 | `kratt.py` | a body made of objects |
@@ -131,7 +132,7 @@ Anything new that hurts or stops someone has to respect Swan's shield and wagons
 
 **Carrying someone.** `grip` on a hero is whom they hold and for how long, and `held` on that unit is who holds them. Use `let_go` in `scripts/game.gd` to end it, whatever the reason. Whoever is held can't walk, recall, leap or be pushed, and `_hurl` sends them flying. Anything new that moves a unit has to look at `held` first.
 
-**Stopping someone. What one hero does to another is a rule for everyone in `scripts/game.gd`, with the sign that shows it already drawn: `slow`, `weaken` (they deal less damage), `silence` (they can't use abilities, and lose the one they are winding up), and `stun` on the unit. Use these before making a new one. Nothing in them belongs to one hero.
+**Stopping someone. What one hero does to another is a rule for everyone in `scripts/game.gd`, with the sign that shows it already drawn: `slow`, `weaken` (they deal less damage), `silence` (they can't use abilities, and lose the one they are winding up), `bewilder` (they stagger about, and can't attack or use abilities), and `stun` on the unit. Use these before making a new one. Nothing in them belongs to one hero.
 
 **Online.** On a friend's computer `Game` never runs: everything they see is rebuilt from the state and the events the host sends. New state is sent by itself as long as it follows the few rules in [playing-together.md](playing-together.md). Read them before writing an ability.
 

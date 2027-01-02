@@ -189,6 +189,7 @@ func _init() -> void:
 	_swan()
 	_green_man()
 	_jacinto()
+	_piper()
 	_innates()
 	_items()
 	print("%d failed" % failed)
@@ -924,6 +925,183 @@ func _jacinto() -> void:
 			hands.append(h.left))
 	ok("the pistols take turns", hands.size() >= 4, hands.size())
 
+## MacCrimmon at level 9, j at his side, and a in front of him. Nobody heals by themselves.
+func _with_piper(far := 400.0, level := 9) -> Unit:
+	fresh(6)
+	var h := g.add_hero("piper", 0, "", 0)
+	h.level = level
+	h.know(5)
+	g.recalc(h)
+	h.hp = h.max_hp
+	h.mana = h.max_mana
+	put(h, GameMap.at(1, GameMap.lengths[1] / 2))
+	h.face = 0
+	put(j, h.pos + Vector2(-60, 200))
+	put(a, h.pos + Vector2(far, 0))
+	a.face = PI
+	a.ranks.W = 0   # so that none of the damage is delayed
+	for u in [h, a, j]:
+		g.stop(u)
+		u.regen = 0
+		u.mana_regen = 0
+	run(0.1)
+	return h
+
+func _piper() -> void:
+	var K := Data.PIPER
+	var A: Dictionary = Data.HEROES.piper.abilities
+
+	# losing one's bearings, as a rule of its own
+	var h := _with_piper()
+	g.use(a, "R", a.pos)
+	run(0.2)
+	var mana := a.mana
+	ok("Augustine is winding up his cry", not a.cast.is_empty())
+	g.events.clear()
+	ok("bewildering takes", g.bewilder(h, a, 1.5, h.pos))
+	ok("it breaks off what he was winding up", a.cast.is_empty() and _told("astray").size() == 1 and _told("astray")[0].id == a.id)
+	ok("he can use nothing", not g.can_act(a) and not g.use(a, "Q", h.pos) and a.mana == mana)
+	var was := a.pos
+	var went := 0.0
+	var turned := 0.0
+	g.move(a, a.pos + Vector2(900, 0))
+	for i in 42:
+		var p := a.pos
+		var f := a.face
+		g.step()
+		went += a.pos.distance_to(p)
+		turned += absf(angle_difference(f, a.face))
+	ok("he staggers, whatever he is told", went > 60 and went < a.ms * 1.4 * 0.5, went)
+	ok("this way and that", turned > 0.8, turned)
+	ok("and gets nowhere far", a.pos.distance_to(was) < 200, a.pos.distance_to(was))
+	g.bewilder(h, a, 0.05, h.pos)
+	ok("a shorter one does not cut a longer one short", a.lost > 0.05, a.lost)
+	run(0.3)
+	var at := a.pos
+	run(0.8)
+	ok("then he knows the way again, and goes where he was told", a.lost <= 0 and a.pos.x - at.x > 120, a.pos - at)
+	h = _with_piper(130)
+	var hp := h.hp
+	g.bewilder(h, a, 1.0, h.pos)
+	g.attack(a, h)
+	run(0.9)
+	ok("nobody can hit without their bearings", h.hp == hp)
+	h = _with_piper()
+	g.bewilder(h, a, 3.0, h.pos)
+	g.damage(h, a, 1e6, "pure")
+	ok("death ends it", a.dead and a.lost <= 0)
+	h = _with_piper()
+	a.immune = 1
+	ok("it does not touch someone nothing can hurt", not g.bewilder(h, a, 1.0, h.pos) and a.lost <= 0)
+	var tower: Unit = g.solid_structs.filter(func(s): return s.team == 1)[0]
+	ok("nor a tower", not g.bewilder(h, tower, 1.0, h.pos))
+
+	# Third Hand
+	h = _with_piper(300)
+	hp = a.hp
+	g.attack(h, a)
+	run(0.8)
+	ok("the hand's sword cuts from a distance", a.hp < hp and h.pos.distance_to(a.pos) > 280, hp - a.hp)
+	h = _with_piper(500)
+	g.stop(h)
+	hp = a.hp
+	g.events.clear()
+	g.use(h, "E", h.pos)
+	run(0.8)
+	var blow := hp - a.hp
+	ok("a tune sends it out for an extra blow", _told("third").size() == 1 and absf(blow - g.mitigate(h, a, h.dmg * g.gift(h, "third"), "phys")) < 1, blow)
+	h = _with_piper(500)
+	var b := _foe("jacques", h.pos + Vector2(0, 560))
+	var t := _troop(1, h.pos + Vector2(-200, 0))
+	hp = a.hp
+	var thp := t.hp
+	g.use(h, "E", h.pos)
+	run(0.7)
+	ok("a hero before the troop that stands nearer", a.hp < hp and t.hp == thp and b.hp == b.max_hp, [hp - a.hp, thp - t.hp])
+	h = _with_piper(900)
+	g.events.clear()
+	g.use(h, "E", h.pos)
+	run(0.5)
+	ok("with nobody in reach it stays", _told("third").is_empty())
+
+	# Skirl
+	h = _with_piper(800)
+	h.cd.W = 10
+	h.cd.E = 10
+	t = _troop(1, h.pos + Vector2(300, 0))
+	thp = t.hp
+	hp = a.hp
+	g.use(h, "Q", a.pos)
+	run(1.0)
+	ok("the skirl goes through a troop and hits the hero behind it", t.hp < thp and a.hp < hp)
+	ok("and slows him", a.slow_t > 0 and is_equal_approx(a.slow, A.Q.slow[4]), [a.slow, a.slow_t])
+	ok("each hero it hits brings the march and the reel closer", absf(h.cd.W - (9 - A.Q.hurries[4])) < 0.1 and absf(h.cd.E - h.cd.W) < 0.01, h.cd.W)
+
+	# Battle March
+	h = _with_piper(140)
+	put(j, a.pos + Vector2(0, 90))
+	j.face = -PI / 2
+	hp = a.hp
+	g.damage(j, a, 50, "phys", { atk = true })
+	var plain := hp - a.hp
+	var pace := g._pace(j)
+	g.use(h, "W", h.pos)
+	run(0.3)
+	ok("the march is heard by him and his friend, not by the enemy", h.march > 4 and j.march > 4 and a.march <= 0)
+	ok("they attack faster", is_equal_approx(g._pace(j) / pace, 1 + A.W.march[4]), g._pace(j) / pace)
+	hp = a.hp
+	g.damage(j, a, 50, "phys", { atk = true })
+	ok("and hit harder", hp - a.hp > plain + 15, [plain, hp - a.hp])
+	run(5.1)
+	ok("for five seconds", j.march <= 0 and is_equal_approx(g._pace(j), pace))
+	h = _with_piper()
+	put(j, h.pos - Vector2(900, 0))
+	g.use(h, "W", h.pos)
+	run(0.3)
+	ok("who is too far off hears nothing", j.march <= 0 and h.march > 0)
+
+	# Quick Reel
+	h = _with_piper(700)
+	g.slow(j, 0.5, 3)
+	var slowed := g.speed(j)
+	g.use(h, "E", h.pos)
+	run(0.2)
+	var quick := g.speed(j)
+	ok("the reel shakes off a slow and lends speed", j.slow_t <= 0 and quick > j.ms * 1.35 and slowed < j.ms * 0.6, [slowed, quick, j.ms])
+	g.slow(j, 0.5, 2)
+	ok("nothing slows them while it lasts", j.slow_t <= 0)
+	run(1.5)
+	ok("it fades", g.speed(j) < quick - 40 and g.speed(j) > j.ms, g.speed(j))
+	run(1.5)
+	g.slow(j, 0.5, 2)
+	ok("and then it is over", j.reel <= 0 and j.slow_t > 0)
+
+	# The Fairy Tune
+	h = _with_piper(150)
+	b = _foe("jacques", h.pos + Vector2(0, 520))
+	t = _troop(1, h.pos + Vector2(-240, 0))
+	hp = a.hp
+	g.events.clear()
+	g.use(h, "R", h.pos)
+	run(0.45)
+	ok("it takes him half a second to play", a.lost <= 0)
+	run(0.3)
+	ok("it reaches the near ones first", a.lost > 0 and b.lost <= 0, [a.lost, b.lost])
+	run(0.4)
+	ok("then those farther off, troops too", b.lost > 0 and t.lost > 0)
+	ok("it hurts, and friends hear nothing of it", a.hp < hp and j.lost <= 0 and j.hp == j.max_hp)
+	ok("everybody is told whom the fairies have found", _told("astray").size() == 3, _told("astray").size())
+	var left := a.lost
+	run(0.2)
+	ok("once each", a.lost < left)
+	run(2.2)
+	ok("and then they let go", a.lost <= 0 and b.lost <= 0)
+	h = _with_piper()
+	b = _foe("jacques", h.pos + Vector2(0, 760))
+	g.use(h, "R", h.pos)
+	run(1.4)
+	ok("it only goes so far", b.lost <= 0 and b.hp == b.max_hp)
+
 func _innates() -> void:
 	ok("an innate passive moves on at levels 1, 7 and 13", [1, 6, 7, 12, 13, 20].map(Data.innate_step) == [1, 1, 2, 2, 3, 3])
 	var odd := []
@@ -1528,8 +1706,8 @@ func _leshy() -> void:
 			var both := Game.line_up(pick, 6, roll)
 			for k in Data.HEROES:
 				var n: Array = both.map(func(s): return s.count(k))
-				if k in helpers:
-					sides = sides and n[0] + n[1] == 1
+				if k in helpers:  # one a side, so with more than two of them somebody stays at home
+					sides = sides and n[0] + n[1] <= 1 and (helpers.size() > 2 or n[0] + n[1] == 1)
 				elif fighters > 10:  # more than there is room for: nobody comes twice, and you are always there
 					sides = sides and n[0] + n[1] <= 1 and (k != pick or n[0] == 1)
 				else:

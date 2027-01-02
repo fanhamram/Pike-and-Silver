@@ -216,6 +216,11 @@ func think(h: Unit, dt: float) -> void:
 			g.move(h, z.pos + (h.pos - z.pos + (home - h.pos).normalized() * 40).normalized() * (z.r + 120))
 			return
 
+	for z in g.zones:  # the Fairy Tune is on its way here: run from it, for it only goes so far
+		if z.look == "tune" and z.team != h.team and not h in z.hit and h.cast.is_empty() and h.pos.distance_to(z.pos) > z.r * 0.72 and h.pos.distance_to(z.pos) < z.r + h.r + 30 and g.rng.randf() < skill.dodge * 0.6:
+			g.move(h, z.pos + (h.pos - z.pos).normalized() * (z.r + 140))
+			return
+
 	for z in g.zones:  # step out of poison, unless the cloud is on this very hero
 		if z.look == "spores" and z.team != h.team and z.host != h and z.pos.distance_to(h.pos) < z.r + 20 and h.cast.is_empty() and g.rng.randf() < skill.dodge * 0.5:
 			g.move(h, z.pos + (h.pos - z.pos + (home - h.pos).normalized() * 60).normalized() * (z.r + 130))
@@ -285,6 +290,9 @@ func think(h: Unit, dt: float) -> void:
 				g.attack(h, foe)
 		if h.sub == "swan" and foe and fd < 520 and h.cast.is_empty() and g.rng.randf() < skill.abil:
 			if _shut_out(h, h, foe) or fd < 240 and g.use(h, "Q", foe.pos):
+				return
+		if h.sub == "piper" and foe and fd < 800 and h.cast.is_empty() and g.rng.randf() < skill.abil:  # a reel to run to, a shriek at their heels, and the fairies if nothing else will do
+			if g.ready(h, "E") and g.use(h, "E", h.pos) or fd < 700 and g.ready(h, "Q") and g.use(h, "Q", foe.pos) or hpf > 0.12 and fd < 420 and h.combat > 3 and g.ready(h, "R") and g.use(h, "R", h.pos):
 				return
 		if h.sub == "greenman" and foe and fd < 600 and h.cast.is_empty() and g.rng.randf() < skill.abil:  # stun them if they are on him, else leave thorns in their way
 			if fd < Data.HEROES.greenman.abilities.E.w and g.use(h, "E", h.pos) or g.use(h, "Q", h.pos.lerp(foe.pos, 0.6)):
@@ -365,6 +373,8 @@ func think(h: Unit, dt: float) -> void:
 	if h.sub == "leshy" and h.cast.is_empty() and g.rng.randf() < skill.abil and _mend(h):
 		return
 	if h.sub == "swan" and h.cast.is_empty() and g.rng.randf() < skill.abil and _rescue(h):
+		return
+	if h.sub == "piper" and h.cast.is_empty() and g.rng.randf() < skill.abil and _play(h):
 		return
 	if h.cast:
 		return
@@ -583,6 +593,17 @@ func _rescue(h: Unit) -> bool:
 		if foes and _shut_out(h, o, foes[0]):
 			return true
 	return false
+
+## MacCrimmon: a reel for a friend who has to get away, and a march for whoever is at it nearby, tower or god included.
+func _play(h: Unit) -> bool:
+	var A: Dictionary = Data.HEROES.piper.abilities
+	var mates := g.heroes.filter(func(o): return o.team == h.team and not o.dead and o.pos.distance_to(h.pos) < A.W.w - 40)
+	if g.ready(h, "E") and mates.any(func(o): return o.combat > 3.5 and o.hp < o.max_hp * 0.45 and (o.slow_t > 0.4 or o.hp < o.max_hp * 0.3)) and g.use(h, "E", h.pos):
+		return true
+	if not g.ready(h, "W"):
+		return false
+	var busy := mates.filter(func(o): return o.target and not o.target.dead and o.pos.distance_to(o.target.pos) < o.attack_range + 120 and (o.target.kind in ["hero", "struct"] or o.target.hp > 900)).size()
+	return (busy > 1 or busy > 0 and h.mana > h.max_mana * 0.6) and g.use(h, "W", h.pos)
 
 ## Whether Swan may take his shield up again: nobody he can see is in front of it any more.
 func take_up(h: Unit) -> bool:
@@ -826,6 +847,18 @@ func _cast(h: Unit, foe: Unit, fd: float, brave: bool, covered: bool, skill: Dic
 		if fd < A.Q.range + 60 and h.mana > h.max_mana * 0.25 and foe.slow_t < 0.5 and g.ready(h, "Q") and g.use(h, "Q", lead.call(1e6, A.Q.cast + Data.WOLFE.flight)):
 			return true
 		return fd < A.W.range - 30 and g.ready(h, "W") and g.use(h, "W", lead.call(1e6, A.W.cast))
+	if h.sub == "piper":
+		var A: Dictionary = Data.HEROES.piper.abilities
+		var heard := g.heroes.filter(func(u): return u.team != h.team and not u.dead and g.sees(h.team, u) and u.pos.distance_to(h.pos) < A.R.w - 90 and u.lost <= 0 and u.stun < 0.5)
+		var mates := g.near(h.pos, A.W.w - 40).filter(func(u): return u.kind == "hero" and u.team == h.team)  # he is one of them
+		var hunted := mates.any(func(u): return u.combat > 4 and u.hp < u.max_hp * 0.4)
+		if heard and (heard.size() > 1 or hunted or brave and mates.size() > 1 and foe.hp < foe.max_hp * 0.7 and foe.hp > foe.max_hp * 0.15) and not (covered and not hunted) and g.ready(h, "R") and g.use(h, "R", h.pos):
+			return true
+		if fd < A.Q.range - 40 and h.mana > h.max_mana * 0.2 and g.ready(h, "Q") and g.use(h, "Q", lead.call(Data.PIPER.skirl, A.Q.cast)):
+			return true
+		if not covered and brave and mates.any(func(u): return u.pos.distance_to(foe.pos) < u.attack_range + 140) and g.ready(h, "W") and g.use(h, "W", h.pos):
+			return true
+		return not covered and brave and mates.size() > 1 and fd > 420 and fd < 1000 and foe.hp < foe.max_hp * 0.6 and h.mana > h.max_mana * 0.35 and g.ready(h, "E") and g.use(h, "E", h.pos)  # after them
 	if h.sub == "jacinto":
 		var A: Dictionary = Data.HEROES.jacinto.abilities
 		var order := lead.call(Data.JACINTO.voice, A.E.cast) as Vector2

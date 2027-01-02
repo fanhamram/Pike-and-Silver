@@ -9,6 +9,8 @@ var hid := 0.0
 var spotted := 0.0
 var sting := 0.0                 # the red at the edges when you are hit, fading
 var red := ColorRect.new()
+var swirl := ColorRect.new()      # how the world swims for somebody the Fairy Tune has reached
+var swim := 0.0
 var murk := ColorRect.new()       # what blindness and enemy smoke hide
 var blind := 0.0
 var glare := 0.0                 # the white of the flash that blinded you, fading
@@ -32,6 +34,13 @@ func _init() -> void:
 	red.material = ShaderMaterial.new()
 	red.material.shader = preload("res://shaders/sting.gdshader")
 	add_child(red)
+	swirl.set_anchors_preset(PRESET_FULL_RECT)
+	swirl.mouse_filter = MOUSE_FILTER_IGNORE
+	swirl.show_behind_parent = true
+	swirl.visible = false
+	swirl.material = ShaderMaterial.new()
+	swirl.material.shader = preload("res://shaders/astray.gdshader")
+	add_child(swirl)
 	murk.set_anchors_preset(PRESET_FULL_RECT)
 	murk.mouse_filter = MOUSE_FILTER_IGNORE
 	murk.show_behind_parent = true
@@ -63,6 +72,7 @@ func tick(dt: float) -> void:
 		mist.material.set_shader_parameter("noise", world.noise_tex)
 		mist.material.set_shader_parameter("strength", hid)
 		mist.material.set_shader_parameter("spotted", spotted)
+	_swim(me, dt)
 	_murk(me, dt)
 	sting = move_toward(sting, 0.0, dt * 2.2)
 	var low := 0.0
@@ -73,6 +83,17 @@ func tick(dt: float) -> void:
 		red.material.set_shader_parameter("strength", maxf(sting, low))
 	_lag(dt)
 	queue_redraw()
+
+func _swim(me: Unit, dt: float) -> void:
+	var up := me != null and not me.dead and me.lost > 0
+	swim = move_toward(swim, clampf(me.lost * 3, 0, 1) if up else 0.0, dt * (5.0 if up else 3.0))
+	swirl.visible = swim > 0 and me != null
+	if swirl.visible:
+		var m: ShaderMaterial = swirl.material
+		m.set_shader_parameter("eye", world.on_screen(world.at(me), 60) / size)
+		m.set_shader_parameter("swim", swim)
+		m.set_shader_parameter("one", Sides.of(1 - me.team, Pibroch.LIME))
+		m.set_shader_parameter("two", Sides.of(1 - me.team, Pibroch.BLOOM))
 
 func _murk(me: Unit, dt: float) -> void:
 	var up := me != null and not me.dead
@@ -148,9 +169,10 @@ func _draw() -> void:
 		_say(Vector2(size.x / 2, size.y * 0.4 + 38), "You rise again in %d" % ceili(me.waking.t) if me.waking else "Back in %d. You can shop while you wait" % ceili(me.respawn), 24, Look.GOLD)
 
 const SILENCED := preload("res://ui/silenced.svg")
-func _silenced(at: Vector2, k: float, c: Color, a: float, left: float) -> void:
+const ASTRAY := preload("res://ui/astray.svg")
+func _silenced(at: Vector2, k: float, c: Color, a: float, left: float, sign_: Texture2D = SILENCED) -> void:
 	draw_circle(at, 20 * k, Color(Color("0a120d"), 0.9 * a))
-	draw_texture_rect(SILENCED, Rect2(at - Vector2(13, 12) * k, Vector2(26, 26) * k), false, Color(c.lightened(0.25), a))
+	draw_texture_rect(sign_, Rect2(at - Vector2(13, 12) * k, Vector2(26, 26) * k), false, Color(c.lightened(0.25), a))
 	draw_arc(at, 20 * k, -PI / 2, -PI / 2 + TAU * left, 28, Color(c, a), 3.5 * k, true)
 
 const PURSE := preload("res://ui/sign_shop.svg")
@@ -319,6 +341,8 @@ func _bar(u: Unit) -> void:
 		row += 16
 	if u.mute > 0:  # the sign of silence, and round it how long it still lasts
 		_silenced(o + Vector2(-49, 7) * k, k, Sides.mark(1 - u.team, Edicts.VIOLET), a * clampf(u.mute * 6, 0, 1), clampf(u.mute / u.mute_most, 0, 1))
+	if u.lost > 0:  # they have lost their bearings
+		_silenced(o + Vector2(-49 - (44 if u.mute > 0 else 0), 7) * k, k, Sides.mark(1 - u.team, Pibroch.LIME), a * clampf(u.lost * 6, 0, 1), clampf(u.lost / u.lost_most, 0, 1), ASTRAY)
 	if u.crowd > 0:  # what Augustine gains from being surrounded
 		_say(o + Vector2(w / 2, row * k), "+%d armor" % roundi(u.crowd * Game.gift(u, "tough")), int(16 * k), Winds.STEEL, a)
 	draw_circle(o + Vector2(-13, 8) * k, 14 * k, Color(Color("0a120d"), a))

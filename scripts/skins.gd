@@ -58,6 +58,10 @@ const LIST := {
 		{ id = "court", name = "Court Gunmaker", about = "How he goes to see a king: satin, lace and ostrich plumes. Nobody has dared to mention the apron." },
 		{ id = "jack", name = "Jack of the Clock", about = "The painted man who strikes the hour on the tower climbed down one night. Somebody has to keep winding him up." },
 	],
+	piper = [
+		{ id = "pied", name = "Pied Piper", about = "Hamelin did not pay him for the rats in 1284, so he came back for the children. Three of the rats stayed with him." },
+		{ id = "death", name = "Dance of Death", about = "Holbein drew Death coming for everybody, from pope to plowman. For the fool he brought along the bagpipes." },
+	],
 }
 const USUAL := "The usual look"
 const GEAR := { golem = "golem_boulder", kalthoff = "kalthoff_turret" }   ## what a hero throws or builds that has a model for some outfits, res://models/<thing>_<id>.glb

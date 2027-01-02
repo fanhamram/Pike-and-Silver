@@ -470,7 +470,7 @@ func refresh() -> void:
 				text = "%d%%" % roundi(me.fervor * 100)
 			if me.grip and k != "W" and text == "":  # no hand free
 				locked = true
-			var silent: bool = me.mute > 0 and not Data.of(me).abilities[k].has("passive") and not (k == "W" and me.brace)
+			var silent: bool = (me.mute > 0 or me.lost > 0) and not Data.of(me).abilities[k].has("passive") and not (k == "W" and me.brace)
 			s.b.modulate = Color(0.55, 0.55, 0.55) if locked or me.dead else Color(0.5, 0.38, 0.72) if silent else Color(0.6, 0.72, 1.2) if me.mana < g.num(me, k, "mana") else Color.WHITE
 			for i in s.pips.get_child_count():
 				s.pips.get_child(i).color = Look.GOLD if i < me.ranks[k] else Color(0.03, 0.06, 0.04, 0.9)
@@ -488,7 +488,7 @@ func refresh() -> void:
 	shop_button.modulate = Color(1.35, 1.2, 0.8) if g.at_shop(me) else Color.WHITE
 	var fading := me.veil > 0 and me.hid < 1
 	var over := Wilds.crossing(g, me)
-	channel.visible = me.recall > 0 or over or not me.cast.is_empty() or fading or me.mute > 0
+	channel.visible = me.recall > 0 or over or not me.cast.is_empty() or fading or me.mute > 0 or me.lost > 0
 	if me.recall > 0:
 		channel_name.text = "Recall %.1f" % me.recall
 		channel_bar.value = 1 - me.recall / me.recall_max
@@ -498,6 +498,9 @@ func refresh() -> void:
 	elif me.cast:
 		channel_name.text = Data.of(me).abilities[me.cast.key].name
 		channel_bar.value = 1 - me.cast.t / me.cast.dur
+	elif me.lost > 0:
+		channel_name.text = "Bewildered %.1f" % me.lost
+		channel_bar.value = me.lost / me.lost_most
 	elif me.mute > 0:
 		channel_name.text = "Silenced %.1f" % me.mute
 		channel_bar.value = me.mute / me.mute_most
@@ -1120,7 +1123,7 @@ func picture(id: String, skin: String) -> Array:
 		vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 		var env := Environment.new()
 		env.background_mode = Environment.BG_COLOR
-		env.background_color = { jacques = Color("35604a"), leshy = Color("4a4060"), kratt = Color("5e4a34"), condamne = Color("3a3148"), osman = Color("4b3a36"), corvino = Color("6e4247"), swan = Color("3d4a66"), greenman = Color("33483a"), wolfe = Color("3f4a38"), golem = Color("2f5058"), werewolf = Color("4a3a34"), jacinto = Color("453a5e"), kalthoff = Color("5a4c3a") }.get(id, Color("44566a"))
+		env.background_color = { jacques = Color("35604a"), leshy = Color("4a4060"), kratt = Color("5e4a34"), condamne = Color("3a3148"), osman = Color("4b3a36"), corvino = Color("6e4247"), swan = Color("3d4a66"), greenman = Color("33483a"), wolfe = Color("3f4a38"), golem = Color("2f5058"), werewolf = Color("4a3a34"), jacinto = Color("453a5e"), kalthoff = Color("5a4c3a"), piper = Color("3c5a4c") }.get(id, Color("44566a"))
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 		env.ambient_light_color = Color("c8d6f0")
 		env.ambient_light_energy = 0.95

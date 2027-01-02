@@ -11,7 +11,7 @@ const CLIPS := {
 	hold = ["hold", "idle"], carry = ["carry", "walk"], throw = ["throw", "ability_w"], pound = ["pound", "ability_r"],
 }
 ## The speed at which the feet in a hero's walk keep hold of the ground. It is the speed the clip was made for, see sculpt/.
-const STRIDE := { jacques = 325.0, augustine = 345.0, leshy = 330.0, kratt = 342.0, condamne = 328.0, osman = 330.0, corvino = 325.0, swan = 330.0, greenman = 340.0, golem = 340.0, jacinto = 330.0, kalthoff = 325.0, wolfe = 330.0, werewolf = 375.0 }
+const STRIDE := { jacques = 325.0, augustine = 345.0, leshy = 330.0, kratt = 342.0, condamne = 328.0, osman = 330.0, corvino = 325.0, swan = 330.0, greenman = 340.0, golem = 340.0, jacinto = 330.0, kalthoff = 325.0, piper = 330.0, wolfe = 330.0, werewolf = 375.0 }
 ## The same for Osman's dead.
 const DEAD_STRIDE := 273.0
 ## The same for the creatures of the neutral camps.
@@ -61,6 +61,7 @@ var tilt := 0.0  # and leaning this far that way
 var lit := 0.0  # how white a troop flashes
 var stung := 1.0  # how hard the last blow was: a tap hardly flashes
 var skins: Array[GeometryInstance3D] = []
+var reel := 0.0  # how long they have been staggering about
 var size := 0.0  # how big a hero who grows is drawn, next to how they began
 
 ## Where their head is now: the model's `Head` bone, or near the top of one that has none.
@@ -174,7 +175,7 @@ const REST := {
 	kalthoff = { Q = 0.25, W = 0.45, E = 0.5, R = 0.55 },
 	golem = { Q = 0.74, W = 0.58, throw = 0.7, E = 0.58, R = 0.42 },
 	wolfe = { Q = 0.43, W = 0.38, E = 0.48, R = 0.0 }, werewolf = { Q = 0.39, W = 0.66, E = 0.8, R = 0.0 },
-	jacinto = { Q = 0.54, W = 0.52, E = 0.58, R = 0.72 },
+	jacinto = { Q = 0.54, W = 0.52, E = 0.58, R = 0.72 }, piper = { Q = 0.5, W = 0.65, E = 0.57, R = 0.8 },
 }
 ## The ability behind a spin, a sweep or a flight through the air, for somebody who comes into view in the middle of it.
 const MIDWAY := { augustine = "Q", kratt = "Q", wolfe = "W", werewolf = "Q", golem = "Q" }
@@ -199,10 +200,10 @@ func glow(u: Unit, side: String, pointed: bool, dt: float, near := 0.0) -> void:
 	flash = move_toward(flash, 0.0, dt / 0.55)
 	_fx("power", maxf(flash * flash, 0.55 if u.spin or u.dash or u.whirl else 0.7 if u.doomed or u.pound else 0.5 if u.quick > 0 or u.grip or u.wound > 0 else maxf(u.fervor * (0.34 + 0.12 * sin(Time.get_ticks_msec() * 0.006)), 0.3 if u.tally > 0 and u.tally >= Game.gift(u, "every") else 0.0)), dt, 30.0)
 	_fx("charge", clampf(1 - u.cast.t / u.cast.dur, 0.02, 1) if u.cast else 0.0, dt, 60.0 if u.cast else 9.0)
-	_fx("blessed", 1.0 if u.rally > 0 or u.waking or u.immune > 0 and not u.doomed else 0.0, dt, 6.0)
+	_fx("blessed", 1.0 if u.rally > 0 or u.march > 0 or u.reel > 0 or u.waking or u.immune > 0 and not u.doomed else 0.0, dt, 6.0)
 	_veil(u.hid, side, near, dt)
 	_fx("hit", clampf(u.hurt / 0.12, 0, 1) * stung, dt, 60.0 if u.hurt > 0 else 14.0)
-	_fx("dazed", 1.0 if u.stun > 0 or u.carried else 0.0, dt, 12.0)
+	_fx("dazed", 1.0 if u.stun > 0 or u.carried or u.lost > 0 else 0.0, dt, 12.0)
 	_fx("gone", maxf(1 - age / 0.8, 0.0), dt, 1000.0)
 	if shown.get("side") != side or shown.get("pointed") != pointed:
 		shown.side = side
@@ -257,6 +258,19 @@ func muzzle(left: bool) -> Vector3:
 		if b >= 0:
 			return s.global_transform * (s.get_bone_global_pose(b) * Vector3(0.197 if left else -0.197, -0.178, 0.386))
 	return global_transform * Vector3(60, height * 0.7, 0)
+
+## Where the fairy hand holds MacCrimmon's sword beside him.
+func palm() -> Vector3:
+	for s: Skeleton3D in find_children("*", "Skeleton3D", true, false):
+		var b := weapon(s)
+		if b >= 0:
+			return s.global_transform * s.get_bone_global_pose(b).origin
+	return global_transform * Vector3(0, height * 0.7, 30)
+
+## Whether what he fights with is somewhere else just now.
+func disarm(out: bool) -> void:
+	for m: MeshInstance3D in find_children("Weapon*", "MeshInstance3D", true, false):
+		m.visible = not out
 
 ## While they wind up, the clip follows how far along the rules say they are, and it runs free once the blow has landed.
 func _strike(u: Unit, since: float) -> void:
@@ -334,7 +348,7 @@ func _hero(u: Unit, sp: float, moving: bool, dt: float, since: float) -> void:
 	var struck: bool = since < (0.3 if moving else FOLLOW.get(who, 0.45)) and kick > since + 0.05
 	var after: bool = kick < REST[who].get(was_cast, 0.0) and not moving and not (unasked and (u.wind > 0 or struck))
 	var wary: bool = (u.target != null or minf(since, kick) < WARY) and _find("ready") != ""
-	_play("stun" if u.stun > 0 or u.held and not (casts or u.wind > 0 or struck or after) else ("carry" if moving else "hold") if u.grip and not casts and kick > 0.16 else "charge" if u.dash and not flies else was_cast if casts or flies or u.sweep or u.spin or after or u.burst and not moving else "press" if presses else "guard" if u.brace else "lift" if lifted < 0.42 and not moving else _hand(u) if u.wind > 0 or struck
+	_play("walk" if u.lost > 0 and u.stun <= 0 and not u.held else "stun" if u.stun > 0 or u.held and not (casts or u.wind > 0 or struck or after) else ("carry" if moving else "hold") if u.grip and not casts and kick > 0.16 else "charge" if u.dash and not flies else was_cast if casts or flies or u.sweep or u.spin or after or u.burst and not moving else "press" if presses else "guard" if u.brace else "lift" if lifted < 0.42 and not moving else _hand(u) if u.wind > 0 or struck
 		else ("stalk" if u.hid > 0.5 else "walk") if moving else "ready" if wary else "idle")
 	player.speed_scale = clampf(sp / (STRIDE[who] * size) / (1 + Data.KRATT.stalk_speed * u.hid if clip == "stalk" else 1.0), 0.5, 2.0) * (-1.0 if clip == "press" and backward else 1.0) if clip in ["walk", "stalk", "carry", "press"] else Data.KALTHOFF.twice if u.burst and u.wound > 0 else 1.0
 	if clip in ["attack", "attack_left"]:
@@ -501,6 +515,13 @@ func pose(u: Unit, at: Vector2, clock: float, dt: float, since: float) -> void:
 	scale = Vector3.ONE * (1.18 * size if hero else 1.1) * (1.05 if u.hurt > 0 else 1.0)
 	if tilt > 0.002:
 		basis = Basis(Vector3(jolt.y, 0, -jolt.x).normalized(), tilt) * basis
+	if u.lost > 0:  # they sway like somebody who has danced too long, and hardly know which way is up
+		reel += dt
+		var k := clampf(u.lost * 4, 0, 1) * clampf(reel * 4, 0, 1)
+		basis = Basis(Vector3.RIGHT.rotated(Vector3.UP, reel * 2.3), 0.24 * k * sin(reel * 5.3)) * basis
+		rotation.y += 0.5 * k * sin(reel * 4.1)
+	else:
+		reel = 0.0
 	if u.shove and not u.shove.has("lands"):  # blown off their feet
 		var k: float = 1 - clampf(u.shove.t / u.shove.dur, 0, 1)
 		position.y = 42 * sin(PI * k)

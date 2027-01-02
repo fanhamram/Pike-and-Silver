@@ -15,7 +15,8 @@ class Rig:
         J, R, X = s.J, {}, {}; k = dict(k)
         up = A([0, s.up, 0]); root = turn(k.get('root', 0)); R['Root'], X['Root'] = root, A([0, 0, 0.])
         R['Hips'] = turn(*k.get('hipR', (0, 0, 0))); X['Hips'] = J['Hips'] + A(k.get('hip', (0, 0, 0)), float)
-        def kid(n, p, r): R[n] = r; X[n] = X[p] + R[p] @ (J[n] - J[p])
+        sh = k.get('shift', {})   # shift: bone -> how far it is moved from its place on the bone before it
+        def kid(n, p, r): R[n] = r; X[n] = X[p] + R[p] @ (J[n] - J[p] + (A(sh[n], float) if n in sh else 0))
         c = turn(*k.get('chestR', (0, 0, 0))); mid = Ro.from_matrix(np.stack([R['Hips'], c])).mean().as_matrix(); kid('Spine', 'Hips', mid); kid('Chest', 'Spine', c)
         h = turn(*k.get('headR', (0, 0, 0))); kid('Neck', 'Chest', Ro.from_matrix(np.stack([c, h])).mean().as_matrix()); kid('Head', 'Neck', h)
         pl = k.get('plume', (0, 0))
@@ -120,21 +121,26 @@ def moves(rig, clips, put):
             if b[0] in ('Hips', 'Weapon', 'String', 'Shield') or np.abs(X[i] - rest[i]).max() > 1e-3: sm.append(dict(input=ti, output=put(X[i].astype(f4), 5126, 'VEC3'))); chn.append(dict(sampler=len(sm) - 1, target=dict(node=i, path='translation')))
         anims.append(dict(name=n, samplers=sm, channels=chn))
     return anims
+def beside(names):
+    "how far each bone stands from its real place while its hero is sculpted: only MacCrimmon's pipes do. The file has them in place, or the game would take the middle of him and them for his own"
+    from_ = np.zeros((len(names), 3))
+    if 'Pipes' in names: import piper; from_[[n in piper.BESIDE for n in names]] = piper.ASIDE
+    return from_
 def write(d, path):
     R = d['R']; rig = (Rig if 'Hand.L' in {b[0] for b in d['bones']} else Chain)(d); B = d['bones']; par = [rig.id[b[1]] if b[1] else -1 for b in B]; buf = bytearray(); views, acc = [], []
     def put(a, ct, ty, mm=False, tgt=None):
         while len(buf) % 4: buf.append(0)
         views.append(dict(buffer=0, byteOffset=len(buf), byteLength=a.nbytes, **({'target': tgt} if tgt else {}))); buf.extend(a.tobytes())
         acc.append(dict(bufferView=len(views) - 1, componentType=ct, count=len(a), type=ty, **(dict(min=np.atleast_1d(a.min(0)).tolist(), max=np.atleast_1d(a.max(0)).tolist()) if mm else {}))); return len(acc) - 1
-    f4 = np.float32; nodes = [dict(name=b[0].replace('.', '_'), translation=[float(v) for v in b[2] - (B[par[i]][2] if par[i] >= 0 else 0)]) for i, b in enumerate(B)]
+    f4 = np.float32; off = beside([b[0] for b in B]); AT = [b[2] - o for b, o in zip(B, off)]; nodes = [dict(name=b[0].replace('.', '_'), translation=[float(v) for v in AT[i] - (AT[par[i]] if par[i] >= 0 else 0)]) for i, b in enumerate(B)]
     for i, p in enumerate(par):
         if p >= 0: nodes[p].setdefault('children', []).append(i)
-    ib = np.stack([np.eye(4)] * len(B)).astype(f4); ib[:, 3, :3] = -np.stack([b[2] for b in B]); ibm = put(ib.reshape(-1, 16), 5126, 'MAT4'); meshes = []
+    ib = np.stack([np.eye(4)] * len(B)).astype(f4); ib[:, 3, :3] = -np.stack(AT); ibm = put(ib.reshape(-1, 16), 5126, 'MAT4'); meshes = []
     for g, name in ((0, d['hero']), (1, 'Weapon')):
         I = R['I'][(R['group'][R['I']] == g).all(1)]
         if not len(I): continue
         u, inv = np.unique(I, return_inverse=True); W = R['W'][u]; W = np.pad(W, ((0, 0), (0, max(4 - W.shape[1], 0)))); ix = np.argsort(-W, 1)[:, :4]; w = np.take_along_axis(W, ix, 1); w[w < .01] = 0; w /= w.sum(1, keepdims=True); ix[w == 0] = 0
-        at = dict(POSITION=put(R['P'][u].astype(f4), 5126, 'VEC3', True, 34962), NORMAL=put(R['N'][u].astype(f4), 5126, 'VEC3', tgt=34962), TEXCOORD_0=put(np.stack([R['uv'][u, 0], 1 - R['uv'][u, 1]], 1).astype(f4), 5126, 'VEC2', tgt=34962), JOINTS_0=put(ix.astype(np.uint8), 5121, 'VEC4', tgt=34962), WEIGHTS_0=put(w.astype(f4), 5126, 'VEC4', tgt=34962))
+        at = dict(POSITION=put((R['P'][u] - W[:, :len(B)] @ off).astype(f4), 5126, 'VEC3', True, 34962), NORMAL=put(R['N'][u].astype(f4), 5126, 'VEC3', tgt=34962), TEXCOORD_0=put(np.stack([R['uv'][u, 0], 1 - R['uv'][u, 1]], 1).astype(f4), 5126, 'VEC2', tgt=34962), JOINTS_0=put(ix.astype(np.uint8), 5121, 'VEC4', tgt=34962), WEIGHTS_0=put(w.astype(f4), 5126, 'VEC4', tgt=34962))
         meshes.append(dict(name=name, primitives=[dict(attributes=at, indices=put(inv.reshape(-1).astype(np.uint32), 5125, 'SCALAR', tgt=34963), material=0)])); nodes.append(dict(name=name, mesh=g, skin=0))
     anims = moves(rig, clips_of(d), put)
     vi = []

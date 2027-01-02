@@ -177,11 +177,95 @@ def hoard(_):
     return put(x, thump(0.2, 240, 110, 0.02, 0.05), 0, 0.5)
 
 
+# ---- MacCrimmon's pipes. The chanter has nine notes, tuned to the drones and not to a piano: these are shares of its low A
+A = 466.2
+NOTE = dict(G=7 / 8, A=1, B=9 / 8, C=5 / 4, D=4 / 3, E=3 / 2, F=5 / 3, g=7 / 4, a=2)
+
+
+def reed(f, t, bright=1.0):
+    """A double reed in a narrow pipe: nearly all its voice is in the overtones. f: its pitch, moment by moment."""
+    ph = 2 * np.pi * np.cumsum(f) / RATE
+    x = np.zeros(len(t))
+    for n, a in enumerate([0.55, 0.9, 1.0, 0.85, 0.6, 0.5, 0.34, 0.22, 0.15, 0.1], 1):
+        x += a * bright ** (n - 1) * np.sin(n * ph + n * n * 0.7) * (f * n < RATE * 0.42)
+    return x
+
+
+def pipes(tune, drones=0.5, swell=0.05, fall=0.25, bright=1.0, wave_=0.0):
+    """tune: notes as (name, seconds). A piper can't stop the sound between two notes, so each begins with a flick of a higher one."""
+    s = sum(d for _, d in tune) + fall
+    t = t_of(s)
+    f = np.full(len(t), float(NOTE[tune[-1][0]]))
+    at = 0.0
+    for n, d in tune:
+        i, j = int(at * RATE), int((at + d) * RATE)
+        f[i:j] = NOTE[n]
+        f[i:i + int(0.022 * RATE)] = NOTE["a" if n != "a" else "E"]
+        at += d
+    k = np.exp(-np.arange(60) / 18)
+    f = np.convolve(np.pad(f, (59, 0), mode="edge"), k / k.sum(), "valid") * A
+    f *= 1 + wave_ * np.sin(2 * np.pi * 5.5 * t)
+    x = reed(f, t, bright)
+    for share, a in ((1 / 2, 0.5), (1 / 2 * 1.003, 0.5), (1 / 4, 0.8)):
+        x += drones * a * reed(np.full(len(t), A * share), t, 0.86)
+    return x * np.minimum(1, t / swell) * np.minimum(1, (s - t) / fall)
+
+
+def skirl(k):
+    """One shriek of the pipes, sliding up and breaking."""
+    t = t_of(0.62)
+    f = A * 2 * k * (0.80 + 0.28 * np.minimum(1, t / 0.07)) * (1 + 0.03 * np.sin(2 * np.pi * 27 * t))
+    x = reed(f, t, 1.06) + 0.6 * reed(f * 1.335, t, 0.95)
+    x *= np.minimum(1, t / 0.008) * np.exp(-np.maximum(t - 0.22, 0) / 0.12)
+    return put(x, burst(0.5, 1800, 9000, 0.12, 0.01), 0, 2.2)
+
+
+def march(_):
+    """Long and short, as feet go, with a drum under it."""
+    x = pipes([("A", .15), ("E", .09), ("E", .21), ("a", .09), ("E", .15), ("a", .30)], 0.55, 0.03, 0.3) / 4
+    x = np.concatenate([x, np.zeros(int(0.2 * RATE))])
+    for at, g in ((0, 1.0), (.24, .7), (.45, 1.0), (.54, .5), (.69, 1.1)):
+        put(x, thump(0.25, 190, 84, 0.02, 0.07), at, 1.5 * g)
+        put(x, burst(0.09, 900, 6000, 0.022), at, 0.8 * g)
+    return x
+
+
+def reel(_):
+    """Round and round, as fast as fingers go."""
+    return pipes([(n, .068) for n in "AEaEgEDBCEaEa"] + [("a", .1)], 0.4, 0.02, 0.22, 1.02)
+
+
+def fairytune(_):
+    """A tune that nobody quite remembers afterward: slow, swaying, with little bells in it, and a second piper somewhere under the hill."""
+    x = pipes([("E", .26), ("g", .14), ("a", .34), ("F", .16), ("g", .16), ("D", .42)], 0.35, 0.05, 0.5, 0.90, 0.012) / 4
+    out = np.zeros(int(2.6 * RATE))
+    put(out, x, 0, 1.0)
+    for i in range(3):
+        put(out, x, 0.19 * (i + 1), 0.42 * 0.6 ** i)
+    for i, n in enumerate([2, 7 / 2, 4, 10 / 3, 5, 6, 14 / 2, 8]):
+        put(out, ring(1.1, [(A * n, 0.5, 0.28), (A * n * 2.76, 0.2, 0.1)]), 0.10 + 0.13 * i, 0.35)
+    return out
+
+
+def fairies(k):
+    """They laugh: a run of small bells, and something like a giggle in them."""
+    x = np.zeros(int(1.1 * RATE))
+    for i in range(9):
+        f = 2093 * k * [1, 5 / 4, 3 / 2, 5 / 3, 2, 3 / 2, 2, 5 / 2, 3][i] * rng.uniform(0.985, 1.015)
+        put(x, ring(0.5, [(f, 0.6, 0.12), (f * 2.76, 0.22, 0.05), (f * 1.007, 0.4, 0.12)]), 0.055 * i + rng.uniform(0, 0.012), 0.7 - 0.045 * i)
+    for i in range(6):
+        t = t_of(0.07)
+        f = k * (1500 - 90 * i) * (1 + 0.35 * np.exp(-t / 0.02))
+        put(x, np.sin(2 * np.pi * np.cumsum(f) / RATE) * np.sin(np.pi * t / 0.07) ** 2, 0.16 + 0.085 * i, 0.30)
+    return x
+
+
 # how loud each is at its peak, and how many different ones there are
 MAKE = {
     "blade": (blade, 0.80, 3), "shot": (shot, 0.85, 3), "soft": (soft, 0.70, 3), "sear": (sear, 0.75, 3), "stone": (stone, 0.75, 3),
     "heavy": (heavy, 0.90, 1), "taken": (taken, 0.85, 2), "slain": (slain, 0.80, 3), "triumph": (triumph, 0.90, 1),
     "coins": (coins, 0.70, 3), "clink": (clink, 0.40, 3), "hoard": (hoard, 0.75, 1),
+    "skirl": (skirl, 0.60, 2), "march": (march, 0.65, 1), "reel": (reel, 0.50, 1), "fairytune": (fairytune, 0.65, 1), "fairies": (fairies, 0.45, 3),
 }
 
 if __name__ == "__main__":

@@ -262,6 +262,16 @@ const JACINTO := {
 	linger = 0.25,                             # Interdict: how long the silence stays once you step out
 }
 
+## MacCrimmon, the piper. What he plays reaches everyone near him at once, but for the Skirl and the Fairy Tune, which have to get there. Losing one's bearings is a rule of the game, not his alone: see Game.bewilder.
+const PIPER := {
+	hand = 1500.0, hand_far = 140.0,           # Third Hand: how fast the sword flies to its extra blow, and how much farther than his attacks it then goes
+	skirl = 1500.0, slow_time = 1.5,           # Skirl: how fast it travels, and how long it slows
+	march_time = 5.0,                          # Battle March: how long it stays in their legs and arms
+	reel_time = 3.0,                           # Quick Reel: how long it takes to fade, and nothing slows them until it has
+	tune = 950.0,                              # The Fairy Tune: how fast it spreads
+	gait = 0.42, sways = 0.4, veers = 2.2,     # whoever has lost their bearings: how much of their speed is left, how often they set off another way, and how far round that may be, in radians
+}
+
 ## Three basic abilities and an ultimate each. Every ability, passives too, is learned with a point and does nothing before that.
 ## A number that grows with each further point is a list, one entry for each of its five ranks. A plain number stays the same.
 ## Any number can be a list but range and cast. Read w with Game.wide if it may be one. RANKED below names those the player is shown, and {name} in the text is where it goes.
@@ -548,6 +558,27 @@ const HEROES := {
 				text = "Put a circle of ground under the Church's ban for {lasts}. Enemies can't use any ability while they stand in it." },
 		},
 	},
+	piper = {
+		name = "MacCrimmon", role = "Support, speeds allies up and bewilders enemies", support = true, shot = "hand",
+		hp = 620.0, hp_l = 92.0, dmg = 50.0, dmg_l = 3.4, rate = 0.68, rate_l = 0.02, mana = 330.0, mana_l = 32.0, mana_regen = 4.0,
+		range = 480.0, ms = 330.0, armor = 25.0, armor_l = 3.3, mres = 30.0, regen = 2.6, r = 30.0, proj = 1400.0, turn = 0.2, wind = 0.24,
+		innate = { name = "Third Hand", third = [0.4, 0.5, 0.6],
+			text = "A fairy hand fights with MacCrimmon's sword, so his own never leave the pipes. Each tune he plays also sends it at the nearest enemy, heroes first, for {third} of his attack damage." },
+		abilities = {
+			Q = { name = "Skirl", cd = [9.0, 8.5, 8.0, 7.5, 7.0], mana = 45, range = 900.0, w = 130.0, cast = 0.3,
+				dmg = [60, 95, 130, 165, 200], share = 0.3, slow = [0.25, 0.3, 0.35, 0.4, 0.45], hurries = [1.0, 1.25, 1.5, 1.75, 2.0],
+				text = "A shriek of the pipes that goes through everyone in a line, hurting them and slowing them by {slow} for 1.5 seconds. For each enemy hero it hits, Battle March and Quick Reel are ready {hurries} sooner." },
+			W = { name = "Battle March", cd = [15.0, 14.0, 13.0, 12.0, 11.0], mana = 60, range = 0.0, w = 700.0, cast = 0.25,
+				march = [0.15, 0.2, 0.25, 0.3, 0.35], stirs = [10, 16, 22, 28, 34],
+				text = "MacCrimmon and every allied hero who hears it attack {march} faster for 5 seconds, and each of their attacks deals {stirs} more damage, except to towers." },
+			E = { name = "Quick Reel", cd = [18.0, 17.0, 16.0, 15.0, 14.0], mana = 55, range = 0.0, w = 700.0, cast = 0.15,
+				reel = [0.3, 0.35, 0.4, 0.45, 0.5],
+				text = "MacCrimmon and every allied hero who hears it shake off slows and run {reel} faster. That fades over 3 seconds, and nothing can slow them until then." },
+			R = { name = "The Fairy Tune", cd = [110.0, 102.5, 95.0, 87.5, 80.0], mana = 110, range = 0.0, w = 620.0, cast = 0.5,
+				dmg = [60, 95, 130, 165, 200], astray = [1.25, 1.5, 1.75, 2.0, 2.25],
+				text = "The tune the fairies taught him spreads out around MacCrimmon. Every enemy it reaches loses their bearings for {astray}: they stagger about and can't attack or use abilities." },
+		},
+	},
 }
 
 ## What a hero can turn into for a time. Whatever is named here takes the place of the same thing in their HEROES entry, and the rest stays as it was.
@@ -639,6 +670,12 @@ const RANKED := {
 	weaken = { label = "Damage taken away", pct = true },
 	tithe = { label = "Mana burned" },
 	caught = { label = "Extra damage", pct = true },
+	third = { label = "The sword's extra blow", pct = true },
+	hurries = { label = "Sooner for each hero hit", unit = " seconds" },
+	march = { label = "Attack speed", pct = true },
+	stirs = { label = "Damage added to attacks" },
+	reel = { label = "Move speed", pct = true },
+	astray = { label = "Bearings lost", unit = " seconds" },
 	lasts = { label = "Lasts", unit = " seconds" },
 	block = { label = "Damage blocked", pct = true },
 	friends = { label = "Allies" },
@@ -678,6 +715,7 @@ const LEARN := {
 	greenman = ["W", "Q", "E"],
 	golem = ["E", "Q", "W"],
 	jacinto = ["Q", "E", "W"],
+	piper = ["W", "Q", "E"],
 }
 
 static func most_rank(key: String) -> int:
@@ -916,4 +954,5 @@ const BUILD := {
 	greenman = ["hp1", "boot1", "arm", "als", "boot5", "share", "weaken", "boot9", "save", "burn"],
 	golem = ["hp1", "boot1", "arm", "weaken", "boot5", "save", "boot9", "burn", "cheat"],
 	jacinto = ["dmg1", "boot1", "follow", "finish", "boot4", "over", "boot8", "crit", "save", "cheat"],
+	piper = ["mana", "boot1", "ap1", "guard", "boot4", "ref", "huge", "boot8", "save", "reset", "cheat"],
 }

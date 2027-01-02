@@ -12,7 +12,7 @@ var mute := false
 var made := {}        ## the recorded ones in sounds/, several takes of each: name -> [AudioStream]
 var last := {}        ## name -> when it was last played, so that ten hits at once do not become a roar
 const GAP := 45       ## how many milliseconds have to pass before the same hit is heard again
-const TAKES := ["blade", "shot", "soft", "sear", "stone", "heavy", "taken", "slain", "triumph", "coins", "clink", "hoard"]   # made by sculpt/sounds.py
+const TAKES := ["blade", "shot", "soft", "sear", "stone", "heavy", "taken", "slain", "triumph", "coins", "clink", "hoard", "skirl", "march", "reel", "fairytune", "fairies"]   # made by sculpt/sounds.py
 
 func _ready() -> void:
 	if AudioServer.get_bus_effect_count(0) == 0:

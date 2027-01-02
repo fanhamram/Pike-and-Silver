@@ -846,7 +846,7 @@ func _ring(p: Vector2, r: float, l: float, c: Color) -> void:
 
 ## Whether `e` happened to a hero the player cannot see. Showing it would give away where they hide.
 func _unseen(e: Dictionary) -> bool:
-	if e.k in ["hit", "dmg", "level", "learn", "text", "mute", "tithe"]:
+	if e.k in ["hit", "dmg", "level", "learn", "text", "mute", "tithe", "astray"]:
 		for h in g.heroes:
 			if h.id == e.get("id", -1):
 				return not world.shown(h)
@@ -1084,6 +1084,21 @@ func _events() -> void:
 					hud.overlay.word(e.pos + Vector2(0, 60), "Interrupted" if e.cut else "Silenced", Sides.mark(e.team, Edicts.VIOLET), 26)
 					_ring(e.pos, 90, 0.35, Sides.mark(e.team, Edicts.VIOLET))
 					sounds.play("hush", 0.7, 1.25)
+			"astray":
+				if mine:
+					armed = ""
+				if seen:
+					world.pibroch.astray(e)
+					if e.hero:
+						hud.overlay.word(e.pos + Vector2(0, 60), "Bewildered", Sides.mark(e.team, Pibroch.LIME), 26)
+						sounds.strike("fairies", 1.0 if mine else 0.7)
+			"tune":
+				if seen:
+					world.pibroch.play(e)
+					sounds.play("march" if e.key == "W" else "reel", 1.1)
+			"third":
+				if seen:
+					sounds.play("scythe", 0.5, 1.35)
 			"tithe":
 				if seen:
 					hud.overlay.word(e.pos + Vector2(0, -55), "-%d mana" % e.n, Color("9dbcff"), 24)
@@ -1214,7 +1229,7 @@ func _events() -> void:
 		told_mend.clear()
 
 ## What a blow sounds like where it lands, by who struck it. Anyone not named here sounds like a blade up close and like a shot from afar.
-const LANDS := { swan = "heavy", greenman = "heavy", golem = "heavy", jacinto = "shot", augustine = "blade", kratt = "blade", pike = "blade", leshy = "soft", condamne = "sear", jacques = "shot", corvino = "shot", kalthoff = "shot", sprite = "blade", stump = "blade", risen = "blade", wolfe = "shot", werewolf = "blade" }
+const LANDS := { swan = "heavy", greenman = "heavy", golem = "heavy", jacinto = "shot", augustine = "blade", kratt = "blade", pike = "blade", leshy = "soft", condamne = "sear", jacques = "shot", corvino = "shot", kalthoff = "shot", piper = "blade", sprite = "blade", stump = "blade", risen = "blade", wolfe = "shot", werewolf = "blade" }
 
 func _lands(who: String) -> String:
 	return LANDS.get(who, "blade" if Data.HEROES.has(who) and Data.HEROES[who].proj <= 0 else "shot")
@@ -1307,6 +1322,8 @@ func _attack_seen(e: Dictionary) -> void:
 		sounds.play("roots", 0.3, 1.6)
 	elif e.sub == "golem":
 		sounds.play("wind", 0.35, 0.7)
+	elif e.sub == "piper":
+		sounds.play("scythe", 0.4, 1.2)
 	elif e.sub == "jacinto":
 		_pistol(e, g.heroes.any(func(h): return h.id == e.id and not h.left), false)
 	elif e.sub == "risen":
@@ -1340,6 +1357,16 @@ func _ability_seen(e: Dictionary) -> void:
 		elif e.key == "E":
 			sounds.play("hush", 1.5)
 			world.puff(e.pos + Vector2.from_angle(e.a) * 40, 115, e.a, 8, Sides.of(e.team, Edicts.PALE), 420, 6, 0.35)
+		return
+	if e.sub == "piper":  # the two tunes for his friends have an event of their own
+		if e.key == "Q":
+			sounds.play("skirl", 1.1)
+			world.puff(e.pos + Vector2.from_angle(e.a) * 50, 110, e.a, 8, Sides.of(e.team, Pibroch.PALE), 420, 6, 0.35)
+		elif e.key == "R":
+			sounds.play("fairytune", 1.4)
+			world.puff(e.pos, 60, null, 18, Sides.of(e.team, Pibroch.LIME), 320, 7, 0.8)
+			world.puff(e.pos, 90, null, 12, Sides.of(e.team, Pibroch.BLOOM), 260, 7, 0.9)
+			world.shake = maxf(world.shake, 5)
 		return
 	if e.sub == "leshy":
 		if e.key in ["Q", "W"]:
