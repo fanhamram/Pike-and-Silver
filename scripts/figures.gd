@@ -20,6 +20,7 @@ const MAGIC := { jacques = Color("a8bcf0"), augustine = Color("ffb938"), leshy =
 static var sight_mats: Array[ShaderMaterial] = []
 static var cache := {}
 static var scenes := {}  # the sculpted models, kept so that a new wave never waits for a file
+static var coming := {}  # those being read in the background
 static var wearers := {}
 static var plain: ShaderMaterial
 static var steel: ShaderMaterial
@@ -54,9 +55,17 @@ static func file_for(key: String, team: int) -> String:
 			return f
 	return ""
 
+## Starts reading a hero's model in the background, with the outfit they wear and what they can turn into,
+## so that the game does not stop for a moment when they first come into view.
+static func fetch(hero: String, skin := "") -> void:
+	for shape in [hero] + Data.FORMS.keys().filter(func(f): return Data.FORMS[f].who == hero):
+		for f in [file_for(shape, 0), Skins.file(shape, skin)]:
+			if f and not scenes.has(f) and not coming.has(f) and ResourceLoader.load_threaded_request(f) == OK:
+				coming[f] = true
+
 static func _open(path: String) -> Node3D:
 	if not scenes.has(path):
-		scenes[path] = load(path)
+		scenes[path] = ResourceLoader.load_threaded_get(path) if coming.erase(path) else load(path)
 	return scenes[path].instantiate()
 
 ## What an outfit takes from the hero who wears it: how tall they are, where they stand, and how they move.

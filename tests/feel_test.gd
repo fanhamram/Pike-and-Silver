@@ -199,6 +199,24 @@ func _init() -> void:
 			midway.append([who, f.clip])
 		f.free()
 	ok("whoever comes into view in the middle of an ability is shown doing it", midway.is_empty(), str(midway))
+	m.size = 6
+	m.begin()
+	var late := []
+	for h in m.g.heroes:
+		h.skin = ""
+		for it: Dictionary in Skins.of(h.sub):
+			h.skin = it.id
+		for f in [Figures.file_for(h.sub, 0), Skins.file(h.sub, h.skin), Figures.file_for("werewolf", 0) if h.sub == "wolfe" else ""]:
+			Figures.scenes.erase(f)
+	m.world.set_game(m.g, m.me)
+	for h in m.g.heroes:
+		for f in [Figures.file_for(h.sub, 0), Skins.file(h.sub, h.skin), Figures.file_for("werewolf", 0) if h.sub == "wolfe" else ""]:
+			if f and not Figures.coming.has(f):
+				late.append(f)
+	ok("everyone's model is on its way before they come into view", late.is_empty(), str(late))
+	var worn := Figures.make(m.me)
+	ok("and is there when it is asked for", worn.player != null and not Figures.coming.has(Figures.file_for(m.me.sub, 0)))
+	worn.free()
 	for what in Sounds.TAKES:
 		if m.sounds.made[what].is_empty():
 			ok("there is a sound for " + what, false)

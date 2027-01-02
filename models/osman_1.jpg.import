@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cwkx2apukn68d"
-path="res://.godot/imported/osman_1.jpg-cbe90e7f395c8ee7b01109b8f36f6ba3.ctex"
+path.s3tc="res://.godot/imported/osman_1.jpg-cbe90e7f395c8ee7b01109b8f36f6ba3.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "7caaa8d1e5db3e73d904545de4addf30"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/osman_1.jpg"
-dest_files=["res://.godot/imported/osman_1.jpg-cbe90e7f395c8ee7b01109b8f36f6ba3.ctex"]
+dest_files=["res://.godot/imported/osman_1.jpg-cbe90e7f395c8ee7b01109b8f36f6ba3.s3tc.ctex"]
 
 [params]
 
-compress/mode=1
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.9

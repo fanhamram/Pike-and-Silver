@@ -1059,6 +1059,8 @@ const FACES := {
 
 ## Pictures of every hero in what they wear now, and of the map.
 func take_portraits() -> void:
+	for id in Data.HEROES:
+		Figures.fetch(id, Skins.worn(id))
 	for id in Data.HEROES.keys() + Data.FORMS.keys():
 		await dress(id)
 	await _take_map()
