@@ -942,12 +942,14 @@ func first_screen() -> void:
 	for l in [Look.label("Pike and Silver", 76, Look.INK, Look.title), Look.label("Four lanes. Break three towers and the summoning circle in each, then the god's throne.", 20)]:
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		v.add_child(Look.shadowed(l))
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 16)
-	v.add_child(row)
+	var rows := GridContainer.new()
+	rows.columns = across()
+	rows.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	rows.add_theme_constant_override("h_separation", GAP)
+	rows.add_theme_constant_override("v_separation", GAP)
+	v.add_child(rows)
 	for id in Data.HEROES:
-		row.add_child(_card(id))
+		rows.add_child(_card(id))
 	v.add_child(_abilities(main.pick))
 	var opts := HBoxContainer.new()
 	opts.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -982,8 +984,14 @@ func _choice(row: Control, title: String, picks: Dictionary, field: String) -> v
 				b.add_theme_color_override(c, Color("14231b"))
 		row.add_child(b)
 
-## How wide the row of heroes is. Their cards share it out, so there is room for more of them.
+## How wide the two rows of heroes are. Their cards share it out, so there is room for more of them.
 const ROW := 1400.0
+const GAP := 10
+const PIC := 58.0     ## how wide the picture on a card is
+
+## How many of them stand side by side.
+static func across() -> int:
+	return ceili(Data.HEROES.size() / 2.0)
 
 static func _long(words: String) -> float:
 	return Look.title.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x
@@ -992,32 +1000,38 @@ func _card(id: String) -> Control:
 	var d: Dictionary = Data.HEROES[id]
 	var p := PanelContainer.new()
 	var on := main.pick == id
-	var wide := minf(ROW / Data.HEROES.size() - 16 - 24, 250)
-	p.add_theme_stylebox_override("panel", Look.flat(Look.PANEL, 14, Look.GOLD if on else Look.LINE, 4 if on else 2, 12))
+	var wide := (ROW - 16) / across() - GAP - 16 - PIC - 8   # of the words beside the picture
+	p.add_theme_stylebox_override("panel", Look.flat(Look.PANEL, 12, Look.GOLD if on else Look.LINE, 4 if on else 2, 8))
 	p.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	var v := VBoxContainer.new()
-	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	v.add_theme_constant_override("separation", 2)
-	p.add_child(v)
+	var h := HBoxContainer.new()
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_theme_constant_override("separation", 8)
+	p.add_child(h)
 	var pic := TextureRect.new()
-	pic.texture = portraits.get(id)
-	pic.custom_minimum_size = Vector2(wide, wide * 0.8)
+	pic.texture = faces.get(id)
+	pic.custom_minimum_size = Vector2(PIC, 88)
 	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	Profile.mark(pic, id)
-	v.add_child(pic)
+	h.add_child(pic)
+	var v := VBoxContainer.new()
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_theme_constant_override("separation", 0)
+	h.add_child(v)
 	var lines: Array = [d.name]  # a name too long for one line of readable letters goes on two
 	if _long(d.name) > wide * 1.8 and " " in d.name:
 		var words: PackedStringArray = d.name.split(" ")
 		var splits := range(1, words.size()).map(func(i): return [" ".join(words.slice(0, i)), " ".join(words.slice(i))])
 		lines = splits.reduce(func(a, b): return a if maxf(_long(a[0]), _long(a[1])) <= maxf(_long(b[0]), _long(b[1])) else b)
-	var named := Look.label("\n".join(lines), mini(30 if lines.size() == 1 else 17, floori(30 * wide / lines.map(_long).max())), Look.GOLD if on else Look.INK, Look.title)  # a long name gets smaller letters, so that every card is as wide as the next
+	var named := Look.label("\n".join(lines), mini(24 if lines.size() == 1 else 16, floori(30 * wide / lines.map(_long).max())), Look.GOLD if on else Look.INK, Look.title)  # a long name gets smaller letters, so that every card is as wide as the next
 	named.add_theme_constant_override("line_spacing", -4)
-	named.custom_minimum_size.y = Look.title.get_height(30)
+	named.custom_minimum_size.y = Look.title.get_height(22)
 	named.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	v.add_child(named)
-	v.add_child(Look.wrap(Look.label(d.role, 15, Look.DIM), wide))
+	var role := Look.wrap(Look.label(d.role, 14, Look.DIM), wide)
+	role.add_theme_constant_override("line_spacing", -2)
+	v.add_child(role)
 	p.gui_input.connect(func(e):
 		if e is InputEventMouseButton and e.pressed:
 			main.pick = id
