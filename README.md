@@ -123,6 +123,8 @@ The match runs on the host's computer, so it ends if the host leaves, and nobody
 | How long the day and the night last, and how far everyone sees in the dark | `day`, `night`, `dusk`, `night_hero` and `night_troop` in `scripts/data.gd` |
 | How long before a wave the summoning circles light up, and how long their light stays | `GATHER` and `SURGE` in `scripts/bases.gd` |
 | The colours of dusk and moonlight | `GLOW` and `MOON` in `scripts/hours.gd` |
+| When the ship of Isis comes, how fast it sails, and what it gives | `SHIP` and `GIFTS` in `scripts/data.gd`. Its rules are in `scripts/wilds.gd` and its looks in `scripts/wonders.gd` |
+| When the computer players leave their lane for it | `scripts/errands.gd` |
 | The wind and the cloud shadows | `shaders/land.gdshaderinc` |
 | Where abilities land, range circles, the rings under heroes | `shaders/marks.gdshader` for the look, `scripts/marks.gd` for the shapes, `_aim` in `scripts/main.gd` for which ability gets which |
 | The colours that tell whose ability it is | `scripts/marks.gd`: markers on the ground are `YOURS` (blue) for the player's own, `OURS` (white) for a teammate's and `THEIRS` (red) for an enemy's. `scripts/sides.gd` also turns every effect of the enemy's red, and leaves your side's in the hero's colours |
@@ -197,6 +199,10 @@ One leaves each outer lane behind its first tower, leads through the wild forest
 **Day and night.** A match begins by day. The first night falls at 4:00 and lasts two and a half minutes, then it is day again for four, and so on. At night heroes see 800 far instead of 1100 and troops 550 instead of 700,
 while towers and guardians have fires and see as far as ever. The sun or the moon beside the clock shows how much is left. Both follow from the match's clock alone (`scripts/hours.gd`), so every computer in a shared match agrees.
 Every shader takes the colour of the hour from `shaders/hours.gdshaderinc`. Firelight on the ground is the green of the picture that says what your team sees: `FIRES` and `lanterns` in `scripts/world.gd` list what burns.
+
+**The ship of Isis.** At 1:40, and about two minutes after each one is gone, a small ship without a crew sets out on the river, from the north-west and the south-east by turns. The minimap shows at once where it will land and the sail what it brings.
+Once it has landed, a side claims it by standing beside it for two and a half seconds with no enemy hero there. Then every living hero of that side gets its gift: fair winds (20% faster), strength (15% more damage), healing, clear sight (every enemy hero shows) or riches.
+Nobody claims it for 50 seconds, and it sinks. Greek and Egyptian ports really launched such a ship each spring, and Apuleius describes the one he saw: see `sculpt/isis_ship.py`. All there is to know about it is in its zone in `g.zones`, so shared matches need nothing more.
 
 Brush hides heroes and troops from every enemy outside that strip, towers included. Attacking or using an ability from it shows you for a moment, and so does anything that reveals you.
 All sight goes through `_spots` and `sees` in `scripts/game.gd`, so the computer players are fooled by brush too.

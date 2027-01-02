@@ -7,6 +7,7 @@ uniform vec4 tint : source_color = vec4(1.0);
 uniform sampler2D sight : hint_default_white, filter_linear;
 uniform float map_size = 10400.0;
 uniform float glow = 0.0;
+uniform float embers = 0.0; // how brightly the lamps and signs on it burn, where the model marks them
 uniform float painted = 0.0; // how much of the light is already in the texture
 uniform float shine : hint_range(0.0, 1.0) = 0.15;
 instance uniform float hit = 0.0; // a blow flashes white
@@ -31,6 +32,7 @@ void fragment() {
 		float lit = smoothstep(0.12, 0.75, 1.0 - f.r) * feel;
 		c.rgb = mix(c.rgb, mix(theirs * (light * 2.1 + 0.02), vec3(light * 1.5), smoothstep(0.45, 1.0, light)), max(lit, dyed));
 	}
+	float burns = smoothstep(0.25, 0.85, 1.0 - f.r) * feel * embers;
 	float metal = f.b * feel;
 	ALBEDO = c.rgb * (1.0 - painted) * (1.0 - 0.25 * metal);
 	ROUGHNESS = mix(1.0 - shine * 0.8, max(f.g, 0.2), feel);
@@ -38,6 +40,7 @@ void fragment() {
 	METALLIC = 0.35 * metal;
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 	EMISSION = c.rgb * (glow + painted) + c.rgb * rim * mix(0.35, 0.6, metal) * seen;
+	EMISSION += texture(albedo_tex, UV).rgb * burns;
 	EMISSION = mix(EMISSION, vec3(1.0, 0.93, 0.84), 0.75 * hit);
 	ALBEDO *= 1.0 - 0.75 * hit;
 }
