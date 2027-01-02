@@ -36,6 +36,7 @@ func _init() -> void:
 	_fires()
 	_storms()
 	_serpent()
+	_signals()
 	print("%d failed" % failed)
 	quit(1 if failed else 0)
 
@@ -134,6 +135,72 @@ func _serpent() -> void:
 	ok("until it has worn off", not fit.call(0).scaled)
 
 ## The ship of Isis: where it sails, who may claim it and what it gives.
+## The signal fires: who lights them, what their side sees, and what puts them out.
+func _signals() -> void:
+	fresh()
+	var far := GameMap.beacons.all(func(p): return GameMap.road(p) > 900 and GameMap.trail(p) < 260 and GameMap.brush_near(p, 300) < 0 and GameMap.camps.all(func(c): return c.distance_to(p) > 600))
+	ok("four signal fires stand beside the trails, each with its mirror image", GameMap.beacons.size() == 4 and GameMap.mir(GameMap.beacons[0]).distance_to(GameMap.beacons[1]) < 1 and far)
+	g.next_storm = INF
+	var at := GameMap.beacons[0]
+	var j := g.heroes[0]
+	var a := g.heroes[1]
+	var beside := at + Vector2(0, 130)
+	var away := GameMap.HOME[1]
+	var look := func() -> Dictionary: return Beacons.at(g, 0)
+	put(j, beside)
+	put(a, away)
+	run(Data.BEACON.takes - 0.3)
+	var early: bool = look.call().team == -1
+	run(0.6)
+	ok("a hero lights one by standing under it", early and look.call().team == 0 and g.events.any(func(e): return e.k == "beacon" and e.what == "lit" and e.team == 0))
+	put(j, GameMap.HOME[0])
+	var spot := at + Vector2(0, 80 - Data.BEACON.sees)
+	g.t = 320.0   # at night
+	put(a, g.free_near(spot, 1))
+	run(0.1)
+	var seen := g.sees(0, a)
+	put(a, at - Vector2(0, Data.BEACON.sees + 150))
+	run(0.1)
+	ok("its side sees whoever comes near it, and nobody farther off", seen and not g.sees(0, a))
+	var strip := -1
+	for n in GameMap.brush.size():
+		if GameMap.brush_middle(n).distance_to(at) < Data.BEACON.sees - 100:
+			strip = n
+	put(a, GameMap.brush_middle(strip))
+	run(0.1)
+	ok("but not who hides in brush", strip >= 0 and a.brush == strip and not g.sees(0, a))
+	put(j, beside)
+	put(a, at + Vector2(0, -130))
+	run(4.0, func(): put(j, beside); put(a, at + Vector2(0, -130)); a.hp = a.max_hp; j.hp = j.max_hp)
+	var held: bool = look.call().team == 0
+	put(j, GameMap.HOME[0])
+	g.events.clear()
+	run(Data.BEACON.takes + 0.3, func(): put(a, at + Vector2(0, -130)))
+	ok("nobody takes it over while both are there, and then the other side does", held and look.call().team == 1 and g.events.any(func(e): return e.k == "beacon" and e.was == 0 and e.team == 1))
+	put(a, away)
+	run(Data.BEACON.burns - 1.0, func(): put(a, away); put(j, GameMap.HOME[0]))
+	var on: bool = look.call() and look.call().team == 1
+	g.events.clear()
+	run(1.5, func(): put(a, away); put(j, GameMap.HOME[0]))
+	ok("it goes out some time after they have left", on and look.call().is_empty() and g.events.any(func(e): return e.k == "beacon" and e.what == "out"))
+	run(3.2, func(): put(j, beside))
+	on = look.call().team == 0
+	g.storm = g.t - Data.STORM.gathers - 5
+	g.events.clear()
+	run(0.2, func(): put(j, beside))
+	var gone: bool = look.call().is_empty() and g.events.any(func(e): return e.k == "beacon" and e.what == "drowned")
+	run(4.0, func(): put(j, beside))
+	ok("rain puts it out, and it does not burn again until the rain is over", on and gone and look.call().is_empty())
+	fresh([{ id = "jacques", team = 0, bot = "hard", post = 0 }, { id = "augustine", team = 1 }])
+	g.next_storm = INF
+	g.next_ship = INF
+	g.t = 130.0
+	put(g.heroes[1], away)
+	put(g.heroes[0], g.free_near(at + Vector2(-700, 300), 0))
+	var took := [-1.0]
+	run(14.0, func(): put(g.heroes[1], away); if took[0] < 0 and look.call() and look.call().team == 0: took[0] = g.t - 130)
+	ok("a computer player with nobody near walks there and lights it", took[0] > 0, "after %.1f s" % took[0])
+
 func _ship() -> void:
 	fresh()
 	var j := g.heroes[0]

@@ -16,6 +16,7 @@ const TIPS := {
 	fire = "Brush burns when fire touches it or lightning strikes it. Burnt brush hides nobody until it has grown back.",
 	storm = "While it rains the river runs fast, toward the south-east. Wade with it and it carries you, against it and it holds you back.",
 	ring = "At night the two stone rings on the river are open. Stand still inside one and it carries you to the other, across the map.",
+	beacon = "An old signal fire. Stand under the tower to light it, and your side sees everything around it while it burns. Rain puts it out.",
 	ship = "The ship of Isis lands where the minimap shows. Stand by it, with no enemy hero near, and your whole side gets its gift.",
 	serpent = "Jörmungandr is up in the middle of the river. Fight it with others: the side that kills it gets offerings, and stronger troops for two minutes.",
 	shop = "You can afford an item. Walk to a jungle shop, or press B to recall.",
@@ -577,6 +578,24 @@ func _ship(e: Dictionary, seen: bool) -> void:
 						for i in 3:
 							world.growths.flow(e.pos, h, gift.c)
 
+## The minimap shows whose fire burns where, so only losing one is worth a line.
+func _beacon(e: Dictionary, seen: bool) -> void:
+	world.pyres.event(e)
+	match e.what:
+		"lit":
+			sounds.play("pyre", 1.0 if seen else 0.35)
+			if seen:
+				_ring(e.pos, 320, 0.9, Pyres.colour(e.team))
+			if me and e.was == me.team:
+				sounds.play("bad", 0.7)
+				hud.feed("The enemy took over one of your signal fires")
+		"drowned":
+			if seen:
+				sounds.play("hiss", 0.9, 0.7)
+		"out":
+			if seen:
+				sounds.play("hiss", 0.4, 0.9)
+
 func _serpent(e: Dictionary, seen: bool) -> void:
 	match e.what:
 		"stirs":
@@ -1059,6 +1078,8 @@ func _events() -> void:
 				_ship(e, seen)
 			"serpent":
 				_serpent(e, seen)
+			"beacon":
+				_beacon(e, seen)
 			"bolt":
 				world.wildfire.strike(e.pos)
 				if seen:
@@ -1350,6 +1371,7 @@ func _tip_due(k: String) -> bool:
 		"storm": return Weather.wet(g) > 0.5 and absf(Scenery.river(me.pos)) < 900
 		"fire": return g.zones.any(func(z): return z.look in ["bolt", "wildfire"] and z.pos.distance_to(me.pos) < 1100)
 		"ring": return Hours.is_night(g.t) and GameMap.ring_at(me.pos, 1500) >= 0
+		"beacon": return not Beacons.too_wet(g) and GameMap.beacons.any(func(p): return p.distance_to(me.pos) < 700)
 		"ship": return g.zones.any(func(z): return z.look == "ship" and z.won < 0)
 		"serpent": return g.serpent_up
 		"shop":

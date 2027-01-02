@@ -128,6 +128,7 @@ func _draw() -> void:
 		if z.look == "ship" and z.won < 0 and world.in_view(z.pos, 200):
 			_gift(z)
 	_stones()
+	_signal()
 	for t in texts:
 		var p := world.on_screen(t.p, 90 + (1.1 - t.l) * 70)
 		if t.get("jump"):
@@ -172,6 +173,25 @@ func _stones() -> void:
 		_say(p, "They carry you again in %d" % ceili(me.crossed), 19, c, 0.9)
 	else:
 		_say(p, "Stand still inside to cross the map", 21, c)
+
+## What a signal fire waits for, for whoever stands under it.
+func _signal() -> void:
+	var me := world.me
+	if me == null or me.dead:
+		return
+	for n in GameMap.beacons.size():
+		var at := GameMap.beacons[n]
+		if me.pos.distance_to(at) > Data.BEACON.r + 60:
+			continue
+		var p := world.on_screen(at, 455)
+		var z := Beacons.at(world.g, n)
+		var side: int = z.team if z else -1
+		if Beacons.too_wet(world.g):
+			_say(p, "Too wet to burn", 19, Look.INK, 0.85)
+		elif side == me.team:
+			_say(p, "Your side sees from here", 19, Pyres.colour(side), 0.9)
+		else:
+			_say(p, "Stand here to light the signal fire" if side < 0 else "Stand here to take over the signal fire", 20, Look.GOLD)
 
 func _cracked(p: Vector2, k: float, c: Color) -> void:
 	var half := [Vector2(-9, -9), Vector2(-1, -10), Vector2(2, -4), Vector2(-3, 0), Vector2(1, 5), Vector2(-1, 11), Vector2(-7, 5), Vector2(-9, 0)]

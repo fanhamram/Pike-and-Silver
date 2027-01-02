@@ -74,9 +74,9 @@ static func plan() -> Dictionary:
 	var land := FastNoiseLite.new()
 	land.seed = 3
 	land.frequency = 0.0016
-	var wild := GameMap.trees.size() - GameMap.stones.size()
+	var wild := GameMap.trees.size() - GameMap.stones.size() - GameMap.beacons.size()
 	for i in GameMap.stones.size():
-		var tr := GameMap.trees[wild + i]
+		var tr := GameMap.trees[GameMap.trees.size() - GameMap.stones.size() + i]
 		put.call("menhir_%d" % GameMap.stones[i].kind, Vector2(tr.x, tr.y), tr.z / 50, white, GameMap.stones[i].turn)
 	for i in range(0, wild, 2):
 		var tr := GameMap.trees[i]

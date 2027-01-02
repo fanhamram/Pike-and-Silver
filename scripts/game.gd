@@ -39,6 +39,7 @@ var ships := 0                    ## how many have come
 var next_serpent: float = Data.SERPENT.first   ## seconds until the river stirs again
 var serpent_up := false           ## the great serpent is there to be fought
 var coil := {}                    ## what it is doing, see Serpent
+var fires: Array[Dictionary] = [] ## those of the zones that are signal fires somebody lit
 var brood := [0.0, 0.0]           ## for how long the serpent's strength still goes into the troops each side summons
 var winner := -1
 var rng := RandomNumberGenerator.new()
@@ -1767,8 +1768,8 @@ func _watch(u: Unit) -> void:
 			seen[o.team] = true
 			if seen[0] and seen[1]:
 				break
-	u.hidden[0] = not seen[0]
-	u.hidden[1] = not seen[1]
+	for team in 2:
+		u.hidden[team] = not seen[team] and not Beacons.shows(self, team, u)
 
 ## An attack or ability gives away whoever makes it from the brush, at once and for a moment after.
 func _stir(u: Unit) -> void:
@@ -1976,6 +1977,7 @@ func step() -> void:
 	_tick_zones(dt)
 	Weather.step(self, dt)
 	Wilds.step(self, dt)
+	Beacons.step(self, dt)
 	Serpent.step(self, dt)
 	_tick_thrones(dt)
 	var keep: Array[Unit] = []
@@ -2735,6 +2737,8 @@ func _tick_zones(dt: float) -> void:
 			Wilds.tick(self, z, dt)
 		elif z.look in Serpent.LOOKS:
 			Serpent.tick_zone(self, z)
+		elif z.look == "beacon":
+			Beacons.tick(self, z)
 		elif z.look == "brambles":
 			_tick_brambles(z, dt)
 		elif z.look == "hush":

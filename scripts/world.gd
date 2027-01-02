@@ -26,6 +26,7 @@ var beams := Beams.new(self)      ## and the towers'
 var wildfire := Wildfire.new(self)   ## brush on fire, and lightning
 var brine := Brine.new(self)         ## the great serpent's water and venom
 var wonders := Wonders.new(self)  ## what the map itself brings: the ship of Isis
+var pyres := Pyres.new(self)      ## the signal fires
 var bases := Bases.new(self)      ## and the shrines'
 var idols := Idols.new(self)      ## and the two gods on their thrones
 var ramparts := Ramparts.new(self)  ## birds, fire bowls and flags on the walls
@@ -85,6 +86,7 @@ func _ready() -> void:
 	add_child(marks)
 	add_child(growths)
 	add_child(wonders)
+	add_child(pyres)
 	add_child(winds)
 	add_child(flames)
 	add_child(wildfire)
@@ -103,6 +105,7 @@ func _ready() -> void:
 	springs.build()
 	add_child(ramparts)
 	ramparts.build()
+	pyres.build()
 	add_child(impacts)
 	add_child(edicts)
 
@@ -177,6 +180,9 @@ func _make_sight() -> void:
 				continue
 			var v := g.view(u) if u.team == me.team else [u.pos, 260.0]
 			sight_pen.draw_texture_rect(tex, Rect2((v[0] - Vector2.ONE * v[1]) * k, Vector2.ONE * 2 * v[1] * k), false, Color.RED)
+		for z in [] if dim() else g.zones:
+			if z.look == "beacon" and z.team == me.team:   # a signal fire sees for its whole side
+				sight_pen.draw_texture_rect(tex, Rect2((z.pos - Vector2.ONE * Data.BEACON.sees) * k, Vector2.ONE * 2 * Data.BEACON.sees * k), false, Color.RED)
 		_lanterns(soft, k))
 
 ## Firelight on the ground at night, in the green of the same picture: [how far it reaches, how bright] for whatever burns.
@@ -192,7 +198,7 @@ func _lanterns(tex: Texture2D, k: float) -> void:
 		sight_pen.draw_texture_rect(tex, Rect2((p - Vector2.ONE * r) * k, Vector2.ONE * 2 * r * k), false, Color(0, a, 0))
 	for l in lanterns:
 		lamp.call(l.p, l.r, l.k)
-	for l in wonders.lamps() + brine.lamps():
+	for l in wonders.lamps() + brine.lamps() + pyres.lamps():
 		lamp.callv(l)
 	for u in g.units:
 		if u.dead:
@@ -493,6 +499,7 @@ func set_game(game: Game, hero: Unit) -> void:
 	impacts.clear()
 	edicts.clear()
 	wonders.clear()
+	pyres.clear()
 	for f in falling:
 		f.node.queue_free()
 	falling.clear()
@@ -667,6 +674,7 @@ func frame(dt: float) -> void:
 	impacts.frame(dt)
 	edicts.frame(dt)
 	wonders.frame(dt)
+	pyres.frame(dt)
 
 func arrive(id: int) -> void:
 	arrived[id] = clock
