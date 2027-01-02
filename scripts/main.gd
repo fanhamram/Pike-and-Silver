@@ -170,11 +170,7 @@ func enter(list: Array, index: int, way: int) -> void:
 	bound = true
 	going = way
 	told = {}
-	hud.face.texture = hud.faces.get(who)
-	for k in ["Q", "W", "E", "R"]:
-		hud.skills[k].b.icon = load("res://ui/%s_%s.svg" % [who, k.to_lower()])
-		var passive: bool = Data.HEROES[who].abilities[k].has("passive")
-		hud.skills[k].key.text = "Passive" if passive else k
+	hud.show_shape()
 	hud.show_innate(who)
 	hud.skills.B.b.icon = load("res://ui/recall.svg")
 	hud.clear_start()
@@ -343,7 +339,7 @@ func press(k: String) -> void:
 	if k == "B":
 		give("start_recall")
 		return
-	var a: Dictionary = Data.HEROES[me.sub].abilities[k]
+	var a: Dictionary = Data.of(me).abilities[k]
 	if a.has("passive"):
 		return
 	if k == "W" and me.brace:  # the shield comes up again, with nothing to aim
@@ -351,6 +347,9 @@ func press(k: String) -> void:
 		return
 	if armed == k:
 		armed = ""
+		return
+	if me.mute > Press.EARLY:
+		_told_silent()
 		return
 	if not hands.soon(k):
 		sounds.play("bad")
@@ -364,6 +363,10 @@ func press(k: String) -> void:
 		_fire(k)
 	else:
 		armed = k
+
+func _told_silent() -> void:
+	sounds.play("bad")
+	hud.overlay.word(me.pos, "Silenced", Sides.mark(1 - me.team, Edicts.VIOLET))
 
 ## Spends a point on an ability.
 func learn(k: String) -> void:
@@ -379,12 +382,15 @@ func _try_waiting(dt: float) -> void:
 		hands.tick(dt)
 
 func _fire(k: String) -> void:
+	if me.mute > Press.EARLY:
+		_told_silent()
+		return
 	if hands.would(k, mouse) and give("use", [k, mouse]) if net.guest() else hands.fire(k, mouse):
 		return
 	sounds.play("bad")
-	if Data.HEROES[me.sub].abilities[k].has("lock"):
+	if Data.of(me).abilities[k].has("lock"):
 		hud.overlay.word(me.pos, "No enemy hero in sight", Look.BAD)
-	elif Data.HEROES[me.sub].abilities[k].has("prey"):
+	elif Data.of(me).abilities[k].has("prey"):
 		hud.overlay.word(me.pos, "No enemy in reach", Look.BAD)
 
 func _order(first: bool) -> void:
@@ -532,7 +538,7 @@ func _draw_ground(dt: float) -> void:
 		ink.ring(r.p, r.r * (1.1 - k * 0.8), 18 * k + 2, r.c, k, 7)
 	rings = rings.filter(func(r): return r.l > 0)
 	for h in g.heroes:
-		if h.cast and h != me and world.shown(h) and not h.dead and not h.cast.lock and (Data.HEROES[h.sub].abilities[h.cast.key].range > 0 or h.cast.key == "Q" or h.sub == "leshy" or h.sub + h.cast.key in ["krattR", "greenmanE"]):
+		if h.cast and h != me and world.shown(h) and not h.dead and not h.cast.lock and (Data.of(h).abilities[h.cast.key].range > 0 or h.cast.key == "Q" or h.sub == "leshy" or h.shape() + h.cast.key in ["krattR", "greenmanE", "werewolfE"]):
 			_aim(h, h.cast.key, h.cast.to, me != null and h.team != me.team)
 	if me == null or me.dead:
 		return
@@ -541,7 +547,7 @@ func _draw_ground(dt: float) -> void:
 	elif me.cast and not me.cast.lock:
 		_aim(me, me.cast.key, me.cast.to, false)
 	elif hud.telling and hud.telling in me.ranks:  # how far a passive reaches, while you read about it
-		var a: Dictionary = Data.HEROES[me.sub].abilities[hud.telling]
+		var a: Dictionary = Data.of(me).abilities[hud.telling]
 		if a.has("passive") and Game.wide(me, hud.telling) > 0:
 			world.marks.reach(world.at(me), Game.wide(me, hud.telling), Marks.YOURS, 0.8, 24, world.clock * 0.012)
 	if me.target and not me.target.dead:
@@ -550,7 +556,7 @@ func _draw_ground(dt: float) -> void:
 ## Where an ability will land. Every marker covers exactly what the rules in Game will hit: a body is hit once its edge is inside.
 func _aim(h: Unit, key: String, to: Vector2, foe: bool) -> void:
 	var on := world.marks
-	var a: Dictionary = Data.HEROES[h.sub].abilities[key]
+	var a: Dictionary = Data.of(h).abilities[key]
 	var wide := Game.wide(h, key)
 	var c := Sides.area(h.team, h.id)
 	var p := world.at(h)
@@ -583,12 +589,14 @@ func _aim(h: Unit, key: String, to: Vector2, foe: bool) -> void:
 			on.reach(p, a.range, c, 0.5)
 			on.reach(q, Data.TURRET.range, c, 0.8, 40, turn * 0.3)
 		on.area(q, Data.TURRET.r * 1.8, c, 1, done, turn)
-	elif a.get("aim") == "spot":
+	elif a.get("aim") in ["spot", "leap"]:
 		if not foe:
 			on.reach(p, a.range, c, 0.7)
 		on.area(p + d * minf(a.range, p.distance_to(to)), wide, c, 1, done, turn)
 	elif a.get("aim") == "cone":
 		on.sweep(p, a.range * 0.3, a.range, d.angle() - a.get("arc", Data.CONDAMNE.melt_arc) / 2, a.get("arc", Data.CONDAMNE.melt_arc), c, 1, done)
+		if key == "W" and h.shape() == "wolfe" and h == me and h.root <= 0:  # and where it throws him
+			on.reach(p - d * Data.WOLFE.recoil, h.r, c, 0.8, 5, turn)
 	elif a.get("aim") == "wall":
 		if not foe:
 			on.reach(p, a.range, c, 0.7)
@@ -596,7 +604,7 @@ func _aim(h: Unit, key: String, to: Vector2, foe: bool) -> void:
 		on.lane(q - d.orthogonal() * wide / 2, q + d.orthogonal() * wide / 2, Data.CONDAMNE.wall_half, c, 1, 0, done)
 	elif a.get("aim") == "guard":
 		world.bulwark.cover(p, d.angle(), c, 0.6 + 0.4 * done)
-	elif h.sub == "swan" and key == "Q":
+	elif h.shape() + key in ["swanQ", "werewolfW"]:
 		on.lane(p, p + d * a.range, wide / 2, c, 1, 1, done)
 	elif h.sub == "augustine" and key == "E":
 		on.lane(p, p + d * a.range, Data.CHARGE_WIDE, c, 1, 1, done)
@@ -608,7 +616,7 @@ func _ring(p: Vector2, r: float, l: float, c: Color) -> void:
 
 ## Whether `e` happened to a hero the player cannot see. Showing it would give away where they hide.
 func _unseen(e: Dictionary) -> bool:
-	if e.k in ["hit", "dmg", "level", "learn", "text"]:
+	if e.k in ["hit", "dmg", "level", "learn", "text", "mute", "tithe"]:
 		for h in g.heroes:
 			if h.id == e.get("id", -1):
 				return not world.shown(h)
@@ -758,6 +766,31 @@ func _events() -> void:
 					sounds.play("horn", 1.3)
 					sounds.play("roots", 1.2)
 					world.shake = maxf(world.shake, 7)
+			"net":
+				if seen:
+					_ring(e.pos, e.r, 0.35, Sides.mark(e.team, Hunt.BONE))
+					world.hunt.land(e)
+					sounds.play("thud", 1.0, 1.3)
+			"scatter":
+				if seen:
+					world.hunt.scatter(e)
+			"turn":
+				if seen and (me == null or g.heroes.any(func(h): return h.id == e.id and world.shown(h))):
+					world.hunt.turn(e)
+					if e.form:
+						_ring(e.pos, 190, 0.6, Sides.mark(e.team, Hunt.AMBER))
+						world.shake = maxf(world.shake, 6)
+					sounds.play("snarl" if e.form else "wind", 1.4 if e.form else 0.6)
+			"pounce":
+				if seen:
+					_ring(e.pos, e.r, 0.35, Sides.mark(e.team, Hunt.BONE))
+					world.hunt.pounce(e)
+					world.shake = maxf(world.shake, 4)
+					sounds.play("thud", 1.5, 0.8)
+			"maul":
+				if seen:
+					world.hunt.bite(e)
+					sounds.play("snarl", 0.9, 1.3)
 			"quake":
 				if seen:
 					world.thickets.quake(e.pos, e.r, e.a, e.team)
@@ -787,6 +820,24 @@ func _events() -> void:
 					_ring(e.pos, 190, 0.7, Sides.mark(e.team, Thickets.SPRING))
 					world.thickets.bloom(e.id, e.pos, e.team)
 					sounds.play("bloom", 1.4)
+			"mute":
+				if mine:
+					armed = ""
+				if seen:
+					hud.overlay.word(e.pos + Vector2(0, 60), "Interrupted" if e.cut else "Silenced", Sides.mark(e.team, Edicts.VIOLET), 26)
+					_ring(e.pos, 90, 0.35, Sides.mark(e.team, Edicts.VIOLET))
+					sounds.play("hush", 0.7, 1.25)
+			"tithe":
+				if seen:
+					hud.overlay.word(e.pos + Vector2(0, -55), "-%d mana" % e.n, Color("9dbcff"), 24)
+					world.edicts.burnt(e.pos, e.n, e.team)
+					sounds.play("flare", 0.6, 1.4)
+			"interdict":
+				if seen:
+					_ring(e.pos, e.r, 0.5, Sides.mark(e.team, Edicts.VIOLET))
+					world.puff(e.pos, 20, null, 16, Sides.of(e.team, Edicts.VIOLET), 360, 7, 0.7)
+					sounds.play("toll", 1.5)
+					world.shake = maxf(world.shake, 6)
 			"clank":
 				if seen and world.bulwark.clank(e.pos, e.has("wood")):
 					sounds.strike("stone" if e.has("wood") else "blade", 0.5)
@@ -867,7 +918,7 @@ func _events() -> void:
 		told_mend.clear()
 
 ## What a blow sounds like where it lands, by who struck it. Anyone not named here sounds like a blade up close and like a shot from afar.
-const LANDS := { swan = "heavy", greenman = "heavy", augustine = "blade", kratt = "blade", pike = "blade", leshy = "soft", condamne = "sear", jacques = "shot", corvino = "shot", kalthoff = "shot", sprite = "blade", stump = "blade", risen = "blade" }
+const LANDS := { swan = "heavy", greenman = "heavy", jacinto = "shot", augustine = "blade", kratt = "blade", pike = "blade", leshy = "soft", condamne = "sear", jacques = "shot", corvino = "shot", kalthoff = "shot", sprite = "blade", stump = "blade", risen = "blade", wolfe = "shot", werewolf = "blade" }
 
 func _lands(who: String) -> String:
 	return LANDS.get(who, "blade" if Data.HEROES.has(who) and Data.HEROES[who].proj <= 0 else "shot")
@@ -941,6 +992,11 @@ func _attack_seen(e: Dictionary) -> void:
 		sounds.play("bow", 0.8)
 	elif e.sub == "swan":
 		sounds.play("scythe", 0.35, 0.8)
+	elif e.sub == "wolfe":
+		world.hunt.fire(e.pos, e.a, e.team, false, Data.HEROES.wolfe.range, Data.WOLFE.spread * 1.5)
+		sounds.play("bang", 0.85, 0.8)
+	elif e.sub == "werewolf":
+		sounds.play("scythe", 0.5 if me and e.id == me.id else 0.3, 1.15)
 	elif e.sub == "corvino":
 		world.powder.fire(e)
 		sounds.play("bang", 0.75, 1.0 if e.get("again") else 1.1)
@@ -953,6 +1009,8 @@ func _attack_seen(e: Dictionary) -> void:
 		sounds.play("bang", 0.22, randf_range(1.7, 1.9))
 	elif e.sub == "greenman":
 		sounds.play("roots", 0.3, 1.6)
+	elif e.sub == "jacinto":
+		_pistol(e, g.heroes.any(func(h): return h.id == e.id and not h.left), false)
 	elif e.sub == "risen":
 		sounds.play("clash", 0.2)
 	elif e.sub == "shot" and e.team == 0:
@@ -967,7 +1025,24 @@ func _attack_seen(e: Dictionary) -> void:
 		world.puff(p, 34 if big else 110 if e.kind == "hero" else 52, e.a, 9 if e.head else 3, Sides.of(e.team, FIRE) if e.head else FIRE, 300 if e.head else 200, 8 if e.head else 6, 0.25 if e.head else 0.18)
 		sounds.play("boom" if big else "bang", 1.3 if e.head else 0.8 if e.kind == "hero" else 0.22)
 
+## One of Jacinto's pistols goes off: a small flash, and a lick of smoke that drifts back over the lock. loud: it was an ability.
+func _pistol(e: Dictionary, left: bool, loud: bool) -> void:
+	var at := Vector3(e.pos.x + cos(e.a) * 70, 110, e.pos.y + sin(e.a) * 70)
+	if world.figures.get(e.id) is Figure:
+		at = world.figures[e.id].muzzle(left)
+	var p := Vector2(at.x, at.z)
+	world.puff(p, at.y, e.a, 9 if loud else 4, SMOKE, 190 if loud else 120, 15 if loud else 9, 1.0, true)
+	world.puff(p, at.y, e.a, 8 if loud else 4, Sides.of(e.team, Edicts.VIOLET if e.get("key") == "Q" else Edicts.MANA) if loud else FIRE, 300 if loud else 190, 8 if loud else 5, 0.24 if loud else 0.16)
+	sounds.play("bang", 1.15 if loud else 0.62, 1.05 if loud else 1.3)
+
 func _ability_seen(e: Dictionary) -> void:
+	if e.sub == "jacinto":
+		if e.key in ["Q", "W"]:
+			_pistol(e, e.key == "W", true)
+		elif e.key == "E":
+			sounds.play("hush", 1.5)
+			world.puff(e.pos + Vector2.from_angle(e.a) * 40, 115, e.a, 8, Sides.of(e.team, Edicts.PALE), 420, 6, 0.35)
+		return
 	if e.sub == "leshy":
 		if e.key in ["Q", "W"]:
 			world.puff(e.pos + Vector2.from_angle(e.a) * 60, 100, e.a, 8, Sides.of(e.team, Growths.ROT if e.key == "Q" else Growths.MINT), 200, 9, 0.5)
@@ -1032,6 +1107,28 @@ func _ability_seen(e: Dictionary) -> void:
 		elif e.key == "W":
 			world.puff(e.pos + Vector2.from_angle(e.a) * 62, 8, null, 9, Bulwark.DUST, 130, 15, 0.6, true)
 			sounds.play("thud", 1.1, 0.8)
+		return
+	if e.sub == "wolfe":
+		if e.key == "Q":
+			sounds.play("wind", 0.7, 1.6)
+		elif e.key == "W":
+			world.hunt.fire(e.pos, e.a, e.team, true, Data.HEROES.wolfe.abilities.W.range, Data.HEROES.wolfe.abilities.W.arc)
+			world.shake = maxf(world.shake, 7)
+			sounds.play("boom", 1.3, 1.25)
+		elif e.key == "E":
+			world.hunt.rake(e.pos, e.a, e.team)
+			sounds.play("scythe", 1.3, 0.9)
+		return
+	if e.sub == "werewolf":
+		if e.key == "Q":
+			world.puff(e.pos, 10, null, 10, Hunt.DUST, 200, 16, 0.6, true)
+			sounds.play("snarl", 0.6, 1.5)
+		elif e.key == "E":
+			for h in g.heroes:
+				if h.id == e.id:
+					world.hunt.howl(e.pos, Game.wide(h, "E"), e.team)
+			world.shake = maxf(world.shake, 4)
+			sounds.play("howl", 1.4)
 		return
 	if e.sub == "jacques" and e.key != "W":
 		var p: Vector2 = e.pos + Vector2.from_angle(e.a) * 150

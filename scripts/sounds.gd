@@ -47,11 +47,15 @@ func _ready() -> void:
 	clips.bad = _notes([220, 165], 0.22)
 	clips.catch = _noise(0.4, 0.45, 0.3)
 	clips.bellow = _throat(1.0, [[0.0, 62], [0.12, 104], [0.45, 92], [1.0, 48]], 0.30)
+	clips.toll = _toll(2.6, 174.0)
+	clips.hush = _mix([_throat(0.5, [[0.0, 128], [0.18, 150], [0.5, 112], [1.0, 82]], 0.5), _noise(0.7, 0.75, 0.22)], 0.05)
 	clips.ping = _bell([2350, 3710, 5260], 0.28)
 	clips.bell = _bell([392, 784, 941, 1176, 1568, 2090], 1.5)
 	clips.ringing = _bell([2780, 2793], 1.3)
 	clips.hiss = _noise(1.1, 0.55, 0.13)
 	clips.buzz = _throat(0.55, [[0.0, 90], [0.15, 190], [0.6, 165], [1.0, 80]], 0.14)
+	clips.howl = _throat(1.7, [[0.0, 210], [0.12, 330], [0.3, 452], [0.7, 430], [1.0, 262]], 0.05)
+	clips.snarl = _throat(0.6, [[0.0, 118], [0.2, 88], [0.6, 104], [1.0, 58]], 0.42)
 	hummer.stream = _hum()
 	hummer.volume_db = -80
 	add_child(hummer)
@@ -133,6 +137,18 @@ func _throat(time: float, bends: Array, breath: float) -> AudioStreamWAV:
 		air += (randf_range(-1, 1) - air) * 0.25
 		low += ((x * 2 - 1) * (0.75 + 0.25 * sin(turn * PI)) + air * breath * 3 - low) * 0.14
 		s[i] = tanh(low * 2.2) * 0.5 * smoothstep(0.0, 0.06, k) * pow(1 - k, 1.2)
+	return _wav(s)
+
+## A church bell: the partials of a real one, which are not in tune with each other, the high ones gone first.
+func _toll(time: float, hz: float) -> AudioStreamWAV:
+	var s := PackedFloat32Array()
+	s.resize(int(time * RATE))
+	for i in s.size():
+		var t := float(i) / RATE
+		var v := 0.0
+		for n in [[0.5, 0.34, 0.9], [1.0, 0.30, 1.4], [1.19, 0.26, 1.7], [1.5, 0.14, 2.4], [2.0, 0.26, 2.2], [2.74, 0.10, 4.0], [3.0, 0.09, 4.5], [4.07, 0.08, 7.0], [5.43, 0.06, 11.0]]:
+			v += sin(t * TAU * hz * n[0]) * n[1] * exp(-t * n[2])
+		s[i] = tanh(v * 1.1) * 0.62 * minf(1, t * 900) * clampf((time - t) * 4, 0, 1)
 	return _wav(s)
 
 func _wav(s: PackedFloat32Array) -> AudioStreamWAV:

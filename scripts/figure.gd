@@ -4,13 +4,13 @@ extends Node3D
 
 ## A sculpted model can name its animations any of these ways. A missing one falls back to the next, then to idle.
 const CLIPS := {
-	idle = ["idle"], walk = ["walk", "run"], attack = ["attack", "attack1"], Q = ["ability_q", "attack"], E = ["ability_e", "attack"],
+	idle = ["idle"], walk = ["walk", "run"], attack = ["attack", "attack1"], attack_left = ["attack_left", "attack"], Q = ["ability_q", "attack"], E = ["ability_e", "attack"],
 	R = ["ability_r", "attack"], W = ["ability_w", "attack"], stun = ["stun", "idle"], charge = ["charge", "ability_e", "run", "walk"],
 	beam = ["beam", "aim"], aim = ["aim", "idle"], ready = ["ready", "idle"], stalk = ["stalk", "walk"], whirl = ["whirl", "ability_r"], die = ["die", "stun"], rise = ["rise", "idle"], plant = ["plant", "idle"],
 	press = ["walk_aim", "walk"], guard = ["guard", "ability_w"], lift = ["lift", "idle"],
 }
 ## The speed at which the feet in a hero's walk keep hold of the ground. It is the speed the clip was made for, see sculpt/.
-const STRIDE := { jacques = 325.0, augustine = 345.0, leshy = 330.0, kratt = 342.0, condamne = 328.0, osman = 330.0, corvino = 325.0, swan = 330.0, greenman = 340.0, kalthoff = 325.0, wolfe = 330.0, werewolf = 375.0 }
+const STRIDE := { jacques = 325.0, augustine = 345.0, leshy = 330.0, kratt = 342.0, condamne = 328.0, osman = 330.0, corvino = 325.0, swan = 330.0, greenman = 340.0, jacinto = 330.0, kalthoff = 325.0, wolfe = 330.0, werewolf = 375.0 }
 ## The same for Osman's dead.
 const DEAD_STRIDE := 273.0
 ## The same for the creatures of the neutral camps.
@@ -47,6 +47,7 @@ var backward := false    ## he walks backward, to keep his gun on someone behind
 var pressing := 0.0      ## how far he has turned at the waist for that, 0 to 1
 var planted := -1.0      ## how long a turret has been there, as it is drawn
 var lifted := 9.0        ## how long ago a planted shield was taken up
+var changing := 0.0  # seconds left of standing up in a new shape
 var drawn := 0.0  # how far into a wind-up the clip is
 var winding := false
 var fires: Array[Dictionary] = []  # the flames Condamne carries, see Flames
@@ -137,6 +138,8 @@ const REST := {
 	corvino = { Q = 0.6, W = 0.45, E = 0.5, R = 0.7 },
 	swan = { Q = 0.48, W = 0.3, R = 0.64 }, greenman = { Q = 0.64, W = 0.66, E = 0.7, R = 1.6 },
 	kalthoff = { Q = 0.25, W = 0.45, E = 0.5, R = 0.55 },
+	wolfe = { Q = 0.43, W = 0.38, E = 0.48, R = 0.0 }, werewolf = { Q = 0.39, W = 0.66, E = 0.8, R = 0.0 },
+	jacinto = { Q = 0.54, W = 0.52, E = 0.58, R = 0.72 },
 }
 ## And how long after a blow, standing still.
 const FOLLOW := { leshy = 0.6 }
@@ -170,7 +173,7 @@ func glow(u: Unit, side: String, pointed: bool, dt: float, near := 0.0) -> void:
 		Flames.colour(self, u.team)
 		for m in mats:
 			m.set_shader_parameter("rim", SIDES[side])
-			m.set_shader_parameter("force", Sides.mark(u.team, Figures.MAGIC.get(u.sub, Color("ffd76a"))))
+			m.set_shader_parameter("force", Sides.mark(u.team, Figures.MAGIC.get(u.shape(), Color("ffd76a"))))
 			m.set_shader_parameter("aura", Sides.mark(u.team, Color(1.0, 0.8, 0.25)))
 			m.next_pass.set_shader_parameter("line_colour", Color(Color("ff3b28") if side == "foe" else Color("bfe6ff"), 1.0 if pointed else 0.0))
 			m.next_pass.set_shader_parameter("width", 2.6 if pointed else 1.1)
@@ -206,9 +209,21 @@ func _veil(hid: float, side: String, near: float, dt: float) -> void:
 			m.next_pass.set_shader_parameter("line_colour", Color(c.darkened(0.15), 0.9 * now))
 			m.next_pass.set_shader_parameter("width", 1.5)
 
+## Which of their two hands strikes, for whoever has an animation for each. The rules change hands as soon as a blow has left.
+func _hand(u: Unit) -> String:
+	return "attack_left" if (u.left if u.wind > 0 else not u.left) and _find("attack_left") != "" else "attack"
+
+## Where the mouth of one of Jacinto's pistols is now.
+func muzzle(left: bool) -> Vector3:
+	for s: Skeleton3D in find_children("*", "Skeleton3D", true, false):
+		var b := s.find_bone("PistolL" if left else "PistolR")
+		if b >= 0:
+			return s.global_transform * (s.get_bone_global_pose(b) * Vector3(0.197 if left else -0.197, -0.178, 0.386))
+	return global_transform * Vector3(60, height * 0.7, 0)
+
 ## While they wind up, the clip follows how far along the rules say they are, and it runs free once the blow has landed.
 func _strike(u: Unit, since: float) -> void:
-	var lands: float = Data.HEROES[u.sub].wind
+	var lands: float = Data.of(u).wind
 	player.speed_scale = 1.0  # never nought, or the clip before would not finish fading out
 	if u.wind > 0:
 		var dt := get_process_delta_time()
@@ -255,13 +270,23 @@ func _hero(u: Unit, sp: float, moving: bool, dt: float, since: float) -> void:
 		player.stop()
 		quirks.loose = false
 		quirks.turned = 0.0
+	var flies: bool = not u.dash.is_empty() and u.dash.has("v")  # thrown back or leaping: that is part of the ability's own clip
+	if changing > 0:
+		changing = 0.0 if moving or casts or flies or u.wind > 0 or u.stun > 0 else changing - dt
+		if changing > 0:
+			_play("rise" if u.form else "R")
+			player.speed_scale = 1.0
+			if not u.form:  # out of the crouch in which he changes, so the other way round
+				player.speed_scale = 0.0
+				player.seek(changing, true)
+			return
 	var struck: bool = since < (0.3 if moving else FOLLOW.get(who, 0.45)) and kick > since + 0.05
 	var after: bool = kick < REST[who].get(was_cast, 0.0) and not moving and not (unasked and (u.wind > 0 or struck))
 	var wary: bool = (u.target != null or minf(since, kick) < WARY) and _find("ready") != ""
-	_play("stun" if u.stun > 0 else "charge" if u.dash else was_cast if casts or u.sweep or u.spin or after or u.burst and not moving else "press" if presses else "guard" if u.brace else "lift" if lifted < 0.42 and not moving else "attack" if u.wind > 0 or struck
+	_play("stun" if u.stun > 0 else "charge" if u.dash and not flies else was_cast if casts or flies or u.sweep or u.spin or after or u.burst and not moving else "press" if presses else "guard" if u.brace else "lift" if lifted < 0.42 and not moving else _hand(u) if u.wind > 0 or struck
 		else ("stalk" if u.hid > 0.5 else "walk") if moving else "ready" if wary else "idle")
 	player.speed_scale = clampf(sp / STRIDE[who] / (1 + Data.KRATT.stalk_speed * u.hid if clip == "stalk" else 1.0), 0.5, 2.0) * (-1.0 if clip == "press" and backward else 1.0) if clip in ["walk", "stalk", "press"] else Data.KALTHOFF.twice if u.burst and u.wound > 0 else 1.0
-	if clip == "attack":
+	if clip in ["attack", "attack_left"]:
 		_strike(u, since)
 	else:
 		winding = false
@@ -319,6 +344,12 @@ func _wear(s: Shader) -> void:
 		m.shader = s
 	for m: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if s == SEEN else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+## Someone has just turned into this, or back out of something else.
+const STAND := { wolfe = 0.55, werewolf = 0.75 }   ## how long that takes, see models/README.md
+func change() -> void:
+	changing = STAND.get(who, 0.0)
+	flash = 1.0
 
 ## The last of someone who slipped out of sight. True once there is nothing left to see.
 func slip(dt: float) -> bool:

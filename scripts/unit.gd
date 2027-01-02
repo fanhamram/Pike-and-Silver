@@ -108,6 +108,10 @@ var burn := {}            ## what its burn does: src, n a beat, t, beat
 var soak_cd := 0.0
 var save_cd := 0.0
 var spent := { steel = 0, health = 0, magic = 0 }
+var mute := 0.0           ## silenced: a hero can use no ability, but keeps its passives, attacks and whatever it had already started
+var mute_most := 1.0      ## how long it was silenced for
+var acted := -99.0        ## when it last used an ability, for Jacinto's innate passive
+var left := false         ## Jacinto: whether his next attack comes from the left hand
 var cd := { Q = 0.0, W = 0.0, E = 0.0, R = 0.0 }
 var cd_max := { Q = 1.0, W = 1.0, E = 1.0, R = 1.0 }
 var mana := 0.0
@@ -145,6 +149,12 @@ var lent := 0.0           ## armor Swan lends this hero while lent_t runs
 var lent_t := 0.0
 var lent_by: Unit = null
 var drag := {}            ## a wind is pulling it: by, left
+var tangled := 0.0        ## seconds left under Wolfe's net
+var form := ""            ## what a hero has turned into, one of Data.FORMS, or "" in their own shape
+var form_t := 0.0         ## seconds left of that
+var form_dur := 1.0
+var spare := { Q = 0.0, W = 0.0, E = 0.0 }      ## the recharge of the abilities of the shape they are not in
+var spare_max := { Q = 1.0, W = 1.0, E = 1.0 }
 var fervor := 0.0         ## Osman's growing strength, from 0 to 1
 var fray := 0.0           ## seconds until it starts to fade
 var cheat_cd := 0.0
@@ -179,6 +189,10 @@ var post := 0             ## the lane it looks after
 var seen_foe := {}
 var ward_id := 0          ## the ally a support walks with
 
+## What it looks and sounds like now: a hero who has turned into something else is that.
+func shape() -> String:
+	return form if form else sub
+
 ## Points for abilities it has not spent yet: it gets one with each level.
 func points() -> int:
 	return level - ranks.Q - ranks.W - ranks.E - ranks.R
@@ -203,9 +217,9 @@ func forget() -> void:  # drop links to other units so they can be freed
 	fire = {}
 	burn = {}
 	drag = {}
+	shove = {}
 	smoke = {}
 	second = {}
-	shove = {}
 	mark = null
 	burst = {}
 	vine = {}
