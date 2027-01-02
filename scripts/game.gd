@@ -184,7 +184,7 @@ func scale_of(h: Unit, cat: String) -> float:
 	return b
 
 func recalc(h: Unit) -> void:
-	var d: Dictionary = Data.HEROES[h.sub]
+	var d := Data.of(h)
 	var l := h.level - 1
 	var s := {}
 	for k in Data.STATS:
@@ -204,10 +204,11 @@ func recalc(h: Unit) -> void:
 	h.s = s
 	var fresh := h.max_hp <= 1.0
 	var old := h.max_hp
-	h.max_hp = roundf((d.hp + d.hp_l * l + s.hp) * (1 + scale_of(h, "health")))
+	h.r = d.r
+	h.max_hp = roundf((d.hp + d.hp_l * l + s.hp + _beast(h, "beast_hp")) * (1 + scale_of(h, "health")))
 	if not h.dead and not fresh:
 		h.hp = clampf(h.hp + h.max_hp - old, 1, h.max_hp)
-	h.dmg = (d.dmg + d.dmg_l * l + s.dmg) * (1 + scale_of(h, "steel"))
+	h.dmg = (d.dmg + d.dmg_l * l + s.dmg + _beast(h, "beast_dmg")) * (1 + scale_of(h, "steel"))
 	h.rate = minf(2.2, d.rate * (1 + d.rate_l * l + s.aspd))
 	h.attack_range = d.range + gift(h, "reach")
 	h.proj = d.proj
@@ -430,6 +431,8 @@ func mitigate(src: Unit, tg: Unit, amt: float, type: String) -> float:
 	if hero and type == "phys":
 		a *= 1 - src.s.pen
 	amt *= 100.0 / (100.0 + a)
+	if hero and tg.kind != "struct" and tg.hp < tg.max_hp * gift(src, "below"):  # Wolfe goes for the weak
+		amt *= 1 + gift(src, "hunt")
 	if tg.kind == "struct":
 		if hero:
 			amt *= 1 + src.s.siege
@@ -499,6 +502,15 @@ func _count_loot(h: Unit) -> void:
 ## Augustine's innate passive: who of the other side stands near him, where his own side can see them.
 func _count_crowd(h: Unit) -> void:
 	h.crowd = heroes.filter(func(o): return o.team != h.team and not o.dead and o.pos.distance_to(h.pos) < gift(h, "near") and sees(h.team, o)).size()
+
+## Wolfe's innate passive: he smells every enemy hero who is nearly done for, and his side sees them for as long as he does.
+func _smell(h: Unit) -> void:
+	for o in smelled(h):
+		o.revealed = maxf(o.revealed, 0.2)
+
+func smelled(h: Unit) -> Array[Unit]:
+	var far := gift(h, "scent")
+	return heroes.filter(func(o): return o.team != h.team and not o.dead and o.hp < o.max_hp * gift(h, "below") and o.pos.distance_to(h.pos) < far) if far > 0 and not h.dead else [] as Array[Unit]
 
 ## Leshy's innate passive: a mushroom where someone he had poisoned fell, for the first hurt hero of his side who gets there.
 func _sprout(tg: Unit) -> void:
@@ -640,7 +652,7 @@ func damage(src: Unit, tg: Unit, amt: float, type: String, opt := {}) -> float:
 		if on_hero or src.bot == "":
 			emit("dmg", { hero = on_hero, pos = tg.pos, r = tg.r, n = roundi(amt), crit = opt.get("crit", false), dot = opt.has("dot"), fire = opt.has("fire"), src = src.id, id = tg.id })
 	emit("hit", { id = tg.id, team = src.team if src else 2, pos = tg.pos, kind = tg.kind, sub = tg.sub, dot = opt.has("dot"), burn = opt.has("burn"), fire = opt.has("fire"), beam = opt.has("beam"),
-		by = src.id if src else -1, with = src.sub if src else "", from = src.pos if src else tg.pos, n = amt, share = amt / tg.max_hp,
+		by = src.id if src else -1, with = src.shape() if src else "", from = src.pos if src else tg.pos, n = amt, share = amt / tg.max_hp,
 		crit = opt.get("crit", false), cast = opt.has("cast"), echo = opt.has("echo") })
 	if tg.hp <= 0:
 		kill(tg, src)
@@ -766,8 +778,10 @@ func _cheats(tg: Unit, amt: float) -> bool:
 func _landed(h: Unit, c: Dictionary) -> void:
 	c.paid = true
 	h.landed += 1
-	h.cd[c.key] = maxf(0, h.cd[c.key] - h.cd_max[c.key] * (R.skillshot_refund + h.s.ref))
-	h.mana = minf(h.max_mana, h.mana + num(h, c.key, "mana") * R.skillshot_mana)
+	var same: bool = c.get("form", "") == h.form  # they may have changed shape while it was on its way
+	var cds := h.cd if same else h.spare
+	cds[c.key] = maxf(0, cds[c.key] - (h.cd_max if same else h.spare_max)[c.key] * (R.skillshot_refund + h.s.ref))
+	h.mana = minf(h.max_mana, h.mana + Data.at_rank(Data.shaped(h.sub, c.get("form", "")).abilities[c.key], "mana", h.ranks[c.key]) * R.skillshot_mana)
 	pay(h, R.skillshot_offerings)
 	emit("landed", { pos = h.pos, id = h.id })
 
@@ -1000,7 +1014,11 @@ func _hero_down(h: Unit, by: Unit) -> void:
 	h.sweep = {}
 	h.whirl = {}
 	h.drag = {}
+	h.shove = {}
+	h.tangled = 0
 	h.brace = {}
+	if h.form:
+		change(h, "")
 	h.vine = {}
 	h.quick = 0
 	h.lent_t = 0
@@ -1108,14 +1126,14 @@ func _strike(u: Unit, tg: Unit) -> void:
 		dmg *= Data.CORVINO.part
 		u.second = { at = tg, t = Data.CORVINO.gap, dmg = dmg, crit = crit }
 	_stir(u)
-	emit("atk", { pos = u.pos, a = u.face, kind = u.kind, sub = u.sub, id = u.id, team = u.team, head = head > 0 })
+	emit("atk", { pos = u.pos, a = u.face, kind = u.kind, sub = u.shape(), id = u.id, team = u.team, head = head > 0 })
 	var sp := 950.0 if u.kind == "struct" else u.proj
 	if sp > 0:
-		var look: String = "bolt" if u.kind == "struct" else "cannonball" if u.sub == "cannon" else ["arrow", "flame"][u.team] if u.sub == "shot" else Data.HEROES[u.sub].get("shot", "ball")
+		var look: String = "bolt" if u.kind == "struct" else "cannonball" if u.sub == "cannon" else ["arrow", "flame"][u.team] if u.sub == "shot" else Data.of(u).get("shot", "ball")
 		if head > 0:
 			look = "head"
 		projs.append({ homing = tg, pos = u.pos + Vector2.from_angle(u.face) * u.r, sp = sp, dmg = dmg, crit = crit, src = u, team = u.team, r = 6.0, look = look, a = u.face, done = false,
-			splash = u.splash if u.kind == "struct" else 70.0 if u.sub == "cannon" else 0.0 })
+			splash = u.splash if u.kind == "struct" else 70.0 if u.sub == "cannon" else 0.0, from = u.pos })
 	elif u.maker:
 		damage(u.maker, tg, dmg, "phys", { dead = true, echo = true, from = u.pos })
 	else:
@@ -1203,7 +1221,7 @@ func next_learn(h: Unit) -> String:
 
 ## A number of an ability at the rank `h` has it, and 0 before it is learned.
 func num(h: Unit, k: String, what: String) -> float:
-	return Data.at_rank(Data.HEROES[h.sub].abilities[k], what, h.ranks[k]) if h.ranks[k] > 0 else 0.0
+	return Data.at_rank(Data.of(h).abilities[k], what, h.ranks[k]) if h.ranks[k] > 0 else 0.0
 
 ## A number of a hero's innate passive at their level, and 0 when they have no such thing.
 static func gift(h: Unit, what: String) -> float:
@@ -1215,21 +1233,24 @@ func worth(h: Unit, k: String, what := "dmg") -> float:
 
 ## How wide an ability is for this hero. Before it is learned, how wide it would be at first.
 static func wide(h: Unit, k: String) -> float:
-	return Data.at_rank(Data.HEROES[h.sub].abilities[k], "w", maxi(1, h.ranks[k]))
+	return Data.at_rank(Data.of(h).abilities[k], "w", maxi(1, h.ranks[k]))
 
 func ready(h: Unit, k: String) -> bool:
-	var a: Dictionary = Data.HEROES[h.sub].abilities[k]
+	var a: Dictionary = Data.of(h).abilities[k]
 	return not h.dead and not a.has("passive") and h.cd[k] <= 0 and h.ranks[k] > 0 and h.mana >= num(h, k, "mana")
 
 func use(h: Unit, key: String, at: Vector2) -> bool:
-	var a: Dictionary = Data.HEROES[h.sub].abilities[key]
+	var a: Dictionary = Data.of(h).abilities[key]
 	if h.brace and key == "W" and h.stun <= 0 and h.brace.dur - h.brace.t > 0.25:  # the same key takes the shield up again
 		lift(h)
 		return true
 	if not can_act(h) or h.mute > 0 or h.cast or not ready(h, key):
 		return false
-	if h.root > 0 and h.sub + key in ["augustineE", "greenmanW"]:  # held fast, he can't be carried anywhere
+	if h.root > 0 and h.shape() + key in ["augustineE", "greenmanW", "werewolfQ"]:  # held fast, they can't go anywhere
 		return false
+	if h.form and key == "R":  # the same key turns them back
+		change(h, "")
+		return true
 	var lock: Unit = null
 	if a.has("lock"):
 		lock = lock_target(h, at)
@@ -1268,7 +1289,7 @@ func lock_target(h: Unit, at: Vector2) -> Unit:
 	var b: Unit = null
 	var bd := 1e9
 	for u in heroes:
-		if u.team != h.team and not u.dead and not u.whirl and makes_out(h, u) and u.pos.distance_to(h.pos) < Data.HEROES[h.sub].abilities.R.range:
+		if u.team != h.team and not u.dead and not u.whirl and makes_out(h, u) and u.pos.distance_to(h.pos) < Data.of(h).abilities.R.range:
 			var d := u.pos.distance_to(at)
 			if d < bd:
 				bd = d
@@ -1302,13 +1323,13 @@ func _release(h: Unit, c: Dictionary) -> void:
 			c.dir = (lock.pos - h.pos).angle()
 		else:
 			c.dir = h.face
-	var a: Dictionary = Data.HEROES[h.sub].abilities[c.key]
+	var a: Dictionary = Data.of(h).abilities[c.key]
 	var dmg := worth(h, c.key)
 	var d := Vector2.from_angle(c.dir)
-	var cast := { key = c.key, paid = false }
+	var cast := { key = c.key, form = h.form, paid = false }
 	var shot := { pos = h.pos + d * MUZZLE, left = a.range, r = wide(h, c.key) / 2, src = h, team = h.team, hit = [], cast = cast, a = c.dir, done = false, pierce = false, fall = 1.0 }
-	emit("use", { id = h.id, team = h.team, sub = h.sub, key = c.key, pos = h.pos, a = c.dir, to = c.to })
-	match h.sub + c.key:
+	emit("use", { id = h.id, team = h.team, sub = h.shape(), key = c.key, pos = h.pos, a = c.dir, to = c.to })
+	match h.shape() + c.key:
 		"jacquesQ":
 			shot.merge({ look = "pierce", vel = d * 2100, pierce = true, fall = 0.65, dmg = dmg }, true)
 			projs.append(shot)
@@ -1388,6 +1409,30 @@ func _release(h: Unit, c: Dictionary) -> void:
 		"osmanR":
 			cast.paid = true
 			_plant(h, free_near(c.to, h.team), a.w)
+		"wolfeQ":
+			_kindle(h, "net", { pos = c.to, from = h.pos, a = c.dir, r = a.w, t = Data.WOLFE.flight, cast = cast, dmg = dmg, slow = num(h, "Q", "slow"), tangle = num(h, "Q", "tangle") })
+		"wolfeW":
+			for u in _before(h, c.dir, a.range, a.arc):
+				damage(h, u, dmg, "phys", { cast = cast })
+			if h.root <= 0 and not h.dead:
+				h.dash = { v = -d * Data.WOLFE.recoil / Data.WOLFE.recoil_time, t = Data.WOLFE.recoil_time }
+		"wolfeE":
+			for u in _before(h, c.dir, a.range, a.arc):
+				shove(h, u, h.pos, Data.WOLFE.throw, Data.WOLFE.throw_time)
+				damage(h, u, dmg, "phys", { cast = cast })
+		"wolfeR":
+			change(h, a.turns)
+		"werewolfQ":
+			h.dash = { v = (c.to - h.pos) / Data.WOLFE.leap_time, t = Data.WOLFE.leap_time, lands = a.w, cast = cast, dmg = dmg }
+		"werewolfW":
+			_maul(h, d, a, dmg, cast)
+		"werewolfE":
+			cast.paid = true
+			for u in _caught(h.pos, wide(h, "E"), h.team):
+				if u.immune <= 0:
+					fought(h, u)
+					interrupt(u)
+					u.stun = maxf(u.stun, a.stun)
 		"corvinoQ":
 			shot.merge({ look = "pair", vel = d * 2000, rebound = num(h, "Q", "rebound"), dmg = dmg }, true)
 			projs.append(shot)
@@ -1797,6 +1842,7 @@ func step() -> void:
 		u.weak_t -= dt
 		u.mute -= dt
 		u.lent_t -= dt
+		u.tangled -= dt
 		if u.poisons:
 			_tick_poison(u, dt)
 		if u.burn:
@@ -1805,6 +1851,8 @@ func step() -> void:
 			_tick_fire(u, dt)
 		if u.drag:
 			_tick_drag(u, dt)
+		if u.shove:
+			_tick_shove(u, dt)
 		if u.kind == "hero":
 			u.cheat_cd -= dt
 			u.combat -= dt
@@ -1911,7 +1959,7 @@ func _turn(u: Unit, to: float, dt: float) -> bool:
 
 ## How long a hero takes to turn right round.
 static func turn_of(h: Unit) -> float:
-	return Data.HEROES[h.sub].get("turn", R.turn)
+	return Data.of(h).get("turn", R.turn)
 
 ## How long until they could cast at a point.
 func turn_left(h: Unit, at: Vector2) -> float:
@@ -1944,7 +1992,7 @@ func _swing(u: Unit, tg: Unit, dt: float) -> void:
 	if u.ramp:
 		k *= 1 + u.ramp * u.s.ramp
 	u.wind += dt * k
-	if u.wind >= (Data.HEROES[u.sub].wind if u.kind == "hero" else 0.2):
+	if u.wind >= (Data.of(u).wind if u.kind == "hero" else 0.2):
 		u.wind = 0
 		u.atk_cd = 1 / (u.rate * k)
 		_strike(u, tg)
@@ -1982,6 +2030,14 @@ func _tick_hero(h: Unit, dt: float) -> void:
 		_count_loot(h)
 	if gift(h, "tough") > 0:
 		_count_crowd(h)
+	if gift(h, "scent") > 0:
+		_smell(h)
+	for k in h.spare:
+		h.spare[k] -= dt
+	if h.form:
+		h.form_t -= dt
+		if h.form_t <= 0 and h.cast.is_empty() and h.dash.is_empty():  # what he has begun he finishes
+			change(h, "")
 	if h.sub == "osman":  # the drums: louder while he fights, fading once he stops
 		h.fray -= dt
 		h.fervor = clampf(h.fervor + (dt / Data.OSMAN.full if h.fray > 0 else -dt / Data.OSMAN.fade), 0, 1)
@@ -2057,7 +2113,7 @@ func _tick_hero(h: Unit, dt: float) -> void:
 				h.cast.dir = (h.cast.lock.pos - h.pos).angle()
 			else:
 				h.cast.dir = h.face
-		if Data.HEROES[h.sub].abilities[h.cast.key].range > 0:  # first they turn to where it goes, and only then wind up
+		if Data.of(h).abilities[h.cast.key].range > 0:  # first they turn to where it goes, and only then wind up
 			if _turn(h, h.cast.dir, dt):
 				h.cast.turn = false
 		if h.cast.get("turn", false):
@@ -2145,6 +2201,9 @@ func _follow(h: Unit, dt: float) -> void:
 
 func _tick_dash(h: Unit, dt: float) -> void:
 	var d := h.dash
+	if d.has("v"):
+		_tick_glide(h, dt)
+		return
 	var from := h.pos
 	var v := Vector2.from_angle(d.dir)
 	dt = minf(dt, d.t)  # the last step stops where the charge ends
@@ -2399,6 +2458,8 @@ func _tick_homing(p: Dictionary, dt: float) -> void:
 		_ricochet(p, tg)
 	if p.look == "head" and tg.kind == "hero" and not guards(tg, p.pos):
 		emit("text", { id = tg.id, pos = tg.pos + Vector2(0, 110), s = "Headshot", c = "gold" })
+	if p.look == "scatter":
+		_scatter(p, tg)
 	if p.splash > 0:
 		emit("boom", { pos = tg.pos, r = p.splash })
 		for u in near(tg.pos, p.splash):
@@ -2510,6 +2571,9 @@ func _tick_zones(dt: float) -> void:
 				emit("rain", { pos = z.pos, r = z.r, team = z.team })
 				for u in _caught(z.pos, z.r, z.team):
 					damage(z.src, u, z.dmg, "phys", { cast = z.cast, over = true })
+		elif z.look == "net":
+			if z.t <= 0:
+				_ensnare(z)
 		elif z.look in ["pot", "smoke"]:
 			_tick_smoke(z)
 		elif z.look == "fort":
@@ -2704,10 +2768,7 @@ func _tick_smoke(z: Dictionary) -> void:
 
 ## Everyone in front of him who is not behind a shield or wagons is blinded.
 func _flash(h: Unit, a: Dictionary, dir: float, dmg: float, cast: Dictionary) -> void:
-	for u in _caught(h.pos, a.range, h.team):
-		var wide := atan2(u.r, h.pos.distance_to(u.pos))  # the edge of a body counts
-		if absf(angle_difference(dir, (u.pos - h.pos).angle())) > a.arc / 2 + wide:
-			continue
+	for u in _before(h, dir, a.range, a.arc):
 		if not walled(h.team, h.pos, u.pos) and not guards(u, h.pos) and u.immune <= 0:
 			u.blind_t = maxf(u.blind_t, a.blind)
 			if u.kind == "hero":
@@ -2812,6 +2873,123 @@ func linked(h: Unit) -> Array:
 ## Whether `u` is on the move away from `h`.
 static func runs_from(u: Unit, h: Unit) -> bool:
 	return u.vel.length() > 60 and u.vel.normalized().dot((u.pos - h.pos).normalized()) > 0.4
+
+# ---------------------------------------------------------------- Wolfe, and what he turns into
+
+## Takes another shape, one of Data.FORMS, or with "" goes back to the hero's own. Health stays the same share of the whole.
+func change(h: Unit, form: String) -> void:
+	var part := h.hp / h.max_hp
+	h.form = form
+	h.wind = 0
+	for k in h.spare:  # each shape's abilities recharge for themselves
+		var was := [h.cd[k], h.cd_max[k]]
+		h.cd[k] = maxf(0, h.spare[k])
+		h.cd_max[k] = h.spare_max[k]
+		h.spare[k] = was[0]
+		h.spare_max[k] = was[1]
+	var ult: Dictionary = Data.HEROES[h.sub].abilities.R
+	h.form_dur = Data.at_rank(ult, "lasts", h.ranks.R) if form else 1.0
+	h.form_t = h.form_dur if form else 0.0
+	h.cd_max.R = 1.0 if form else maxf(0.1, Data.at_rank(ult, "cd", h.ranks.R) * (1 - h.s.cdr))  # a moment in which pressing twice does not turn him straight back
+	h.cd.R = h.cd_max.R
+	recalc(h)
+	if h.dead:
+		return
+	h.hp = maxf(1, h.max_hp * part)
+	emit("turn", { id = h.id, pos = h.pos, team = h.team, form = form })
+
+## What the shape a hero is in adds, by the rank of the ultimate that gave it to them.
+static func _beast(h: Unit, what: String) -> float:
+	return Data.at_rank(Data.HEROES[h.sub].abilities.R, what, h.ranks.R) if h.form else 0.0
+
+## Everyone on the other side within reach in front of h, over `arc` radians. The edge of a body counts.
+func _before(h: Unit, dir: float, reach: float, arc: float) -> Array[Unit]:
+	return _fan(h.pos, dir, reach, arc, h.team)
+
+func _fan(from: Vector2, dir: float, reach: float, arc: float, team: int) -> Array[Unit]:
+	return _caught(from, reach, team).filter(func(u): return absf(angle_difference(dir, (u.pos - from).angle())) <= arc / 2 + atan2(u.r, from.distance_to(u.pos)))
+
+## The rest of his shot goes past the one he aimed at, and into whoever stands beside or behind them.
+func _scatter(p: Dictionary, tg: Unit) -> void:
+	var K := Data.WOLFE
+	emit("scatter", { id = p.src.id, pos = tg.pos, a = (tg.pos - p.from).angle(), team = p.team })
+	for u in _fan(p.from, (tg.pos - p.from).angle(), p.from.distance_to(tg.pos) + K.spread_far, K.spread * 2, p.team):
+		if u != tg:
+			damage(p.src, u, p.dmg * K.spread_part, "phys", { from = p.from })
+
+## The net comes down. It falls from above, so no shield stops it.
+func _ensnare(z: Dictionary) -> void:
+	var on := _caught(z.pos, z.r, z.team)
+	emit("net", { id = z.src.id, pos = z.pos, r = z.r, a = z.a, team = z.team, empty = not on.any(func(u): return u.kind == "hero" and u.immune <= 0) })
+	for u in on:
+		if u.immune <= 0:
+			slow(u, z.slow, z.tangle)
+			u.tangled = maxf(u.tangled, z.tangle)
+			fought(z.src, u)
+		damage(z.src, u, z.dmg, "phys", { cast = z.cast, over = true })
+
+## Knocks someone `far` away from `from`, helpless for the `time` it takes. Something solid stops them sooner. False if it can't move them.
+## over: it comes from above or from the ground, so no shield or wagon is in the way.
+func shove(src: Unit, u: Unit, from: Vector2, far: float, time := 0.3, over := false) -> bool:
+	if u.dead or u.kind == "struct" or u.immune > 0 or u.whirl or u.carried or not over and (guards(u, from) or walled(src.team, from, u.pos)):
+		return false
+	fought(src, u)
+	interrupt(u)
+	u.drag = {}
+	u.shove = { v = (u.pos - from).normalized() * far / time if u.pos.distance_to(from) > 1 else Vector2.from_angle(src.face) * far / time, t = time, dur = time }
+	u.stun = maxf(u.stun, time)
+	return true
+
+## Fast at first, and slower as they come down.
+func _tick_shove(u: Unit, dt: float) -> void:
+	var s := u.shove
+	var from := u.pos
+	var go: Vector2 = s.v * dt * 2 * s.t / s.dur
+	s.t -= dt
+	if u.dead or u.carried or s.t <= 0.001:
+		u.shove = {}
+		return
+	u.pos += go
+	collide(u)
+	if u.pos.distance_to(from) < go.length() * 0.35:
+		u.shove = {}  # into something solid
+
+## Through the air by his own doing: thrown back by his gun, or leaping.
+func _tick_glide(h: Unit, dt: float) -> void:
+	var d := h.dash
+	var from := h.pos
+	var go: Vector2 = d.v * minf(dt, d.t)
+	d.t -= dt
+	h.pos += go
+	collide(h)
+	if d.t > 0.001 and h.pos.distance_to(from) >= go.length() * 0.35:
+		return
+	h.dash = {}
+	if d.has("lands"):
+		_pounce(h, d)
+
+## He comes down on them, and goes on at the first hero under his claws.
+func _pounce(h: Unit, d: Dictionary) -> void:
+	emit("pounce", { id = h.id, pos = h.pos, r = d.lands, team = h.team })
+	for u in _caught(h.pos, d.lands, h.team):
+		damage(h, u, d.dmg, "phys", { cast = d.cast })
+		if u.kind == "hero" and not u.dead and (h.target == null or h.target.kind != "hero"):
+			attack(h, u)
+
+## His jaws close on one enemy: a hero if there is one in front of him, else whoever is nearest.
+func _maul(h: Unit, d: Vector2, a: Dictionary, dmg: float, cast: Dictionary) -> void:
+	var end: Vector2 = h.pos + d * a.range
+	var b: Unit = null
+	for u in _caught((h.pos + end) / 2, (a.range + a.w) / 2, h.team):
+		if Geometry2D.get_closest_point_to_segment(u.pos, h.pos, end).distance_to(u.pos) > a.w / 2 + u.r or walled(h.team, h.pos, u.pos):
+			continue
+		if b == null or (u.kind == "hero") == (b.kind == "hero") and u.pos.distance_to(h.pos) < b.pos.distance_to(h.pos) or u.kind == "hero" and b.kind != "hero":
+			b = u
+	if b == null:
+		return
+	emit("maul", { id = h.id, pos = b.pos, a = d.angle(), team = h.team })
+	silence(h, b, num(h, "W", "silence"), h.pos)
+	damage(h, b, dmg, "phys", { cast = cast })
 
 # ---------------------------------------------------------------- the Green Man
 

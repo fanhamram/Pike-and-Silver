@@ -15,17 +15,23 @@ func _init() -> void:
 	m.size = 2
 	m.begin()
 	var at := GameMap.at(1, GameMap.lengths[1] * (0.6 if "sand" in words else 0.36)) + Vector2(0, 120)
-	for hero in Data.HEROES:
-		var keys := Array("QWER".split("")).filter(func(k): return not Data.HEROES[hero].abilities[k].has("passive") and (asked.is_empty() or hero in asked or hero + k in asked))
+	for hero in Data.HEROES.keys() + Data.FORMS.keys():
+		var form: String = hero if Data.FORMS.has(hero) else ""
+		var id: String = Data.FORMS[hero].who if form else hero
+		var keys := Array("QWER".split("")).filter(func(k): return not Data.shaped(id, form).abilities[k].has("passive") and (asked.is_empty() or hero in asked or hero + k in asked))
 		if keys.is_empty():
 			continue
 		var sheet := Image.create(800 * MOMENTS.size(), 450 * keys.size(), false, Image.FORMAT_RGB8)
 		for row in keys.size():
 			var k: String = keys[row]
-			_stage(m, hero, at, "own" in words)
+			_stage(m, id, at, "own" in words)
 			var g := m.g
+			if form:
+				for i in [1, 2]:
+					g.change(g.heroes[i], form)
+				for i in 60: await process_frame   # they can't turn back at once
 			for i in 30: await process_frame   # the newcomers' light has gone
-			var a: Dictionary = Data.HEROES[hero].abilities[k]
+			var a: Dictionary = Data.shaped(id, form).abilities[k]
 			for i in [1, 2]:
 				var h: Unit = g.heroes[i]
 				var to: Vector2 = h.pos if a.has("pick") else g.heroes[5 - i].pos
