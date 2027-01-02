@@ -22,6 +22,8 @@ No code needs to change. Godot imports it the next time the project is opened.
 | `rubble_0.glb`, `rubble_1.glb` | what is left of a fallen tower or guardian |
 | `circle_ruin_0.glb`, `circle_ruin_1.glb` | what is left of a broken summoning circle. Any structure can have a ruin of its own this way: one unit of the model is 100 in the game |
 | `spring_0.glb`, `spring_1.glb` | the kerb and lamps of each side's healing spring, at 100 game units to one unit of the model. The water is drawn by `scripts/springs.gd`, which also lights the lamps |
+| `perch_0.glb`, `lamp_0.glb`, `mast_0.glb` | what stands on the walls of a base: a bird of its god, a fire bowl and a flagpole, at 100 game units to one unit of the model (`_1` for The Balance). `scripts/ramparts.gd` places them and hangs the flags |
+| `temple_0.glb`, `temple_1.glb` | the temple behind each base, at 200 game units to one unit of the model |
 | `draugr.glb`, `dwarf.glb` | the neutral camps beside the first lane, Norse: one big, two small |
 | `boar.glb`, `reborn.glb` | beside the second lane, Celtic |
 | `idol.glb`, `domovoi.glb` | beside the third lane, Slavic |
