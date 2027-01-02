@@ -110,6 +110,14 @@ func _init() -> void:
 	a.g.damage(a.me, h, 120, "phys", {})
 	ok("a blow is heard of", await until(func(): return absf(b.me.hp - h.hp) < 5 and b.me.hp < b.me.max_hp))
 
+	h.immune = 9
+	a.g._teleport(h, GameMap.HOME[0] + Vector2(300, 0))
+	var ray := "spring%d" % h.id
+	ok("both see the spring burn someone on its terrace", await until(func(): return a.world.beams.beams.has(ray) and b.world.beams.beams.has(ray) and b.me.trespass > 0.5), [a.world.beams.beams.has(ray), b.world.beams.beams.has(ray), b.me.trespass])
+	a.g._teleport(h, h.home)
+	h.immune = 0
+	ok("and stop when they leave", await until(func(): return not a.world.beams.beams.has(ray) and not b.world.beams.beams.has(ray) and b.me.trespass == 0), b.me.trespass)
+
 	b.net.leave()
 	b.to_start()
 	ok("the computer takes over from whoever leaves", await until(func(): return h.bot != "" and a.net.seats.size() == 1))

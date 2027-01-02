@@ -55,6 +55,7 @@ var revealed := 0.0
 var brush := -1           ## which patch of brush it stands in
 var stirred := 0.0        ## an attack or ability from the brush gives it away for this long
 var immune := 0.0
+var trespass := 0.0       ## how long it has been on the terrace of the other side, whose spring strikes it after a moment
 var rally := 0.0
 var rally_by := 0.0       ## how much faster that makes it
 var poisons: Array[Dictionary] = []  ## what is poisoning it: src, key, dps, t, drains, cast
