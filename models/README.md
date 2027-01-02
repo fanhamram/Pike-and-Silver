@@ -7,6 +7,7 @@ No code needs to change. Godot imports it the next time the project is opened.
 | --- | --- |
 | `jacques.glb`, `augustine.glb`, `leshy.glb`, `kratt.glb`, `condamne.glb`, `osman.glb`, `swan.glb` | the heroes |
 | `swan_wagon.glb` | one war wagon of Swan's fort, drawn by `scripts/bulwark.gd` |
+| `kalthoff.glb`, `kalthoff_turret.glb` | a planned hero and the turret he builds. He has `idle`, `ready`, `walk`, `attack`, `stun` and `die`, and no abilities, because they are still [undecided](../docs/planned-heroes.md#kalthoff). The turret has `idle`, `aim`, `attack`, `plant` (being set up) and `die` |
 | `risen.glb`, `archer.glb`, `banner.glb` | the swordsmen Osman raises, the archers who shoot with him, and his banner |
 | `leshy_roots.glb`, `leshy_shrooms.glb` | the roots and mushrooms that Leshy's abilities grow, drawn by `scripts/growths.gd` |
 | `pike_0.glb`, `shot_0.glb`, `cannon_0.glb` | The Pantheon's troops |
@@ -32,6 +33,6 @@ Any that are missing fall back to `attack` or `idle`, and a model with no animat
 
 Osman's swordsmen also have `aim`, `rise` (0.6 seconds, as long as `rise` in `OSMAN` in `scripts/data.gd`) and `die`. His archers have one clip, `volley`, in which they shoot at 0.4 seconds, when Osman does. His banner has `plant`, `idle` and `die`.
 
-**Budget.** Heroes here have about 25,000 triangles (Condamne, with the most detailed face, has 28,000, Osman, with the most layers, has 28,000, and Swan, with a shield and a flail to carry, has 28,600) and one 2048 colour texture. That is about twice what
+**Budget.** Heroes here have about 25,000 triangles (Condamne, with the most detailed face, has 28,000, Osman, with the most layers, has 28,000, Swan, with a shield and a flail to carry, has 28,600, and Kalthoff, with everything that hangs from his belt, has 28,000) and one 2048 colour texture. That is about twice what
 fan-made League of Legends skins use (around 11,000 to 13,000). Troops come in crowds, so they have about 3,400 to 5,500 triangles and one 1024 colour texture each.
 Towers have 5,500 to 9,000 triangles and guardians 12,500 to 16,600, with one 2048 colour texture each, because they stand twice as tall as a hero. Their rubble has a 1024 one.
