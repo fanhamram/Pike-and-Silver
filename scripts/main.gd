@@ -127,6 +127,10 @@ func _reset() -> void:
 	for l in hud.feed_box.get_children():
 		l.free()
 	hud.kills.clear()
+	hud.herald.clear()
+	hud.halo.out()
+	hud.face.forget()
+	hud.streak = 0
 
 ## `quietly` only changes the match behind the menus, and leaves the screen in front of it alone.
 func to_start(quietly := false) -> void:
@@ -1171,6 +1175,7 @@ func _events() -> void:
 			"slain":
 				if me:
 					hud.kills.slain(e)
+					hud.herald.slain(e.by, e.streak)
 			"raised":
 				if me:
 					hud.kills.raised(e)

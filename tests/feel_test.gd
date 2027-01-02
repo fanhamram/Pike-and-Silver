@@ -125,6 +125,76 @@ func _kill_feed() -> void:
 	m.begin()
 	ok("a new match starts with an empty list", feed.get_child_count() == 0)
 
+## Killstreaks: everyone has a pose of their own, and the whole match hears of it.
+func _killstreaks() -> void:
+	var none := []
+	var jumps := []
+	for who: String in Data.HEROES.keys() + Data.FORMS.keys():
+		var u := Unit.new()
+		u.kind = "hero"
+		u.sub = Data.FORMS[who].who if Data.FORMS.has(who) else who
+		u.form = who if Data.FORMS.has(who) else ""
+		var f := Figures.make(u)
+		root.add_child(f)
+		var n := f._find("streak")
+		if n == "" or f.player.get_animation(n).length <= Portrait.ROUND or not Halo.FLIES.has(who):
+			none.append(who)
+		else:  # the end has to run into the place it goes on from
+			var s: Skeleton3D = f.find_children("*", "Skeleton3D", true, false)[0]
+			var at := []
+			for t in [f.player.get_animation(n).length - Portrait.ROUND, f.player.get_animation(n).length]:
+				f.player.play(n, 0.0)
+				f.player.seek(t, true)
+				at.append(range(s.get_bone_count()).map(func(b): return s.get_bone_global_pose(b).origin))
+			for b in s.get_bone_count():
+				if at[0][b].distance_to(at[1][b]) > 0.02:
+					jumps.append("%s %s %.3f" % [who, s.get_bone_name(b), at[0][b].distance_to(at[1][b])])
+		f.free()
+	ok("every hero has a killstreak pose, and something that flies round them", none.is_empty(), str(none))
+	var odd := []
+	for who in Halo.FLIES:
+		odd.append_array(Halo.FLIES[who].filter(func(k): return not Halo.DYES.has(k) and not k in Halo.LIGHTS))
+	ok("and all of that can be drawn", odd.is_empty(), str(odd))
+	ok("and can hold it for as long as they like without a jump", jumps.is_empty(), str(jumps.slice(0, 6)))
+	fresh("jacques")
+	var me := m.me
+	var foe := m.g.heroes[1]
+	var her := m.hud.herald
+	for i in 2:
+		foe.dead = false
+		m.g.kill(foe, me)
+	m._events()
+	her._process(0.1)
+	m.hud._burn(me)
+	ok("two kills are no streak yet", not her.visible and m.hud.halo.want == 0 and m.hud.face.hold == 0)
+	foe.dead = false
+	m.g.kill(foe, me)
+	m._events()
+	her._process(0.1)
+	m.hud._burn(me)
+	ok("the third is announced, with its name and whose it is", her.visible and her.title.text == Data.STREAK.names[0] and her.who.text == me.name + ", 3 kills", her.title.text + " " + her.who.text)
+	ok("they strike their pose there and in their own portrait, which burns", her.hero.hold > 0 and m.hud.face.hold > 0 and m.hud.halo.want > 0)
+	foe.dead = false
+	m.g.kill(foe, me)
+	m._events()
+	her._process(0.1)
+	ok("another one changes what it says at once", her.title.text == Data.STREAK.names[1] and her.waiting.is_empty(), her.title.text)
+	ok("a very long streak keeps the last name", Herald.called(40) == Data.STREAK.names[-1] and Herald.called(2) == "")
+	her.slain(foe.id, 3)
+	her._process(0.1)
+	ok("somebody else's waits for its turn", her.now.id == me.id and her.waiting.size() == 1)
+	for i in 60:
+		her._process(0.1)
+		if her.now.get("id", -1) == foe.id:
+			break
+	ok("and then it is theirs, in red", her.now.get("id", -1) == foe.id and her.halo.tint.r > her.halo.tint.b + 0.2)
+	m.g.kill(me, foe)
+	m._events()
+	m.hud._burn(me)
+	ok("the fire goes out when they fall", m.hud.halo.want == 0 and m.hud.face.hold == 0)
+	m.begin()
+	ok("and a new match begins without any of it", not her.visible and her.waiting.is_empty() and m.hud.halo.power == 0)
+
 func tick(n: int) -> void:
 	for i in n:
 		m._try_waiting(Game.STEP)
@@ -261,6 +331,7 @@ func _init() -> void:
 	Engine.time_scale = 1
 	ok("and goes again by itself", not is_instance_valid(news))
 	_kill_feed()
+	_killstreaks()
 	var midway := []
 	for who in Figure.MIDWAY:  # seen for the first time in the middle of an ability
 		fresh("wolfe" if who == "werewolf" else who)

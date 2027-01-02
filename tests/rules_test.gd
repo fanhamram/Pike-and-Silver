@@ -161,6 +161,7 @@ func _init() -> void:
 	ok("spin hits around him", j.hp < j.max_hp)
 
 	_leshy()
+	_streak()
 	_bounty()
 
 	var bad := []
@@ -1577,6 +1578,25 @@ func _leshy() -> void:
 			match_.step()
 		var near: bool = match_.heroes[1].pos.distance_to(match_.heroes[0].pos) < 900
 		ok("and stays near you there, but does not follow you to an outer one", near == (lane in [1, 2]), match_.heroes[1].pos.distance_to(match_.heroes[0].pos))
+
+## Heroes killed in a row, without dying in between.
+func _streak() -> void:
+	_with_leshy()
+	g.events.clear()
+	for i in 3:
+		a.dead = false
+		g.kill(a, j)
+	var told := g.events.filter(func(e): return e.k == "slain").map(func(e): return e.streak)
+	ok("every kill makes a streak longer, and the match is told how long it is", j.streak == 3 and told == [1, 2, 3], str(told))
+	g.kill(j, a)
+	ok("it ends when they die, and then whoever killed them has one", j.streak == 0 and a.streak == 0 and j.kills == 3, [j.streak, a.streak])
+	a.dead = false
+	g.kill(a, j)
+	ok("whoever lies dead does not begin another", j.dead and j.kills == 4 and j.streak == 0)
+	j.dead = false
+	a.dead = false
+	g.kill(j, a)
+	ok("and the next one starts from the beginning", a.streak == 1 and j.streak == 0, [a.streak, j.streak])
 
 ## Half the bounty for the final blow, the other half shared evenly by all who took part.
 func _bounty() -> void:

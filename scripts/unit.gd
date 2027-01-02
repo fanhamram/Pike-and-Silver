@@ -181,6 +181,7 @@ var fought_by := {}       ## enemy hero id -> when it last hurt, poisoned, slowe
 var helped_by := {}       ## ally hero id -> when it last healed or boosted this hero
 var kills := 0
 var deaths := 0
+var streak := 0           ## kills since it last died, see `STREAK` in Data
 var assists := 0
 var denies := 0
 var landed := 0

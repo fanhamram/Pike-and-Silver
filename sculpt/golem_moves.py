@@ -106,7 +106,14 @@ def pound(t):   # one blow after another: starts and ends with his fists in the 
     k = keys(t, [(0, POUND), (.10, POUND), (.38, RAISE, .75), (.46, RAISE), (BEAT, POUND, 2.2)]); return hands(jar(k, t, 0., 1.2))
 def stun(t): a = t / 1.8 * 2 * pi; s, c = np.sin(a), np.cos(a); return hands(body((.16 * s, .26 + .10 * c, .15 * c), (.70 + .05 * s, .74, .14 + .12 * np.sin(a - 1)), (-.70 + .05 * s, .74, .12 - .12 * np.sin(a - 1)), (.15, .15), hip=(.07 * np.cos(a + .3), -.09, .05 * s), hipR=(.04 * s, .08, .07 * np.cos(a + .3)), headR=(.26 * np.sin(a - .7), .38 + .10 * c, .28 * np.cos(a - .7)), footL=((.06, 0, .08), .26, 0), footR=((-.06, 0, -.10), -.30, 0)))
 def die(t): k = jar(jar(keys(t, [(0, READY), (.16, STOP, .7), (.34, STOP), (.62, KNEEL, 1.9), (.74, KNEEL), (1.08, HEAP, 2.0), (3, HEAP)]), t, .62, 1.3), t, 1.08, .9); k['dead'] = float(sst(.06, .22, np.float64(t))); return hands(k)
-CLIPS = dict(idle=(9., 30, idle), ready=(1.8, 30, ready), walk=(RUN, 60, walk), attack=(.98, 60, attack), attack_left=(.96, 60, attack_left), ability_q=(1.42, 60, leap), ability_w=(.80, 60, grab), hold=(1.6, 30, hold), carry=(RUN, 60, carry), throw=(.92, 60, throw), ability_e=(1.10, 60, boulder), ability_r=(1.08, 60, slam), pound=(BEAT, 60, pound), stun=(1.8, 30, stun), die=(1.6, 60, die))
+MEET = pose(chestR=(.0, .16, 0), freeL=(.095, 1.14, .76), freeR=(-.095, 1.14, .76), fist=(1., 1.), hip=(0, -.08, .0), hipR=(0, .10, 0), headR=(-.16, .10, 0), axL=(.0, 1., .1), axR=(.0, 1., .1), poleL=(1., .2, -.3), poleR=(-1., .2, -.3))
+APART = dict(MEET, chestR=(.0, .12, 0), freeL=(.56, 1.18, .58), freeR=(-.56, 1.18, .58), headR=(-.16, .02, 0))
+def streak(t):   # his two fists together, and the ground hears it
+    k = keys(t, [(0, READY), (.28, APART, .8), (.42, MEET, 2.2), (9., MEET)]); s = t - .8; w = pi * s; q = s % 2 if s > 0 else 0.
+    for a in (.60, 1.14): u = sst(a - .36, a - .12, np.float64(q)) * np.clip((a - q) / .10, 0, 1); k = lerp(k, APART, u)
+    for a in (.42,) + (() if s < 0 else (.80 + 2 * (s // 2) + .60, .80 + 2 * (s // 2) + 1.14)): jar(k, t, a, 1.1)
+    add(k, 'hip', .012 * np.sin(w), 0, 0); add(k, 'chestR', .04 * np.sin(w), 0, .02 * np.sin(w)); add(k, 'headR', .10 * np.sin(w), .03 * np.cos(w), .05 * np.sin(w)); return hands(breath(k, 2 * w, 1.4))
+CLIPS = dict(idle=(9., 30, idle), ready=(1.8, 30, ready), walk=(RUN, 60, walk), attack=(.98, 60, attack), attack_left=(.96, 60, attack_left), ability_q=(1.42, 60, leap), ability_w=(.80, 60, grab), hold=(1.6, 30, hold), carry=(RUN, 60, carry), throw=(.92, 60, throw), ability_e=(1.10, 60, boulder), ability_r=(1.08, 60, slam), pound=(BEAT, 60, pound), stun=(1.8, 30, stun), streak=(2.8, 60, streak), die=(1.6, 60, die))
 if __name__ == '__main__':   # where his hands and feet are through a clip: python golem_moves.py ability_e
     T, _, f = CLIPS[sys.argv[1]]
     for t in np.linspace(0, T, 13): R, X = RIG.solve(f(t)); print('%.2f' % t, *['%s %s' % (n, X[n].round(2)) for n in ('Hips', 'Head', 'Hand.L', 'Hand.R', 'Foot.L', 'Foot.R')])

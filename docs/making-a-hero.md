@@ -90,6 +90,7 @@ Make `sculpt/<hero>_moves.py`. It ends in `CLIPS`, which gives each animation it
 - `human.py` holds real runs, walks, stances, an aim and a chop, measured from motion capture, and fits them to the hero's build. Start from those for people, then make them bigger.
 - `PACE` is the hero's speed in the game divided by the size they are drawn at, so that feet do not slide. That size is the hero's `HEIGHT` in `scripts/figures.gd` divided by the model's height in metres, without the weapon. `STRIDE` in `scripts/figure.gd` must be the same speed.
 - A blow or shot in `attack` must land at the hero's `wind` in `scripts/data.gd`, and in an ability at its `cast`.
+- Every hero has a `streak`, the pose they strike in their portrait on a killstreak. Its last two seconds (`ROUND` in `rig.py`) are repeated for as long as the pose is held, so the end has to run into the place two seconds before it: let everything in them swing once, or a whole number of times, in two seconds. `rounded` in `rig.py` does this for what only hangs or trails, such as a cape or a flail. Only the head and chest are seen, so keep the hands and the weapon near the face, and have them look at the viewer.
 - After changing only movement, run `python move.py ../models/<hero>.glb`. It takes seconds.
 
 ## 5. Put the hero in the game
@@ -111,6 +112,7 @@ Make `sculpt/<hero>_moves.py`. It ends in `CLIPS`, which gives each animation it
 | Effects | a script of their own, as `scripts/winds.gd` is for Kratt. Their colours come from `Sides`, see below |
 | Ability icons | `sculpt/icons/abilities/<hero>_q.glsl`, `_w`, `_e`, `_r` and `_innate`, all five, painted like the others. See "The abilities' pictures" in the README |
 | The face in a match, if the usual framing misses | `FACES` in `scripts/hud.gd`, and `LOW` in `scripts/lane_select.gd` for the lane screen |
+| The killstreak pose, if the usual framing misses, and what flies round them then | `POSES` in `scripts/portrait.gd`, and `FLIES` in `scripts/halo.gd`. Every hero and every shape needs an entry in `FLIES` |
 
 The hero and lane screens pick up a new hero from `HEROES`. Each side gets one hero who has `support = true`, and the two sides never the same one (`line_up` in `scripts/game.gd`).
 
@@ -141,7 +143,7 @@ Then add the hero to both readmes, and take them off [planned-heroes.md](planned
 
 Look at pictures after every step: front, side, back, face, moving, attacking, and from the game's own camera. Most mistakes only show from there. The full commands are under Test in the [main readme](../README.md).
 
-1. `tests/hero_pictures.gd` for the model, `tests/hero_film.gd` for every animation, `tests/side_pictures.gd` for their abilities from your side and from the enemy (with `own`, from you instead of a teammate), and `tests/face_pictures.gd` for the portrait.
+1. `tests/hero_pictures.gd` for the model, `tests/hero_film.gd` for every animation, `tests/side_pictures.gd` for their abilities from your side and from the enemy (with `own`, from you instead of a teammate), `tests/face_pictures.gd` for the portrait, and `tests/streak_pictures.gd` for the killstreak pose.
 2. Add a scene to `tests/drive.gd` that uses each ability in the real game.
 3. Add the hero's rules to `tests/rules_test.gd` and run it. It already checks that every hero's numbers, labels and learning order are complete.
 4. Run `tests/net_test.gd`. It compares what a friend's computer shows with the host's match.

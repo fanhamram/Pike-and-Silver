@@ -13,7 +13,9 @@ var play := Control.new()          ## everything shown during a match
 var skills := {}
 var innate := {}            ## the box of the hero's innate passive
 var bars := {}
-var face := TextureRect.new()
+var face := Portrait.new()  ## the player's hero, alive
+var backdrop := ColorRect.new()
+var halo := Halo.new()      ## and what burns round them while they are on a killstreak
 var level := Look.label("", 20, Look.GOLD, Look.bold)
 var slots := GridContainer.new()
 var boot_slot := CenterContainer.new()
@@ -24,6 +26,7 @@ var dial := Dial.new()
 var goal := Look.shadowed(Look.label("", 16, Look.INK))   ## what to destroy next, over the minimap
 var feed_box := VBoxContainer.new()   ## the few words of news under the clock
 var kills := KillFeed.new(self)
+var herald := Herald.new(self)
 var tip := PanelContainer.new()
 var tip_text := Look.label("", 19, Color("14231b"), Look.bold)
 var info := PanelContainer.new()
@@ -87,6 +90,7 @@ func setup(m: Main) -> void:
 	play.add_child(corner)
 	_pin(kills, Control.PRESET_TOP_RIGHT, Vector2(-12, 12))
 	play.add_child(kills)
+	play.add_child(herald)
 	sheet.visible = false
 	_pin(sheet, Control.PRESET_CENTER)
 	root.add_child(sheet)
@@ -154,11 +158,13 @@ func _deck() -> void:
 	p.add_child(row)
 	var pic := Control.new()
 	pic.custom_minimum_size = Vector2(96, 104)
-	face.set_anchors_preset(Control.PRESET_FULL_RECT)
-	face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	face.clip_contents = true
-	pic.add_child(face)
+	backdrop.material = ShaderMaterial.new()
+	backdrop.material.shader = preload("res://shaders/blaze.gdshader")
+	face.wide = 0.78
+	for c: Control in [halo, backdrop, face, halo.front]:
+		c.set_anchors_preset(Control.PRESET_FULL_RECT)
+		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pic.add_child(c)
 	Look.shadowed(level).position = Vector2(4, 78)
 	pic.add_child(level)
 	row.add_child(pic)
@@ -270,7 +276,8 @@ var in_shape := ""
 func show_shape() -> void:
 	var me := main.me
 	in_shape = me.shape()
-	face.texture = faces.get(in_shape)
+	face.of(me)
+	halo.of(me)
 	for k in ["Q", "W", "E", "R"]:
 		AbilityIcon.put(skills[k].b, in_shape, k)
 		skills[k].key.text = "Passive" if Data.of(me).abilities[k].has("passive") else k
@@ -444,6 +451,7 @@ func refresh() -> void:
 	level.text = "Lv %d" % me.level
 	if in_shape != me.shape():
 		show_shape()
+	_burn(me)
 	var suggested := g.next_learn(me) if me.points() > 0 else ""
 	for k in skills:
 		var s: Dictionary = skills[k]
@@ -538,6 +546,36 @@ func refresh() -> void:
 			shop()
 	if sheet_is == "shop":
 		_shop_refresh()
+
+## The player's own portrait: they strike their pose with every kill of a streak and now and then while it lasts, and it burns until they fall.
+const POSES_FOR := 6.0
+const POSES_EVERY := 24.0
+var streak := 0             ## what the portrait shows
+var posed := 0.0            ## how long ago they last struck the pose
+
+func _burn(me: Unit) -> void:
+	posed += get_process_delta_time()
+	var on := Halo.height(me.streak)
+	if me.streak != streak:
+		if me.streak > streak and on > 0:
+			halo.flare()
+			posed = POSES_EVERY
+		streak = me.streak
+	if on > 0 and posed >= POSES_EVERY:
+		posed = 0.0
+		face.strike(POSES_FOR)
+	elif on == 0:
+		face.hold = 0
+	halo.want = on
+	face.power = halo.power * 0.3
+	face.body.stun = me.stun
+	face.modulate = Color(0.42, 0.44, 0.5) if me.dead else Color.WHITE
+	backdrop.modulate = Color(0.5, 0.5, 0.5) if me.dead else Color.WHITE
+	var lit: ShaderMaterial = backdrop.material
+	lit.set_shader_parameter("plain", BACKS.get(in_shape, BACK))
+	lit.set_shader_parameter("tint", halo.tint)
+	lit.set_shader_parameter("power", halo.power)
+	lit.set_shader_parameter("flash", halo.flash)
 
 func _slots(me: Unit) -> void:
 	for c in slots.get_children() + boot_slot.get_children():
@@ -1085,6 +1123,10 @@ const FACES := {
 	werewolf = { up = 3.5, side = 10.0, tall = 72.0, turn = 35.0 },  # a muzzle needs room too
 }
 
+## What is behind each of them.
+const BACK := Color("44566a")
+const BACKS := { jacques = Color("35604a"), leshy = Color("4a4060"), kratt = Color("5e4a34"), condamne = Color("3a3148"), osman = Color("4b3a36"), corvino = Color("6e4247"), swan = Color("3d4a66"), greenman = Color("33483a"), wolfe = Color("3f4a38"), golem = Color("2f5058"), werewolf = Color("4a3a34"), jacinto = Color("453a5e"), kalthoff = Color("5a4c3a") }
+
 ## Pictures of every hero in what they wear now, and of the map.
 func take_portraits() -> void:
 	for id in Data.HEROES:
@@ -1120,7 +1162,7 @@ func picture(id: String, skin: String) -> Array:
 		vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 		var env := Environment.new()
 		env.background_mode = Environment.BG_COLOR
-		env.background_color = { jacques = Color("35604a"), leshy = Color("4a4060"), kratt = Color("5e4a34"), condamne = Color("3a3148"), osman = Color("4b3a36"), corvino = Color("6e4247"), swan = Color("3d4a66"), greenman = Color("33483a"), wolfe = Color("3f4a38"), golem = Color("2f5058"), werewolf = Color("4a3a34"), jacinto = Color("453a5e"), kalthoff = Color("5a4c3a") }.get(id, Color("44566a"))
+		env.background_color = BACKS.get(id, BACK)
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 		env.ambient_light_color = Color("c8d6f0")
 		env.ambient_light_energy = 0.95

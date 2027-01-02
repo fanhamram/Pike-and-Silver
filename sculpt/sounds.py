@@ -177,11 +177,65 @@ def hoard(_):
     return put(x, thump(0.2, 240, 110, 0.02, 0.05), 0, 0.5)
 
 
+def brass(f, s, rise=0.035, fade=0.16, hard=1.0):
+    """One note of a trumpet without valves. The harder it is blown the more of its upper notes sound, and they come in a moment after the first."""
+    t = t_of(s)
+    f0 = f * (1 - 0.028 * np.exp(-t / 0.022)) * (1 + 0.0035 * np.sin(2 * np.pi * 5.4 * t) * np.minimum(1, t / 0.3))   # the lips slide up to it, and then it trembles a little
+    ph = 2 * np.pi * np.cumsum(f0) / RATE
+    loud = np.minimum(1, t / rise) * np.minimum(1, (s - t) / fade)
+    x = np.zeros(len(t))
+    for k in range(1, 15):
+        if f * k < RATE * 0.42:
+            x += np.sin(k * ph + 0.7 * k) * np.exp(-((k - 2.2) / (2.2 + 3.4 * hard * loud)) ** 2) * loud
+    return x / np.abs(x).max()
+
+
+def drum(k=1.0):
+    """A big field drum with its snares."""
+    x = np.zeros(int(0.5 * RATE))
+    put(x, thump(0.45, 190 * k, 82 * k, 0.03, 0.10), 0, 1.0)
+    return put(x, burst(0.16, 900, 6500, 0.035, 0.001), 0.001, 0.32)
+
+
+def far(x, wet=0.22):
+    """As if it came across a field: a few late, dull echoes."""
+    out = np.concatenate([x, np.zeros(int(0.5 * RATE))])
+    dull = band(x, 150, 2600)
+    for at, a in [(0.071, 0.9), (0.113, 0.7), (0.167, 0.55), (0.239, 0.42), (0.331, 0.3)]:
+        put(out, dull, at, a * wet)
+    return out
+
+
+def streak(k):
+    """A killstreak on your side: a roll on the drums, and trumpets that climb to the top of their natural scale."""
+    x = np.zeros(int(2.1 * RATE))
+    for i, at in enumerate([0, 0.085, 0.17, 0.255]):
+        put(x, drum(1.0 + 0.05 * i), at, 0.45 + 0.10 * i)
+    put(x, drum(0.8), 0.34, 1.1)
+    for at, f, s, a in [(0.0, 392, 0.13, 0.55), (0.13, 392, 0.12, 0.55), (0.25, 523.25, 0.16, 0.7), (0.40, 783.99, 1.15, 0.85)]:
+        put(x, brass(f, s, 0.014 if s < 0.3 else 0.03, 0.03 if s < 0.3 else 0.7, 1.0), at, a * 0.55)
+    for f, a in [(523.25, 0.55), (659.25, 0.5), (1046.5, 0.22)]:
+        put(x, brass(f, 1.1, 0.04, 0.75, 0.8), 0.405, a * 0.5)
+    put(x, drum(0.8), 0.95, 0.4)
+    return far(x)
+
+
+def dread(k):
+    """An enemy's killstreak: the same call from the other side of the field, low and sour, with slow drums."""
+    x = np.zeros(int(2.3 * RATE))
+    for at, a in [(0, 0.9), (0.42, 1.2), (1.06, 0.5)]:
+        put(x, drum(0.62), at, a)
+    for at, f, s, a in [(0.0, 130.8, 0.38, 0.8), (0.42, 155.6, 1.5, 0.9), (0.42, 103.8, 1.5, 0.8), (0.44, 220.0, 1.4, 0.28)]:
+        put(x, brass(f, s, 0.05, 0.10 if s < 0.5 else 1.0, 1.15), at, a * 0.55)
+    return far(x, 0.3)
+
+
 # how loud each is at its peak, and how many different ones there are
 MAKE = {
     "blade": (blade, 0.80, 3), "shot": (shot, 0.85, 3), "soft": (soft, 0.70, 3), "sear": (sear, 0.75, 3), "stone": (stone, 0.75, 3),
     "heavy": (heavy, 0.90, 1), "taken": (taken, 0.85, 2), "slain": (slain, 0.80, 3), "triumph": (triumph, 0.90, 1),
     "coins": (coins, 0.70, 3), "clink": (clink, 0.40, 3), "hoard": (hoard, 0.75, 1),
+    "streak": (streak, 0.72, 1), "dread": (dread, 0.78, 1),
 }
 
 if __name__ == "__main__":

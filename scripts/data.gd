@@ -22,6 +22,13 @@ const RULES := {
 	ranks = 5, ult_levels = [6, 9, 12, 15, 18],   # each level gives a point. How far a basic ability goes, and the level each rank of an ultimate waits for
 }
 
+## Killstreaks: how many heroes in a row, without dying, it takes until the whole match hears of it, and what each step is called, the last one for that many and more.
+## See scripts/herald.gd.
+const STREAK := {
+	from = 3,
+	names = ["Killing spree", "Rampage", "No quarter", "Unstoppable", "Scourge of God", "Apocalypse"],
+}
+
 ## The ship of Isis, which brings an offering along the river. See scripts/wilds.gd.
 const SHIP := {
 	first = 100.0, every = 125.0,             # when the first one sets out, and how long after one is gone the next does
