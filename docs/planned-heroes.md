@@ -2,7 +2,7 @@
 
 Heroes that are designed but not in the game yet. How to build one is in [making-a-hero.md](making-a-hero.md), with the rules every hero follows.
 
-Each has three parts. **From the design document** is the original text. **Decided since** is what the designer added later. **Still open** has to be answered before the hero is built, so ask rather than guess. Names of abilities are open for every one of them, and so is every number that is not under **Decided since**.
+Each has three parts. **From the design document** is the original text. **Decided since** is what the designer added later. **Still open** has to be answered before the hero is built, so ask rather than guess. A part called **Chosen by Claude** was not decided by the designer, who left it open, so it changes as soon as the designer says otherwise. Names of abilities are open for every one of them, and so is every number that is not under **Decided since**.
 
 | Hero | Fights | In short |
 | --- | --- | --- |
@@ -54,10 +54,15 @@ Each has three parts. **From the design document** is the original text. **Decid
 - He builds turrets to support him. They have low health, and enemies can target them.
 - His gun never reloads, because nothing in the game does.
 
+**Chosen by Claude**
+- One turret can stand at the first rank and three at the last, for 30 seconds each. They shoot his target first, otherwise the nearest enemy.
+- A quick burst of shots at one enemy.
+- A powder keg that he throws. It blows up and knocks enemies back.
+- His ultimate makes him and his turrets fire twice as fast for a few seconds.
+- His innate passive: he can shoot while walking.
+
 **Still open**
-- How many turrets can stand at once, and for how long?
-- Do they shoot whatever is near, or what he shoots?
-- What are his other abilities, his ultimate and his innate passive?
+- Whether the designer wants anything under **Chosen by Claude** changed.
 
 **To plan for:** the name `Turret` is taken in the code. `scripts/turret.gd` is the part of a tower that turns toward its target.
 
