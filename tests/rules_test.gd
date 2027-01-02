@@ -908,11 +908,11 @@ func _osman() -> void:
 	ok("the arrows are in the air first, and the circle is there to see", a.hp == full and g.zones.size() == 1 and g.zones[0].look == "rain" and g.zones[0].r == A.Q.w[4])
 	run(0.4)
 	ok("then they come down on him, once", o.landed == 1 and a.hp < full - 50 and g.zones.is_empty(), full - a.hp)
-	var hurt := a.hp
 	put(o, o.pos - Vector2(1500, 0))  # out of bowshot
 	g.projs.clear()
+	g.events.clear()
 	run(1)
-	ok("and that is all", a.hp >= hurt, [hurt, a.hp, o.order])
+	ok("and that is all", g.events.filter(func(e): return e.k == "hit" and e.id == a.id).is_empty())
 	o = _with_osman()
 	put(a, o.pos + Vector2(400, A.Q.w[4] + a.r - 6))
 	g.use(o, "Q", o.pos + Vector2(400, 0))

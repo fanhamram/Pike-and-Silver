@@ -6,8 +6,8 @@ extends Node3D
 const SOUL := Color("3fe0e6")    ## the light in the dead
 const EARTH := Color("7a5a3c")
 const CLOD := Color("4e3826")
-const MANY := 260                ## arrows drawn at a time
-const EACH := 5                  ## arrows that come down for each archer
+const MANY := 300                ## arrows drawn at a time
+const EACH := 7                  ## arrows that come down for each archer
 const FALL := 0.2                ## how long before they land they come into sight
 const STAND := 1.1               ## how long they stand in the ground
 const SINK := 0.7                ## how long bones lie before the ground takes them back
@@ -195,8 +195,8 @@ func _rain(dt: float) -> void:
 			var left: float = a.t - r.t
 			var dir: Vector3 = down
 			if left > FALL:
-				var up: float = r.t - 0.012 * (i / (r.arrows.size() / EACH))  # each bow's arrows leave one after the other
-				if up < 0 or up > 0.3:
+				var up: float = r.t - 0.04 * (i / (r.arrows.size() / EACH))  # each bow's arrows leave one after the other
+				if up < 0 or up > 0.26:
 					continue
 				dir = (d * 0.62 + Vector3.UP).normalized()
 				at = Vector3(a.from.x, 105, a.from.y) + d * 30 + dir * up * 2600
@@ -209,7 +209,7 @@ func _rain(dt: float) -> void:
 			flock.multimesh.set_instance_transform(n, Transform3D(Basis(x, z_.cross(x), z_).scaled_local(Vector3.ONE * 1.35), at - x * (36 if left <= 0 else 0)))
 			n += 1
 			if left > 0:
-				tails.multimesh.set_instance_transform(far, Transform3D(Basis(x * 130, z_.cross(x), z_), at - x * 95))
+				tails.multimesh.set_instance_transform(far, Transform3D(Basis(x * 170, z_.cross(x) * 1.5, z_ * 1.5), at - x * 115))
 				far += 1
 	flock.multimesh.visible_instance_count = n
 	tails.multimesh.visible_instance_count = far

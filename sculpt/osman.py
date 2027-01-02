@@ -14,7 +14,7 @@ from kratt import tube, turnm
 from face import Face, inside, ringed
 from ornament import VINE, PLATE, MEDAL, BALLS
 S = dict(hand=1.02, head=1.10, leg=1.13, wide=.97, arm=1.03, sunk=0., tris=.66)
-RAMPS['gilt'] = ['1c0c14', '4a2818', '8a5a22', 'c08a34', 'e6bc5c', 'fae6a0', 'fffbe0']; RAMPS['iron'] = ['14110e', '332d28', '5c544c', '8e867a', 'beb6a6', 'e4ddcc', 'ffffff']; RAMPS['coal'] = ['0d0b18', '1a1829', '2a2942', '3f3e5e', '5b5b80', '8888a8', 'c6c6dc']
+RAMPS['gilt'] = ['1c0c14', '4a2818', '8a5a22', 'c08a34', 'e6bc5c', 'fae6a0', 'fffbe0']; RAMPS['iron'] = ['1a110c', '42301f', '785a40', 'a8825e', 'd4a47c', 'f2c49c', 'ffdcb4']; RAMPS['coal'] = ['0d0b18', '1a1829', '2a2942', '3f3e5e', '5b5b80', '8888a8', 'c6c6dc']
 RAMPS['hide2'] = ['0e060d', '1f1013', '37201b', '563525', '7e533a', 'ad825c', 'dfc298']; RAMPS['soul'] = ['043048', '067088', '10b0bc', '3ee4dc', '92fcec', 'd4fff6', 'ffffff']; RAMPS['madder'] = ['1c0612', '460c1c', '7a1824', 'a82a2a', 'c84838', 'e07a5a', 'f8c4a4']
 RAMPS['saffron'] = ['3a1410', '7c3c14', 'b86c18', 'e09a28', 'f4c048', 'fce088', 'fff6d0']; RAMPS['sky'] = ['0c1424', '1b2e46', '2e4e6c', '4a7694', '74a2b8', 'aaccd6', 'e0f0f2']; RAMPS['felt'] = ['3c3040', '6e6068', 'a09088', 'cabca8', 'e8dcc6', 'f8f0e0', 'ffffff']; RAMPS['sable'] = ['0a0608', '1a100f', '30201a', '4e3628', '74543e', 'a0805e', 'd8bc98']
 from surface import MATERIAL; MATERIAL.update(gilt='gold', iron='rust', coal='wool', hide2='leather', soul='none', madder='wool', saffron='damask', sky='wool', felt='felt', sable='hair')
@@ -100,10 +100,11 @@ def head(K, gold, rim, bonep):
     def crown(q): X = q.copy(); X[:, 0] = np.abs(X[:, 0]); return blend(3.5, ell(q, (0, 3.8, -3.2), (7.4, 9.0, 8.6)), ell(X, (0, -3.6, -.6), (5.0, 4.6, 4.6)))
     FC = Face(H(0, .006, .050), .0116 * hk, MOVE, crown); sm = .0116 * hk; cm = FC.cm
     sym = lambda p: A(p + [(-x, y) for x, y in p[::-1]], float)
-    EDGE = ringed(sym([(.1, 9.0), (4.6, 8.8), (7.0, 7.0), (7.15, 2.6), (6.9, -1.4), (6.1, -4.8), (4.5, -7.6), (2.3, -9.5), (.25, -10.1)]), 200)
+    EDGE = ringed(sym([(.1, 9.0), (5.2, 8.9), (7.9, 7.4), (8.3, 2.6), (7.9, -1.4), (6.2, -4.8), (4.5, -7.6), (2.3, -9.5), (.25, -10.1)]), 200)
     EYES = ringed(A([(1.50, 1.98), (2.2, 2.55), (3.3, 3.08), (4.4, 3.22), (5.45, 2.88), (4.6, 2.05), (3.4, 1.62), (2.3, 1.58)], float), 100)
     line = lambda *p: curve([(x, y, 0) for x, y in p], 40)
     BROW = line((.30, 1.1), (.70, 2.75), (1.75, 3.90), (3.5, 4.85), (5.2, 5.20), (6.7, 4.70)); TASH = line((.05, -3.35), (1.2, -3.55), (2.6, -4.05), (4.0, -4.95), (4.9, -6.3), (5.0, -7.7)); CHEEK = line((1.9, -.2), (2.7, -2.0), (3.3, -3.1)); CUT = line((1.0, 7.4), (1.9, 5.2), (2.6, 3.6), (3.3, 1.2), (4.2, -1.2), (4.7, -2.4))
+    def rim_(X): return np.maximum(inside(X[:, :2], EDGE), -2.2 + .25 * np.sin(X[:, 1] * .45) - X[:, 2])   # how far past its edge: round the face in front, and straight down before the ears at the sides
     def two(X, c): T, O, D = along(np.stack([X[:, 0], X[:, 1], 0 * X[:, 0]], 1), c); return T, np.sqrt((O * O).sum(1)), O[:, 1]
     def relief(q, X):
         "signed distances, in centimetres: to the brow, to the moustache (and how far along it), to the crease of the cheek, to the sword cut"
@@ -114,20 +115,20 @@ def head(K, gold, rim, bonep):
     def mask(P):
         q, X = mq(P); raw = FC.raw(q); near = (np.abs(raw) < 1.8) & (X[:, 2] > -3.2); d = np.maximum(np.abs(raw) - .3, -X[:, 2] - 3.); Y = X[near]; Q = q[near]; r = raw[near]; b, m, T, c, s = relief(Q, Y)
         r = r - .34 * sst(.16, -.30, b) - .46 * sst(.10, -.5, m) + .07 * np.sin(two(Y, TASH)[2] * 16 + 1) * (m < 0) + .16 * np.exp(-(c / .22) ** 2) - .10 * np.exp(-((np.abs(inside(Y[:, :2], EYES)) - .18) / .16) ** 2) + .16 * np.exp(-((Y[:, 1] + 5.08) / .15) ** 2) * (Y[:, 0] < 1.55) + .15 * np.exp(-(s / .8) ** 2) - .07 * np.exp(-((s - 1.6) / .6) ** 2)
-        e = inside(Y[:, :2], EDGE); r = r - .10 * np.exp(-((e - .30) / .20) ** 2) + .05 * (noise(P[near], 42) - .5); o = smax(np.abs(r - .06) - .27, -e, .10); o = smax(o, inside(Y[:, :2], EYES), .08); d[near] = o
+        e = rim_(Y); r = r - .10 * np.exp(-((e - .30) / .20) ** 2) + .05 * (noise(P[near], 42) - .5); o = smax(np.abs(r - .06) - .27, -e, .10); o = smax(o, inside(Y[:, :2], EYES), .08); d[near] = o
         ea, rg = ears(X); hook = np.minimum(rbox(X, (0, 7.4, 4.75), (.42, 1.1, .35), .12), ring(X, (0, 6.35, 5.35), (1., 0, 0), .36, .15)); return np.minimum(np.minimum(d, hook), np.minimum(ea, rg)) * sm * .88
     def maskp(t):
         q, X = mq(t['P']); b, m, T, c_, s = relief(q, X); k = value(t); fr = X[:, 2] > -1; c = metal('iron', k0=.02)(t); pat = sst(.46, .70, noise(t['P'], 30) + .5 * (noise(t['P'], 95) - .5)); c = mix(c, c * [.66, .62, .66], .50 * pat); c = mix(c, tone(k - .02, 'rust') * [.9, .85, .85], .55 * sst(.62, .80, noise(t['P'], 55)) * sst(.85, .45, t['ao']))
         c = mix(c, c * [.34, .32, .42], .75 * np.exp(-((inside(X[:, :2], EYES) + .25) / .32) ** 2) * fr); hair = .5 + .5 * np.sin(two(X, TASH)[2] * 16 + 1); dk = tone(.06 + .30 * k + .16 * hair, 'iron'); c = mix(c, dk, .85 * sst(.05, -.10, m) * fr); c = mix(c, c * [.35, .33, .42], .8 * np.exp(-((m - .10) / .12) ** 2) * fr)
         ch = .5 + .5 * np.sin(X[:, 0] * 13 + X[:, 1] * 7); c = mix(c, tone(.10 + .32 * k + .16 * ch, 'iron'), .8 * sst(.04, -.10, b) * fr); c = mix(c, c * [.40, .38, .46], .7 * np.exp(-((b - .09) / .10) ** 2) * fr); c = mix(c, c * [.45, .42, .50], .6 * np.exp(-(c_ / .18) ** 2) * fr); c = mix(c, c * [.30, .26, .34], .85 * np.exp(-((X[:, 1] + 5.08) / .11) ** 2) * (X[:, 0] < 1.6) * fr)
         c = mix(c, tone(k + .34, 'iron'), .8 * np.exp(-(s / .75) ** 2) * fr); c = mix(c, c * [.4, .38, .46], .6 * np.exp(-((s - 1.25) / .25) ** 2) * fr)   # bare metal in the cut
-        hi = np.exp(-(q[:, 0] / .32) ** 2) * sst(-2.6, -1.4, q[:, 1]) * sst(4., 2.6, q[:, 1]); c = mix(c, tone(k + .28, 'iron'), .5 * hi); e = inside(X[:, :2], EDGE); dots = np.hypot(e - .55, (((np.arctan2(X[:, 0], X[:, 1] + 1) * 9) % 1) - .5) * .75); c = mix(c, c * [.38, .36, .44], sst(.20, .13, dots) * (X[:, 2] > -2)); ea, rg = ears(X); c = mix(c, metal('bronze', k0=-.06)(t), sst(.10, .04, np.minimum(ea, rg)) * sst(6.55, 6.75, X[:, 0]))
-        return mix(tone(k - .25, 'coal'), c, np.maximum(sst(-.1, .1, FC.raw(q) + .12), X[:, 0] > 6.9))
+        hi = np.exp(-(q[:, 0] / .32) ** 2) * sst(-2.6, -1.4, q[:, 1]) * sst(4., 2.6, q[:, 1]); c = mix(c, tone(k + .28, 'iron'), .5 * hi); e = rim_(X); dots = np.hypot(e - .55, (((np.arctan2(X[:, 0], X[:, 1] + 1) * 9) % 1) - .5) * .75); c = mix(c, c * [.38, .36, .44], sst(.20, .13, dots) * (X[:, 2] > -2)); ea, rg = ears(X); c = mix(c, metal('bronze', k0=-.06)(t), sst(.10, .04, np.minimum(ea, rg)) * sst(6.55, 6.75, X[:, 0]))
+        return mix(tone(k - .30, 'iron') * [.7, .62, .62], c, np.maximum(sst(-.1, .1, FC.raw(q) + .12), X[:, 0] > 6.9))
     add('mask', mask, H(-.120, -.155, -.02), H(.120, .095, .165), 3000, Wt(Head=1), maskp, h=.0027, res=2.7, squash=(1, 1, .5), soft=.0035)
     def skull(P):   # bare bone behind the mask, with the jaw's angle and the hollow of the temple; two pits behind the eye holes
         q, X = mq(P); d = FC.raw(q) + .62; d = smax(d, -7.3 - q[:, 1] + .55 * np.maximum(2. - q[:, 2], 0), .8); d = blend(.5, d, cap(X, (5.9, -.6, -3.0), (5.3, -6.0, -1.2), .95, .85), cap(X, (5.3, -6.0, -1.2), (2.2, -8.6, 3.4), .85, .8), cap(X, (6.3, .2, -2.6), (6.0, .2, 2.0), .6)); d = smax(d, -ell(X, (7.4, 2.6, .2), (1.3, 1.9, 2.1)), .5); d = smax(d, -ell(X, (3.5, 2.5, 3.2), (2.25, 1.35, 1.9)), .25); return d * sm * .9
     def skullp(t):   # his eyes: a small cold light at the back of each
-        q, X = mq(t['P']); c = bonep(t, .04); c = mix(c, c * [.5, .42, .45], .6 * sst(4.5, 7., q[:, 1])); r = np.hypot((X[:, 0] - 3.45) / 1.25, (X[:, 1] - 2.45) / .70); front = X[:, 2] > 0; c = mix(c, tone(value(t) - .3, 'coal'), front * (X[:, 0] < 5.6)); c = mix(c, A([.012, .016, .04]), front * sst(2.3, 1.3, r)); f = front * sst(1.10, .15, r); c = mix(c, tone(.30 + .65 * f, 'soul'), sst(0, .45, f)); return glow(c, f)
+        q, X = mq(t['P']); c = bonep(t, .04); c = mix(c, c * [.5, .42, .45], .6 * sst(4.5, 7., q[:, 1])); r = np.hypot((X[:, 0] - 3.45) / 1.25, (X[:, 1] - 2.45) / .70); front = X[:, 2] > 0; c = mix(c, tone(value(t) - .3, 'coal'), front * sst(-.7, -1.4, inside(X[:, :2], EDGE))); c = mix(c, A([.012, .016, .04]), front * sst(2.3, 1.3, r)); f = front * sst(1.10, .15, r); c = mix(c, tone(.30 + .65 * f, 'soul'), sst(0, .45, f)); return glow(c, f)
     add('skull', skull, H(-.125, -.17, -.14), H(.125, .145, .125), 1100, Wt(Head=1), skullp, h=.0042, res=1.9)
     # ---- the cap of white felt, its top folded over behind and hanging like a sleeve; a band of gold work round the brow
     HW, HB, HZ = [(.02, .108), (.08, .1105), (.13, .1095), (.27, .102), (.37, .108), (.44, .116)], [(.02, .119), (.08, .122), (.13, .120), (.27, .100), (.37, .074), (.44, .050)], [(.02, .004), (.12, .000), (.27, -.018), (.37, -.040), (.44, -.074)]
@@ -162,9 +163,9 @@ def head(K, gold, rim, bonep):
             T, O, D = along(q, c); n = np.stack([0 * T, D[:, 2], -D[:, 1]], 1); s = O[:, 0] * np.cos(a) + (O * n).sum(1) * np.sin(a); h_ = np.sqrt(np.maximum((O * O).sum(1) - s * s, 0)); w = prof(T, [(0, .0050), (.12, .0100), (.45, .0290), (.75, .0330), (.90, .0210), (1, .001)]) * (1 + .05 * np.sin(T * 170 + 3 * np.sign(s))); e = (np.hypot(s / w, h_ / .0070) - 1) * .0062; me = e < d; W = np.where(me, np.abs(s), W); TT = np.where(me, T, TT); d = smin(d, e, .003)
         return d, W, TT
     def plume(P): return strands((P - HC) / hk)[0] * hk
-    def plumep(t): d, w, T = strands((t['P'] - HC) / hk); k = value(t) + .04; br = .5 + .5 * np.sin(w * 900 - T * 260); c = mix(tone(k + .10 * br, 'madder'), tone(k + .04 + .12 * br, 'saffron'), sst(.16, .36, T)); c = mix(c, tone(k + .05 + .10 * br, 'felt'), sst(.62, .95, T)); return mix(c, tone(k - .1, 'hide2'), sst(.0032, .0012, w) * .22)
+    def plumep(t): d, w, T = strands((t['P'] - HC) / hk); k = value(t) + .04; br = .5 + .5 * np.sin(w * 900 - T * 260); c = mix(tone(k + .10 * br, 'madder'), tone(k + .04 + .12 * br, 'saffron'), sst(.62, .90, T + .05 * br)); return mix(c, tone(k - .1, 'hide2'), sst(.0032, .0012, w) * .22)
     bz = lambda P: along((P - HC) / hk, PL[4][0])[0]
-    add('plume', plume, H(-.24, .150, -.49), H(.24, .790, .165), 3000, Wt(Head=lambda P: sst(.10, .02, bz(P)) + 1e-3, Feather=lambda P: sst(.02, .10, bz(P)) * sst(.55, .30, bz(P)), FeatherMid=lambda P: sst(.30, .55, bz(P)) * sst(.90, .60, bz(P)), FeatherTip=lambda P: sst(.60, .90, bz(P))), plumep, h=.0052, res=1.2, stuff=dict(madder='feather', saffron='feather', felt='feather', hide2='none'))
+    add('plume', plume, H(-.24, .150, -.49), H(.24, .790, .165), 3000, Wt(Head=lambda P: sst(.10, .02, bz(P)) + 1e-3, Feather=lambda P: sst(.02, .10, bz(P)) * sst(.55, .30, bz(P)), FeatherMid=lambda P: sst(.30, .55, bz(P)) * sst(.90, .60, bz(P)), FeatherTip=lambda P: sst(.60, .90, bz(P))), plumep, h=.0052, res=1.2, stuff=dict(madder='feather', saffron='feather', hide2='none'))
 
 def below(K, gold, rim, sec, py):
     J, add, Wt, value, metal, dy = K.J, K.add, K.Wt, K.value, K.metal, K.up; FL = .84
@@ -260,8 +261,8 @@ def arms(K, gold, rim, bonep):
                 for q in (.34, .60): d = np.minimum(d, smax(np.abs(r - R - .005) - .0060, np.maximum(np.abs(t - q) * F.L - .0085, np.cos(a - pi) * .05 - .0), .003))
                 return d
             def guardp(t, F=F):
-                u, r, a = F(t['P']); b = np.maximum(np.cos(a - pi), 0); top = .16 - .36 * b ** 5; e = np.minimum(u - top, .96 - u) * F.L; k = value(t); c = metal('iron', k0=.10)(t); wv = np.sin(u * 60 + 6 * noise(t['P'], 22)); c = mix(c, c * [.80, .80, .86], .5 * sst(.1, .8, wv)); c = rim(c, t, sst(.0100, .0085, e)); p = MEDAL(.5 + ((a - pi + pi) % (2 * pi) - pi) * r / .080, .5 - (u - .30) * F.L / .15); ab = np.abs((a - pi + pi) % (2 * pi) - pi); p = MEDAL(.5 + (ab - pi) * r / .080 * np.sign(a), .5 - (u - .30) * F.L / .15); c = rim(c, t, sst(.004, -.012, p) * (np.cos(a - pi) > .3), .5); st = np.max([sst(.0095, .0085, np.abs(u - q) * F.L) for q in (.34, .60)], 0) * (np.cos(a - pi) < .05); c = dark(mix(c, tone(k, 'hide2'), st), st, .4); return c
-            lo, hi = around([F.at(-.25), F.at(1.)], .100); add('guard', guard, lo, hi, 900, Wt(**{fa: 1}), guardp, h=.0044, res=1.4, stuff=dict(iron='steel'))
+                u, r, a = F(t['P']); b = np.maximum(np.cos(a - pi), 0); top = .16 - .36 * b ** 5; e = np.minimum(u - top, .96 - u) * F.L; k = value(t); c = metal('steel', k0=.0)(t) * [1.16, 1.0, .80]; wv = np.sin(u * 60 + 6 * noise(t['P'], 22)); c = mix(c, c * [.80, .80, .86], .5 * sst(.1, .8, wv)); c = rim(c, t, sst(.0100, .0085, e)); p = MEDAL(.5 + ((a - pi + pi) % (2 * pi) - pi) * r / .080, .5 - (u - .30) * F.L / .15); ab = np.abs((a - pi + pi) % (2 * pi) - pi); p = MEDAL(.5 + (ab - pi) * r / .080 * np.sign(a), .5 - (u - .30) * F.L / .15); c = rim(c, t, sst(.004, -.012, p) * (np.cos(a - pi) > .3), .5); st = np.max([sst(.0095, .0085, np.abs(u - q) * F.L) for q in (.34, .60)], 0) * (np.cos(a - pi) < .05); c = dark(mix(c, tone(k, 'hide2'), st), st, .4); return c
+            lo, hi = around([F.at(-.25), F.at(1.)], .100); add('guard', guard, lo, hi, 900, Wt(**{fa: 1}), guardp, h=.0044, res=1.4)
         else:
             def fore(P, F=F): return np.minimum(tube(P, A([F.at(.02, .012), F.at(.3, .020), F.at(.6, .021), F.at(1.0, .013)]), [(0, .018), (.25, .0115), (.8, .0125), (1, .0185)]), tube(P, A([F.at(-.05, -.010), F.at(.3, -.016), F.at(.6, -.017), F.at(.97, -.014)]), [(0, .023), (.2, .0135), (.8, .0100), (1, .0130)]))
             lo, hi = around([El, Wr], .055); add('fore', fore, lo, hi, 460, Wt(**{fa: 1}), lambda t: bonep(t, .05), h=.0042, res=1.2)
