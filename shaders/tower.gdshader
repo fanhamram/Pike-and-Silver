@@ -9,6 +9,7 @@ uniform float painted = 0.62; // how much of the light is already in the texture
 uniform vec3 magic : source_color = vec3(1.0, 0.55, 0.15);
 uniform float heat = 0.0; // 0 at rest, 1 at its hottest
 uniform float hit = 0.0;
+uniform float life = 1.0; // 0: whatever glowed has gone out for good
 #include "res://shaders/hours.gdshaderinc"
 varying vec3 where;
 varying flat float seen;
@@ -24,7 +25,7 @@ void vertex() {
 void fragment() {
 	vec3 c = texture(albedo_tex, UV).rgb * tint.rgb;
 	vec3 f = texture(feel_tex, UV).rgb;
-	float lit = smoothstep(0.12, 0.75, 1.0 - f.r);
+	float lit = smoothstep(0.12, 0.75, 1.0 - f.r) * life;
 	float metal = f.b;
 	float edge = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 	vec3 n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
