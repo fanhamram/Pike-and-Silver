@@ -16,6 +16,7 @@ var growths := Growths.new(self)  ## what Leshy's abilities look like
 var winds := Winds.new(self)      ## and what Kratt's do
 var flames := Flames.new(self)    ## and Condamne's fire
 var risen := Risen.new(self)      ## and Osman's dead
+var bulwark := Bulwark.new(self)  ## and Swan's shield and wagons
 var beams := Beams.new(self)      ## and the towers'
 var impacts := Impacts.new(self)  ## what a blow does to whoever it hits
 var sun := DirectionalLight3D.new()
@@ -68,6 +69,7 @@ func _ready() -> void:
 	add_child(winds)
 	add_child(flames)
 	add_child(risen)
+	add_child(bulwark)
 	add_child(beams)
 	add_child(impacts)
 
@@ -387,6 +389,7 @@ func set_game(game: Game, hero: Unit) -> void:
 	winds.clear()
 	flames.clear()
 	risen.clear()
+	bulwark.clear()
 	beams.clear()
 	impacts.clear()
 	for f in falling:
@@ -512,6 +515,7 @@ func frame(dt: float) -> void:
 	winds.frame(dt)
 	flames.frame(dt)
 	risen.frame(dt)
+	bulwark.frame(dt)
 	beams.frame(dt)
 	impacts.frame(dt)
 
