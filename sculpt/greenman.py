@@ -1,10 +1,11 @@
-"""The Green Man, a wild spirit of the forest in the shape of a man: vines laid like muscles, plates of bark, and a coat of autumn leaves.
+"""The Green Man, a wild spirit of the forest in the shape of a man: vines wound about each other, plates of bark, and a coat of autumn leaves.
 python greenman.py out.pkl [final]
 
 The designer's words: "a human mass of vines, leaves, and bark, in autumn colors".
 From the references. Green men walked in English pageants all through these years, to clear the crowd. In Chester in 1610 there were two, in a habit "Embroydred and Stitch'd on with
 Ivie-leaves", with "a huge black shaggie Hayre, Savage-like" and "Ivie Garlands upon their heads"; an inn sign of the 1680s had "a kind of Hercules with ... green leaves about his pudenda and
-head". So he is built like a Hercules, with leaves on his head, his shoulders and about his hips, and bare between them. In the carved leaf faces of churches the leaves grow out of the brow,
+head". So he is built like a Hercules, with leaves on his head, his shoulders and about his hips. But he is no statue: the designer did not like him with a stomach of muscles, so
+between the chest and the hips he is an old twisted stem, with one leafy vine climbing across him. In the carved leaf faces of churches the leaves grow out of the brow,
 the cheeks and the chin and make the hair and the beard, and many of them have vines coming out of the corners of the mouth. In autumn a leaf turns from its edge inward and the veins are the
 last to lose their green, which is how each leaf here is painted.
 He must never be taken for Leshy: no skull, no antlers, no hood, no fungus and nothing open in his chest. He has a man's face, a man's hands and a man's bare feet, he stands upright,
@@ -39,7 +40,7 @@ def flesh(K):
     def side(P): X = P.copy(); X[:, 0] = np.abs(X[:, 0]); return X
     def body(P):
         X = side(P); y = P[:, 1] - dy; r = np.hypot(P[:, 0], (P[:, 2] + .006) / .74); d = (r - prof(y, T)) * .78; d = smax(d, np.maximum(y - 1.68, .86 - y), .02)
-        d = blend(.045, d, ell(X, py(.108, 1.385, .112), (.122, .078, .066)), cap(X, py(.215, 1.40, -.055), py(.125, 1.16, -.075), .070, .045)); d = blend(.05, d, cap(X, py(.050, 1.60, -.035), py(.255, 1.525, -.030), .062, .066), ell(X, py(.090, .945, -.090), (.098, .100, .080))); return blend(.03, d, cap(P, py(0, 1.56, -.01), K.HC + [0, -.05, -.02], .088, .080)) - .016 * np.exp(-(P[:, 0] / .020) ** 2) * (P[:, 2] > 0) * 0
+        d = blend(.045, d, ell(X, py(.100, 1.380, .098), (.130, .092, .062)), cap(X, py(.215, 1.40, -.055), py(.125, 1.16, -.075), .070, .045)); d = blend(.05, d, cap(X, py(.050, 1.60, -.035), py(.255, 1.525, -.030), .062, .066), ell(X, py(.090, .945, -.090), (.098, .100, .080))); return blend(.03, d, cap(P, py(0, 1.56, -.01), K.HC + [0, -.05, -.02], .088, .080)) - .016 * np.exp(-(P[:, 0] / .020) ** 2) * (P[:, 2] > 0) * 0
     K.body, K.L = body, {}
     for s, x in (('L', 1), ('R', -1)):
         m = A([x, 1, 1]); Sh, El, Wr, Th, Kn, An = [J[k] * m for k in ('shoulder', 'elbow', 'wrist', 'thigh', 'knee', 'ankle')]; U, F = Limb(Sh, El), Limb(El, Wr); T_, Q = Limb(Th + A([0, .02, 0]), Kn), Limb(Kn, An); big = 1.0 if x > 0 else 1.06   # he strikes with his right
@@ -70,11 +71,15 @@ def vined(K, name, f, L, lo, hi, tris, w, core=.011, h=.0055, res=1., heart=None
 def trunk(K):
     dy, py, Wt, r = K.up, K.py, K.Wt, K.rng; L = []; f = K.body; j = lambda a=.006: r.uniform(-a, a, 3)
     def put(pts, rad, sink=.30): L.append(lie(f, [A(p) + [0, dy, 0] + j() for p in pts], rad, sink))
+    # from the hips to the ribs they wind about him and about each other, as on an old stem of wisteria. Nothing here may mirror the other side or run straight down: that reads as a stomach with muscles
+    def wind(a0, turn, y0, y1, rad, sink, n=7): u = np.linspace(0, 1, n); a = a0 + turn * u; L.append(lie(f, np.stack([np.sin(a) * .21, y0 + (y1 - y0) * u + dy, np.cos(a) * .16], 1) + r.uniform(-.008, .008, (n, 3)), [(0, rad * .8), (.2, rad), (.5, rad * r.uniform(.78, 1.)), (.8, rad), (1, rad * .55)], sink))
+    for i in range(17): wind(2 * pi * i / 17 + r.normal(0, .05), 1.75 + r.normal(0, .12), .955, 1.335 + r.uniform(-.02, .02), r.choice([.017, .020, .024, .027]), .36)
+    for a0, turn, y1, rad in ((.35, -2.0, 1.33, .018), (2.6, -2.3, 1.34, .022), (-2.5, -2.3, 1.34, .020), (-1.1, -2.2, 1.35, .024)): wind(a0, turn, .965, y1, rad, .04)   # and a few the other way, over the rest
+    K.climb = [A(p) + [0, dy, 0] for p in ((.205, .97, .10), (.135, 1.06, .16), (.035, 1.17, .17), (-.060, 1.28, .17), (-.120, 1.38, .17), (-.185, 1.47, .12), (-.250, 1.535, .02))]   # one climbs right across him to his shoulder, with leaves on it
+    c, rr = lie(f, K.climb, [(0, .019), (.3, .024), (.7, .021), (1, .015)], -.45); L.append((c, rr)); K.climb = c; t = np.linspace(0, 1, len(c)); d = nrm(np.gradient(c, axis=0)); g = grad(f, c, .01); L.append((c + (np.cross(d, g) * np.cos(t * 17)[:, None] + g * np.sin(t * 17)[:, None]) * .024, .0105))   # and a thin one goes up round it
     for x in (1, -1):
         X = lambda *p: (p[0] * x, p[1], p[2])
         for i in range(6): u = i / 5; put([X(.012, 1.462 - .158 * u, .17), X(.085, 1.462 - .165 * u - .012 * np.sin(pi * u), .19), X(.180, 1.455 - .115 * u, .14), X(.255, 1.455 - .070 * u, .065)], [(0, .013), (.3, .0235), (.7, .0215), (1, .013)])   # chest, a fan from the breastbone to the arm
-        for i, (a, b) in enumerate(((.030, .024), (.080, .062))): put([X(a, 1.285, .16), X(a * 1.06, 1.20, .15), X(a, 1.10, .14), X(b, .98, .14)], [(0, .015), (.14, .027), (.27, .019), (.42, .027), (.55, .019), (.72, .026), (1, .016)])   # belly, in knots
-        for i in range(5): u = i / 4; put([X(.205 - .03 * u, 1.315 - .115 * u, .035 + .0 * u), X(.165, 1.235 - .125 * u, .115), X(.112, 1.14 - .115 * u, .14), X(.082, 1.075 - .09 * u, .14)], [(0, .012), (.35, .0205), (1, .012)])   # flanks
         for i in range(6): u = i / 5; put([X(.235, 1.43 - .03 * u, -.055), X(.205 - .02 * u, 1.35 - .10 * u, -.125), X(.110, 1.28 - .17 * u, -.155), X(.022, 1.20 - .17 * u, -.14)], [(0, .014), (.4, .0235), (1, .013)])   # the wings of the back
         for i in range(4): u = i / 3; put([X(.030, 1.635 - .10 * u, -.085), X(.105, 1.565 - .07 * u, -.100), X(.200, 1.540 - .03 * u, -.075), X(.285, 1.530 - .01 * u, -.040)], [(0, .015), (.5, .0235), (1, .014)])   # neck to shoulder
         put([X(.010, 1.492, .12), X(.095, 1.508, .11), X(.190, 1.522, .07), X(.275, 1.530, .01)], [(0, .019), (.5, .0165), (1, .018)], .15)   # collar bone
@@ -244,6 +249,8 @@ def foliage(K):
         for t, a, z in ((.52, .2, .10), (.66, 2.6, .11)): sprout(l.U, l.arm, t, a * x, z, 1., 'upper' + s)
         for t, a, z in ((.90, .9, .12), (.86, -.9, .115), (.90, 2.6, .12), (.84, -2.4, .115), (.10, 1.5, .11), (.16, -2.7, .12)): sprout(l.Q, l.leg, t, a * x, z, -1., 'shin' + s)
         cu, cv = l.lash; leaf('ivy', cu[3], (.6 * x, -.7, .3), (.2, .2, 1), .100, 1, 'lash' + s); leaf('beech', cu[4], (-.6 * x, -.7, .2), (0, .2, 1), .100, 0, 'lash' + s); leaf('ivy', cv[3], (.1, -1., -.3), (0, .2, -1), .100, 2, 'lash' + s)
+    c = K.climb; d = nrm(np.gradient(c, axis=0)); g = grad(K.body, c, .01)
+    for u, side, size, hue, kd in ((.16, -1, .105, 2, 'ivy'), (.30, 1, .120, 1, 'vine'), (.43, -1, .115, 0, 'ivy'), (.57, 1, .110, 2, 'ivy'), (.70, -1, .125, 1, 'vine')): i = int(u * (len(c) - 1)); o = nrm(np.cross(d[i], g[i])) * side; leaf(kd, c[i] + g[i] * .022, o * .8 + d[i] * .25 + g[i] * .30 + A([0, -.35, 0]), g[i] + A([0, .25, 0]), size, hue, 'climb')
     B = K.leaves = Leaves(L); ix = {b[0]: i for i, b in enumerate(K.bones)}; zn = {z: A([q == z for q in B.zone]) for z in set(B.zone)}
     def w(B, i, P):
         o = np.zeros((len(P), len(K.bones))); ro = B.o[i]
@@ -251,6 +258,7 @@ def foliage(K):
             m = zn[z][i]
             if m.any():
                 W = K.Wt(**k)(ro[m]); o[m] = W
+        m = zn['climb'][i]; o[m] = K.wT(ro[m]) if m.any() else o[m]
         give('hair', Head=1); give('brow', Head=1); give('beard', Head=lambda Q: 1 - .75 * K.be(Q - [0, .05, 0]), Beard=lambda Q: .75 * K.be(Q - [0, .05, 0]) + 1e-4)
         arm = lambda x: (lambda Q: .95 * sst(.17, .40, Q[:, 0] * x)); cp = lambda Q: .8 * sst(1.50 + dy, 1.28 + dy, Q[:, 1]) * (Q[:, 2] < -.05); give('coat', Chest=lambda Q: 1 - arm(1)(Q) - arm(-1)(Q) + 1e-4, UpperArm_L=arm(1), UpperArm_R=arm(-1)); give('cape', Chest=lambda Q: 1 - cp(Q) + 1e-4, Cape=lambda Q: cp(Q) * sst(1.20 + dy, 1.36 + dy, Q[:, 1]), CapeTip=lambda Q: cp(Q) * sst(1.36 + dy, 1.20 + dy, Q[:, 1]))
         m = zn['kilt'][i]
