@@ -265,7 +265,7 @@ func regrid() -> void:
 	var n := GameMap.CELLS
 	var ground := GameMap.solid.duplicate()
 	var circles: Array[Vector3] = []
-	for tr in GameMap.trees:
+	for tr in GameMap.trees + GameMap.blocks:
 		circles.append(tr)
 	for u in solid_structs:
 		circles.append(Vector3(u.pos.x, u.pos.y, u.r))
@@ -427,6 +427,9 @@ func collide(u: Unit) -> void:
 	for side in 2:
 		var c: Vector2 = GameMap.CORNER[side]
 		var d := u.pos.distance_to(c)
+		if d < GameMap.TERRACE + 100:
+			for b in GameMap.blocks:
+				_push(u, Vector2(b.x, b.y), b.z + u.r * 0.7)
 		var p := GameMap.WALL_HALF + u.r * 0.8
 		if absf(d - GameMap.BASE_R) >= p:
 			continue
@@ -477,6 +480,8 @@ func next_target(team: int, l: int) -> Unit:
 # ---------------------------------------------------------------- combat
 
 func mitigate(src: Unit, tg: Unit, amt: float, type: String) -> float:
+	if type == "pure":
+		return amt
 	var a := ((tg.mres if type == "magic" else tg.armor + (tg.lent if tg.lent_t > 0 else 0.0)) + tg.crowd * gift(tg, "tough")) * (1 - tg.melt if tg.melt_t > 0 else 1.0) * (1 - tg.shred if tg.shred_t > 0 else 1.0)
 	var hero := src != null and src.kind == "hero"
 	if hero and type == "phys":
@@ -1337,8 +1342,12 @@ func use(h: Unit, key: String, at: Vector2) -> bool:
 		return true
 	if not can_act(h) or h.mute > 0 or h.cast or not ready(h, key):
 		return false
-	if h.root > 0 and h.shape() + key in ["augustineE", "greenmanW", "werewolfQ", "golemQ"]:  # held fast, they can't go anywhere
-		return false
+	if h.shape() + key in ["augustineE", "greenmanW", "werewolfQ", "golemQ"]:   # these take them somewhere
+		if h.root > 0:  # held fast, they can't go anywhere
+			return false
+		var ends: Vector2 = h.pos + ((at - h.pos).normalized() * a.range if h.shape() + key == "augustineE" else (at - h.pos).limit_length(a.range))
+		if h.bot and GameMap.at_home(1 - h.team, ends):  # computer players don't throw themselves into the enemy's spring
+			return false
 	if h.form and key == "R":  # the same key turns them back
 		change(h, "")
 		return true
@@ -1819,7 +1828,7 @@ func _look() -> void:
 	for u in units:
 		if not u.dead and (u.kind != "struct" or u.sub == "banner"):
 			for team in 2:
-				u.hidden[team] = team != u.team and not _spotted(u, eyes[team]) and not Beacons.shows(self, team, u)
+				u.hidden[team] = team != u.team and u.trespass <= 0 and not _spotted(u, eyes[team]) and not Beacons.shows(self, team, u)
 
 ## Whether any of them makes out `u`.
 func _spotted(u: Unit, eyes: Dictionary) -> bool:
@@ -1843,7 +1852,7 @@ func _watch(u: Unit) -> void:
 			if seen[0] and seen[1]:
 				break
 	for team in 2:
-		u.hidden[team] = not seen[team] and not Beacons.shows(self, team, u)
+		u.hidden[team] = not seen[team] and u.trespass <= 0 and not Beacons.shows(self, team, u)
 
 ## An attack or ability gives away whoever makes it from the brush, at once and for a moment after.
 func _stir(u: Unit) -> void:
@@ -1867,7 +1876,7 @@ func _unveil(u: Unit) -> void:
 # ---------------------------------------------------------------- shop
 
 func at_shop(h: Unit) -> bool:
-	if h.dead or h.pos.distance_to(GameMap.HOME[h.team]) < 420:
+	if h.dead or GameMap.at_home(h.team, h.pos):
 		return true
 	for s in GameMap.SHOPS:
 		if h.pos.distance_to(s) < 290:
@@ -2055,6 +2064,7 @@ func step() -> void:
 	Serpent.step(self, dt)
 	Urn.step(self, dt)
 	_tick_thrones(dt)
+	_tick_guard(dt)
 	var keep: Array[Unit] = []
 	for u in units:
 		if not u.dead or u.kind == "hero" or u.kind == "struct" and u.sub != "banner":
@@ -2262,7 +2272,7 @@ func _tick_hero(h: Unit, dt: float) -> void:
 		h.veil -= dt
 	heal(h, h.regen * dt * (1.0 if h.combat > 0 else 1.8))
 	h.mana = minf(h.max_mana, h.mana + h.mana_regen * dt)
-	if h.pos.distance_to(GameMap.HOME[h.team]) < 340:
+	if GameMap.at_home(h.team, h.pos):
 		heal(h, h.max_hp * 0.16 * dt)
 		h.mana = minf(h.max_mana, h.mana + h.max_mana * 0.16 * dt)
 	if h.owed > 0:  # the damage Augustine shrugged off catches up
@@ -3591,6 +3601,24 @@ func _tick_hush(z: Dictionary) -> void:
 		if not walled(z.team, z.pos, u.pos):
 			silence(z.src, u, z.mute, z.pos)
 		damage(z.src, u, z.dmg, "magic", { cast = z.cast, from = z.pos })
+
+## The spring of each base strikes enemies on its terrace, again and again until they leave or fall. Nobody gets the blow: a kill goes to the hero who fought them last.
+func _tick_guard(dt: float) -> void:
+	for u in units:
+		if u.dead or u.team > 1 or u.kind == "struct" and u.maker == null or not GameMap.at_home(1 - u.team, u.pos):
+			u.trespass = 0
+			continue
+		var beats := _guard_beats(u.trespass)
+		u.trespass += dt
+		if _guard_beats(u.trespass) > beats:
+			damage(null, u, u.max_hp * Data.GUARD.share, "pure", { beam = true, over = true })
+
+static func _guard_beats(time: float) -> int:
+	return maxi(0, floori((time - Data.GUARD.wait) / Data.GUARD.beat + 1.001))
+
+## Whether `u` is on its own terrace, where only those go after it who want to be struck down, and h cannot reach it from here.
+func sheltered(h: Unit, u: Unit) -> bool:
+	return GameMap.at_home(u.team, u.pos) and h.pos.distance_to(u.pos) - u.r > h.attack_range
 
 ## A god defends itself with blows you can see coming.
 func _tick_thrones(dt: float) -> void:

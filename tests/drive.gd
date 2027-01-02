@@ -16,7 +16,7 @@ func _init() -> void:
 		await process_frame
 	await frames(4)
 	RenderingServer.render_loop_enabled = false  # only draw the frames that are saved; needs --fixed-fps 60
-	for s in ["start", "lanes", "lane", "fight", "jacques", "leshy", "kratt", "condamne", "osman", "corvino", "swan", "greenman", "kalthoff", "jacinto", "silenced", "wolfe", "golem", "innates", "innates_more", "learn", "base", "enemy", "shop", "end", "account"]:
+	for s in ["start", "lanes", "lane", "fight", "jacques", "leshy", "kratt", "condamne", "osman", "corvino", "swan", "greenman", "kalthoff", "jacinto", "silenced", "wolfe", "golem", "innates", "innates_more", "learn", "base", "enemy", "stall", "shop", "end", "account"]:
 		if want.is_empty() or s in want:
 			var t := Time.get_ticks_msec()
 			await call(s)
@@ -1165,6 +1165,47 @@ func enemy() -> void:
 		m.world.look_at_point = GameMap.CORNER[1] + Vector2(-1250, 1100)
 	await snap("enemy")
 	print("  open gate 2: ", not m.g.ward_up(1, 1), ", shut gate 3: ", m.g.ward_up(1, 2))
+
+## A click on a shop: at home it opens at once, and in the jungle when they get there.
+func stall() -> void:
+	await new_match("jacques", 1)
+	ff(2)
+	await frames(30)
+	var at := func(p: Vector2): return m.world.on_screen(p, 80)
+	click(at.call(GameMap.MARKET[0]))
+	await frames(3)
+	print("  a click on the shop at home opens it: ", m.hud.sheet_is == "shop" and m.me.pos.distance_to(GameMap.HOME[0]) < 100)
+	key(KEY_ESCAPE)
+	put(m.me, GameMap.MARKET[0] + Vector2(520, 40))
+	await frames(90)
+	click(at.call(GameMap.MARKET[0]))
+	await frames(3)
+	var early: bool = m.hud.sheet_is == "shop"
+	var took := 0
+	while m.hud.sheet_is == "" and took < 1200:
+		took += 1
+		await process_frame
+	print("  and from outside the wall they walk in first: ", not early and m.hud.sheet_is == "shop" and GameMap.at_home(0, m.me.pos), " after ", took, " frames")
+	key(KEY_ESCAPE)
+	put(m.me, GameMap.SHOPS[0] + Vector2(480, 180))
+	key(KEY_S)
+	await frames(90)
+	await snap("stall")
+	click(at.call(GameMap.SHOPS[0]))
+	took = 0
+	while m.hud.sheet_is == "" and took < 400:
+		took += 1
+		await process_frame
+	print("  in the jungle too: ", m.hud.sheet_is == "shop" and m.g.at_shop(m.me), " after ", took, " frames")
+	key(KEY_ESCAPE)
+	put(m.me, GameMap.SHOPS[0] + Vector2(480, 180))
+	key(KEY_S)
+	await frames(90)
+	click(at.call(GameMap.SHOPS[0]))
+	await frames(5)
+	click(at.call(GameMap.SHOPS[0] + Vector2(760, 60)))
+	await frames(150)
+	print("  and another order calls it off: ", m.hud.sheet_is == "" and not m.errand)
 
 func shop() -> void:
 	await new_match("augustine", 1)

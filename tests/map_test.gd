@@ -30,7 +30,7 @@ func run(s: float, f := Callable()) -> void:
 
 func _init() -> void:
 	var only := OS.get_cmdline_user_args()
-	for part in ["night", "paths", "ship", "rings", "fires", "storms", "serpent", "signals", "urn", "way_round"]:
+	for part in ["night", "paths", "terraces", "guard", "ship", "rings", "fires", "storms", "serpent", "signals", "urn", "way_round"]:
 		if only.is_empty() or part in only:
 			call("_" + part)
 	print("%d failed" % failed)
@@ -462,13 +462,156 @@ func _paths() -> void:
 	var line := GameMap.trails[0]
 	ok("the long way round leads out of lane 1 and back into it", GameMap.road(line[0]) < GameMap.LANE_HALF and GameMap.road(line[line.size() - 1]) < GameMap.LANE_HALF and walk.call(line[line.size() / 2], line[0]) < 6000)
 	var reach := []
-	for s in [0.375, 0.235]:   # how near it comes to the towers on the way
+	for s in [0.3624, 0.2084]:   # how near it comes to the towers on the way
 		for from in [s * GameMap.lengths[0], (1 - s) * GameMap.lengths[0]]:
 			var b := 1e9
 			for p in line:
 				b = minf(b, p.distance_to(GameMap.beside(0, from, -175.0)))
 			reach.append(roundi(b))
 	ok("and stays out of reach of the towers beside it", reach.min() > Data.STRUCT.tower1.range + 50, reach)
+
+## The corner of each base, where its heroes arrive, heal and shop.
+func _terraces() -> void:
+	fresh()
+	var odd := 0
+	for b in GameMap.blocks:
+		var m := GameMap.mir(Vector2(b.x, b.y))
+		odd += int(not Array(GameMap.blocks).any(func(o): return Vector2(o.x, o.y).distance_to(m) < 0.5 and is_equal_approx(o.z, b.z)))
+	ok("whatever stands on one terrace stands on the other too", odd == 0 and GameMap.blocks.size() > 40, [GameMap.blocks.size(), odd])
+	for h: Unit in g.heroes:
+		var c: Vector2 = GameMap.CORNER[h.team]
+		var out_: Vector2 = (GameMap.THRONE[h.team] - c).normalized()
+		var healed := []
+		for p: Vector2 in [GameMap.HOME[h.team], GameMap.MARKET[h.team] + out_.orthogonal() * 170 * (1 if h.team == 0 else -1) * -1, c + out_ * (GameMap.TERRACE - 60), c + out_ * (GameMap.TERRACE + 60)]:
+			h.hp = h.max_hp * 0.3
+			put(h, p)
+			g.step()
+			healed.append([h.hp > h.max_hp * 0.304, g.at_shop(h)])
+		ok("%s heals and shops all over the terrace, and not a step outside" % h.sub, healed.slice(0, 3).all(func(x): return x[0] and x[1]) and not healed[3][0] and not healed[3][1], healed)
+		h.hp = h.max_hp * 0.3
+		put(h, GameMap.HOME[1 - h.team])
+		g.step()
+		ok("but not on the other side's", h.hp < h.max_hp * 0.304 and not g.at_shop(h))
+		# out through the door, and not through the wall
+		put(h, GameMap.HOME[h.team])
+		g.move(h, GameMap.THRONE[h.team] + out_ * 300)
+		var nearest := 1e9
+		for i in 300:
+			g.step()
+			for b in GameMap.blocks:
+				nearest = minf(nearest, h.pos.distance_to(Vector2(b.x, b.y)) - b.z)
+		ok("the door leads out", h.pos.distance_to(c) > GameMap.TERRACE + 300 and nearest > 0, [roundi(h.pos.distance_to(c)), roundi(nearest)])
+		var side := Vector2.from_angle(GameMap.fences(h.team)[0].x + 0.2)
+		put(h, c + side * (GameMap.TERRACE + 200))
+		g.move(h, h.pos)
+		h.path = PackedVector2Array([c + side * (GameMap.TERRACE - 200)])
+		h.path_i = 0
+		var least := 1e9
+		for i in 60:
+			g.step()
+			least = minf(least, h.pos.distance_to(c))
+		ok("and nobody walks through the wall", least > GameMap.TERRACE, roundi(least))
+
+## Each spring strikes enemies on its terrace, and computer players know better than to go there.
+func _guard() -> void:
+	var G := Data.GUARD
+	for team in 2:
+		fresh([{ id = "jacques", team = 0 }, { id = "jacques", team = 1 }])   # Augustine puts off part of every blow
+		var c: Vector2 = GameMap.CORNER[1 - team]
+		var out_: Vector2 = (GameMap.THRONE[1 - team] - c).normalized()
+		var h: Unit = g.heroes[team]
+		var o: Unit = g.heroes[1 - team]
+		h.regen = 0
+		h.armor = 900
+		h.mres = 900
+		put(o, GameMap.HOME[1 - team])
+		put(h, c + out_ * (GameMap.TERRACE + 2))
+		run(2, func(): put(h, h.pos))
+		ok("side %d: nothing happens in front of the enemy's terrace" % team, h.hp == h.max_hp and h.trespass == 0)
+		var on := c + out_ * (GameMap.TERRACE - 40)
+		put(h, on)
+		run(G.wait - 0.1)
+		ok("nor at once on it", h.hp == h.max_hp and h.trespass > 0, h.trespass)
+		put(h, c + out_ * (GameMap.TERRACE + 20))
+		run(0.1)
+		put(h, on)
+		run(G.wait - 0.1)
+		ok("and whoever leaves starts over", h.hp == h.max_hp)
+		run(0.15)
+		ok("then it takes its share, whatever armor they have", absf(h.hp - h.max_hp * (1 - G.share)) < 2, h.hp / h.max_hp)
+		run(G.beat)
+		ok("and again at every beat", absf(h.hp - h.max_hp * (1 - 2 * G.share)) < 3, h.hp / h.max_hp)
+		var time: float = G.wait + 0.05 + G.beat
+		while not h.dead and time < 9:
+			g.step()
+			time += 1 / 30.0
+		ok("until they fall, in about two seconds", h.dead and absf(time - 2.0) < 0.15, time)
+		ok("which is nobody's kill", o.kills == 0 and h.deaths == 1 and o.hp == o.max_hp)
+		h.respawn = 0
+		run(0.1)
+		g.damage(o, h, 5, "phys")
+		put(h, on)
+		run(2.2, func(): if h.dead: g.stop(o))
+		ok("unless somebody fought them just before", h.dead and o.kills == 1, o.kills)
+		h.respawn = 0
+		run(0.1)
+		put(o, GameMap.HOME[1 - team])
+		put(h, on)
+		h.immune = 3
+		run(2)
+		ok("whoever cannot be hurt is not", h.hp == h.max_hp)
+
+	fresh()
+	var j := g.heroes[0]
+	put(j, GameMap.HOME[1])
+	put(g.heroes[1], Vector2(5200, 5200))
+	run(0.3)
+	ok("its side sees whoever it is about to strike, with nobody at home", not j.hidden[1])
+
+	# troops
+	var c: Vector2 = GameMap.CORNER[1]
+	g.next_wave = 0
+	run(0.2)
+	var t: Unit = g.units.filter(func(u): return u.kind == "troop" and u.team == 0)[0]
+	var theirs: Unit = g.units.filter(func(u): return u.kind == "troop" and u.team == 1)[0]
+	for i in 75:
+		put(t, GameMap.HOME[1] + Vector2(150, 60))
+		put(theirs, GameMap.HOME[1] - Vector2(150, 60))
+		g.step()
+	ok("troops fall to it too, but not its own", t.dead and not theirs.dead and theirs.trespass == 0)
+
+	# computer players: an enemy nearly dead, safe at home, and two who would love to have them
+	for team in 2:
+		for who in ["augustine", "jacques", "golem"]:
+			g = Game.new([{ id = who, team = team, bot = "hard" }, { id = who, team = team, bot = "hard" }, { id = "swan", team = 1 - team }], 3)
+			var prey := g.heroes[2]
+			var corner: Vector2 = GameMap.CORNER[1 - team]
+			var way: Vector2 = (GameMap.THRONE[1 - team] - corner).normalized()
+			g.next_wave = 1e9
+			var deepest := [1e9]   # a list, or the function below would change only its own copy
+			for i in 2:
+				g.heroes[i].level = 9
+				g.heroes[i].know(3)
+				g.recalc(g.heroes[i])
+				put(g.heroes[i], corner + way * (GameMap.TERRACE + 300 + i * 90))
+			put(prey, corner + way * (GameMap.TERRACE + 60))
+			g.move(prey, GameMap.HOME[1 - team])
+			run(12, func():
+				prey.hp = maxf(prey.hp, prey.max_hp * 0.2) if prey.trespass == 0 and not prey.dead else prey.hp
+				for i in 2:
+					g.heroes[i].hp = g.heroes[i].max_hp if g.heroes[i].trespass <= 0 else g.heroes[i].hp
+					deepest[0] = minf(deepest[0], g.heroes[i].pos.distance_to(corner)))
+			ok("%s does not follow anyone onto their terrace" % who, deepest[0] > GameMap.TERRACE, roundi(deepest[0]))
+			var b := g.heroes[0]
+			put(b, corner + way * (GameMap.TERRACE - 330))
+			b.hp = b.max_hp
+			g.stop(b)
+			var gone := 9.0
+			for i in 75:
+				g.step()
+				if b.trespass == 0 and not b.dead:
+					gone = minf(gone, i / 30.0)
+			ok("and one who was carried there gets out alive", gone < 2, gone)
 
 func _night() -> void:
 	var R := Data.RULES

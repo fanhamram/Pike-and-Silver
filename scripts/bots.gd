@@ -39,6 +39,7 @@ func _at(team: int, l: int, s: float) -> Vector2:
 	return GameMap.at(l, GameMap.lengths[l] - s if team else s)
 
 func _go(h: Unit, p: Vector2) -> void:
+	p = GameMap.off_terrace(h.team, p)
 	if h.order == "move" and h.goal.distance_to(p) < 60:
 		return
 	if h.pos.distance_to(p) < 45:
@@ -162,10 +163,17 @@ func think(h: Unit, dt: float) -> void:
 			h.seen_foe = { pos = u.pos, t = g.t, hpf = u.hp / u.max_hp }
 			if g.walled(h.team, h.pos, u.pos):
 				continue  # nothing gets through the wagons
+			if g.sheltered(h, u):
+				continue  # their spring would strike whoever follows them in
 			var d := h.pos.distance_to(u.pos) + (400.0 if g.guards(u, h.pos) else 0.0)  # anyone else before the one behind a shield
 			if d < fd and d < 3200:
 				fd = d
 				foe = u
+	if h.trespass > 0 and h.doomed.is_empty():   # carried, thrown or blown onto the enemy's terrace
+		_go(h, GameMap.THRONE[1 - h.team])
+		return
+	if h.order == "attack" and h.target and h.target.kind == "hero" and g.sheltered(h, h.target):
+		g.stop(h)
 	if h.plan_t <= 0:
 		_plan(h)
 	var ward := _ward(h) if _supports(h) else null
@@ -596,6 +604,8 @@ func _hold(h: Unit, l: int, goal: Unit, tower: Unit, soak: int, skill: Dictionar
 	if tower and tower.lane == l and soak < 2:
 		var edge := _prog(h.team, l, tower.pos) - tower.attack_range - 130
 		p = edge if _dry(h.team, l) else minf(p, edge)
+	elif goal and goal.sub == "circle" and _dry(h.team, l):   # nothing guards it any more, and no troops of theirs will ever lead the way
+		p = _prog(h.team, l, goal.pos) - 500
 	var spot := _at(h.team, l, p)
 	var n := g.brush_near(spot, 300)
 	if n >= 0 and (int(g.t / 20) + h.id) % 2 == 0 and (tower == null or GameMap.brush_middle(n).distance_to(tower.pos) > tower.attack_range + 60):

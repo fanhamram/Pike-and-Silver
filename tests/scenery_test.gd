@@ -21,7 +21,7 @@ func _init() -> void:
 				var k := Vector2i(roundi(o.p.x), roundi(o.p.y))
 				if spots.has(k):
 					spots[k] = n
-				elif not GameMap.is_outside(o.p):
+				elif not GameMap.is_outside(o.p) and o.p not in GameMap.GROVE:   # those two stand in the blocks of the terraces
 					loose.append([n, o.p])
 	for p in GameMap.beacons:   # the signal fires, which scripts/pyres.gd draws
 		spots[Vector2i(roundi(p.x), roundi(p.y))] = "beacon"
