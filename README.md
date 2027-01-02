@@ -267,6 +267,8 @@ xvfb-run -s "-screen 0 1280x720x24" godot --rendering-method gl_compatibility --
 godot --headless -s tests/wits_test.gd       # how the computer judges fights and lanes
 godot --headless -s tests/duel_test.gd -- /tmp/old.gd 6 8 30   # the computer players against an older bots.gd, copied without its class_name line
 godot --headless -s tests/sim_test.gd -- 6 1 45 1    # heroes per side, matches, minutes, first seed
+godot --headless -s tests/balance.gd -- play out.jsonl 0 20   # matches with the heroes dealt at random, then the same with read instead of play for how strong each one is
+godot --headless --fixed-fps 30 -s tests/soak_test.gd -- kratt 45   # a whole match in the real game with random keys and clicks, which lists every error
 ```
 
 ## Export
