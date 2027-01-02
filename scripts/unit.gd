@@ -123,6 +123,10 @@ var hid := 0.0            ## how far he has faded by now: seen as ever until it 
 var haste_by := 0.0       ## how much faster that is
 var haste := 0.0          ## seconds left of attacking faster, once the veil is gone
 var whirl := {}           ## Kratt's storm: nothing touches him while it turns
+var brace := {}           ## Swan behind his planted shield: t, dur, dir, block
+var lent := 0.0           ## armor Swan lends this hero while lent_t runs
+var lent_t := 0.0
+var lent_by: Unit = null
 var drag := {}            ## a wind is pulling it: by, left
 var fervor := 0.0         ## Osman's growing strength, from 0 to 1
 var fray := 0.0           ## seconds until it starts to fade
@@ -164,6 +168,7 @@ func forget() -> void:  # drop links to other units so they can be freed
 	grudge = null
 	carried = null
 	owed_to = null
+	lent_by = null
 	poisons.clear()
 	fire = {}
 	burn = {}
