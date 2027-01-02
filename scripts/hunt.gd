@@ -13,6 +13,7 @@ const UNIT := 165.0 / 2.233      ## how long one unit of his models is on the ma
 const WIDE := 1.15               ## half as wide as the open net is, in those
 const DRAPED := 2.27             ## how high it hangs over somebody, in those
 const HAND := 118.0              ## how high his hand is as it lets go
+const MUZZLE := 132.0            ## how high the barrel of his gun is
 
 var w: World
 var nets := {}                   ## zone id, or minus a hero's id -> the net that flies there or lies over them
@@ -68,15 +69,15 @@ func land(e: Dictionary) -> void:
 func fire(p: Vector2, a: float, team: int, big: bool, reach: float, arc: float) -> void:
 	var d := Vector2.from_angle(a)
 	var q := p + d * 100
-	w.puff(q, 92, a, 20 if big else 7, SMOKE, 330 if big else 170, 24 if big else 14, 1.3 if big else 0.9, true)
-	w.puff(q, 92, a, 14 if big else 5, Sides.of(team, Color("ffb648")), 420 if big else 260, 9 if big else 6, 0.28 if big else 0.18)
+	w.puff(q, MUZZLE, a, 20 if big else 7, SMOKE, 330 if big else 170, 24 if big else 14, 1.3 if big else 0.9, true)
+	w.puff(q, MUZZLE, a, 14 if big else 5, Sides.of(team, Color("ffb648")), 420 if big else 260, 9 if big else 6, 0.28 if big else 0.18)
 	for i in 15 if big else 7:
-		streaks.append({ p = q, a = a + randf_range(-0.5, 0.5) * arc, far = reach - 100 - randf() * reach * 0.12, t = -randf() * 0.25, team = team, big = big })
+		streaks.append({ p = q, a = a + randf_range(-0.5, 0.5) * arc, far = reach - 100 - randf() * reach * 0.12, t = -randf() * 0.25, team = team, big = big, h = MUZZLE })
 
 ## What is left of his shot goes on past the one it was meant for.
 func scatter(e: Dictionary) -> void:
 	for i in 5:
-		streaks.append({ p = e.pos, a = e.a + randf_range(-1, 1) * Data.WOLFE.spread * 1.6, far = Data.WOLFE.spread_far * randf_range(0.7, 1.1), t = 0.0, team = e.team, big = false })
+		streaks.append({ p = e.pos, a = e.a + randf_range(-1, 1) * Data.WOLFE.spread * 1.6, far = Data.WOLFE.spread_far * randf_range(0.7, 1.1), t = 0.0, team = e.team, big = false, h = 80.0 })
 
 func rake(p: Vector2, a: float, team: int) -> void:
 	rakes.append({ p = p, a = a, t = 0.0, team = team, by = null })
@@ -129,7 +130,7 @@ func frame(dt: float) -> void:
 		if s.t > 0:
 			var d := Vector2.from_angle(s.a)
 			var k := minf(s.t, 1)
-			w.ink.line(s.p + d * s.far * maxf(0, k * 1.3 - 0.55), s.p + d * s.far * k, 1, Sides.of(s.team, Color("ffe0a0")), 0.9 * (1 - k * k), 80 - 30 * k, 7 if s.big else 5)
+			w.ink.line(s.p + d * s.far * maxf(0, k * 1.3 - 0.55), s.p + d * s.far * k, 1, Sides.of(s.team, Color("ffe0a0")), 0.9 * (1 - k * k), lerpf(s.h, 50, k), 7 if s.big else 5)
 	streaks = streaks.filter(func(s): return s.t < 1)
 	for b in bites:
 		b.t += dt / 0.34

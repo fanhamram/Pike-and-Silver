@@ -811,7 +811,7 @@ func _shots() -> void:
 		if not p.has("node"):
 			p.node = Figures.shot(p)
 			p.shown_at = p.pos
-			p.h0 = (190.0 if p.look == "bolt" else 58.0) if p.has("homing") else 80.0
+			p.h0 = (190.0 if p.look == "bolt" else Hunt.MUZZLE if p.look == "scatter" else 58.0) if p.has("homing") else 80.0
 			p.off = Vector2.ZERO
 			p.born = clock
 			p.d0 = maxf(1, p.pos.distance_to(p.homing.pos)) if p.has("homing") else 1.0
