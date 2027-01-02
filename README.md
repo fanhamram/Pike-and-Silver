@@ -201,7 +201,7 @@ What has to carry on from one animation to the next, such as Kratt's wheel, and 
 A walk is made for the hero's speed in `scripts/data.gd` (`PACE` in the `_moves.py` file, `STRIDE` in `figure.gd`), and a blow lands at the hero's `wind`, so change them together.
 
 The Pantheon's half of the map is a rocky, grassy Greek landscape and The Balance's half is desert. Only the look differs: every tree, rock or ruin
-that blocks the way has a twin of the same size at the mirrored spot. The river between them is only a look too: everyone wades through it at full speed. The pieces are sculpted and painted by `sculpt/scenery_props.py`
+that blocks the way has a twin of the same size at the mirrored spot. The river between them is only a look too, except in the rain: everyone wades through it at full speed. The pieces are sculpted and painted by `sculpt/scenery_props.py`
 (shapes and colours, with the shared steps in `scenery_kit.py`), and the ground by `sculpt/scenery_ground.py`. To rebuild some, inside `sculpt/`:
 `python scenery_props.py ../scenery palm olive` or `python scenery_ground.py ../scenery sand` (also needs pymeshlab). Leave the names out to rebuild everything.
 The mosaics in the floors of the two bases, and the pictures at the bottom of their springs, are painted by `sculpt/scenery_bands.py`. Where each strip lies is in `base_floor` in `shaders/ground.gdshader`.
