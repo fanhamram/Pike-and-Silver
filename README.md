@@ -28,6 +28,8 @@ Every ability has five ranks. Q, W and E can never go past half your level, roun
 
 **Innate passives.** Besides those four, every hero has a passive that works from the start, takes no points and cannot be upgraded. It is in the round box left of Q.
 
+**Outfits.** Open the wardrobe from the first screen to dress a hero in something else. Drag the hero to turn them, and click to see their moves. Outfits are free, they change nothing but the look, and your account remembers what you chose. Computer players sometimes dress up too.
+
 **Accounts.** Make one from the corner of the first screen and it keeps your experience, your rank, how well you know each hero, your last 40 matches, the feats you have earned with their titles, and your settings.
 Accounts are files on your own computer (`user://accounts`), one each, with no password and nothing sent anywhere. Several people can have one on the same computer. Without one you play as a guest, and an account made before you close the game takes over what you did.
 Matches count once they have been played to the end, unless the testing tools in the menu were used. To take an account to another computer, copy its `.json` file (Accounts, Show the files).
@@ -63,6 +65,8 @@ Matches count once they have been played to the end, unless the testing tools in
 | How see-through brush is with someone you can see inside | `shaders/scenery.gdshaderinc`, the parts marked `BRUSH` |
 | What a match is worth, the ranks, and what it takes to master a hero | `XP`, `SKILL`, `RANKS`, `need` and `MASTERY` in `scripts/accounts.gd` |
 | The feats and their titles | `scripts/feats.gd`. Saved accounts hold their ids, so add to them but never rename one |
+| The outfits a hero can wear, and how often computer players wear one | `scripts/skins.gd`. Saved accounts hold their ids too |
+| The wardrobe | `scripts/wardrobe.gd` |
 | The profile screen, and what you see of an account elsewhere | `scripts/profile.gd` |
 | The rules of a match | `scripts/game.gd` |
 | When points come, how many ranks there are, and the levels of the ultimate | `levels`, `ranks` and `ult_levels` in `scripts/data.gd` |
@@ -163,6 +167,7 @@ godot --headless -s tests/rules_test.gd
 godot --headless -s tests/map_test.gd        # what changes on the map during a match
 godot --headless -s tests/feel_test.gd       # early presses count, and hits, kills and coins show
 godot --headless -s tests/accounts_test.gd   # accounts keep what was done, also when a file is damaged
+godot --headless -s tests/skins_test.gd      # every outfit has the bones, size and moves of its hero
 godot --headless -s tests/scenery_test.gd    # the scenery blocks nothing extra and is fair to both sides
 xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/troop_pictures.gd -- out_folder   # pictures of the troops
 xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/neutral_pictures.gd -- out_folder   # a fight at the neutral camps of every lane
@@ -171,6 +176,7 @@ xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --
 xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/side_pictures.gd -- out_folder   # every ability used by your side and by the enemy
 xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/hero_effects.gd -- out_folder   # the heroes in every state
 xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/face_pictures.gd -- out_folder kratt   # every face side by side, and Kratt's in a match
+xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/wardrobe_pictures.gd -- out_folder jacques_royal   # an outfit in the wardrobe, on the first screen and in a match
 xvfb-run -s "-screen 0 1280x720x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/hero_film.gd -- out_folder kratt side walk idle attack Q   # films how a hero moves, see the top of the file
 xvfb-run -s "-screen 0 1280x720x24" godot --rendering-method gl_compatibility --resolution 1280x720 --write-movie out.avi --fixed-fps 30 -s tests/feel_film.gd -- augustine jacques   # a short fight with its sound
 godot --headless -s tests/sim_test.gd -- 6 1 45 1    # heroes per side, matches, minutes, first seed

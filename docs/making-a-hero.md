@@ -128,3 +128,13 @@ Look at pictures after every step: front, side, back, face, moving, attacking, a
 2. Add a scene to `tests/drive.gd` that uses each ability in the real game.
 3. Add the hero's rules to `tests/rules_test.gd` and run it. It already checks that every hero's numbers, labels and learning order are complete.
 4. `tests/sim_test.gd` plays the computer against itself. Compare the new hero with the others over several matches before calling them balanced.
+
+## Outfits
+
+An outfit is another thing to wear for a hero who is already in the game. It is the hero's own sculpt with some pieces left out, some dyed and new ones put on, so it takes a fraction of the work.
+
+1. Choose something this hero would really put on: clothes of their own time, from the place or the story they come from. A different silhouette tells it apart from the game's camera, a different color alone does not. Players have to know the hero at a glance, so keep the face, the weapon and the way they move.
+2. Write `sculpt/outfits/<hero>_<id>.py`. Its `build()` begins with `dress(hero, without=[...])`, and the top of `sculpt/outfit.py` explains the rest. Feathers, fur, straps and swords are there ready to use. Use only the bones the hero has, and keep their proportions: the animations were made for both.
+3. Build it with `python outfit.py <hero>_<id>` in `sculpt/`. Look at it in the walk and in every attack before you bake the final one: new skirts and cloaks are where knees and hands come through.
+4. Add a line to `LIST` in `scripts/skins.gd`. The wardrobe, the portraits, the accounts and the computer players follow from it. Never change an id afterwards.
+5. Run `tests/skins_test.gd`, and look at `tests/wardrobe_pictures.gd`.

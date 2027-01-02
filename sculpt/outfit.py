@@ -1,5 +1,5 @@
 """Outfits: other clothes for a finished hero, for the player to pick on the first screen. An outfit is the hero's own sculpt with some pieces left out,
-some dyed, and new ones put on. It has the hero's bones, so it moves as they do without any animations of its own (see `_lend` in scripts/figures.gd).
+some dyed, and new ones put on. It has the hero's bones, so it moves as they do without any animations of its own (see `_wearer` in scripts/figures.gd).
 python outfit.py jacques_royal            builds outfits/jacques_royal.py into ../models/jacques_royal.glb
 python outfit.py jacques_royal quick      the same with a small texture, for a look in the game
 

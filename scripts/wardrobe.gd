@@ -82,7 +82,7 @@ func _stage() -> Control:
 		sun.shadow_enabled = l[3]
 		sun.directional_shadow_max_distance = 1500
 		vp.add_child(sun)
-	for s in [[112.0, 118.0, 10.0, -5.0, "5d5a50"], [124.0, 132.0, 8.0, -14.0, "47453e"]]:  # two round steps of stone
+	for s in [[84.0, 88.0, 9.0, -4.5, "5d5a50"], [94.0, 100.0, 8.0, -13.0, "47453e"]]:  # two round steps of stone
 		var disc := MeshInstance3D.new()
 		var m := CylinderMesh.new()
 		m.top_radius = s[0]
@@ -144,7 +144,7 @@ func _fill() -> void:
 				hud.main.pick = id
 				show_hero(id))
 		heroes.add_child(p)
-	for s in [{ id = "", name = Skins.USUAL, about = Data.HEROES[hero].get("looks", "As everybody knows them.") }] + Skins.of(hero):
+	for s in [{ id = "", name = Skins.USUAL, about = "As everybody knows them." }] + Skins.of(hero):
 		list.add_child(_row(s))
 
 func _row(s: Dictionary) -> Control:
@@ -183,7 +183,10 @@ func _wear(id: String) -> void:
 func _picture(pic: TextureRect, id: String, skin: String) -> void:
 	var two: Array = await hud.picture(id, skin)
 	if is_instance_valid(pic):
-		pic.texture = two[0]
+		var top := AtlasTexture.new()  # from the knees up: what they wear matters here, not how far their weapon reaches
+		top.atlas = two[0]
+		top.region = Rect2(275, 10, 330, 264)
+		pic.texture = top
 
 func _frame(on: bool, radius: int, pad: int) -> PanelContainer:
 	var p := PanelContainer.new()
