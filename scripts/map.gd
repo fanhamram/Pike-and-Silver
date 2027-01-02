@@ -26,8 +26,8 @@ const TRAILS: Array[PackedVector2Array] = [
 	[Vector2(1750, 7650), Vector2(2650, 7350), Vector2(3300, 7300), Vector2(4000, 8050)],
 	[Vector2(4700, 6000), Vector2(5000, 5500), Vector2(5200, 5200)],
 ]
-## Glades: round clearings in the forest outside the map, where a trail meets the river. [middle, radius], and one more at the mirrored spot.
-const GLADES := [[Vector2(1333, 1713), 430.0]]
+## Glades: round clearings with no trees. [middle, radius], and one more at the mirrored spot. The first is in the forest outside the map, where a trail meets the river. The second is the middle of the map, where the great serpent is fought.
+const GLADES := [[Vector2(1333, 1713), 430.0], [Vector2(5200, 5200), 460.0]]
 const TRAIL_HALF := 72.0      ## half the width of a trail
 const TRAIL_CLEAR := 135.0    ## how far from its middle no tree stands
 const TRAIL_OPEN := 215.0     ## and how far you can walk from its middle where it leads through the forest outside the map
@@ -56,8 +56,8 @@ const CAMP_SPOTS := [[0, 0.33, 640.0], [1, 0.31, -640.0], [2, 0.42, -720.0], [3,
 ## Brush: strips of tall plants that hide whoever stands in them. Written down for The Pantheon's half and mirrored for the other,
 ## so both teams get the same cover. Beside the lanes: [lane, share of the lane, distance to the side].
 const BRUSH_LANE := [[0, 0.43, 250.0], [0, 0.30, 250.0], [1, 0.435, 250.0], [1, 0.30, 250.0], [2, 0.435, -250.0], [2, 0.30, -250.0], [3, 0.43, -250.0], [3, 0.30, -250.0]]
-## Off the lanes: [middle, which way it runs in degrees, length]. The last stands at the centre of the map and is its own mirror image.
-const BRUSH_WILD := [[Vector2(2300, 4200), 135.0, 330.0], [Vector2(5100, 8800), 135.0, 330.0], [Vector2(4400, 5800), 135.0, 340.0], [Vector2(3655, 3060), 77.0, 330.0], [Vector2(5200, 5200), 48.0, 380.0]]
+## Off the lanes: [middle, which way it runs in degrees, length]. The last stands in the river, in sight of the place where the great serpent comes up.
+const BRUSH_WILD := [[Vector2(2300, 4200), 135.0, 330.0], [Vector2(5100, 8800), 135.0, 330.0], [Vector2(4400, 5800), 135.0, 340.0], [Vector2(3655, 3060), 77.0, 330.0], [Vector2(4747, 4663), 42.0, 340.0]]
 const BRUSH_LENGTH := 400.0   ## of a strip beside a lane
 const BRUSH_R := 78.0         ## half the width of a strip
 const SHOP_RING := 340.0      ## from a shop to the middle of the ring of brush around it
@@ -245,7 +245,7 @@ static func _measure() -> void:
 		trails.append(_turned(line))
 	trail_dist = _spread(trails, 500.0)
 	for c in GLADES:
-		for p: Vector2 in [c[0], mir(c[0])]:
+		for p: Vector2 in [c[0], mir(c[0])] if c[0] != mir(c[0]) else [c[0]]:
 			glades.append(Vector3(p.x, p.y, c[1]))
 	border = PackedVector2Array()
 	for i in range(0, lanes[0].size(), 3):

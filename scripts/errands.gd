@@ -1,16 +1,58 @@
 class_name Errands
-## What a computer player leaves its lane for. `Bots.think` asks here before it turns to the lane's fight: for now only about the ship of Isis, and the standing stones when they are the quicker way to it.
+## What a computer player leaves its lane for. `Bots.think` asks here before it turns to the lane's fight: about the great serpent and the ship of Isis, and the standing stones when they are the quicker way to the ship.
 
 const FAR := 4200.0        ## nobody walks farther than this for it
 const WELL := 0.5          ## nor with less than this share of their health
+const HUNT := 4000.0       ## and from how far they come to fight the serpent
+const CAMP := 640.0        ## how far from it they wait for each other
 
-## Where h should walk to now instead of fighting in its lane, or null. foe: the nearest enemy hero it knows of, fd: how far off they are.
+## Where h should walk to now instead of fighting in its lane, or the Unit to attack, or null. foe: the nearest enemy hero it knows of, fd: how far off they are.
 static func of(g: Game, h: Unit, foe: Unit, fd: float) -> Variant:
-	if h.hp < h.max_hp * WELL or foe and fd < 700:   # with someone this close there is a fight first
+	for z in g.zones:
+		if z.look == "venom" and h.pos.distance_to(z.pos) < z.r + h.r and g.rng.randf() < 0.3 + Data.BOT[h.bot].dodge:   # out of what the serpent spat
+			return z.pos + (h.pos - z.pos + (h.pos - Serpent.place()).normalized() * 40).normalized() * (z.r + h.r + 60)
+	if foe and fd < 700:   # with someone this close there is a fight first
 		return null
+	var hunt: Variant = _serpent(g, h) if g.serpent_up else null
+	if hunt != null or h.hp < h.max_hp * WELL:
+		return hunt
 	for z in g.zones:
 		if z.look == "ship" and z.won < 0:
 			return _ship(g, h, z)
+	return null
+
+## The serpent takes several of them together. They go when those nearest to it would win, wait for each other close by, and turn back when the enemy has the better of them there.
+static func _serpent(g: Game, h: Unit) -> Variant:
+	var at := Serpent.place()
+	var far := h.pos.distance_to(at)
+	if far > HUNT or not Data.BOT[h.bot].team:
+		return null
+	var s: Unit = null
+	for u in g.units:
+		if u.sub == "serpent" and not u.dead:
+			s = u
+	if s == null or s.rise > 0:
+		return null
+	var wits := g.bots.wits
+	var begun := s.hp < s.max_hp and g.sees(h.team, s)
+	var left := (s.hp if g.sees(h.team, s) else s.max_hp) * (1 + s.armor / 100)
+	var us: Array[Unit] = g.heroes.filter(func(o): return o.team == h.team and not o.dead and not o.flee and o.recall <= 0 and o.hp > o.max_hp * (0.35 if begun else 0.7) and o.pos.distance_to(at) < (HUNT if o.bot else 1300.0))
+	if not h in us or wits.odds(h.team, at, h) < 0.8:
+		return null
+	us.sort_custom(func(a, b): return a.pos.distance_squared_to(at) < b.pos.distance_squared_to(at))
+	var life := 0.0
+	var hurt := 0.0
+	var here := 0
+	for i in us.size():   # as few as it takes, from the nearest on
+		life += wits.toughness(us[i])
+		hurt += wits.bite(us[i], true)
+		here += int(us[i].pos.distance_to(at) < CAMP + 260)
+		if i + 1 >= mini(2, g.heroes.size() / 2) and life > 1.5 * s.dmg * 0.9 * left / hurt and left / hurt < 45:
+			if us.find(h) > i:
+				return null
+			if begun or here > i:
+				return s
+			return at + (GameMap.HOME[h.team] - at).normalized().rotated((h.id % 5 - 2) * 0.3) * CAMP
 	return null
 
 static func _ship(g: Game, h: Unit, z: Dictionary) -> Variant:

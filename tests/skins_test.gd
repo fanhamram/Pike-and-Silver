@@ -8,7 +8,7 @@ func ok(what: String, yes: bool, more := "") -> void:
 
 func _init() -> void:
 	Figures.setup(ImageTexture.create_from_image(Image.create_empty(4, 4, false, Image.FORMAT_RGBA8)))
-	for hero in Skins.LIST:
+	for hero in Skins.LIST.keys() + Data.FORMS.keys():
 		var usual := _figure(hero, "")
 		var seen := []
 		for s in Skins.of(hero):
@@ -50,6 +50,9 @@ func _init() -> void:
 	ok("you wear what you chose", Skins.worn("jacques") == "royal" and Skins.worn("augustine") == "")
 	Skins.wear("jacques", "pyjamas")
 	ok("and nothing that is not there", Skins.worn("jacques") == "")
+	Skins.wear("wolfe", "redhood")
+	ok("what a hero turns into wears the same", Skins.worn("werewolf") == "redhood" and Skins.file("werewolf", "redhood") != Skins.file("wolfe", "redhood"))
+	Skins.wear("wolfe", "")
 	var g := Game.new([{ id = "jacques", team = 0, skin = "royal" }, { id = "jacques", team = 1, skin = "pyjamas" }], 3)
 	ok("the match knows what everyone wears", g.heroes[0].skin == "royal" and g.heroes[1].skin == "")
 	ok("and nobody is stronger for it", g.heroes[0].max_hp == g.heroes[1].max_hp and g.heroes[0].dmg == g.heroes[1].dmg and g.heroes[0].ms == g.heroes[1].ms and g.heroes[0].r == g.heroes[1].r)
@@ -59,7 +62,8 @@ func _init() -> void:
 func _figure(hero: String, skin: String) -> Figure:
 	var u := Unit.new()
 	u.kind = "hero"
-	u.sub = hero
+	u.sub = Skins.owner(hero)
+	u.form = hero if Data.FORMS.has(hero) else ""
 	u.skin = skin
 	var f := Figures.make(u)
 	root.add_child(f)

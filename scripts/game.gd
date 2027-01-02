@@ -31,9 +31,15 @@ var structs := [[], []]           ## [team][lane] -> { tower1, tower2, guardian,
 var thrones: Array[Unit] = []
 var solid_structs: Array[Unit] = []
 var next_ship: float = Data.SHIP.first   ## seconds until the ship of Isis comes again
-var next_bolt: float = Data.WILDFIRE.first   ## seconds until lightning strikes brush
+var next_storm: float = Data.STORM.first   ## seconds until clouds gather again
+var storm := Weather.NEVER        ## when those of the last storm began to
+var next_bolt := INF              ## seconds until lightning strikes brush
 var ash := PackedByteArray()      ## 1 for each strip of brush that has burnt down and hides nobody
 var ships := 0                    ## how many have come
+var next_serpent: float = Data.SERPENT.first   ## seconds until the river stirs again
+var serpent_up := false           ## the great serpent is there to be fought
+var coil := {}                    ## what it is doing, see Serpent
+var brood := [0.0, 0.0]           ## for how long the serpent's strength still goes into the troops each side summons
 var winner := -1
 var rng := RandomNumberGenerator.new()
 var nav: Array[AStarGrid2D] = []
@@ -626,6 +632,8 @@ func damage(src: Unit, tg: Unit, amt: float, type: String, opt := {}) -> float:
 				if u.team == tg.team and u.dmg > 0 and u.kind == "troop" and u.pos.distance_to(src.pos) - src.r <= 450.0:
 					u.target = src
 					u.aggro = 2.2
+	if tg.sub == "serpent" and src and src.team < 2:
+		coil.by = src.team
 	if tg.kind == "neutral" and src:
 		for u in near(tg.pos, 500):
 			if u.kind == "neutral" and u.camp == tg.camp:
@@ -980,6 +988,8 @@ func kill(tg: Unit, src: Unit) -> void:
 					var n := roundi(float(tg.payout) / share.size())
 					pay(h, n)
 					emit("coin", { pos = tg.pos, n = n, id = h.id, own = h == hero })
+		"neutral" when tg.sub == "serpent":
+			Serpent.fell(self, src)
 		"neutral":
 			if hero:
 				pay(hero, tg.payout)
@@ -1951,6 +1961,9 @@ func step() -> void:
 			_tick_turret(u, dt)
 		elif u.maker and not u.dead:
 			_tick_dead(u, dt)
+		elif u.sub == "serpent":
+			if not u.dead:
+				Serpent.tick(self, u, dt)
 		elif not u.dead:
 			_tick_minor(u, dt)
 		if not u.dead and u.kind != "struct" and (u.pos != u.prev or u.kind == "hero") and not u.held and not u.shove.has("lands"):
@@ -1961,7 +1974,9 @@ func step() -> void:
 	_separate()
 	_tick_projs(dt)
 	_tick_zones(dt)
+	Weather.step(self, dt)
 	Wilds.step(self, dt)
+	Serpent.step(self, dt)
 	_tick_thrones(dt)
 	var keep: Array[Unit] = []
 	for u in units:
@@ -2006,6 +2021,7 @@ func _spawn_wave(team: int, l: int) -> void:
 		u.armor = d.armor
 		u.payout = d.pay
 		u.proj = d.proj
+		Serpent.bless(self, u)
 		add(u)
 
 func _spawn_camp(i: int) -> void:
@@ -2068,6 +2084,8 @@ func _toward(u: Unit, p: Vector2, dt: float) -> bool:
 		u.turning = true
 		return false
 	u.pos += (p - u.pos) / d * s
+	if u.kind == "hero":
+		Weather.carry(self, u, dt)
 	return false
 
 ## In range: wind up, then strike.
@@ -2530,12 +2548,12 @@ func _march(u: Unit, dt: float) -> void:
 
 func _separate() -> void:
 	for u in units:
-		if u.dead or (u.kind != "troop" and u.kind != "neutral"):
+		if u.dead or (u.kind != "troop" and u.kind != "neutral") or u.sub == "serpent":
 			continue
 		for y in range(_hx(u.pos.y - 60), _hx(u.pos.y + 60) + 1):
 			for x in range(_hx(u.pos.x - 60), _hx(u.pos.x + 60) + 1):
 				for o: Unit in cells[y * HASH_N + x]:
-					if o.id <= u.id or o.dead or o.kind == "hero" or o.kind == "struct":
+					if o.id <= u.id or o.dead or o.kind == "hero" or o.kind == "struct" or o.sub == "serpent":
 						continue
 					var d := o.pos - u.pos
 					var rad := u.r + o.r + 4
@@ -2715,6 +2733,8 @@ func _tick_zones(dt: float) -> void:
 			pass  # it only stands there
 		elif z.look in Wilds.LOOKS:
 			Wilds.tick(self, z, dt)
+		elif z.look in Serpent.LOOKS:
+			Serpent.tick_zone(self, z)
 		elif z.look == "brambles":
 			_tick_brambles(z, dt)
 		elif z.look == "hush":
@@ -3175,7 +3195,7 @@ func _ensnare(z: Dictionary) -> void:
 ## Knocks someone `far` away from `from`, helpless for the `time` it takes. Something solid stops them sooner. False if it can't move them.
 ## over: it comes from above or from the ground, so no shield or wagon is in the way.
 func shove(src: Unit, u: Unit, from: Vector2, far: float, time := 0.3, over := false) -> bool:
-	if u.dead or u.kind == "struct" or u.sub == "turret" or u.immune > 0 or u.whirl or u.carried or not over and (guards(u, from) or walled(src.team, from, u.pos)):
+	if u.dead or u.kind == "struct" or u.sub in ["turret", "serpent"] or u.immune > 0 or u.whirl or u.carried or not over and (guards(u, from) or walled(src.team, from, u.pos)):
 		return false
 	fought(src, u)
 	interrupt(u)
@@ -3253,7 +3273,7 @@ func _seize(h: Unit, d: Vector2, a: Dictionary) -> void:
 	var u := _foremost(h, d, a)
 	if u == null:
 		return
-	if u.immune > 0 or u.sub in ["banner", "turret"] or u.held or guards(u, h.pos):
+	if u.immune > 0 or u.sub in ["banner", "turret", "serpent"] or u.held or guards(u, h.pos):
 		emit("clank", { pos = (h.pos + u.pos) / 2, id = u.id })
 		return
 	fought(h, u)

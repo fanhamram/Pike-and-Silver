@@ -19,8 +19,11 @@ func fit(s: Skeleton3D) -> void:
 	for b in s.get_bone_count():
 		if s.get_bone_parent(b) == base and s.get_bone_name(b) != "Stand":  # the turret's legs
 			tops.append(b)
+	var stem := s.find_bone("Neck0")
+	if stem >= 0:   # the great serpent: only its neck turns
+		tops = [stem]
 	mirror = s.find_bone("Mirror")
-	from = s.find_bone("Muzzle")
+	from = s.find_bone("Muzzle") if stem < 0 else s.find_bone("Head")
 	hand = s.find_bone("Sun")
 
 ## want: where to face, measured from where the base faces. down: how steeply to look down, when there is someone to look at.

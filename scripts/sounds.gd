@@ -7,6 +7,7 @@ var clips := {}
 var players: Array[AudioStreamPlayer] = []
 var next := 0
 var hummer := AudioStreamPlayer.new()  ## the beam, which goes on for as long as it burns
+var drizzle := AudioStreamPlayer.new() ## the rain
 var mute := false
 var made := {}        ## the recorded ones in sounds/, several takes of each: name -> [AudioStream]
 var last := {}        ## name -> when it was last played, so that ten hits at once do not become a roar
@@ -46,6 +47,9 @@ func _ready() -> void:
 	clips.dawn = _notes([294, 370, 440, 587], 1.3)
 	clips.sistrum = _mix([0.9, 0.5, 1.0, 0.45, 0.9, 0.5, 1.0].map(func(k): return _mix([_noise(0.16, 0.95, 0.10 * k), _bell([3120 + 90 * k, 4410, 5870, 7390], 0.34)], 0.004)), 0.115)   # the rattle of Isis's priests
 	clips.thunder = _mix([_noise(0.12, 0.8, 0.9), _noise(1.6, 0.02, 1.1), _noise(1.2, 0.03, 0.6)], 0.05)
+	clips.deep = _mix([_noise(2.6, 0.012, 1.3), _throat(2.0, [[0.0, 34], [0.4, 46], [1.0, 30]], 0.2), _noise(1.6, 0.05, 0.3)], 0.25)   # something turns over at the bottom of the river
+	clips.roar = _mix([_throat(2.1, [[0.0, 66], [0.1, 118], [0.3, 96], [0.7, 82], [1.0, 38]], 0.46), _throat(1.8, [[0.0, 99], [0.12, 171], [0.4, 139], [1.0, 60]], 0.30), _noise(1.9, 0.10, 0.34)], 0.03)
+	clips.splash = _mix([_noise(0.9, 0.22, 0.6), _noise(1.3, 0.06, 0.7), _noise(0.7, 0.6, 0.16)], 0.05)
 	clips.stones = _mix([_notes([98, 147, 196, 294], 1.5), _bell([588, 881, 1176, 1764], 1.6)], 0.18)   # a hero crosses from one ring of stones to the other
 	clips.bad = _notes([220, 165], 0.22)
 	clips.catch = _noise(0.4, 0.45, 0.3)
@@ -59,6 +63,10 @@ func _ready() -> void:
 	clips.buzz = _throat(0.55, [[0.0, 90], [0.15, 190], [0.6, 165], [1.0, 80]], 0.14)
 	clips.howl = _throat(1.7, [[0.0, 210], [0.12, 330], [0.3, 452], [0.7, 430], [1.0, 262]], 0.05)
 	clips.snarl = _throat(0.6, [[0.0, 118], [0.2, 88], [0.6, 104], [1.0, 58]], 0.42)
+	clips.rumble = _mix([_noise(2.6, 0.014, 1.0), _noise(2.0, 0.02, 0.8), _noise(1.6, 0.012, 0.9)], 0.35)   # thunder far away
+	drizzle.stream = _rain()
+	drizzle.volume_db = -80
+	add_child(drizzle)
 	hummer.stream = _hum()
 	hummer.volume_db = -80
 	add_child(hummer)
@@ -106,6 +114,44 @@ func hum(level: float, heat: float, dt: float) -> void:
 		hummer.play()
 	hummer.volume_db = linear_to_db(maxf(now, 0.0001))
 	hummer.pitch_scale = lerpf(0.8, 1.75, heat)
+
+## wet: how hard it rains, from 0 to 1.
+func rain(wet: float) -> void:
+	if wet <= 0.01 or mute:
+		if drizzle.playing:
+			drizzle.stop()
+		return
+	if not drizzle.playing:
+		drizzle.play()
+	drizzle.volume_db = linear_to_db(0.34 * wet)
+
+## Three seconds that join up with themselves: a soft rush, and single drops in it.
+func _rain() -> AudioStreamWAV:
+	var n := 3 * RATE
+	var s := PackedFloat32Array()
+	s.resize(n)
+	var low := 0.0
+	var deep := 0.0
+	var lap := RATE / 4
+	for i in n + lap:
+		var v := randf_range(-1, 1)
+		low += (v - low) * 0.42
+		deep += (v - deep) * 0.05
+		var out := low * 0.20 + deep * 0.55
+		if i < n:
+			s[i] = out * minf(1, float(i) / lap)
+		else:
+			s[i - n] += out * (1 - float(i - n) / lap)   # the end fades into the beginning
+	for d in 420:
+		var at := randi() % n
+		var loud := randf_range(0.02, 0.10)
+		var hz := randf_range(900, 3200)
+		for j in 160:
+			s[(at + j) % n] += loud * exp(-j / 30.0) * sin(j * TAU * hz / RATE)
+	var w := _wav(s)
+	w.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	w.loop_end = n
+	return w
 
 ## One second that joins up with itself: a low chord that beats, with a rasp on top.
 func _hum() -> AudioStreamWAV:

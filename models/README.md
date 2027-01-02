@@ -12,6 +12,7 @@ No code needs to change. Godot imports it the next time the project is opened.
 | `wolfe_net.glb` | the net he throws, drawn by `scripts/hunt.gd` |
 | `golem_boulder.glb` | the boulder the Golem throws, its middle at 0. `scripts/tremors.gd` puts it in his hands and rolls it |
 | `isis_ship.glb`, `isis_sail.glb` | the ship of Isis, which brings an offering along the river, and its sail, which the game colors after what it brings. Drawn by `scripts/wonders.gd` |
+| `serpent.glb` | the great serpent in the middle of the river, with `idle`, `rise` (it comes up), `attack` (it bites), `spit`, `wave` and `die`. Only its neck turns in the game, about the bone `Hips`. Its water and venom are drawn by `scripts/brine.gd` |
 | `swan_wagon.glb` | one war wagon of Swan's fort, drawn by `scripts/bulwark.gd` |
 | `jacinto_candle.glb` | one candle of the ring round Jacinto's Interdict, drawn by `scripts/edicts.gd`, which also lights it |
 | `kalthoff_turret.glb` | the turret Kalthoff builds. It has `plant` (0.9 seconds, as long as `setup` in `KALTHOFF` in `scripts/data.gd`), `idle`, `aim`, `attack` and `die` |

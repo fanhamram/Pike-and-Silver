@@ -103,8 +103,10 @@ func _marks() -> void:
 			var at: Vector2 = c.pos * k + Vector2(-Look.bold.get_string_size(s, 0, -1, 13).x / 2, 5)
 			marks.draw_string_outline(Look.bold, at, s, 0, -1, 13, 4, dark)
 			marks.draw_string(Look.bold, at, s, 0, -1, 13)
+	_current(k)
 	_ashes(k)
 	_rings(k, dark)
+	_coil(k, dark)
 	for z in g.zones:
 		if z.look == "ship":
 			_ship(z, k, dark)
@@ -160,6 +162,36 @@ func _rings(k: float, dark: Color) -> void:
 			marks.draw_circle(p * k + Vector2.from_angle(TAU * (i + 0.5) / 8) * r, 1.6, c)
 		if open:
 			marks.draw_circle(p * k, 2.4, c)
+
+## While it rains, marks that run down the river show which way it carries you.
+func _current(k: float) -> void:
+	var wet := Weather.wet(world.g)
+	if wet <= 0:
+		return
+	var run := fposmod(world.showers.ran * 2.2, 900.0)
+	for i in 15:
+		var a := -6300.0 + i * 900.0 + run
+		var p := Scenery.river_at(a)
+		if p.x < 250 or p.y < 250 or p.x > GameMap.SIZE - 250 or p.y > GameMap.SIZE - 250:
+			continue
+		var d := Scenery.current(p) * 4.2
+		marks.draw_polyline(PackedVector2Array([p * k - d + d.orthogonal() * 0.8, p * k, p * k - d - d.orthogonal() * 0.8]), Color(0.75, 0.95, 1.0, 0.9 * wet), 1.8, true)
+
+## The great serpent: a faint sign where it lives, beating while it is on its way up, and bright while it is there.
+func _coil(k: float, dark: Color) -> void:
+	var g := world.g
+	var due := g.zones.any(func(z): return z.look == "stir")
+	var c: Color = Data.SERPENT.c if g.serpent_up or due else Color("8fa39a")
+	var s := 1.0 + (0.28 * absf(sin(world.clock * 5)) if due else 0.18 if g.serpent_up else 0.0)
+	var line := PackedVector2Array()
+	for i in 21:
+		var x := i / 20.0
+		line.append(Serpent.place() * k + Vector2(lerpf(-8.5, 7.0, x), 3.4 * sin(x * 3.1 * PI) * lerpf(0.5, 1.0, x)) * s)
+	line.append(line[20] + Vector2(3.4, -1.2) * s)
+	marks.draw_polyline(line, dark, 5.5 * s, true)
+	marks.draw_circle(line[20], 3.4 * s, dark)
+	marks.draw_polyline(line, c, 2.8 * s, true)
+	marks.draw_circle(line[20], 2.3 * s, c)
 
 ## The ship of Isis in the color of what it brings, and the place it is bound for.
 func _ship(z: Dictionary, k: float, dark: Color) -> void:

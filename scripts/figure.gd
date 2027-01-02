@@ -7,7 +7,7 @@ const CLIPS := {
 	idle = ["idle"], walk = ["walk", "run"], attack = ["attack", "attack1"], attack_left = ["attack_left", "attack"], Q = ["ability_q", "attack"], E = ["ability_e", "attack"],
 	R = ["ability_r", "attack"], W = ["ability_w", "attack"], stun = ["stun", "idle"], charge = ["charge", "ability_e", "run", "walk"],
 	beam = ["beam", "aim"], aim = ["aim", "idle"], ready = ["ready", "idle"], stalk = ["stalk", "walk"], whirl = ["whirl", "ability_r"], die = ["die", "stun"], rise = ["rise", "idle"], plant = ["plant", "idle"],
-	press = ["walk_aim", "walk"], guard = ["guard", "ability_w"], lift = ["lift", "idle"], wake = ["wake", "idle"],
+	press = ["walk_aim", "walk"], guard = ["guard", "ability_w"], spit = ["spit", "attack"], wave = ["wave", "attack"], lift = ["lift", "idle"], wake = ["wake", "idle"],
 	hold = ["hold", "idle"], carry = ["carry", "walk"], throw = ["throw", "ability_w"], pound = ["pound", "ability_r"],
 }
 ## The speed at which the feet in a hero's walk keep hold of the ground. It is the speed the clip was made for, see sculpt/.
@@ -99,6 +99,29 @@ func stand() -> void:
 		turret = Turret.new()
 		s.add_child(turret)
 		turret.fit(s)
+
+## For the great serpent. It was sculpted with its neck a little behind the middle, and the water at nought.
+func coils() -> void:
+	stand()
+	body.get_child(0).position = Vector3(0, 9, 0.4 * Brine.SCALE)
+
+## Its coils lie along the river, and only its neck turns toward whoever it fights. act: [what it is doing, when it began]. dark: how far night has fallen
+func coil(u: Unit, act: Array, clock: float, dt: float, dark: float) -> void:
+	var rest := Brine.flow().orthogonal().angle()
+	position = Vector3(u.pos.x, 0, u.pos.y)
+	rotation.y = -rest
+	turret.aim(rest - u.face, 0.0, dt, 9.0)
+	var pace := 0.7 if act[0] == "wave" else 1.0
+	var busy: bool = act[0] != "" and clock - act[1] < Data.SERPENT.takes[act[0]]
+	_play("rise" if u.rise > 0 else act[0] if busy else "idle")
+	player.speed_scale = pace if busy else 1.0
+	light(0.45 * clampf(u.hurt / 0.12, 0, 1), dt)
+	shown.embers = lerpf(shown.get("embers", 0.0), (0.5 if busy else 0.3 + 0.08 * sin(clock * 1.7)) * (1 + 0.3 * dark), 1 - exp(-dt * 5))
+	_embers(shown.embers)
+
+func _embers(k: float) -> void:
+	for m: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
+		(m.get_surface_override_material(0) as ShaderMaterial).set_shader_parameter("embers", k)
 
 ## For a god on its throne.
 func face_up() -> void:
@@ -258,6 +281,8 @@ func _hero(u: Unit, sp: float, moving: bool, dt: float, since: float) -> void:
 	if casts:
 		was_cast = "throw" if u.grip else u.cast.key
 		unasked = false
+	elif u.spin or was_cast == "":  # they came into view when it had already begun
+		was_cast = "Q"
 	if casts or u.spin or u.dash:
 		kick = 0.0
 	lifted = 0.0 if u.brace else lifted + dt
@@ -316,7 +341,7 @@ func _hero(u: Unit, sp: float, moving: bool, dt: float, since: float) -> void:
 		winding = false
 	if u.spin:  # keep the halberd on the sweep the rules are drawing
 		var t: float = Data.HEROES[who].abilities.Q.cast + Data.SPIN_TIME - u.spin.t
-		if absf(player.current_animation_position - t) > 0.05:
+		if player.is_playing() and absf(player.current_animation_position - t) > 0.05:
 			player.seek(t)
 	if quirks.wheel >= 0:
 		# walking turns it no faster than standing does, or it would run smoothly instead of catching on every spoke
@@ -404,6 +429,9 @@ func fade(dt: float) -> bool:
 		_play("die")
 		player.speed_scale = 1.0
 	fell += dt
+	if sub == "serpent":
+		_embers(maxf(0, shown.embers * (1 - fell / 1.6)))
+		return fell > 3.2
 	if fires:
 		Flames.stoke(self, clampf(1.15 - fell, 0, 1), 0.0, Vector2.ZERO)
 	if fell > SETTLE.get(sub, FALL):
@@ -477,6 +505,12 @@ func pose(u: Unit, at: Vector2, clock: float, dt: float, since: float) -> void:
 		basis = Basis(Vector3(u.shove.v.y, 0, -u.shove.v.x).normalized(), 0.35 * sin(PI * k)) * basis
 	if not hero:
 		light(clampf(u.hurt / 0.12, 0, 1), dt)
+		if u.scaled:
+			scale *= 1.09
+			if not shown.has("scaled"):
+				shown.scaled = 1.0
+				for m: GeometryInstance3D in find_children("*", "GeometryInstance3D", true, false):
+					m.set_instance_shader_parameter("aura", Sides.mark(u.team, Color("18e07c")))
 	if quirks:
 		if u.hurt > 0.1 and hurt <= 0.1:
 			quirks.hit()
