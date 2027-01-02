@@ -865,7 +865,7 @@ const MIND := {
 	flee = 0.3, mended = 0.7,                  # with this little health they go home, and with this much they turn back
 	dare = 0.8, cede = 0.9,                    # when the odds are better than `dare` they use what gets them closer, and when they are worse than `cede` they give ground unless they can finish someone off
 	urge = 1.5, trip = 1500.0,                 # how many times the price of what they want they carry before they leave their troops to buy it, and the least a trip is made for
-	help = 1300.0,                             # how far they go to help a friend
+	help = 1700.0,                             # how far they go to help a friend
 	rush = 300.0,                              # how much more a lane is worth to them for each enemy who is down
 }
 ## What the computer buys for each hero, in this order, part by part. The shop suggests the same to you.
