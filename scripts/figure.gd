@@ -10,7 +10,7 @@ const CLIPS := {
 	guard = ["guard", "ability_w"], lift = ["lift", "idle"],
 }
 ## The speed at which the feet in a hero's walk keep hold of the ground. It is the speed the clip was made for, see sculpt/.
-const STRIDE := { jacques = 325.0, augustine = 345.0, leshy = 330.0, kratt = 342.0, condamne = 328.0, osman = 330.0, swan = 330.0 }
+const STRIDE := { jacques = 325.0, augustine = 345.0, leshy = 330.0, kratt = 342.0, condamne = 328.0, osman = 330.0, swan = 330.0, greenman = 340.0 }
 ## The same for Osman's dead.
 const DEAD_STRIDE := 273.0
 ## The same for the creatures of the neutral camps.
@@ -147,9 +147,9 @@ func glow(u: Unit, side: String, pointed: bool, dt: float, near := 0.0) -> void:
 		flash = 1.0
 	casting = key
 	flash = move_toward(flash, 0.0, dt / 0.55)
-	_fx("power", maxf(flash * flash, 0.55 if u.spin or u.dash or u.whirl else u.fervor * (0.34 + 0.12 * sin(Time.get_ticks_msec() * 0.006))), dt, 30.0)
+	_fx("power", maxf(flash * flash, 0.55 if u.spin or u.dash or u.whirl else 0.7 if u.doomed else maxf(u.fervor * (0.34 + 0.12 * sin(Time.get_ticks_msec() * 0.006)), 0.3 if u.tally > 0 and u.tally >= Game.gift(u, "every") else 0.0)), dt, 30.0)
 	_fx("charge", clampf(1 - u.cast.t / u.cast.dur, 0.02, 1) if u.cast else 0.0, dt, 60.0 if u.cast else 9.0)
-	_fx("blessed", 1.0 if u.rally > 0 or u.immune > 0 else 0.0, dt, 6.0)
+	_fx("blessed", 1.0 if u.rally > 0 or u.immune > 0 and not u.doomed else 0.0, dt, 6.0)
 	_veil(u.hid, side, near, dt)
 	_fx("hit", clampf(u.hurt / 0.12, 0, 1) * stung, dt, 60.0 if u.hurt > 0 else 14.0)
 	_fx("dazed", 1.0 if u.stun > 0 or u.carried else 0.0, dt, 12.0)
@@ -157,8 +157,11 @@ func glow(u: Unit, side: String, pointed: bool, dt: float, near := 0.0) -> void:
 	if shown.get("side") != side or shown.get("pointed") != pointed:
 		shown.side = side
 		shown.pointed = pointed
+		Flames.colour(self, u.team)
 		for m in mats:
 			m.set_shader_parameter("rim", SIDES[side])
+			m.set_shader_parameter("force", Sides.mark(u.team, Figures.MAGIC.get(u.sub, Color("ffd76a"))))
+			m.set_shader_parameter("aura", Sides.mark(u.team, Color(1.0, 0.8, 0.25)))
 			m.next_pass.set_shader_parameter("line_colour", Color(Color("ff3b28") if side == "foe" else Color("bfe6ff"), 1.0 if pointed else 0.0))
 			m.next_pass.set_shader_parameter("width", 2.6 if pointed else 1.1)
 

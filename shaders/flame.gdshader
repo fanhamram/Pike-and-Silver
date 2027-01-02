@@ -1,9 +1,11 @@
 shader_type spatial;
 render_mode unshaded, depth_draw_never, cull_disabled, blend_premul_alpha, shadows_disabled, fog_disabled, skip_vertex_transform;
-// Painted fire: tongues cut from drifting noise, in four flat colours with a bright heart. Every flame is a card that turns to the camera.
+// Painted fire: tongues cut from drifting noise, in flat colours with a bright heart. Every flame is a card that turns to the camera.
 // It stands on the middle of its lower edge. INSTANCE_CUSTOM:
 //   x: kind (0 flame, 1 glow, 2 spark, 3 a flame lying the way it is laid, 4 a fan of fire blown along the ground) + a number of its own from 0 to 1,  y: how hot, 0 dying to 1,  z, w: how far its tip leans along x and z, in heights,
 //   or for a fan how far its front has come (1 is all the way, more is how long ago that was) and half its width in radians
+// White is fire in its natural colours, anything else an enemy's: see side.gdshaderinc.
+#include "res://shaders/side.gdshaderinc"
 uniform sampler2D noise : repeat_enable, filter_linear_mipmap;
 uniform vec4 alone = vec4(-1.0); // the same four numbers for a single flame that is not one of many
 uniform vec4 alone_colour : source_color = vec4(1.0);
@@ -58,11 +60,11 @@ void fragment() {
 		deep += 0.10 + streak * 1.0 + fine * 0.5 - max(behind - 0.42, 0.0) * 0.80;
 		deep = min(deep, min((front - far) * 9.0, edge * 12.0)) * smoothstep(0.03, 0.10, far);
 		float e = fwidth(deep) + 0.015;
-		vec3 c = vec3(0.62, 0.06, 0.02);
-		c = mix(c, vec3(0.95, 0.20, 0.03), smoothstep(0.10 - e, 0.10 + e, deep));
-		c = mix(c, vec3(1.0, 0.50, 0.06), smoothstep(0.30 - e, 0.30 + e, deep));
-		c = mix(c, vec3(1.0, 0.80, 0.22), smoothstep(0.56 - e, 0.56 + e, deep));
-		c = mix(c, vec3(1.0, 0.97, 0.72), smoothstep(0.84 - e, 0.84 + e, deep));
+		vec3 c = blaze(tint.rgb, 0.0);
+		c = mix(c, blaze(tint.rgb, 1.0), smoothstep(0.10 - e, 0.10 + e, deep));
+		c = mix(c, blaze(tint.rgb, 2.0), smoothstep(0.30 - e, 0.30 + e, deep));
+		c = mix(c, blaze(tint.rgb, 3.0), smoothstep(0.56 - e, 0.56 + e, deep));
+		c = mix(c, blaze(tint.rgb, 4.0), smoothstep(0.84 - e, 0.84 + e, deep));
 		float a = smoothstep(0.0, e * 2.0, deep);
 		ALBEDO = c * a;
 		ALPHA = a * mix(0.6, 0.97, smoothstep(0.05, 0.4, deep));
@@ -75,13 +77,13 @@ void fragment() {
 		float deep = 1.0 - abs(x) / max(wide, 0.001);               // 0 at the edge of the flame, 1 down its middle
 		deep = min(deep, 1.0 - p.y * 0.35) + fine * 0.9 * (0.25 + p.y) - (1.0 - k.y) * (0.35 + p.y * 0.9) - p.y * 0.18;
 		float e = fwidth(deep) + 0.015;
-		vec3 c = vec3(0.62, 0.06, 0.02);
-		c = mix(c, vec3(0.95, 0.20, 0.03), smoothstep(0.13 - e, 0.13 + e, deep));
-		c = mix(c, vec3(1.0, 0.50, 0.06), smoothstep(0.31 - e, 0.31 + e, deep));
-		c = mix(c, vec3(1.0, 0.80, 0.22), smoothstep(0.52 - e, 0.52 + e, deep));
-		c = mix(c, vec3(1.0, 0.97, 0.72), smoothstep(0.74 - e, 0.74 + e, deep));
+		vec3 c = blaze(tint.rgb, 0.0);
+		c = mix(c, blaze(tint.rgb, 1.0), smoothstep(0.13 - e, 0.13 + e, deep));
+		c = mix(c, blaze(tint.rgb, 2.0), smoothstep(0.31 - e, 0.31 + e, deep));
+		c = mix(c, blaze(tint.rgb, 3.0), smoothstep(0.52 - e, 0.52 + e, deep));
+		c = mix(c, blaze(tint.rgb, 4.0), smoothstep(0.74 - e, 0.74 + e, deep));
 		float a = smoothstep(0.0, e * 2.0, deep) * tint.a;
-		ALBEDO = c * tint.rgb * a;
+		ALBEDO = c * a;
 		ALPHA = a * mix(0.55, 0.96, smoothstep(0.05, 0.4, deep));
 	}
 }

@@ -250,6 +250,13 @@ func show_innate(id: String) -> void:
 	innate.pic.texture = load("res://ui/%s_innate.svg" % id) if innate.box.visible else null
 
 func _refresh_innate(me: Unit) -> void:
+	var every := int(Game.gift(me, "every"))
+	var full := every > 0 and me.tally >= every
+	var held := me.loot if me.loot > 0 else me.crowd * Game.gift(me, "tough")
+	# attacks left until the next headshot, what Kratt has stolen, the armor Augustine has for now, or the seconds Osman has left
+	innate.n.text = str(every - me.tally) if every > 0 and not full else "%.1f" % me.doomed.t if me.doomed else "+%d" % roundi(held) if held > 0 else ""
+	innate.pic.modulate = Look.GOLD if full else Color(1, 1, 1, 0.45) if innate.n.text else Color.WHITE
+	innate.box.get_theme_stylebox("panel").border_color = Look.GOLD if full else Look.LINE
 	innate.box.modulate = Color(0.55, 0.55, 0.55) if me.dead else Color.WHITE
 
 ## The + that floats above an ability while there is a point to spend on it.

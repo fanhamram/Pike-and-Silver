@@ -485,6 +485,312 @@ func _innates() -> void:
 		if not FileAccess.file_exists("res://ui/%s_innate.svg" % id):
 			odd.append("%s has no icon for it" % id)
 	ok("every innate passive has a name, a text and an icon", odd.is_empty(), odd)
+	_headshots()
+	_softening()
+	_stealing()
+	_shielded()
+	_outnumbered()
+	_mushrooms()
+	_last_stand()
+
+func _headshots() -> void:
+	var I: Dictionary = Data.HEROES.jacques.innate
+	var shoot := func(tg: Unit) -> float:  # what one attack does to that target's health
+		tg.hp = tg.max_hp
+		j.atk_cd = 0
+		g.projs.clear()
+		g._strike(j, tg)
+		while g.projs:
+			g.step()
+		return tg.max_hp - tg.hp
+	fresh()
+	a.ranks.W = 0  # so that nothing he takes is delayed
+	a.regen = 0
+	g.stop(a)
+	var hits := []
+	for i in 12:
+		hits.append(shoot.call(a))
+	var plain: float = hits[0]
+	ok("every sixth attack is a headshot", range(12).all(func(i): return (hits[i] > plain * 1.5) == (i % 6 == 5)), hits.map(roundi))
+	ok("for 60% more at level 1", absf(hits[5] / plain - 1.6) < 0.01, hits[5] / plain)
+	for at in [[7, 1.7], [13, 1.8]]:
+		j.level = at[0]
+		g.recalc(j)
+		j.tally = 0
+		plain = shoot.call(a)
+		j.tally = 5
+		var more: float = shoot.call(a) / plain
+		ok("and %d%% more at level %d" % [roundi(at[1] * 100 - 100), at[0]], absf(more - at[1]) < 0.01, more)
+	j.tally = 0
+	j.know(5)
+	ok("points change nothing about it", absf(Game.gift(j, "more") - 0.8) < 0.001 and j.points() == j.level - 20)
+	j.s.crit = 1.0
+	plain = shoot.call(a) / 2
+	j.tally = 5
+	ok("a critical hit doubles the attack, not what the headshot adds", absf(shoot.call(a) / plain - 2.8) < 0.01)
+
+	fresh()
+	var tower: Unit = g.structs[1][1].tower1
+	plain = g.mitigate(j, tower, j.dmg, "phys")
+	j.tally = 5
+	ok("110% more to anyone who is not a hero", absf(shoot.call(tower) / plain - 2.1) < 0.01)
+	j.tally = 5
+	g._spawn_wave(1, 1)
+	var u: Unit = g.units.filter(func(o): return o.sub == "pike" and o.team == 1)[0]
+	u.hp = g.mitigate(j, u, j.dmg * 2, "phys")
+	ok("and its health bar turns white for one", g.one_hit(j, u))
+	j.tally = 0
+	ok("but not without it", not g.one_hit(j, u))
+	j.brush = 1
+	g._strike(j, a)
+	ok("an attack from brush counts twice", j.tally == 2)
+
+	fresh()
+	g.stop(a)
+	j.face = 0
+	put(a, j.pos + Vector2(1100, 0))
+	g.rehash()
+	g.attack(j, a)
+	j.tally = 3
+	a.revealed = 9
+	var from := j.pos
+	g._expose(j, a)
+	var fired := [0, 0]
+	run(0.5, func():
+		if g.projs and fired[0] == 0:
+			fired[0] += 1
+			fired[1] = j.pos.distance_to(from))
+	ok("he shoots whoever he has just wounded in the head from far off", fired[0] > 0 and fired[1] < 1, fired)
+	ok("once, and it counts toward the next like any attack", a.exposed_t <= 0 and j.tally == 4, j.tally)
+	run(0.5)
+	ok("then he has to walk up again", j.pos.distance_to(from) > 20)
+	for k in ["W", "E"]:
+		fresh(6)
+		g.stop(a)
+		g._release(j, { key = k, lock = null, dir = (a.pos - j.pos).angle(), to = a.pos })
+		var got := [false]
+		run(1.2, func(): got[0] = got[0] or Game.lined_up(j, a))
+		ok("%s opens him to one" % Data.HEROES.jacques.abilities[k].name, got[0])
+		run(I.window)
+		ok("for a moment only", not Game.lined_up(j, a))
+
+func _stealing() -> void:
+	var I: Dictionary = Data.HEROES.kratt.innate
+	var k := _with_kratt()
+	a.ranks.W = 0
+	var mine := Game.might(k)
+	var his := Game.might(a)
+	g._strike(k, a)
+	ok("an attack of Kratt's steals 3% of a hero's attack damage", absf(Game.might(a) - his * 0.97) < 0.01 and absf(Game.might(k) - mine - his * 0.03) < 0.01, [Game.might(k) - mine, his - Game.might(a)])
+	g.damage(k, a, 10, "phys", { cast = { key = "Q", paid = true } })
+	ok("his abilities steal nothing", is_equal_approx(a.robbed, 0.03))
+	for i in 7:
+		g._strike(k, a)
+	ok("up to 5 times", is_equal_approx(a.robbed, 0.15) and absf(Game.might(k) - mine - his * 0.15) < 0.01)
+	put(k, GameMap.HOME[0])
+	g.stop(a)
+	run(I.time - 0.2)
+	ok("he keeps it for 5 seconds", Game.might(k) > mine and Game.might(a) < his)
+	run(0.4)
+	ok("and then it goes back", is_equal_approx(Game.might(k), mine) and is_equal_approx(Game.might(a), his))
+	k.level = 13
+	g._strike(k, a)
+	ok("5% from level 13", is_equal_approx(a.robbed, 0.05))
+	g.kill(k, a)
+	ok("it goes back if he falls", is_equal_approx(Game.might(a), his) and k.loot == 0)
+	k = _with_kratt()
+	g._spawn_wave(1, 1)
+	g._strike(k, g.units.filter(func(o): return o.sub == "pike" and o.team == 1)[0])
+	ok("troops have nothing to steal", k.loot == 0)
+
+## Swan's planted shield and wagons keep the innate passives of others off whoever is behind them.
+func _shielded() -> void:
+	var I: Dictionary = Data.HEROES.condamne.innate
+	var c := _with_condamne()
+	var k := g.add_hero("kratt", 0, "", 0)
+	var s := g.add_hero("swan", 1, "", 0)
+	put(s, c.pos + Vector2(300, 0))
+	put(k, s.pos - Vector2(150, 0))
+	put(a, s.pos + Vector2(200, 0))
+	g.stop(a)
+	g.rehash()
+	var shoot := func(tg: Unit) -> void:
+		g._release(j, { key = "E", lock = null, dir = 0.0, to = tg.pos })
+		run(0.4)
+	var all := func() -> Array:
+		s.shred_t = 0
+		s.robbed_t = 0
+		for u in [s, a]:
+			u.exposed_t = 0
+		g.damage(c, s, 10, "phys", { atk = true })
+		g.damage(k, s, 10, "phys", { atk = true })
+		put(j, c.pos)
+		shoot.call(a)
+		return [s.shred_t > 0, s.robbed_t > 0, s.exposed_t > 0 or a.exposed_t > 0]
+	var open: Array = all.call()
+	s.brace = { t = 9.0, dur = 9.0, dir = PI, block = 0.9 }
+	var shut: Array = all.call()
+	ok("a planted shield keeps off softening, stealing and headshots from afar", open == [true, true, true] and shut == [false, false, false], [open, shut])
+	s.brace = { t = 9.0, dur = 9.0, dir = 0.0, block = 0.9 }
+	ok("but not from behind", all.call() == [true, true, true])
+	s.brace = {}
+	g.ignite(c, s, 10.0, 1.0, { key = "Q", paid = true })
+	s.brace = { t = 9.0, dur = 9.0, dir = PI, block = 0.9 }
+	s.shred_t = 0
+	run(0.6)
+	ok("fire already on someone softens their armor whatever they hold up", is_equal_approx(s.shred, I.shred) and s.shred_t > 0)
+
+## Augustine: tougher for each enemy hero around him.
+func _outnumbered() -> void:
+	var I: Dictionary = Data.HEROES.augustine.innate
+	fresh()
+	var k := g.add_hero("kratt", 0, "", 0)
+	var mate := g.add_hero("jacques", 1, "", 0)
+	for h in [j, k, mate]:
+		put(h, a.pos + Vector2(300, h.id))
+		g.stop(h)
+	run(0.2)
+	ok("Augustine counts the enemy heroes near him, and not his friends", a.crowd == 2, a.crowd)
+	ok("each gives him 6 armor at level 1", absf(g.mitigate(j, a, 100, "phys") - 10000 / (100 + a.armor + 12)) < 0.01)
+	ok("against abilities too", absf(g.mitigate(j, a, 100, "magic") - 10000 / (100 + a.mres + 12)) < 0.01)
+	a.level = 13
+	ok("12 from level 13", absf(g.mitigate(j, a, 100, "phys") - 10000 / (100 + a.armor + 24)) < 0.01)
+	g.use(k, "W", k.pos)
+	k.hid = 1.0
+	k.veil = 5.0
+	put(k, a.pos + Vector2(0, Data.KRATT.seen_from + 150))
+	put(mate, GameMap.HOME[1])
+	run(0.2)
+	ok("someone his side cannot see gives him nothing, or he would know", k.hid >= 1 and a.crowd == 1, [k.hid, a.crowd])
+	put(j, a.pos + Vector2(I.near + 60, 0))
+	g.stop(j)
+	run(0.1)
+	ok("nor someone further off", a.crowd == 0, a.crowd)
+	put(j, a.pos + Vector2(300, 0))
+	run(0.1)
+	g.kill(a, j)
+	ok("nobody is left to count when he falls", a.crowd == 0)
+
+## Leshy: whoever dies poisoned leaves a mushroom that heals.
+func _mushrooms() -> void:
+	var I: Dictionary = Data.HEROES.leshy.innate
+	var cast := { key = "Q", paid = true }
+	var grown := func() -> Array: return g.zones.filter(func(z): return z.look == "mushroom" and z.t > 0)
+	var l := _with_leshy()
+	put(l, a.pos + Vector2(-900, 0))
+	put(j, a.pos + Vector2(-700, 300))
+	g._spawn_wave(1, 1)
+	var wave := g.units.filter(func(u): return u.kind == "troop" and u.team == 1)
+	g.kill(wave[0], j)
+	ok("an enemy who was not poisoned leaves no mushroom", grown.call().is_empty())
+	g.poison(l, wave[1], 1, 4, cast)
+	put(wave[1], a.pos + Vector2(-300, 0))
+	g.kill(wave[1], j)
+	var all: Array = grown.call()
+	ok("one Leshy poisoned leaves one, whoever kills them", all.size() == 1 and all[0].pos == wave[1].pos and all[0].team == 0)
+	var was := a.hp
+	put(a, all[0].pos)
+	run(0.2)
+	ok("the enemy cannot take it", grown.call().size() == 1 and a.hp == was)
+	put(a, GameMap.HOME[1])
+	j.hp = j.max_hp
+	put(j, all[0].pos)
+	run(0.2)
+	ok("someone unhurt leaves it for the others", grown.call().size() == 1)
+	j.hp = 100
+	var gave := l.healed
+	g.step()
+	ok("someone hurt gets 30 health from it", absf(j.hp - 130) < 0.5 and grown.call().is_empty(), j.hp)
+	ok("and that counts as Leshy's healing", absf(l.healed - gave - 30 * l.power) < 0.01 and j.helped_by.has(l.id))
+	put(j, GameMap.HOME[0])
+	put(a, l.pos + Vector2(600, 0))
+	g.poison(l, a, 1, 4, cast)
+	g.kill(a, null)
+	all = grown.call()
+	ok("a hero leaves one worth three times as much", all.size() == 1 and absf(all[0].heal - 90 * l.power) < 0.01 and all[0].big)
+	run(I.time + 0.1)
+	ok("it is gone after 10 seconds", grown.call().is_empty())
+	g._spawn_wave(1, 2)
+	g._spawn_wave(1, 1)
+	for u in g.units.filter(func(u): return u.kind == "troop" and u.team == 1 and not u.dead).slice(0, 9):
+		g.poison(l, u, 1, 4, cast)
+		g.kill(u, l)
+	ok("6 at most stand at once, and the oldest go first", grown.call().size() == I.most, grown.call().size())
+	var o := g.add_hero("osman", 1, "", 0)
+	o.know(1)
+	put(o, l.pos + Vector2(500, 0))
+	g.zones.clear()
+	g._release(o, { key = "E", lock = null, dir = 0.0, to = o.pos })
+	run(1.0)
+	var bones := g.units.filter(func(u): return u.maker == o and not u.dead)
+	g.poison(l, bones[0], 1, 4, cast)
+	g.kill(bones[0], l)
+	ok("nothing grows from Osman's dead", bones.size() > 0 and grown.call().is_empty())
+
+## Osman: he fights on for a little after the blow that kills him.
+func _last_stand() -> void:
+	var I: Dictionary = Data.HEROES.osman.innate
+	var o := _with_osman(200)
+	var k := g.add_hero("kratt", 1, "", 0)
+	put(k, o.pos + Vector2(0, 250))
+	g.stop(k)
+	g.damage(k, o, 10, "phys")
+	g.ignite(k, o, 30.0, 5.0, { key = "Q", paid = true })
+	o.stun = 3
+	g.damage(a, o, 1e6, "phys", { atk = true })
+	ok("the blow that should kill Osman does not fell him", not o.dead and o.doomed and a.kills == 0)
+	ok("he shakes off what held him and burned him", g.can_act(o) and o.fire.is_empty())
+	g.damage(a, o, 1e6, "phys", { atk = true })
+	g.heal(o, 500)
+	g.mend(o, o, 500)
+	ok("nothing hurts or heals him then", not o.dead and o.hp == 1)
+	ok("and nobody takes aim at him", g.closest(a, 900, "hero") == null and g.closest(o, 900, "hero") != null)
+	put(a, o.pos + Vector2(200, 0))
+	var hp := a.hp
+	g.attack(o, a)
+	run(I.last[1] - 0.2)
+	ok("he still fights, until his time runs out", not o.dead and a.hp + a.owed < hp, [a.hp, hp])
+	var before := k.assists
+	run(0.3)
+	ok("then he falls, and whoever struck the blow has the kill", o.dead and a.kills == 1 and o.deaths == 1 and o.doomed.is_empty())
+	ok("those who helped still share in it", k.assists == before + 1)
+	run(o.respawn + 0.2)
+	ok("he comes back as good as new", not o.dead and o.hp == o.max_hp and o.immune <= 0)
+	put(o, GameMap.at(1, GameMap.lengths[1] / 2))
+	o.s.cheat = 1
+	g.damage(a, o, 1e6, "phys")
+	ok("Phoenix Reliquary comes first and keeps him alive for good", o.doomed.is_empty() and o.hp == 1)
+	run(1.6)
+	g.damage(null, o, 1e6, "pure")
+	ok("a tower's or a god's blow starts it too", not o.dead and not o.doomed.is_empty())
+
+func _softening() -> void:
+	var I: Dictionary = Data.HEROES.condamne.innate
+	var c := _with_condamne()
+	a.ranks.W = 0
+	a.crowd = 0  # Augustine's own innate passive has a test of its own
+	var bare := g.mitigate(j, a, 100, "phys")
+	g.damage(c, a, 10, "phys", { atk = true })
+	ok("any blow of Condamne's softens armor by 3%", absf(g.mitigate(j, a, 100, "phys") - 10000 / (100 + a.armor * 0.97)) < 0.01)
+	ok("and the armor against magic", absf(g.mitigate(c, a, 100, "magic") - 10000 / (100 + a.mres * 0.97)) < 0.01)
+	g.ignite(c, a, 10.0, 1.1, { key = "Q", paid = true })
+	run(1.2)
+	ok("each beat of her fire does it again", absf(a.shred - 0.09) < 0.001, a.shred)
+	for i in 12:
+		g.damage(c, a, 1, "magic", { burn = true, dot = true })
+	ok("up to 24%", is_equal_approx(a.shred, I.most), a.shred)
+	g.melt(c, a, 0.5, 5)
+	a.crowd = 0
+	ok("on top of what Melt Armor takes", absf(g.mitigate(j, a, 100, "phys") - 10000 / (100 + a.armor * 0.5 * 0.76)) < 0.01)
+	a.melt_t = 0
+	g.damage(j, a, 10, "phys", { atk = true })
+	run(I.time - 0.2)
+	ok("it lasts 4 seconds from the last time she hurt him", a.shred_t > 0)
+	run(0.3)
+	a.crowd = 0
+	ok("and then his armor is whole", is_equal_approx(g.mitigate(j, a, 100, "phys"), bare))
+	g.damage(j, a, 10, "phys", { atk = true })
+	ok("nobody else softens any", a.shred_t <= 0)
 
 func _brush() -> void:
 	fresh(6)
@@ -511,6 +817,7 @@ func _brush() -> void:
 	ok("two in the same brush see each other", g.sees(0, a) and g.sees(1, j))
 	var other := GameMap.brush_at(GameMap.brush_middle(n + 1 if n + 1 < GameMap.brush.size() else n - 1))
 	ok("each strip is its own", other != n)
+	_shop_ring()
 	# towers and troops
 	fresh(6)
 	var tw: Unit = g.structs[0][1].tower1
@@ -530,6 +837,30 @@ func _brush() -> void:
 		if (GameMap.brush_at(p) >= 0) != (GameMap.brush_at(GameMap.mir(p)) >= 0):
 			odd += 1
 	ok("both sides have the same brush", odd <= 3, str(odd))
+
+## Each jungle shop stands in the open, inside an unbroken ring of brush, and nobody can be sure that it is safe.
+func _shop_ring() -> void:
+	for s in GameMap.SHOPS:
+		var gaps := 0
+		var parts := {}
+		for i in 360:
+			var n := GameMap.brush_at(s + Vector2.from_angle(deg_to_rad(i + 0.5)) * GameMap.SHOP_RING)
+			gaps += int(n < 0)
+			parts[n] = true
+		ok("brush grows all the way round the shop", gaps == 0 and parts.size() == GameMap.RING_PARTS, "%d gaps" % gaps)
+		ok("but not at the shop itself", GameMap.brush_at(s) < 0 and GameMap.brush_at(s + Vector2(0, 200)) < 0)
+		var lurk: int = parts.keys()[0]
+		var spot := GameMap.brush_middle(lurk)
+		ok("the middle of each part is inside it", parts.keys().all(func(n): return GameMap.brush_at(GameMap.brush_middle(n)) == n))
+		fresh(6)
+		put(a, spot)
+		for at: Vector2 in [s + (s - spot) * 1.8, s + (s - spot), s]:   # coming, walking in through the far side, and shopping
+			put(j, at)
+			g.stop(a)
+			g.stop(j)
+			run(0.2)
+			ok("whoever waits in the ring goes unseen from %d away" % roundi(at.distance_to(spot)), not g.sees(0, a) and a.brush == lurk)
+		ok("and sees the shopper", g.sees(1, j) and g.at_shop(j))
 
 ## Jacques beside his own side's tower of this kind, Augustine 300 away on its far side, and one of Augustine's troops nearer to it than he is.
 func _at_tower(kind: String) -> Array:
@@ -1044,13 +1375,17 @@ func _condamne() -> void:
 	ok("only enemies are ever caught in her fires", g._caught(c.pos, 2000, 0).all(func(u): return u.team != 0))
 
 	c = _with_condamne(350)
+	a.crowd = 0
 	var bare := g.mitigate(c, a, 100, "phys")
 	g.use(c, "W", a.pos)
 	run(0.7)
 	ok("the sheet of flame melts 25% of his armor", a.melt_t > 4 and a.melt == A.W.melt[2])
+	a.shred_t = 0  # their innate passives have tests of their own
+	a.crowd = 0
 	ok("so everyone's blows bite deeper", g.mitigate(j, a, 100, "phys") > bare and absf(g.mitigate(c, a, 100, "phys") - 10000 / (100 + a.armor * 0.75)) < 0.01)
 	ok("and so does magic", absf(g.mitigate(c, a, 100, "magic") - 10000 / (100 + a.mres * 0.75)) < 0.01)
 	run(5)
+	a.crowd = 0
 	ok("for 5 seconds", absf(g.mitigate(c, a, 100, "phys") - bare) < 0.01)
 	c = _with_condamne(350)
 	g.ignite(c, a, 10.0, 2.0, cast)
@@ -1134,7 +1469,7 @@ func _osman() -> void:
 	g.damage(a, o, 10, "phys", { atk = true })
 	run(1)
 	ok("being hit counts as fighting", o.fervor > 0)
-	g.damage(a, o, 1e6, "phys")
+	g.kill(o, a)
 	ok("death ends it", o.dead and o.fervor == 0.0)
 
 	# Dead Men's Volley
@@ -1360,6 +1695,7 @@ func _items() -> void:
 	g.rehash()
 	x = b.hp
 	var y := a.hp
+	a.crowd = 0
 	g.damage(j, a, 100, "phys", { atk = true })
 	ok("attacks splash onto whoever stands close", absf((x - b.hp) / (y - a.hp) - 0.45) < 0.08, [x - b.hp, y - a.hp])
 	x = b.hp
