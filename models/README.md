@@ -19,6 +19,7 @@ No code needs to change. Godot imports it the next time the project is opened.
 | `pike_1.glb`, `shot_1.glb`, `cannon_1.glb` | The Balance's troops |
 | `tower1_0.glb`, `tower2_0.glb`, `guardian_0.glb`, `circle_0.glb`, `throne_0.glb` | The Pantheon's structures (`_1` for The Balance) |
 | `rubble_0.glb`, `rubble_1.glb` | what is left of a fallen tower or guardian |
+| `circle_ruin_0.glb`, `circle_ruin_1.glb` | what is left of a broken summoning circle. Any structure can have a ruin of its own this way: one unit of the model is 100 in the game |
 | `draugr.glb`, `dwarf.glb` | the neutral camps beside the first lane, Norse: one big, two small |
 | `boar.glb`, `reborn.glb` | beside the second lane, Celtic |
 | `idol.glb`, `domovoi.glb` | beside the third lane, Slavic |
@@ -70,5 +71,6 @@ What each of Wolfe's animations shows, as a man and as a werewolf. The times hav
 **Budget.** Heroes here have about 25,000 triangles (Condamne, with the most detailed face, has 28,000, Osman, with the most layers, has 28,000, Swan, with a shield and a flail to carry, has 28,600, Jacinto, with a pistol in each hand, has 28,500, Corvino, with his musket's two locks and his cape, has 30,800, Kalthoff, with everything that hangs from his belt, has 27,500, and Wolfe has 29,500 as a man and 27,600 as a werewolf) and one 2048 colour texture. That is about twice what
 fan-made League of Legends skins use (around 11,000 to 13,000). Troops come in crowds, so they have about 3,400 to 5,500 triangles and one 1024 colour texture each.
 Towers have 5,500 to 9,000 triangles and guardians 12,500 to 16,600, with one 2048 colour texture each, because they stand twice as tall as a hero. Their rubble has a 1024 one.
+Summoning circles have 2,400 to 7,200 triangles and one 1536 by 1536 colour texture. Their `idle` turns the disc round once in 40 seconds, and whatever is painted to glow brightens by itself before the troops arrive (`scripts/bases.gd`).
 
 Corvino's `attack` lasts 0.95 seconds, with its two shots at 0.20 and 0.36. The second follows `gap` in `CORVINO` in `scripts/data.gd`, so change both together.
