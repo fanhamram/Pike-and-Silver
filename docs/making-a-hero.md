@@ -129,6 +129,8 @@ Anything new that hurts or stops someone has to respect Swan's shield and wagons
 
 **Something a hero builds.** Kalthoff's turrets are units of the kind `troop` that are called `turret`, with `maker` for whose they are and `life` for how long they still run. So they can be attacked, healed and hurt like a troop, and they are sent to everyone by themselves. Nothing may move one: whatever pushes, pulls or carries units has to leave them out.
 
+**Pulling someone.** `drag` on a unit is who pulls it, how far still (`left`) and how fast (`v`). Kratt's wind drags along the ground, and trees stop it. With `rope`, as in Griet's Hook Shot, it goes over trees and rocks but never through the wall of a base, and `daze` is how long whoever is pulled stays stunned once there. `_tick_drag` in `scripts/game.gd` does both.
+
 **Carrying someone.** `grip` on a hero is whom they hold and for how long, and `held` on that unit is who holds them. Use `let_go` in `scripts/game.gd` to end it, whatever the reason. Whoever is held can't walk, recall, leap or be pushed, and `_hurl` sends them flying. Anything new that moves a unit has to look at `held` first.
 
 **Stopping someone. What one hero does to another is a rule for everyone in `scripts/game.gd`, with the sign that shows it already drawn: `slow`, `weaken` (they deal less damage), `silence` (they can't use abilities, and lose the one they are winding up), and `stun` on the unit. Use these before making a new one. Nothing in them belongs to one hero.
