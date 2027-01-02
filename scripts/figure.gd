@@ -338,6 +338,7 @@ func _fx(what: String, to: float, dt: float, quick: float) -> void:
 				m.next_pass.set_shader_parameter(what, now)
 
 const FALL := 1.0
+const SETTLE := { golem = 1.5 }   ## who takes longer to go down
 ## A fallen hero drops, and after FALL seconds comes apart into flakes of their own light. True once nothing is left.
 func fade(dt: float) -> bool:
 	if fell == 0 and player:
@@ -348,7 +349,7 @@ func fade(dt: float) -> bool:
 	fell += dt
 	if fires:
 		Flames.stoke(self, clampf(1.15 - fell, 0, 1), 0.0, Vector2.ZERO)
-	if fell > FALL:
+	if fell > SETTLE.get(sub, FALL):
 		_fx("gone", minf(shown.get("gone", 0.0) + dt / 1.1, 1.0), dt, 1000.0)
 	return shown.get("gone", 0.0) >= 1.0
 
