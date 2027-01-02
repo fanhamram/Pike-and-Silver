@@ -4,15 +4,12 @@ Heroes that are designed but not in the game yet. How to build one is in [making
 
 Each has three parts. **From the design document** is the original text. **Decided since** is what the designer added later. **Still open** has to be answered before the hero is built, so ask rather than guess. Names of abilities and all numbers are open for every one of them.
 
-Osman is not on this page because he is already being added, in [pull request 17](https://github.com/fanhamram/Pike-and-Silver/pull/17).
-
 | Hero | Fights | In short |
 | --- | --- | --- |
 | [The Green Man](#the-green-man) | Melee | slows with brambles, pulls himself in with vines and drains |
 | [Wolfe](#wolfe) | Both | blunderbuss, and a werewolf for a limited time |
 | [Kalthoff](#kalthoff) | Ranged | fast gun at shorter range, builds turrets |
 | [Jacinto](#jacinto) | Ranged | silences and weakens enemies, mages above all |
-| [Swan](#swan) | Support | links his armor to allies, catches those who flee |
 
 ## The Green Man
 
@@ -70,23 +67,6 @@ Osman is not on this page because he is already being added, in [pull request 17
 - What is his ultimate?
 
 **To plan for:** nothing in the game silences yet, so the rule has to be made, along with a sign that shows who is silenced.
-
-## Swan
-
-**From the design document:** "A believer in the old hussite faith, Swan links his armor to his allies, making use of his large tower shield to sustain him from blows and making use of his flail to catch enemies on the retreat."
-
-**Decided since**
-- The link gives allies his armor. It does not share damage.
-- Each rank shares more of his armor and lets more allies receive it.
-- His model is finished: `models/swan.glb`, made by `sculpt/swan.py`, `swan_arms.py` and `swan_moves.py`. He stands, walks, attacks (the flail lands 0.28 seconds into `attack`), is stunned and dies. What is left is his abilities with their animations, and his line in `HEROES`.
-
-**Still open**
-- How many allies does it reach at the first rank and at the last, and does he lose the armor he shares?
-- Does the shield block from the front only?
-- Does the flail pull, slow or hold whoever it catches?
-- What is his ultimate?
-
-**To plan for:** he would be the second support. `line_up` in `scripts/game.gd` only ever gives a side the first one it finds, so it has to learn to choose.
 
 ## The twelfth hero
 

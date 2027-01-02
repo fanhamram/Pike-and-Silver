@@ -127,7 +127,7 @@ func cast(key: String) -> void:
 	for i in 12:
 		await process_frame
 	m.g.use(m.me, key, foe.pos)
-	await film((3.4 if key == "R" else 1.7) if m.me.sub == "condamne" else 2.3 if m.me.sub == "osman" else 0.9 if key != "R" else 1.4)
+	await film((3.4 if key == "R" else 1.7) if m.me.sub == "condamne" else 2.3 if m.me.sub == "osman" else 2.2 if m.me.sub == "swan" else 0.9 if key != "R" else 1.4)
 	if key == "W" and m.me.veil > 0:
 		m.g.move(m.me, spot + way * 500)
 		await film(1.6)

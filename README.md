@@ -26,11 +26,14 @@ In the shop, click an item to see what it is made from and builds into, and doub
 **Abilities.** You start with one point, and every level up to 20 gives another. A point teaches an ability or raises it a rank, passives too, and nothing works before it is learned.
 Every ability has five ranks. Q, W and E can never go past half your level, rounded up. R goes up at levels 6, 9, 12, 15 and 18. Points can be saved, and spent while dead. This is League of Legends' system, with two more ranks for the ultimate and two more levels to pay for them.
 
+**Innate passives.** Besides those four, a hero can have a passive that works from the start, takes no points and cannot be upgraded. It is in the round box left of Q.
+
 | Key | What it does |
 | --- | --- |
 | Click | move, or attack what you clicked |
 | Q, W, E, R | show where the ability lands, then left-click casts it. Right-click or Escape cancels |
 | | Augustine's spin (Q) and rallying cry (R), Leshy's bloom (R), and Kratt's wind walk (W) and storm (R) fire straight away |
+| W again, as Swan | takes the planted shield up before its time is over |
 | Ctrl or Shift + Q, W, E, R | spend a point on that ability, or click the + above it. Use Shift in a browser, where Ctrl+W closes the tab |
 | A, then click | walk there and attack anything on the way |
 | S | stop |
@@ -55,6 +58,7 @@ Every ability has five ranks. Q, W and E can never go past half your level, roun
 | How see-through brush is with someone you can see inside | `shaders/scenery.gdshaderinc`, the parts marked `BRUSH` |
 | The rules of a match | `scripts/game.gd` |
 | When points come, how many ranks there are, and the levels of the ultimate | `levels`, `ranks` and `ult_levels` in `scripts/data.gd` |
+| A hero's innate passive | `innate` in `HEROES` in `scripts/data.gd`, and `innate_levels` for the levels at which some of them grow |
 | The order the computer learns abilities in, which is also the + that stands out for you | `LEARN` in `scripts/data.gd` |
 | Who is on each side for the hero you pick | `line_up` in `scripts/game.gd` |
 | Who starts in which lane, and who moves when you choose another | `posts` in `scripts/game.gd` |
@@ -65,6 +69,8 @@ Every ability has five ranks. Q, W and E can never go past half your level, roun
 | What Leshy's spores, roots and mushrooms look like | `scripts/growths.gd` |
 | What Kratt's wind, scythe sweep and storm look like | `scripts/winds.gd`, `shaders/storm.gdshader` |
 | What Condamne's fire looks like | `scripts/flames.gd`, `shaders/flame.gdshader` for the flames, `shaders/scorch.gdshader` for burning ground |
+| What Swan's shield, armor links and wagons look like | `scripts/bulwark.gd` |
+| How wide his planted shield covers, and how many wagons make the fort | `SWAN` in `scripts/data.gd` |
 | What Osman's dead and his growing strength look like | `scripts/risen.gd` |
 | How long Osman's dead and his banner last, and how fast his strength grows and fades | `OSMAN`, `DEAD` and `BANNER` in `scripts/data.gd` |
 | How long things burn, and how much armor melts | `CONDAMNE` in `scripts/data.gd` |
@@ -86,10 +92,11 @@ Every ability has five ranks. Q, W and E can never go past half your level, roun
 | Lighting | `scripts/world.gd` |
 | Menus, bars, shop | `scripts/hud.gd` |
 
-Jacques, Augustine, Leshy, Kratt, Condamne and Osman are sculpted and painted by the scripts in `sculpt/`, in the style of League of Legends. So are the troops: hoplites and putti for the Pantheon, jackal-headed troopers and ba-birds for the Balance (`troops.py`, `troop_moves.py`), the towers and the rubble they leave (`towers.py`, `tower_moves.py`), and the base guardians, a brazen bull and a giant scarab (`guardians.py`, `guardian_moves.py`). Cannons, summoning circles and thrones are still plain stand-ins.
-`common.py` holds what every hero shares, `jacques.py`, `augustine.py`, `leshy.py`, `kratt.py`, `condamne.py` and `osman.py` are the heroes, `swan.py` is a planned one who has a model but cannot be played yet (`swan_arms.py` draws the swan and the chalice on his shield), `dead.py` is the dead Osman raises and his banner, `ornament.py` draws the Ottoman vines and medallions on their clothes, `leshy_growths.py` is the roots and mushrooms Leshy makes grow, and the `_moves.py` files are their animations.
+Jacques, Augustine, Leshy, Kratt, Condamne, Osman and Swan are sculpted and painted by the scripts in `sculpt/`, in the style of League of Legends. So are the troops: hoplites and putti for the Pantheon, jackal-headed troopers and ba-birds for the Balance (`troops.py`, `troop_moves.py`), the towers and the rubble they leave (`towers.py`, `tower_moves.py`), and the base guardians, a brazen bull and a giant scarab (`guardians.py`, `guardian_moves.py`). Cannons, summoning circles and thrones are still plain stand-ins.
+`masonry.py` is what the towers and the guardians are made of: their marble, sandstone, paint, gilding and carved signs, and the light painted on them, which is the same from every side because towers and their tops face any way.
+`common.py` holds what every hero shares, `jacques.py`, `augustine.py`, `leshy.py`, `kratt.py`, `condamne.py`, `osman.py` and `swan.py` are the heroes, `swan_arms.py` draws the swan and the chalice on Swan's shield, `swan_wagon.py` is his war wagon, `dead.py` is the dead Osman raises and his banner, `ornament.py` draws the Ottoman vines and medallions on their clothes, `leshy_growths.py` is the roots and mushrooms Leshy makes grow, and the `_moves.py` files are their animations.
 To rebuild one, inside `sculpt/`: `python jacques.py out.pkl final`, then `python rig.py out.pkl ../models/jacques.glb`. For a troop: `python troops.py hoplite out.pkl`, then `python rig.py out.pkl ../models/pike_0.glb`. For a tower: `python towers.py mirror out.pkl`, then `python rig.py out.pkl ../models/tower2_0.glb`. For a guardian: `python guardians.py bull out.pkl`, then `python rig.py out.pkl ../models/guardian_0.glb`
-(needs numpy, scipy, scikit-image, fast_simplification, trimesh, embreex, xatlas and Pillow, and pymeshlab for the towers and guardians).
+(needs numpy, scipy, scikit-image, fast_simplification, trimesh, embreex, xatlas and Pillow, and pymeshlab for the troops, towers, guardians and Swan's wagon, which on Linux also needs the packages `libopengl0` and `libglu1-mesa`).
 To change only how a hero moves, edit their `_moves.py` and run `python move.py ../models/jacques.glb`, which leaves the shape and the paint alone and takes seconds.
 
 **New heroes.** [docs/making-a-hero.md](docs/making-a-hero.md) goes through making one, from references to testing, and [docs/planned-heroes.md](docs/planned-heroes.md) lists who is still to come and what is undecided about them.
@@ -103,6 +110,9 @@ Condamne survived her own hanging: she carries her head a little crooked and now
 Her skirt follows her legs (`dress` in `condamne_moves.py`), and the fire basket on her staff always hangs straight down (the `Basket` bone in `rig.py`).
 Her face starts from a measured average face (`sculpt/face.json`). `face.py` bends it to the places listed under `MOVE` in `condamne.py` and adds the skull behind it, so a later human hero can start from the same face.
 What people do is taken from real people: `sculpt/human.py` measures runs, walks and stances in motion capture, keeps them in `human.json`, and fits them to a hero's build. The `_moves.py` files then make them bigger.
+
+The creatures of the neutral camps come from four of Europe's old religions, one to a lane: Norse (a draugr and two dwarfs), Celtic (the boar king Twrch Trwyth and two of the cauldron's reborn), Slavic (a walking idol and two domovoi) and Basque (a basajaun and two lamiak). Both camps beside a lane hold the same ones, and they all fight alike. They are in `neutrals.py` and `neutral_moves.py`: `python neutrals.py draugr out.pkl final`, then `python rig.py out.pkl ../models/draugr.glb`.
+
 What has to carry on from one animation to the next, such as Kratt's wheel, and how each hero takes a hit, is in `scripts/quirks.gd`. Which animation plays when is in `scripts/figure.gd`.
 A walk is made for the hero's speed in `scripts/data.gd` (`PACE` in the `_moves.py` file, `STRIDE` in `figure.gd`), and a blow lands at the hero's `wind`, so change them together.
 
@@ -126,6 +136,7 @@ godot --headless -s tests/rules_test.gd
 godot --headless -s tests/feel_test.gd       # early presses count, and hits, kills and coins show
 godot --headless -s tests/scenery_test.gd    # the scenery blocks nothing extra and is fair to both sides
 xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/troop_pictures.gd -- out_folder   # pictures of the troops
+xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/neutral_pictures.gd -- out_folder   # a fight at the neutral camps of every lane
 xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/tower_pictures.gd -- out_folder game   # the towers shooting, leave out game for the models by themselves
 xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/marks_pictures.gd -- out_folder   # every ability's marker on grass, sand and river
 xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/hero_effects.gd -- out_folder   # the heroes in every state
