@@ -321,7 +321,7 @@ const HEROES := {
 			W = { name = "Tithe", cd = [12.0, 11.0, 10.0, 9.0, 8.0], mana = 40, range = 900.0, w = 52.0, cast = 0.28,
 				dmg = [40, 65, 90, 115, 140], share = 0.35, tithe = [50, 75, 100, 125, 150],
 				text = "A silver bullet that burns up to {tithe} mana of the first enemy it hits. It hurts them more for every bit of mana it burns." },
-			E = { name = "Vow of Silence", cd = [16.0, 15.0, 14.0, 13.0, 12.0], mana = 65, range = 560.0, w = 560.0, cast = 0.3, aim = "cone",
+			E = { name = "Vow of Silence", cd = [20.0, 19.0, 18.0, 17.0, 16.0], mana = 65, range = 560.0, w = 560.0, cast = 0.3, aim = "cone",
 				dmg = [40, 60, 80, 100, 120], mute = [1.0, 1.25, 1.5, 1.75, 2.0],
 				text = "Order everyone in front of him to be silent. It breaks off any ability they are winding up, and they can't use another for {mute}. Their passives go on." },
 			R = { name = "Interdict", cd = [105.0, 97.5, 90.0, 82.5, 75.0], mana = 110, range = 850.0, w = 420.0, cast = 0.5, aim = "spot",
