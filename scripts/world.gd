@@ -17,10 +17,12 @@ var winds := Winds.new(self)      ## and what Kratt's do
 var flames := Flames.new(self)    ## and Condamne's fire
 var risen := Risen.new(self)      ## and Osman's dead
 var bulwark := Bulwark.new(self)  ## and Swan's shield and wagons
+var hunt := Hunt.new(self)        ## and what Wolfe does in both his shapes
 var powder := Powder.new(self)    ## and Corvino's musket and smoke
 var thickets := Thickets.new(self)  ## and what the Green Man makes grow
 var beams := Beams.new(self)      ## and the towers'
 var impacts := Impacts.new(self)  ## what a blow does to whoever it hits
+var edicts := Edicts.new(self)    ## and what Jacinto orders
 var sun := DirectionalLight3D.new()
 var look_at_point := Vector2.ONE * GameMap.SIZE / 2
 var zoom := 1.0
@@ -72,10 +74,12 @@ func _ready() -> void:
 	add_child(flames)
 	add_child(risen)
 	add_child(bulwark)
+	add_child(hunt)
 	add_child(powder)
 	add_child(thickets)
 	add_child(beams)
 	add_child(impacts)
+	add_child(edicts)
 
 func _light() -> void:
 	var e := Environment.new()
@@ -435,10 +439,12 @@ func set_game(game: Game, hero: Unit) -> void:
 	flames.clear()
 	risen.clear()
 	bulwark.clear()
+	hunt.clear()
 	powder.clear()
 	thickets.clear()
 	beams.clear()
 	impacts.clear()
+	edicts.clear()
 	for f in falling:
 		f.node.queue_free()
 	falling.clear()
@@ -522,7 +528,10 @@ func frame(dt: float) -> void:
 		live[u.id] = true
 		var p := at(u)
 		var f: Figure = figures.get(u.id)
-		if f == null:
+		var turned: bool = f != null and u.kind == "hero" and f.sub != u.shape()
+		if turned:  # into something else, where they stand
+			f.queue_free()
+		if f == null or turned:
 			f = Figures.make(u)
 			if u.maker:
 				Figures.dye(f, u.team)
@@ -530,6 +539,8 @@ func frame(dt: float) -> void:
 			add_child(f)
 			figures[u.id] = f
 			f.age = clock - arrived.get(u.id, -9.0)
+			if turned:
+				f.change()
 		f.visible = in_view(p, 450 if u.kind == "struct" else 200)
 		if u.kind == "struct":
 			_struct(u, f, dt)
@@ -582,10 +593,12 @@ func frame(dt: float) -> void:
 	flames.frame(dt)
 	risen.frame(dt)
 	bulwark.frame(dt)
+	hunt.frame(dt)
 	powder.frame(dt)
 	thickets.frame(dt)
 	beams.frame(dt)
 	impacts.frame(dt)
+	edicts.frame(dt)
 
 func arrive(id: int) -> void:
 	arrived[id] = clock
@@ -741,10 +754,10 @@ func _hero_marks(u: Unit, p: Vector2) -> void:
 		var turn: float = (1 - u.spin.t / Data.SPIN_TIME) * TAU
 		var tail := minf(turn, 2.4)
 		ink.arc(p, 95, Data.HEROES.augustine.abilities.Q.w, u.spin.dir + turn - tail, maxf(tail, 0.05), Sides.of(u.team, Color("fff0b0")), 0.75, 76)
-	if u.cast and u.cast.lock and Data.HEROES[u.sub].abilities[u.cast.key].has("pick"):
+	if u.cast and u.cast.lock and Data.of(u).abilities[u.cast.key].has("pick"):
 		if shown(u.cast.lock):  # spores gather round whoever gets the cloud
 			var q: float = 1 - u.cast.t / u.cast.dur
-			var r: float = Data.HEROES[u.sub].abilities[u.cast.key].w
+			var r: float = Data.of(u).abilities[u.cast.key].w
 			marks.area(at(u.cast.lock), r, Sides.area(u.team, u.id), 0.4 + q * 0.6, q, clock * 0.02)
 	elif u.cast and u.cast.lock and shown(u.cast.lock):
 		var tg := at(u.cast.lock)
@@ -791,6 +804,10 @@ func _shots() -> void:
 			p.off = Vector2.ZERO
 			p.born = clock
 			p.d0 = maxf(1, p.pos.distance_to(p.homing.pos)) if p.has("homing") else 1.0
+			if p.look == "silver" and figures.get(p.src.id) is Figure:  # from the pistol that was fired
+				var from: Vector3 = figures[p.src.id].muzzle(not p.src.left)
+				p.h0 = from.y
+				p.off = Vector2(from.x, from.z) - p.pos
 			add_child(p.node)
 		keep[p.node] = true
 		shots[p.node] = p.node
@@ -836,6 +853,10 @@ func _shots() -> void:
 				p.node.rotation = Vector3(clock * 7, -p.a, clock * 5)
 				_tail(q, back, 170, 40, Sides.of(p.team, Color("9a3fc0")), 0.5, h)
 				_tail(q, back, 95, 17, Sides.of(p.team, Color("7df0b0")), 0.75, h)
+			"scatter":
+				p.node.rotation = Vector3(clock * 9, -p.a, 0)
+				for i in 3:
+					_tail(q + back.orthogonal() * (i - 1) * 13, back, 62, 5, Sides.of(p.team, Color("ffe0a0")), 0.6, h + (i % 2) * 9)
 			"lead", "stray", "pair", "blessed":
 				p.node.rotation.y = -p.a
 				powder.ball(p, q, h, back)
@@ -855,6 +876,8 @@ func _shots() -> void:
 			"wound":
 				_tail(q, back, 150, 32, Sides.of(p.team, Color("e0282c")), 0.5, h)
 				_tail(q, back, 90, 13, Sides.of(p.team, Color("ff9a86")), 0.9, h)
+			"silver", "penance", "tithe":
+				edicts.bullet(p, q, back, h)
 			"pact":
 				_tail(q, back, 340, 64, Sides.of(p.team, Color("9fb8e8")), 0.35, h)
 				_tail(q, back, 210, 26, Sides.of(p.team, Color("f2f6ff")), 0.8, h)

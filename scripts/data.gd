@@ -121,6 +121,15 @@ const SWAN := {
 	wagons = 8, wagon = 44.0,                  # the wagon fort: how many stand in the ring, and half the thickness of the wall they make
 }
 
+## Wolfe, and the werewolf he turns into. Distances are from his own middle.
+const WOLFE := {
+	spread = 0.3, spread_far = 110.0, spread_part = 0.4,   # his shotgun: how far to each side of his target it scatters, in radians, how far past them, and how much of the damage the others take
+	flight = 0.4,                              # Hunting Net: how long it is in the air
+	recoil_time = 0.26, recoil = 300.0,        # how long it throws him back, and how far
+	throw_time = 0.3, throw = 260.0,           # how long it throws whoever it hits, and how far
+	leap_time = 0.32,                          # Leap: how long he is in the air, however far it goes
+}
+
 ## The Green Man.
 const GREENMAN := {
 	quick_time = 3.0,                          # Out of the Greenwood: how long he stays quick after leaving brush
@@ -130,6 +139,14 @@ const GREENMAN := {
 	vine_time = 3.0, vine_beat = 0.5,          # how long they drain, and how often
 	leash = 480.0,                             # how far away someone must get to tear loose, once he has been pulled in
 	wake_time = 3.0, wake_health = 0.5,        # Second Spring: how long until the fallen stand up again, and with how much of their health
+}
+
+## Jacinto. Silence itself is a rule of the game, not his alone: see Game.silence.
+const JACINTO := {
+	weak_time = 3.0,                           # Penance: how long the one he shot deals less damage
+	tithe_hurts = 0.6,                         # Tithe: damage for each point of mana it burns
+	voice = 1900.0,                            # Vow of Silence: how fast his voice carries
+	linger = 0.25,                             # Interdict: how long the silence stays once you step out
 }
 
 ## Three basic abilities and an ultimate each. A passive takes the place of a basic.
@@ -313,6 +330,27 @@ const HEROES := {
 				text = "Hussite war wagons close into a ring for {lasts}. Enemies can't cross it or shoot through it, in or out. Allies can." },
 		},
 	},
+	wolfe = {
+		name = "Wolfe", role = "Hunter who turns into a werewolf", shot = "scatter",
+		hp = 640.0, hp_l = 94.0, dmg = 58.0, dmg_l = 4.6, rate = 0.64, rate_l = 0.022, mana = 300.0, mana_l = 27.0, mana_regen = 3.2,
+		range = 430.0, ms = 330.0, armor = 26.0, armor_l = 3.3, mres = 28.0, regen = 2.4, r = 30.0, proj = 1900.0, turn = 0.17, wind = 0.2,
+		innate = { name = "Scent of Blood", below = 0.25, scent = [1800, 2400, 3000], hunt = [0.12, 0.16, 0.2],
+			text = "Wolfe deals {hunt} more damage to anyone below 25% health, as a man and as a werewolf. He also smells enemy heroes that weak from up to {scent} away, and his whole side can then see them, even in brush." },
+		abilities = {
+			Q = { name = "Hunting Net", cd = [13.0, 12.0, 11.0, 10.0, 9.0], mana = 50, range = 750.0, w = 170.0, cast = 0.27, aim = "spot",
+				dmg = [50, 80, 110, 140, 170], share = 0.3, slow = [0.35, 0.4, 0.45, 0.5, 0.55], tangle = [2.0, 2.25, 2.5, 2.75, 3.0],
+				text = "Throw a weighted net. It comes down a moment later and slows every enemy under it by {slow} for {tangle}." },
+			W = { name = "Double Charge", cd = [12.0, 11.25, 10.5, 9.75, 9.0], mana = 55, range = 400.0, w = 400.0, cast = 0.2, aim = "cone", arc = 0.8,
+				dmg = [80, 130, 180, 230, 280], share = 0.75,
+				text = "Fire twice the powder in one blast that hits everyone in front of him. The recoil throws Wolfe backward." },
+			E = { name = "Wolf Arm", cd = [14.0, 13.0, 12.0, 11.0, 10.0], mana = 55, range = 240.0, w = 240.0, cast = 0.2, aim = "cone", arc = 2.3,
+				dmg = [60, 100, 140, 180, 220], share = 0.5,
+				text = "The arm that is no longer his lashes out. Its claws hit everyone close in front of him and knock them back." },
+			R = { name = "Werewolf", cd = [100.0, 92.5, 85.0, 77.5, 70.0], mana = 100, range = 0.0, w = 0.0, cast = 0.55, turns = "werewolf",
+				lasts = [12, 14.5, 17, 19.5, 22], beast_hp = [150, 250, 350, 450, 550], beast_dmg = [10, 18, 26, 34, 42],
+				text = "Become a werewolf for {lasts}: faster and tougher, with {beast_hp} more health, {beast_dmg} more attack damage, and a leap, a silencing maul and a stunning howl as abilities. Press again to turn back early. It recharges once he is a man again." },
+		},
+	},
 	greenman = {
 		name = "The Green Man", role = "Melee brawler, drains and revives",
 		hp = 715.0, hp_l = 106.0, dmg = 58.0, dmg_l = 4.3, rate = 0.68, rate_l = 0.022, mana = 300.0, mana_l = 26.0, mana_regen = 3.2,
@@ -333,7 +371,60 @@ const HEROES := {
 				text = "When an allied hero falls within {w} of the Green Man, or he falls himself, they stand up again after 3 seconds with half their health. It happens by itself, for one hero, and then has to recharge." },
 		},
 	},
+	jacinto = {
+		name = "Jacinto", role = "Ranged, silences and drains mana", shot = "silver",
+		hp = 620.0, hp_l = 90.0, dmg = 54.0, dmg_l = 4.4, rate = 0.7, rate_l = 0.024, mana = 320.0, mana_l = 30.0, mana_regen = 3.6,
+		range = 540.0, ms = 330.0, armor = 24.0, armor_l = 3.2, mres = 30.0, regen = 2.0, r = 28.0, proj = 1900.0, turn = 0.17, wind = 0.2,
+		innate = { name = "Caught in the Act", caught = [0.12, 0.16, 0.2], window = 3.0,
+			text = "Jacinto's attacks and abilities deal {caught} more damage to an enemy hero who has used an ability in the last 3 seconds." },
+		abilities = {
+			Q = { name = "Penance", cd = [9.0, 8.5, 8.0, 7.5, 7.0], mana = 45, range = 950.0, w = 52.0, cast = 0.28,
+				dmg = [65, 105, 145, 185, 225], share = 0.55, weaken = [0.15, 0.2, 0.25, 0.3, 0.35],
+				text = "Shoot the first enemy in a line. For 3 seconds they deal {weaken} less damage, whatever they do." },
+			W = { name = "Tithe", cd = [12.0, 11.0, 10.0, 9.0, 8.0], mana = 40, range = 900.0, w = 52.0, cast = 0.28,
+				dmg = [40, 65, 90, 115, 140], share = 0.35, tithe = [50, 75, 100, 125, 150],
+				text = "A silver bullet that burns up to {tithe} mana of the first enemy it hits. It hurts them more for every bit of mana it burns." },
+			E = { name = "Vow of Silence", cd = [20.0, 19.0, 18.0, 17.0, 16.0], mana = 65, range = 560.0, w = 560.0, cast = 0.3, aim = "cone", arc = 0.95,
+				dmg = [40, 60, 80, 100, 120], mute = [1.0, 1.25, 1.5, 1.75, 2.0],
+				text = "Order everyone in front of him to be silent. It breaks off any ability they are winding up, and they can't use another for {mute}. Their passives go on." },
+			R = { name = "Interdict", cd = [105.0, 97.5, 90.0, 82.5, 75.0], mana = 110, range = 850.0, w = 420.0, cast = 0.5, aim = "spot",
+				lasts = [3.5, 4.0, 4.5, 5.0, 5.5],
+				text = "Put a circle of ground under the Church's ban for {lasts}. Enemies can't use any ability while they stand in it." },
+		},
+	},
 }
+
+## What a hero can turn into for a time. Whatever is named here takes the place of the same thing in their HEROES entry, and the rest stays as it was.
+## Each ability here has the rank of the one on the same key, so a point counts for both shapes. Read a hero's numbers with `of`, which knows their shape.
+const FORMS := {
+	werewolf = {
+		name = "Werewolf", who = "wolfe", dmg = 64.0, rate = 0.8, range = 155.0, ms = 375.0, armor = 36.0, proj = 0.0, r = 32.0, turn = 0.14, wind = 0.22,
+		abilities = {
+			Q = { name = "Leap", cd = [9.0, 8.5, 8.0, 7.5, 7.0], mana = 40, range = 620.0, w = 150.0, cast = 0.14, aim = "leap",
+				dmg = [70, 115, 160, 205, 250], share = 0.6,
+				text = "Leap to a spot and come down with both claws on every enemy there." },
+			W = { name = "Maul", cd = [10.0, 9.5, 9.0, 8.5, 8.0], mana = 45, range = 210.0, w = 130.0, cast = 0.24,
+				dmg = [90, 140, 190, 240, 290], share = 0.8, silence = [1.0, 1.25, 1.5, 1.75, 2.0],
+				text = "Sink his jaws into the first enemy in front of him, heroes before others, and silence them: they can't use abilities for {silence}." },
+			E = { name = "Howl", cd = [14.0, 13.0, 12.0, 11.0, 10.0], mana = 40, range = 0.0, w = [380, 430, 480, 530, 580], cast = 0.28, stun = 0.2,
+				text = "Howl, and stun every enemy around him for 0.2 seconds, which breaks off whatever they were doing." },
+			R = { name = "Turn Back", cd = 0.0, mana = 0, range = 0.0, w = 0.0, cast = 0.0,
+				text = "Become a man again. What was left of the time is lost." },
+		},
+	},
+}
+
+## What holds for a hero in the shape they have now.
+static func of(h: Unit) -> Dictionary:
+	return shaped(h.sub, h.form)
+
+static var shapes := {}
+static func shaped(id: String, form := "") -> Dictionary:
+	if form == "":
+		return HEROES[id]
+	if not shapes.has(id + form):
+		shapes[id + form] = HEROES[id].merged(FORMS[form], true)
+	return shapes[id + form]
 
 ## How the numbers that grow are named to the player. pct shows a share as a percentage, unit follows the number.
 const RANKED := {
@@ -344,6 +435,8 @@ const RANKED := {
 	tough = { label = "Armor for each enemy hero" },
 	mushroom = { label = "Mushroom's healing" },
 	last = { label = "Fights on", unit = " seconds" },
+	hunt = { label = "More damage to the weak", pct = true },
+	scent = { label = "Smells them from" },
 	chance = { label = "Chance to bounce", pct = true },
 	rebound = { label = "Damage after the bounce", pct = true },
 	quick = { label = "Move and attack speed", pct = true },
@@ -356,11 +449,19 @@ const RANKED := {
 	heal = { label = "Healing per second" },
 	hold = { label = "Hold", unit = " seconds" },
 	stun = { label = "Stun", unit = " seconds" },
+	mute = { label = "Silence", unit = " seconds" },
+	weaken = { label = "Damage taken away", pct = true },
+	tithe = { label = "Mana burned" },
+	caught = { label = "Extra damage", pct = true },
 	lasts = { label = "Lasts", unit = " seconds" },
 	block = { label = "Damage blocked", pct = true },
 	friends = { label = "Allies" },
 	lend = { label = "Armor shared", pct = true },
 	slow = { label = "Slow", pct = true },
+	tangle = { label = "Slowed for", unit = " seconds" },
+	silence = { label = "Silence", unit = " seconds" },
+	beast_hp = { label = "More health" },
+	beast_dmg = { label = "More attack damage" },
 	delay = { label = "Damage delayed", pct = true },
 	boost = { label = "Attack and move speed", pct = true },
 	haste = { label = "Attack speed after", pct = true },
@@ -385,7 +486,9 @@ const LEARN := {
 	osman = ["Q", "W", "E"],
 	corvino = ["Q", "E", "W"],
 	swan = ["Q", "E", "W"],
+	wolfe = ["W", "Q", "E"],
 	greenman = ["W", "Q", "E"],
+	jacinto = ["Q", "E", "W"],
 }
 
 static func most_rank(key: String) -> int:
@@ -608,5 +711,7 @@ const BUILD := {
 	osman = ["dmg1", "boot1", "ls1", "ramp", "boot2", "over", "boot6", "crit", "save", "finish"],
 	corvino = ["dmg1", "boot1", "ls1", "finish", "boot2", "over", "boot6", "crit", "save", "reset"],
 	swan = ["hp1", "boot1", "arm", "boot5", "weaken", "boot9", "ref", "reset", "save", "cheat"],
+	wolfe = ["dmg1", "boot1", "ls1", "crit", "boot2", "over", "weaken", "boot6", "finish", "cheat"],
 	greenman = ["hp1", "boot1", "arm", "als", "boot5", "share", "weaken", "boot9", "save", "burn"],
+	jacinto = ["dmg1", "boot1", "follow", "finish", "boot4", "over", "boot8", "crit", "save", "cheat"],
 }

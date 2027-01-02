@@ -459,7 +459,7 @@ static func order(g: Game, press: Press, what: String, args: Array) -> void:
 		"sell" when a is String and Data.ITEMS.has(a):
 			g.sell(h, a)
 		"use" when a is String and h.ranks.has(a) and args.size() == 2 and args[1] is Vector2 and args[1].is_finite():
-			if not Data.HEROES[h.sub].abilities[a].has("passive"):
+			if not Data.of(h).abilities[a].has("passive"):
 				press.fire(a, args[1])
 
 ## How long a word to the host and back takes, in milliseconds.

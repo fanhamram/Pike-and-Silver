@@ -4,7 +4,7 @@ class_name Figures
 ## Each figure looks for a sculpted model first: res://models/<name>.glb (see models/README.md for the names).
 ## When there is none it builds a plain stand-in from a few blocks, so the game always runs.
 
-const HEIGHT := { jacques = 150.0, augustine = 160.0, leshy = 190.0, kratt = 252.0, condamne = 160.0, osman = 190.0, corvino = 172.0, swan = 168.0, greenman = 184.0, kalthoff = 180.0, kalthoff_turret = 96.0, wolfe = 165.0, werewolf = 190.0, risen = 100.0, banner = 250.0, pike = 100.0, shot = 104.0, cannon = 60.0, sprite = 60.0, stump = 120.0,
+const HEIGHT := { jacques = 150.0, augustine = 160.0, leshy = 190.0, kratt = 252.0, condamne = 160.0, osman = 190.0, corvino = 172.0, swan = 168.0, greenman = 184.0, jacinto = 152.0, kalthoff = 180.0, kalthoff_turret = 96.0, wolfe = 165.0, werewolf = 190.0, risen = 100.0, banner = 250.0, pike = 100.0, shot = 104.0, cannon = 60.0, sprite = 60.0, stump = 120.0,
 	tower1 = 300.0, tower2 = 390.0, guardian = 430.0, circle = 80.0, throne = 390.0 }
 
 ## How tall each sculpted troop is from foot to crown, where that differs from the height its health bar needs (putti and ba-birds hover, the scarab rears up).
@@ -15,7 +15,7 @@ const CAMPS := { stump = ["draugr", "boar", "idol", "basajaun"], sprite = ["dwar
 const CREATURE := { draugr = 150.0, boar = 155.0, idol = 160.0, basajaun = 158.0, dwarf = 78.0, reborn = 84.0, domovoi = 72.0, lamia = 84.0 }  ## how tall each is
 
 ## The colour of each hero's power.
-const MAGIC := { jacques = Color("a8bcf0"), augustine = Color("ffb938"), leshy = Color("7df0b0"), kratt = Color("ff8434"), condamne = Color("ff5a24"), osman = Color("3fe0e6"), corvino = Color("cdb8ff"), swan = Color("8fd0ff"), greenman = Color("ffc23c"), kalthoff = Color("ffe27a"), wolfe = Color("ffb050"), werewolf = Color("ffb050") }
+const MAGIC := { jacques = Color("a8bcf0"), augustine = Color("ffb938"), leshy = Color("7df0b0"), kratt = Color("ff8434"), condamne = Color("ff5a24"), osman = Color("3fe0e6"), corvino = Color("cdb8ff"), swan = Color("8fd0ff"), greenman = Color("ffc23c"), jacinto = Color("b48cff"), kalthoff = Color("ffe27a"), wolfe = Color("ffb050"), werewolf = Color("ffb050") }
 
 static var sight_mats: Array[ShaderMaterial] = []
 static var cache := {}
@@ -265,24 +265,24 @@ static func creature(u: Unit) -> String:
 
 static func height_of(u: Unit) -> float:
 	var beast := creature(u)
-	return CREATURE[beast] if beast else HEIGHT[u.sub]
+	return CREATURE[beast] if beast else HEIGHT[u.shape()]
 
 static func make(u: Unit) -> Figure:
 	var f := Figure.new()
-	f.height = HEIGHT[u.sub]
-	f.sub = u.sub
+	f.height = HEIGHT[u.shape()]
+	f.sub = u.shape()
 	var beast := creature(u)
 	if beast:
 		f.height = CREATURE[beast]
 		f.stride = Figure.CREATURE_STRIDE[beast]
 		f.sculpt(_sculpted(file_for(beast, u.team), f.height))
 		return f
-	var file := file_for(u.sub, u.team)
+	var file := file_for(u.shape(), u.team)
 	if file:
 		if u.kind == "hero":
-			f.who = u.sub
-			var outfit := Skins.file(u.sub, u.skin)
-			f.sculpt(_sculpted(outfit if outfit else file, f.height, f.mats, MAGIC.get(u.sub, Color("ffd76a")), false, file if outfit else ""))
+			f.who = u.shape()
+			var outfit := Skins.file(u.shape(), u.skin)
+			f.sculpt(_sculpted(outfit if outfit else file, f.height, f.mats, MAGIC.get(u.shape(), Color("ffd76a")), false, file if outfit else ""))
 		elif u.kind == "struct" and u.dmg > 0:
 			f.sculpt(_sculpted(file, SIZE.get("%s_%d" % [u.sub, u.team], f.height), f.mats, Beams.GLOW[u.team], true))
 			f.stand()
@@ -457,6 +457,9 @@ static func shot(p: Dictionary) -> Node3D:
 	if look == "arrow":
 		part(n, "shot_arrow", func(): return [L(Vector3(-24, 0, 0), Vector3(20, 0, 0), 1.3, 1.3, "8a5a30"), L(Vector3(18, 0, 0), Vector3(34, 0, 0), 4.6, 0.1, "ffd257"), P(box(15, 7.5, 0.8), "e23b3b", Vector3(-20, 0, 0)), P(box(15, 0.8, 7.5), "fff6e6", Vector3(-20, 0, 0))])
 		return n
+	if look == "scatter":  # a handful of lead
+		part(n, "shot_scatter", func(): return range(8).map(func(i): return P(ball(3.4, 5, 3), "3a3430", Vector3(-9 * (i % 3), 15 * sin(i * 2.4) * sqrt(i / 8.0), 17 * cos(i * 2.4) * sqrt(i / 8.0)))))
+		return n
 	if look in ["roots", "gust", "ember", "vine"]:  # drawn by Growths, Winds, Flames and Thickets
 		return n
 	var foe := Sides.foe(p.get("team", 0))
@@ -474,9 +477,9 @@ static func shot(p: Dictionary) -> Node3D:
 	if look == "flame":
 		part(n, "shot_flame", func(): return [P(ball(8, 7, 4), "ff7a1f", Vector3(-3, 0, 0), Vector3.ZERO, Vector3(1.7, 1, 1)), P(ball(6.2, 7, 4), "ffc53a", Vector3(3, 1.5, 0), Vector3.ZERO, Vector3(1.3, 1, 1.15)), P(ball(4.2, 6, 3), "fff3b0", Vector3(8, 2.5, 0))], bright)
 		return n
-	var col: String = { ball = "4a3c2c", head = "fff6d8", cannonball = "2b2a2a", pierce = "fff2bd", wound = "ffb0a0", pact = "f6f8ff", spore = "b6ffd6" }[look]
-	if look in ["head", "pierce", "wound", "pact", "spore"]:
+	var col: String = { ball = "4a3c2c", head = "fff6d8", cannonball = "2b2a2a", pierce = "fff2bd", wound = "ffb0a0", pact = "f6f8ff", spore = "b6ffd6", silver = "e8eefc", penance = "ece2ff", tithe = "e2efff" }[look]
+	if look in ["head", "pierce", "wound", "pact", "spore", "penance", "tithe"]:
 		col = dye.call(col)
-	var size: float = { ball = 5.0, head = 8.5, cannonball = 11.0, pierce = 9.0, wound = 9.0, pact = 18.0, spore = 8.0 }[look]
+	var size: float = { ball = 5.0, head = 8.5, cannonball = 11.0, pierce = 9.0, wound = 9.0, pact = 18.0, spore = 8.0, silver = 5.0, penance = 9.5, tithe = 8.0 }[look]
 	part(n, "shot_%s%s" % [look, col], func(): return [P(ball(size, 6, 3), col)], plain if look == "cannonball" else bright)
 	return n
