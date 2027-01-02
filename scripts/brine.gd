@@ -136,7 +136,7 @@ func _venom(z: Dictionary, left: float, drop: bool) -> void:
 	var m: MeshInstance3D = pools[z.id]
 	m.visible = true
 	m.position = Vector3(z.pos.x, 13.4, z.pos.y)
-	m.scale = Vector3(z.r * 1.16, 1, z.r * 1.16)
+	m.scale = Vector3(z.r * 1.34, 1, z.r * 1.34)
 	m.material_override.set_shader_parameter("age", age - z.lands)
 	m.material_override.set_shader_parameter("left", left)
 	w.marks.reach(z.pos, z.r, Marks.THEIRS, 0.7 * minf(1, left), 0, 0, 4)
