@@ -54,6 +54,7 @@ var told := {}
 var tip_t := 0.0
 var told_mend := {}        ## health each hero has been given since it was last shown
 var mend_t := 0.0
+var fallen := 0.0          ## how long ago a god died and the match was over
 var was_night := false      ## so that we notice when it changes
 var mouse := Vector2.ZERO  ## the cursor, on the ground
 
@@ -95,6 +96,7 @@ func _reset() -> void:
 	held = false
 	hands = null
 	peek = Vector2.INF
+	fallen = 0.0
 	pan = Vector2.ZERO
 	marks.clear()
 	rings.clear()
@@ -461,7 +463,8 @@ func _process(delta: float) -> void:
 		_events()
 		if g.winner >= 0:
 			if playing and not ended:
-				_finish()
+				if not _last_look(dt):
+					_finish()
 			elif not playing:  # the match behind the menus is over, so start another
 				to_start(true)
 	world.blend = clampf(acc / Game.STEP, 0, 1)
@@ -496,7 +499,7 @@ func _camera(dt: float) -> void:
 		world.look_at_point += d * 2600 * dt / world.zoom
 	if peek != Vector2.INF or follow:
 		var to := peek if peek != Vector2.INF else world.at(me)
-		world.look_at_point = world.look_at_point.lerp(to + Vector2(0, 55), 1 - pow(0.00001, dt))
+		world.look_at_point = world.look_at_point.lerp(to + Vector2(0, 55), 1 - pow(0.00001 if fallen == 0 else 0.02, dt))
 	world.look_at_point = world.look_at_point.clamp(Vector2(200, 200), Vector2(GameMap.SIZE - 200, GameMap.SIZE - 50))
 
 ## Nightfall and daybreak. They follow from the clock, so nothing in the rules has to announce them.
@@ -532,6 +535,16 @@ func _ship(e: Dictionary, seen: bool) -> void:
 					if h.team == e.team and not h.dead and world.shown(h) and h.pos.distance_to(e.pos) < 1400:
 						for i in 3:
 							world.growths.flow(e.pos, h, gift.c)
+
+## The match is decided, but first everyone sees the god come down.
+func _last_look(dt: float) -> bool:
+	for s in g.thrones:
+		if s.dead:
+			fallen += dt
+			peek = s.pos + Vector2(0, -60)
+			armed = ""
+			return fallen < Idols.FALLS + 0.3
+	return false
 
 func _finish() -> void:
 	ended = true
@@ -896,6 +909,8 @@ func _events() -> void:
 				if me and e.sub != "throne":
 					sounds.play("horn")
 					hud.feed(_fall_text(e))
+					if e.sub == "circle" and g.vulnerable(g.thrones[e.team]):
+						hud.feed(("%s wakes. Now he can be killed, and he strikes at heroes who come near" if e.team != me.team else "%s wakes to defend his throne. Now he can be killed") % Idols.NAMES[e.team])
 			"say":
 				if me:
 					hud.feed(e.s)

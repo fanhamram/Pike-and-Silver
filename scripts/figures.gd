@@ -8,7 +8,7 @@ const HEIGHT := { jacques = 150.0, augustine = 160.0, leshy = 190.0, kratt = 252
 	tower1 = 300.0, tower2 = 390.0, guardian = 430.0, circle = 80.0, throne = 390.0 }
 
 ## How tall each sculpted troop is from foot to crown, where that differs from the height its health bar needs (putti and ba-birds hover, the scarab rears up).
-const SIZE := { pike_0 = 100.0, pike_1 = 105.0, shot_0 = 72.0, shot_1 = 64.9, guardian_1 = 335.0, circle_0 = 80.5, circle_1 = 82.5 }
+const SIZE := { pike_0 = 100.0, pike_1 = 105.0, shot_0 = 72.0, shot_1 = 64.9, guardian_1 = 335.0, circle_0 = 80.5, circle_1 = 82.5, throne_0 = 392.0, throne_1 = 372.5 }
 
 ## The creatures of the neutral camps, one myth to a lane: Norse, Celtic, Slavic, Basque. A camp has one of the big and two of the small.
 const CAMPS := { stump = ["draugr", "boar", "idol", "basajaun"], sprite = ["dwarf", "reborn", "domovoi", "lamia"] }
