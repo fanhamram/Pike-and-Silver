@@ -4,7 +4,7 @@ class_name Figures
 ## Each figure looks for a sculpted model first: res://models/<name>.glb (see models/README.md for the names).
 ## When there is none it builds a plain stand-in from a few blocks, so the game always runs.
 
-const HEIGHT := { jacques = 150.0, augustine = 160.0, leshy = 190.0, kratt = 252.0, condamne = 160.0, osman = 190.0, corvino = 172.0, swan = 168.0, greenman = 184.0, golem = 186.0, jacinto = 152.0, kalthoff = 180.0, turret = 96.0, wolfe = 165.0, werewolf = 190.0, risen = 100.0, banner = 250.0, pike = 100.0, shot = 104.0, cannon = 60.0, sprite = 60.0, stump = 120.0, serpent = 490.0,
+const HEIGHT := { jacques = 150.0, augustine = 160.0, leshy = 190.0, kratt = 252.0, condamne = 160.0, osman = 190.0, corvino = 172.0, swan = 168.0, greenman = 184.0, golem = 186.0, jacinto = 152.0, kalthoff = 180.0, griet = 158.0, turret = 96.0, wolfe = 165.0, werewolf = 190.0, risen = 100.0, banner = 250.0, pike = 100.0, shot = 104.0, cannon = 60.0, sprite = 60.0, stump = 120.0, serpent = 490.0,
 	tower1 = 300.0, tower2 = 390.0, guardian = 430.0, circle = 80.0, throne = 390.0 }
 
 ## Models that are not called what the rules call them.
@@ -18,7 +18,7 @@ const CAMPS := { stump = ["draugr", "boar", "idol", "basajaun"], sprite = ["dwar
 const CREATURE := { draugr = 150.0, boar = 155.0, idol = 160.0, basajaun = 158.0, dwarf = 78.0, reborn = 84.0, domovoi = 72.0, lamia = 84.0 }  ## how tall each is
 
 ## The colour of each hero's power.
-const MAGIC := { jacques = Color("a8bcf0"), augustine = Color("ffb938"), leshy = Color("7df0b0"), kratt = Color("ff8434"), condamne = Color("ff5a24"), osman = Color("3fe0e6"), corvino = Color("cdb8ff"), swan = Color("8fd0ff"), greenman = Color("ffc23c"), golem = Color("ffb04e"), jacinto = Color("b48cff"), kalthoff = Color("ffe27a"), wolfe = Color("ffb050"), werewolf = Color("ffb050") }
+const MAGIC := { jacques = Color("a8bcf0"), augustine = Color("ffb938"), leshy = Color("7df0b0"), kratt = Color("ff8434"), condamne = Color("ff5a24"), osman = Color("3fe0e6"), corvino = Color("cdb8ff"), swan = Color("8fd0ff"), greenman = Color("ffc23c"), golem = Color("ffb04e"), jacinto = Color("b48cff"), kalthoff = Color("ffe27a"), griet = Color("ffd23a"), wolfe = Color("ffb050"), werewolf = Color("ffb050") }
 
 static var sight_mats: Array[ShaderMaterial] = []
 static var cache := {}
@@ -501,7 +501,7 @@ static func shot(p: Dictionary) -> Node3D:
 	if look == "scatter":  # a handful of lead
 		part(n, "shot_scatter", func(): return range(8).map(func(i): return P(ball(3.4, 5, 3), "3a3430", Vector3(-9 * (i % 3), 15 * sin(i * 2.4) * sqrt(i / 8.0), 17 * cos(i * 2.4) * sqrt(i / 8.0)))))
 		return n
-	if look in ["roots", "gust", "ember", "vine", "boulder"]:  # drawn by Growths, Winds, Flames, Thickets and Tremors
+	if look in ["roots", "gust", "ember", "vine", "boulder", "hook"]:  # drawn by Growths, Winds, Flames, Thickets, Tremors and Gunnery
 		return n
 	var foe := Sides.foe(p.get("team", 0))
 	var dye := func(c: String) -> String: return Sides.of(p.team, Color(c)).to_html(false)
@@ -521,6 +521,9 @@ static func shot(p: Dictionary) -> Node3D:
 	if look in ["slug", "pellet"]:  # Kalthoff's and his turrets': small, hot from the barrel, one right behind the other
 		var c: String = dye.call("ffe9b0")
 		part(n, "shot_%s%s" % [look, c], func(): return [P(ball(5.6 if look == "slug" else 4.4, 8, 5), c, Vector3.ZERO, Vector3.ZERO, Vector3(1.5, 1, 1))], bright)
+		return n
+	if look == "iron":  # Griet's: heavy and dark, still glowing from the barrel
+		part(n, "shot_iron", func(): return [P(ball(9, 9, 6), "4b4e56"), P(ball(6.5, 8, 5), "ffd98a", Vector3(-4.5, 0, 0))])
 		return n
 	var col: String = { ball = "4a3c2c", head = "fff6d8", cannonball = "2b2a2a", pierce = "fff2bd", wound = "ffb0a0", pact = "f6f8ff", spore = "b6ffd6", silver = "e8eefc", penance = "ece2ff", tithe = "e2efff" }[look]
 	if look in ["head", "pierce", "wound", "pact", "spore", "penance", "tithe"]:

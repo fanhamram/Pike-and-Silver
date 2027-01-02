@@ -254,6 +254,15 @@ const GOLEM := {
 	beat = 0.6, dazed = 0.8,                   # Pounding Fists: the time from one blow to the next, and how long each of them stuns
 }
 
+## Griet. Her bombs are the only abilities that hurt towers and the rest of a base.
+const GRIET := {
+	hook = 1750.0, reel = 1250.0,              # Hook Shot: how fast the hook flies, and how fast it drags whoever it catches
+	lands = 24.0, daze = 0.35,                 # how much room it leaves between the two of them, and how long they stay stunned once they are there
+	flight = 0.95,                             # Mortar Bomb: how long it is in the air, however far it goes
+	walls = 0.4,                               # how much of their damage her bombs do to towers and the rest of a base
+	gap = 0.32, falls = 0.75, shell = 170.0,   # Bombardment: the time from one bomb to the next, how long each is on its way, and how wide it bursts
+}
+
 ## Jacinto. Silence itself is a rule of the game, not his alone: see Game.silence.
 const JACINTO := {
 	weak_time = 3.0,                           # Penance: how long the one he shot deals less damage
@@ -548,6 +557,27 @@ const HEROES := {
 				text = "Put a circle of ground under the Church's ban for {lasts}. Enemies can't use any ability while they stand in it." },
 		},
 	},
+	griet = {
+		name = "Griet", role = "Ranged artillery, breaks towers from afar", shot = "iron",
+		hp = 580.0, hp_l = 86.0, dmg = 66.0, dmg_l = 5.2, rate = 0.58, rate_l = 0.02, mana = 320.0, mana_l = 30.0, mana_regen = 3.5,
+		range = 640.0, ms = 320.0, armor = 22.0, armor_l = 3.1, mres = 26.0, regen = 1.8, r = 28.0, proj = 1500.0, turn = 0.2, wind = 0.26,
+		innate = { name = "Iron Shot", pierce = [0.15, 0.22, 0.3],
+			text = "Griet loads iron instead of lead. Her attacks and abilities ignore {pierce} of armor, that of towers too." },
+		abilities = {
+			Q = { name = "Grapeshot", cd = [9.0, 8.5, 8.0, 7.5, 7.0], mana = 50, range = 520.0, w = 520.0, cast = 0.26, aim = "cone", arc = 0.72,
+				dmg = [95, 145, 195, 245, 295], share = 0.75, close = 200.0, least = 0.5,
+				text = "Fire a bagful of musket balls into everyone in front of her. Up close it does full damage, and less the farther they are, down to half." },
+			W = { name = "Hook Shot", cd = [18.0, 17.0, 16.0, 15.0, 14.0], mana = 70, range = 950.0, w = 76.0, cast = 0.34,
+				dmg = [60, 95, 130, 165, 200], share = 0.3,
+				text = "Fire a grappling hook on a rope. It catches the first enemy in its way and drags them to her feet, helpless until they get there." },
+			E = { name = "Mortar Bomb", cd = [12.0, 11.0, 10.0, 9.0, 8.0], mana = 60, range = 1350.0, w = 190.0, cast = 0.4, aim = "spot",
+				dmg = [75, 120, 165, 210, 255], share = 0.55,
+				text = "Lob a bomb very far. It bursts a second later and hurts every enemy there. Towers and the rest of a base take 40% of the damage." },
+			R = { name = "Bombardment", cd = [110.0, 102.5, 95.0, 87.5, 80.0], mana = 110, range = 2400.0, w = 400.0, cast = 0.8, aim = "spot",
+				dmg = [110, 135, 160, 185, 210], share = 0.3, bombs = [7, 8, 9, 10, 11],
+				text = "Rain {bombs} bombs on a place very far away, one after another. Every second one falls where an enemy hero stands. Towers and the rest of a base take 40% of the damage." },
+		},
+	},
 }
 
 ## What a hero can turn into for a time. Whatever is named here takes the place of the same thing in their HEROES entry, and the rest stays as it was.
@@ -621,6 +651,8 @@ const RANKED := {
 	chance = { label = "Chance to bounce", pct = true },
 	walking = { label = "Damage while walking", pct = true },
 	shots = { label = "Shots" },
+	bombs = { label = "Bombs" },
+	pierce = { label = "Armor ignored", pct = true },
 	guns = { label = "Turrets at a time" },
 	gun_hp = { label = "Turret's health" },
 	gun_dmg = { label = "Turret's damage" },
@@ -678,6 +710,7 @@ const LEARN := {
 	greenman = ["W", "Q", "E"],
 	golem = ["E", "Q", "W"],
 	jacinto = ["Q", "E", "W"],
+	griet = ["Q", "W", "E"],
 }
 
 static func most_rank(key: String) -> int:
@@ -915,5 +948,6 @@ const BUILD := {
 	wolfe = ["dmg1", "boot1", "ls1", "crit", "boot2", "over", "weaken", "boot6", "finish", "cheat"],
 	greenman = ["hp1", "boot1", "arm", "als", "boot5", "share", "weaken", "boot9", "save", "burn"],
 	golem = ["hp1", "boot1", "arm", "weaken", "boot5", "save", "boot9", "burn", "cheat"],
+	griet = ["dmg1", "boot1", "siege", "crit", "boot2", "splash", "boot6", "finish", "save", "cheat"],
 	jacinto = ["dmg1", "boot1", "follow", "finish", "boot4", "over", "boot8", "crit", "save", "cheat"],
 }

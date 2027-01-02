@@ -6,7 +6,7 @@ Then run `python3 tools/graphics_card.py` once: it has Godot store the model's p
 
 | File | What it is |
 | --- | --- |
-| `jacques.glb`, `augustine.glb`, `leshy.glb`, `kratt.glb`, `condamne.glb`, `osman.glb`, `corvino.glb`, `swan.glb`, `greenman.glb`, `jacinto.glb`, `wolfe.glb`, `kalthoff.glb`, `golem.glb` | the heroes |
+| `jacques.glb`, `augustine.glb`, `leshy.glb`, `kratt.glb`, `condamne.glb`, `osman.glb`, `corvino.glb`, `swan.glb`, `greenman.glb`, `jacinto.glb`, `wolfe.glb`, `kalthoff.glb`, `griet.glb`, `golem.glb` | the heroes |
 | `jacques_royal.glb` and other names made of a hero and an outfit | what a hero wears instead of the usual look, listed in `scripts/skins.gd`. These have no animations: they borrow their hero's, along with the size |
 | `golem_boulder_stove.glb`, `kalthoff_turret_jack.glb` and the like | what a hero throws or builds, to go with an outfit. Without one the usual model is used. `GEAR` in `scripts/skins.gd` says which heroes have them |
 | `greenman_bramble.glb`, `greenman_vine.glb`, `greenman_spring.glb` | what the Green Man's abilities grow, drawn by `scripts/thickets.gd`. The vine lies along X from 0 to 1, so that lengths of it join end to end |
@@ -39,7 +39,7 @@ upright and face forward the usual glTF way (+Z). In Blender that means facing t
 A mesh whose name begins with `Weapon` is left out of that measurement, so a long weapon does not shrink its owner.
 
 **Animations.** Name them `idle`, `walk`, `attack`, `ability_q`, `ability_w`, `ability_e`, `ability_r`, `stun` and `die`.
-Jacques, Augustine, Condamne, Osman, Corvino, Swan, the Green Man, Jacinto, Wolfe, the werewolf, Kalthoff and the Golem also have `ready`, how they stand while there is a fight on. Augustine has `charge`, his run with the halberd levelled. Swan has `guard`, how he kneels behind his planted shield, and `lift`, taking it up again. Jacinto has `attack_left`, the same shot with his other pistol: a hero who has one uses it for every second attack. Kalthoff has `walk_aim`, the same walk with the gun levelled, for shooting on the move. Kratt has `stalk`, his walk while unseen, and `whirl`, one turn of his storm.
+Jacques, Augustine, Condamne, Osman, Corvino, Swan, the Green Man, Jacinto, Wolfe, the werewolf, Kalthoff, Griet and the Golem also have `ready`, how they stand while there is a fight on. Augustine has `charge`, his run with the halberd levelled. Swan has `guard`, how he kneels behind his planted shield, and `lift`, taking it up again. Jacinto has `attack_left`, the same shot with his other pistol: a hero who has one uses it for every second attack. Kalthoff has `walk_aim`, the same walk with the gun levelled, for shooting on the move. Kratt has `stalk`, his walk while unseen, and `whirl`, one turn of his storm.
 Kratt's wheel is turned by the game, not by the animations, except in `whirl` and `die`. Condamne's fires are lit by the game at the `Basket` bone and in her left hand. Troops can have `aim`, played while they take aim.
 Towers and guardians have `idle`, `aim` and `attack`, and the second tower has `beam` instead of `attack`. The game turns every bone directly under `Root` to face the target, so weight whatever should stand still to `Root` itself. Kalthoff's turret turns in the same way, all but its `Stand` bone, which carries the legs.
 Thrones have `idle` (a statue), `wake` (1.7 seconds), `ready` (alive), `attack` (1.9 seconds, the blow lands at 1.05) and `die`, whose last pose is what stays lying there. The game turns `Chest` and `Head` toward whom the god looks at, and lightning leaves from `Muzzle`, which shrinks away with whatever hangs on it while the hand is empty. This is in `scripts/idols.gd`.
@@ -87,6 +87,16 @@ What each of Kalthoff's animations shows. The times have to match `cast` and `wi
 | `ability_e` | throws the powder keg from his shoulder. That too is put in his left hand by the game | 0.25 s |
 | `ability_r` | winds the lever round and round, further than it should go, and holds the gun up | 0.35 s |
 
+Griet's. Her times have to match `cast` and `wind` in `HEROES`. The pull on the rope also goes with `hook` and `reel` in `GRIET` in `scripts/data.gd`:
+
+| Animation | What she does | When it lands |
+| --- | --- | --- |
+| `attack` | fires one iron ball, and the gun kicks | 0.26 s |
+| `ability_q` | plants her feet and fires low, and the kick pushes her back | 0.26 s |
+| `ability_w` | fires the hook, then hauls on the rope with her mailed hand, twice | 0.34 s, and she pulls at 0.82 and 1.25 s |
+| `ability_e` | goes down on one knee and fires up in the air | 0.40 s |
+| `ability_r` | the same, three times one after the other | 0.80, 1.05 and 1.25 s |
+
 The Golem's. His times have to match `cast` and `wind` in `HEROES` and `beat` in `GOLEM` in `scripts/data.gd`:
 
 | Clip | What it shows | The moment that counts |
@@ -100,7 +110,7 @@ The Golem's. His times have to match `cast` and `wind` in `HEROES` and `beat` in
 | `ability_r` | both fists up and down again, the first blow | 0.36 s |
 | `pound` | one more blow. It begins and ends with his fists in the ground, so it repeats | 0.60 s, its whole length |
 
-**Budget.** Heroes here have about 25,000 triangles (Condamne, with the most detailed face, has 28,000, Osman, with the most layers, has 28,000, Swan, with a shield and a flail to carry, has 28,600, Jacinto, with a pistol in each hand, has 28,500, Corvino, with his musket's two locks and his cape, has 30,800, Kalthoff, with everything that hangs from his belt, has 27,500, Wolfe has 29,500 as a man and 27,600 as a werewolf, and the Golem, who wears no clothes, has 19,100) and one 2048 colour texture. That is about twice what
+**Budget.** Heroes here have about 25,000 triangles (Condamne, with the most detailed face, has 28,000, Osman, with the most layers, has 28,000, Swan, with a shield and a flail to carry, has 28,600, Jacinto, with a pistol in each hand, has 28,500, Corvino, with his musket's two locks and his cape, has 30,800, Kalthoff, with everything that hangs from his belt, has 27,500, Griet has 27,300, Wolfe has 29,500 as a man and 27,600 as a werewolf, and the Golem, who wears no clothes, has 19,100) and one 2048 colour texture. That is about twice what
 fan-made League of Legends skins use (around 11,000 to 13,000). Troops come in crowds, so they have about 3,400 to 5,500 triangles and one 1024 colour texture each.
 Towers have 5,500 to 9,000 triangles and guardians 12,500 to 16,600, with one 2048 colour texture each, because they stand twice as tall as a hero. Their rubble has a 1024 one.
 Summoning circles have 2,400 to 7,200 triangles and one 1536 by 1536 colour texture. Their `idle` turns the disc round once in 40 seconds, and whatever is painted to glow brightens by itself before the troops arrive (`scripts/bases.gd`).

@@ -16,7 +16,7 @@ func _init() -> void:
 		await process_frame
 	await frames(4)
 	RenderingServer.render_loop_enabled = false  # only draw the frames that are saved; needs --fixed-fps 60
-	for s in ["start", "lanes", "lane", "fight", "jacques", "leshy", "kratt", "condamne", "osman", "corvino", "swan", "greenman", "kalthoff", "jacinto", "silenced", "wolfe", "golem", "innates", "innates_more", "learn", "base", "enemy", "stall", "shop", "end", "account"]:
+	for s in ["start", "lanes", "lane", "fight", "jacques", "leshy", "kratt", "condamne", "osman", "corvino", "swan", "greenman", "kalthoff", "griet", "jacinto", "silenced", "wolfe", "golem", "innates", "innates_more", "learn", "base", "enemy", "stall", "shop", "end", "account"]:
 		if want.is_empty() or s in want:
 			var t := Time.get_ticks_msec()
 			await call(s)
@@ -524,6 +524,82 @@ func corvino() -> void:
 		for i in [8, 24, 30, 40]:
 			await frames(i)
 			await snap("corvino_at_you_%s_%d" % [k, n])
+			n += 1
+
+## Her grapeshot, hook, bomb and bombardment against three enemies, a hook that catches nobody, and last each of them from an enemy.
+func griet() -> void:
+	await new_match("griet", 4)
+	ff(24)
+	var at := GameMap.at(1, 5300)
+	var foes := m.g.heroes.slice(4)
+	for h in m.g.heroes:
+		h.bot = ""
+		h.level = 9
+		h.know(5 if h == m.me else 3)
+		m.g.recalc(h)
+		h.mana = h.max_mana
+		h.max_hp = 20000
+		h.hp = h.max_hp
+		h.regen = 0
+		put(h, GameMap.HOME[h.team])
+	var along := (GameMap.at(1, 5700) - at).normalized()
+	var side := along.orthogonal()
+	for u in m.g.units:
+		if u.kind == "troop":
+			put(u, u.pos + along * 2600)
+	put(m.me, at)
+	m.me.face = along.angle()
+	var line_up := func(far: float):
+		for i in 3:
+			put(foes[i], at + along * (far + 50 * i) + side * 120 * (i - 1))
+			m.g.stop(foes[i])
+			foes[i].face = along.angle() + PI
+	line_up.call(330)
+	await frames(40)
+	await snap("griet_stand")
+	m.g.attack(m.me, foes[1])
+	for i in [16, 4, 6, 8]:
+		await frames(i)
+		await snap("griet_attack_%d" % n)
+		n += 1
+	m.g.stop(m.me)
+	for k in ["Q", "W", "E", "R"]:
+		line_up.call({ Q = 250, W = 660, E = 560, R = 560 }[k])
+		await frames(50)
+		key(OS.find_keycode_from_string(k))
+		var to := m.world.on_screen(foes[1].pos)
+		aim(to)
+		await frames(3)
+		await snap("griet_%s_aim" % k)
+		click(to)
+		for i in { Q = [13, 4, 3, 4, 8, 20], W = [18, 6, 6, 6, 4, 6, 8, 10, 8, 6, 30], E = [22, 5, 14, 14, 14, 12, 4, 8, 20], R = [46, 6, 14, 20, 20, 20, 20, 20, 20, 60] }[k]:
+			await frames(i)
+			await snap("griet_%s_%02d" % [k, n])
+			n += 1
+	await frames(200)
+	line_up.call(1500)
+	m.me.cd.W = 0.0
+	key(KEY_W)
+	click(m.world.on_screen(at + along * 600))
+	for i in [44, 12, 6, 6, 8]:
+		await frames(i)
+		await snap("griet_miss_%02d" % n)
+		n += 1
+	line_up.call(1500)
+	var theirs: Unit = m.g.add_hero("griet", 1, "", 5)
+	theirs.level = 9
+	theirs.know(3)
+	m.g.recalc(theirs)
+	put(theirs, at + along * 420)
+	theirs.face = along.angle() + PI
+	await frames(30)
+	for k in ["Q", "W", "E", "R"]:
+		put(m.me, at - along * (200 if k == "W" else 0))
+		await frames(40)
+		m.g._release(theirs, { key = k, lock = null, dir = along.angle() + PI, to = at })
+		for i in { Q = [3, 5], W = [14, 8, 14], E = [20, 30, 8], R = [60, 40, 40] }[k]:
+			await frames(i)
+			await snap("griet_at_you_%s_%02d" % [k, n])
 			n += 1
 
 ## His turrets, burst and keg against three enemies, then everything wound too tight, then walking past and away from them while he shoots, and last the same from an enemy.

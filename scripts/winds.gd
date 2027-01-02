@@ -60,7 +60,7 @@ func frame(dt: float) -> void:
 			walls[k].queue_free()
 			walls.erase(k)
 	for u in w.g.units:
-		if u.drag and not u.dead and w.shown(u):
+		if u.drag and not u.drag.has("rope") and not u.dead and w.shown(u):
 			var p := w.at(u)
 			var back: Vector2 = (p - u.drag.by.pos).normalized()
 			for i in 5:

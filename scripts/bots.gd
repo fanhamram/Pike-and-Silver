@@ -286,6 +286,8 @@ func think(h: Unit, dt: float) -> void:
 		if h.sub == "swan" and foe and fd < 520 and h.cast.is_empty() and g.rng.randf() < skill.abil:
 			if _shut_out(h, h, foe) or fd < 240 and g.use(h, "Q", foe.pos):
 				return
+		if h.sub == "griet" and foe and fd < 480 and h.cast.is_empty() and g.rng.randf() < skill.abil and g.use(h, "Q", foe.pos):
+			return
 		if h.sub == "greenman" and foe and fd < 600 and h.cast.is_empty() and g.rng.randf() < skill.abil:  # stun them if they are on him, else leave thorns in their way
 			if fd < Data.HEROES.greenman.abilities.E.w and g.use(h, "E", h.pos) or g.use(h, "Q", h.pos.lerp(foe.pos, 0.6)):
 				return
@@ -407,6 +409,8 @@ func think(h: Unit, dt: float) -> void:
 	if h.sub == "golem" and g.ready(h, "E") and h.mana > h.max_mana * 0.6 and g.rng.randf() < skill.abil and _bowl(h, around):
 		return
 	if h.sub == "wolfe" and not h.form and g.ready(h, "W") and h.mana > h.max_mana * 0.6 and g.rng.randf() < skill.abil and _blow_wave(h, around):
+		return
+	if h.sub == "griet" and h.mana > h.max_mana * 0.55 and g.rng.randf() < skill.abil and _shell(h, around, goal):
 		return
 	if h.veil > 0 and h.hid < 1 and foe and fd < 1400:  # out of reach until he has faded
 		g.move(h, h.pos + ((h.pos - foe.pos).normalized() + (home - h.pos).normalized()) * 130) if fd < 750 else g.stop(h)
@@ -613,19 +617,19 @@ func _hold(h: Unit, l: int, goal: Unit, tower: Unit, soak: int, skill: Dictionar
 		return
 	_go(h, spot + GameMap.dir(l, GameMap.along(l, spot)).orthogonal() * sin(g.t * 0.7 + h.id) * 90 * skill.aggr)
 
-## Condamne's firebrand, Osman's arrows or the Green Man's brambles for the thickest knot of enemy troops, when there are three or more in reach.
-func _burn_wave(h: Unit) -> bool:
-	var a: Dictionary = Data.HEROES[h.sub].abilities.Q
+## Condamne's firebrand, Osman's arrows, Griet's bomb or the Green Man's brambles for the thickest knot of enemy troops, when there are three or more in reach.
+func _burn_wave(h: Unit, key := "Q") -> bool:
+	var a: Dictionary = Data.HEROES[h.sub].abilities[key]
 	var most := 2
 	var at := Vector2.ZERO
 	for u in g.near(h.pos, a.range):
 		if u.kind != "troop" or u.team == h.team or u.pos.distance_to(h.pos) > a.range or not g.sees(h.team, u):
 			continue
-		var n := g.near(u.pos, Game.wide(h, "Q")).filter(func(o): return o.kind == "troop" and o.team != h.team).size()
+		var n := g.near(u.pos, Game.wide(h, key)).filter(func(o): return o.kind == "troop" and o.team != h.team).size()
 		if n > most:
 			most = n
-			at = u.pos + u.vel * (a.cast + ({ osman = Data.OSMAN.rain, condamne = Data.CONDAMNE.flight }.get(h.sub, 0.5)))
-	return most > 2 and g.use(h, "Q", at)
+			at = u.pos + u.vel * (a.cast + ({ osman = Data.OSMAN.rain, condamne = Data.CONDAMNE.flight, griet = Data.GRIET.flight }.get(h.sub, 0.5)))
+	return most > 2 and g.use(h, key, at)
 
 ## Where Kalthoff throws his keg so that `foe` is blown away from him, or back to him when he is after them.
 func _keg_at(h: Unit, foe: Unit, skill: Dictionary, back: bool) -> Vector2:
@@ -695,13 +699,22 @@ func _with_catch(h: Unit, home: Vector2) -> void:
 	else:
 		_go(h, to)
 
-## Wolfe's blast into three or more enemy troops at once.
-func _blow_wave(h: Unit, around: Array[Unit]) -> bool:
+## Wolfe's blast, or Griet's grapeshot with another key, into three or more enemy troops at once.
+func _blow_wave(h: Unit, around: Array[Unit], key := "W") -> bool:
 	for u in around:
-		if u.kind == "troop" and u.team != h.team and u.pos.distance_to(h.pos) < Game.wide(h, "W"):
-			if g._before(h, (u.pos - h.pos).angle(), Game.wide(h, "W"), Data.HEROES.wolfe.abilities.W.arc).filter(func(o): return o.kind == "troop").size() > 2:
-				return g.use(h, "W", u.pos)
+		if u.kind == "troop" and u.team != h.team and u.pos.distance_to(h.pos) < Game.wide(h, key):
+			if g._before(h, (u.pos - h.pos).angle(), Game.wide(h, key), Data.of(h).abilities[key].arc).filter(func(o): return o.kind == "troop").size() > 2:
+				return g.use(h, key, u.pos)
 	return false
+
+## Griet: a bomb for the tower her side's troops are at, else a bomb or grapeshot for a knot of enemy troops.
+func _shell(h: Unit, around: Array[Unit], goal: Unit) -> bool:
+	var a: Dictionary = Data.HEROES.griet.abilities.E
+	if goal and g.ready(h, "E") and h.pos.distance_to(goal.pos) < a.range + goal.r and g.near(goal.pos, 800).any(func(u): return u.kind == "troop" and u.team == h.team) and g.use(h, "E", goal.pos):
+		return true
+	if g.ready(h, "Q") and _blow_wave(h, around, "Q"):
+		return true
+	return g.ready(h, "E") and h.mana > h.max_mana * 0.7 and _burn_wave(h, "E")
 
 ## Wolfe on his way out: the blast carries him off, the net and the claws hold them up, and the wolf leaps for home.
 func _break_away(h: Unit, foe: Unit, fd: float, home: Vector2) -> bool:
@@ -784,6 +797,16 @@ func _cast(h: Unit, foe: Unit, fd: float, brave: bool, covered: bool, skill: Dic
 		var packed := g.near(foe.pos, A.E.w * 0.9).filter(func(u): return u.kind == "hero" and u.team != h.team and g.sees(h.team, u)).size()
 		var flees: bool = brave and foe.vel.length() > 60 and foe.vel.dot(foe.pos - h.pos) > 0
 		return fd < A.E.range + 60 and (packed > 1 or flees or foe.hp < g.worth(h, "E") * 1.1 or h.mana > h.max_mana * 0.5) and g.ready(h, "E") and g.use(h, "E", _keg_at(h, foe, skill, flees))
+	if h.sub == "griet":
+		var A: Dictionary = Data.HEROES.griet.abilities
+		var packed := g.near(foe.pos, A.R.w * 0.85).filter(func(u): return u.kind == "hero" and u.team != h.team and g.sees(h.team, u)).size()
+		if fd < A.R.range and (packed > 1 and foe.hp < foe.max_hp * 0.8 or foe.hp < foe.max_hp * 0.4) and g.ready(h, "R") and g.use(h, "R", lead.call(1e6, A.R.cast)):
+			return true
+		if fd < A.Q.range - 40 and (fd < 330 or not g.ready(h, "W") or foe.hp < g.worth(h, "Q")) and g.ready(h, "Q") and g.use(h, "Q", lead.call(1e6, A.Q.cast)):
+			return true
+		if not covered and fd > 280 and fd < A.W.range - 40 and (brave or foe.hp < foe.max_hp * 0.35) and g.ready(h, "W") and not _in_the_way(h, foe, A.W.w / 2) and g.use(h, "W", lead.call(Data.GRIET.hook, A.W.cast)):
+			return true
+		return fd < A.E.range + 80 and h.mana > h.max_mana * 0.35 and g.ready(h, "E") and g.use(h, "E", lead.call(1e6, (A.E.cast + Data.GRIET.flight) * 0.75))
 	if h.sub == "swan":
 		var A: Dictionary = Data.HEROES.swan.abilities
 		if not covered and fd < A.Q.range + foe.r and g.ready(h, "Q") and g.use(h, "Q", lead.call(1e6, A.Q.cast)):

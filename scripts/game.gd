@@ -430,20 +430,26 @@ func collide(u: Unit) -> void:
 		if d < GameMap.TERRACE + 100:
 			for b in GameMap.blocks:
 				_push(u, Vector2(b.x, b.y), b.z + u.r * 0.7)
-		var p := GameMap.WALL_HALF + u.r * 0.8
-		if absf(d - GameMap.BASE_R) >= p:
-			continue
-		var g := GameMap.gate_at(side, u.pos)
-		var shut := u.team != side and ward_up(side, int(g.y))
-		if g.x < GameMap.GATE_HALF - u.r * 0.5 and not shut:
-			continue
-		u.pos = c + (u.pos - c) / d * (GameMap.BASE_R + (p if d > GameMap.BASE_R else -p))
+		_base_wall(u, side)
 	for z in forts:
 		if z.team != u.team:
 			_wall_out(u, z)
 	if GameMap.is_outside(u.pos):
 		var back := GameMap.at(GameMap.nearest_lane(u.pos), GameMap.along(GameMap.nearest_lane(u.pos), u.pos))
 		u.pos = u.prev if not GameMap.is_outside(u.prev) else u.pos.move_toward(back, 30)
+
+## Nobody gets through the wall round a base but by an open gate.
+func _base_wall(u: Unit, side: int) -> void:
+	var c: Vector2 = GameMap.CORNER[side]
+	var d := u.pos.distance_to(c)
+	var p := GameMap.WALL_HALF + u.r * 0.8
+	if absf(d - GameMap.BASE_R) >= p:
+		return
+	var g := GameMap.gate_at(side, u.pos)
+	var shut := u.team != side and ward_up(side, int(g.y))
+	if g.x < GameMap.GATE_HALF - u.r * 0.5 and not shut:
+		return
+	u.pos = c + (u.pos - c) / d * (GameMap.BASE_R + (p if d > GameMap.BASE_R else -p))
 
 func _push(u: Unit, c: Vector2, rad: float) -> void:
 	var d := u.pos - c
@@ -485,7 +491,7 @@ func mitigate(src: Unit, tg: Unit, amt: float, type: String) -> float:
 	var a := ((tg.mres if type == "magic" else tg.armor + (tg.lent if tg.lent_t > 0 else 0.0)) + tg.crowd * gift(tg, "tough")) * (1 - tg.melt if tg.melt_t > 0 else 1.0) * (1 - tg.shred if tg.shred_t > 0 else 1.0)
 	var hero := src != null and src.kind == "hero"
 	if hero and type == "phys":
-		a *= 1 - src.s.pen
+		a *= (1 - src.s.pen) * (1 - gift(src, "pierce"))  # Griet's iron shot, on top of what an item does
 	amt *= 100.0 / (100.0 + a)
 	if hero and tg.kind != "struct" and tg.hp < tg.max_hp * gift(src, "below"):  # Wolfe goes for the weak
 		amt *= 1 + gift(src, "hunt")
@@ -1616,6 +1622,19 @@ func _release(h: Unit, c: Dictionary) -> void:
 			cast.paid = true
 			h.pound = { t = 0.0, left = int(num(h, "R", "slams")), r = a.w, cast = cast, dmg = dmg }
 			_tick_pound(h, 0.0)
+		"grietQ":
+			for u in _before(h, c.dir, a.range, a.arc):
+				damage(h, u, dmg * lerpf(1, a.least, clampf((h.pos.distance_to(u.pos) - u.r - a.close) / (a.range - a.close), 0, 1)), "phys", { cast = cast, crit = u.kind == "hero" and h.pos.distance_to(u.pos) - u.r <= a.close })
+		"grietW":
+			shot.merge({ look = "hook", hooks = true, vel = d * Data.GRIET.hook, dmg = dmg }, true)
+			projs.append(shot)
+		"grietE":
+			_kindle(h, "bomb", { pos = c.to, from = h.pos, a = c.dir, r = a.w, t = Data.GRIET.flight, cast = cast, dmg = dmg })
+		"grietR":
+			cast.paid = true
+			var n := int(num(h, "R", "bombs"))
+			_kindle(h, "barrage", { pos = c.to, from = h.pos, a = c.dir, r = a.w, t = n * Data.GRIET.gap + Data.GRIET.falls, beat = 0.0, left = n, bombs = n, cast = cast, dmg = dmg })
+			emit("barrage", { pos = c.to, r = a.w, team = h.team })
 		"jacintoQ":
 			shot.merge({ look = "penance", vel = d * 2000, weaken = [num(h, "Q", "weaken"), Data.JACINTO.weak_time], dmg = dmg }, true)
 			projs.append(shot)
@@ -2050,7 +2069,7 @@ func step() -> void:
 				Serpent.tick(self, u, dt)
 		elif not u.dead:
 			_tick_minor(u, dt)
-		if not u.dead and u.kind != "struct" and (u.pos != u.prev or u.kind == "hero") and not u.held and not u.shove.has("lands"):
+		if not u.dead and u.kind != "struct" and (u.pos != u.prev or u.kind == "hero") and not u.held and not u.shove.has("lands") and not u.drag.has("rope"):
 			collide(u)
 		u.vel = u.vel.lerp((u.pos - u.prev) / dt, 0.58) if u.pos.distance_to(u.prev) < 200 else Vector2.ZERO
 		if winner >= 0:
@@ -2549,16 +2568,21 @@ func interrupt(u: Unit) -> void:
 func _tick_drag(u: Unit, dt: float) -> void:
 	var by: Unit = u.drag.by
 	var from := u.pos
-	var step_ := minf(Data.KRATT.drag_speed * dt, minf(u.drag.left, u.pos.distance_to(by.pos) - Data.KRATT.drag_stop))
-	if step_ <= 0 or u.dead or u.carried or by.dead:
-		u.drag = {}
+	var rope: bool = u.drag.has("rope")
+	var step_ := minf(u.drag.v * dt, minf(u.drag.left, u.pos.distance_to(by.pos) - (by.r + u.r + Data.GRIET.lands if rope else Data.KRATT.drag_stop)))
+	if step_ <= 0.5 or u.dead or u.carried or u.held or by.dead or rope and walled(by.team, by.pos, u.pos):
+		_reeled_in(u)
 		return
 	u.pos = u.pos.move_toward(by.pos, step_)
-	collide(u)
+	if rope:  # over trees and rocks, but not through the wall of a base
+		for side in 2:
+			_base_wall(u, side)
+	else:
+		collide(u)
 	u.drag.left -= step_
 	u.stun = maxf(u.stun, dt * 1.5)
 	if u.pos.distance_to(from) < step_ * 0.35:
-		u.drag = {}  # caught on something solid
+		_reeled_in(u)  # caught on something solid
 
 func _tick_minor(u: Unit, dt: float) -> void:
 	if u.carried and (u.carried.dead or u.carried.dash.is_empty()):
@@ -2672,6 +2696,8 @@ func _tick_projs(dt: float) -> void:
 			_tick_shot(p, dt)
 			if p.done and p.has("bowls"):  # on a hero, on a shield, or because it has rolled as far as it goes
 				emit("shatter", { pos = p.pos, a = p.a, team = p.team, skin = p.src.skin })
+			elif p.done and p.has("hooks") and p.hit.is_empty():
+				emit("unhook", { id = p.src.id, pos = p.pos, team = p.team })
 	projs = projs.filter(func(p): return not p.done)
 
 func _tick_homing(p: Dictionary, dt: float) -> void:
@@ -2741,6 +2767,10 @@ func _tick_shot(p: Dictionary, dt: float) -> void:
 		if guards(u, u.pos - p.vel):  # too close for the shield to have caught it on its way, but it does no more than it would have then
 			_into_shield(p, u, from)
 			return
+		if p.has("hooks"):
+			p.done = true
+			_hook(p, u, from)
+			return
 		if p.has("latch"):
 			p.done = true
 			_latch(p.src, u, p)
@@ -2750,7 +2780,7 @@ func _tick_shot(p: Dictionary, dt: float) -> void:
 		if p.has("drag"):
 			interrupt(u)
 			if u.sub != "turret":
-				u.drag = { by = p.src, left = Data.KRATT.drag_far }
+				u.drag = { by = p.src, left = Data.KRATT.drag_far, v = Data.KRATT.drag_speed }
 		if p.has("slow"):
 			slow(u, p.slow[0], p.slow[1])
 		if p.has("hold"):
@@ -2820,6 +2850,11 @@ func _tick_zones(dt: float) -> void:
 		elif z.look == "keg":
 			if z.t <= 0:
 				_blow_up(z)
+		elif z.look in ["bomb", "shell"]:
+			if z.t <= 0:
+				_burst_bomb(z)
+		elif z.look == "barrage":
+			_tick_barrage(z, dt)
 		elif z.look == "fort":
 			pass  # it only stands there
 		elif z.look in Wilds.LOOKS:
@@ -3232,6 +3267,53 @@ func linked(h: Unit) -> Array:
 ## Whether `u` is on the move away from `h`.
 static func runs_from(u: Unit, h: Unit) -> bool:
 	return u.vel.length() > 60 and u.vel.normalized().dot((u.pos - h.pos).normalized()) > 0.4
+
+# ---------------------------------------------------------------- Griet
+
+## The hook has met somebody. Whoever is in the way takes the blow, and comes along if anything can move them.
+func _hook(p: Dictionary, u: Unit, from: Vector2) -> void:
+	var h: Unit = p.src
+	var comes: bool = u.immune <= 0 and not u.sub in ["turret", "serpent", "banner"] and not u.carried and not u.held and not h.dead
+	damage(h, u, p.dmg, "phys", { cast = p.cast, from = from })
+	emit("hooked", { id = u.id, pos = u.pos, team = p.team, by = h.id, comes = comes and not u.dead })
+	if u.dead or not comes:
+		return
+	fought(h, u)
+	interrupt(u)
+	u.shove = {}
+	u.drag = { by = h, left = Data.HEROES.griet.abilities.W.range + 200, v = Data.GRIET.reel, rope = true, daze = Data.GRIET.daze }
+	u.stun = maxf(u.stun, STEP * 2)
+
+## Whatever was pulling somebody has let go of them.
+func _reeled_in(u: Unit) -> void:
+	if u.drag.has("rope") and not u.dead and not u.carried and not u.held:
+		u.stun = maxf(u.stun, u.drag.daze)
+		emit("landed", { id = u.id, pos = u.pos, team = u.drag.by.team })
+	u.drag = {}
+
+## A bomb of hers bursts. It falls from above, so no shield is in its way, and it is the one thing of a hero's that hurts walls as well.
+func _burst_bomb(z: Dictionary) -> void:
+	emit("bomb", { pos = z.pos, r = z.r, team = z.team, big = z.look == "bomb" })
+	for u in _caught(z.pos, z.r, z.team):
+		damage(z.src, u, z.dmg, "phys", { cast = z.cast, over = true })
+	for u in near(z.pos, z.r):
+		if u.team == 1 - z.team and u.kind == "struct":
+			damage(z.src, u, z.dmg * Data.GRIET.walls, "phys", { cast = z.cast, over = true })
+
+## One bomb after another. Every second one is meant for a hero who stands there when it is fired, and the others fall all over the place.
+func _tick_barrage(z: Dictionary, dt: float) -> void:
+	z.beat -= dt
+	if z.beat > 0.001 or z.left <= 0:
+		return
+	z.beat += Data.GRIET.gap
+	var n: int = z.bombs - z.left
+	z.left -= 1
+	var at: Vector2 = z.pos + Vector2.from_angle(n * 2.39996 + z.a) * (z.r - Data.GRIET.shell * 0.6) * sqrt((n + 0.5) / z.bombs)
+	if n % 2 == 0:
+		var there := heroes.filter(func(u): return u.team != z.team and not u.dead and sees(z.team, u) and u.pos.distance_to(z.pos) < z.r)
+		if there:
+			at = there[(n / 2) % there.size()].pos
+	_kindle(z.src, "shell", { pos = at, from = z.from, a = z.a, r = Data.GRIET.shell, t = Data.GRIET.falls, cast = z.cast, dmg = z.dmg })
 
 # ---------------------------------------------------------------- Wolfe, and what he turns into
 
