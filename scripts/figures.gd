@@ -62,7 +62,7 @@ static func file_for(key: String, team: int) -> String:
 ## so that the game does not stop for a moment when they first come into view.
 static func fetch(hero: String, skin := "") -> void:
 	for shape in [hero] + Data.FORMS.keys().filter(func(f): return Data.FORMS[f].who == hero):
-		for f in [file_for(shape, 0), Skins.file(shape, skin)]:
+		for f in [file_for(shape, 0), Skins.file(shape, skin), Skins.gear(shape, skin)]:
 			if f and not scenes.has(f) and not coming.has(f) and ResourceLoader.load_threaded_request(f) == OK:
 				coming[f] = true
 
@@ -303,10 +303,11 @@ static func make(u: Unit) -> Figure:
 			f.coils()
 		elif u.sub in ["circle", "throne"]:
 			f.sculpt(_sculpted(file, SIZE.get("%s_%d" % [u.sub, u.team], f.height), f.mats, Bases.GLOW[u.team], true))
+		elif u.sub == "turret":
+			f.sculpt(_turret(file, u.maker.skin if u.maker else "", f.height))
+			f.stand()
 		else:
-			f.sculpt(_sculpted(file, SIZE.get("%s_%d" % [u.sub, u.team], f.height), null, Color.WHITE, u.sub in ["banner", "turret"]))  # a banner stands on its pole, not on the middle of its flag
-			if u.sub == "turret":
-				f.stand()
+			f.sculpt(_sculpted(file, SIZE.get("%s_%d" % [u.sub, u.team], f.height), null, Color.WHITE, u.sub == "banner"))  # a banner stands on its pole, not on the middle of its flag
 		return f
 	f.body = Node3D.new()
 	f.add_child(f.body)
@@ -331,11 +332,16 @@ static func archer() -> Figure:
 	f.sculpt(_sculpted(file_for("archer", 0), HEIGHT.risen * 1.1))
 	return f
 
+## Kalthoff's turret, painted to go with what he wears.
+static func _turret(file: String, skin: String, height: float) -> Node3D:
+	var own := Skins.gear("kalthoff", skin)
+	return _sculpted(own if own else file, height, null, Color.WHITE, true, file if own else "")
+
 ## A turret with its legs folded together, as Kalthoff carries it.
-static func folded(team: int) -> Figure:
+static func folded(team: int, skin := "") -> Figure:
 	var f := Figure.new()
 	f.sub = "turret"
-	f.sculpt(_sculpted(file_for(MODEL.turret, team), HEIGHT.turret * 1.1, null, Color.WHITE, true))
+	f.sculpt(_turret(file_for(MODEL.turret, team), skin, HEIGHT.turret * 1.1))
 	f.player.play(f._find("plant"))
 	f.player.speed_scale = 0.0
 	dye(f, team)
