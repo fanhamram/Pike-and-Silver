@@ -731,11 +731,12 @@ static func stat_text(k: String, v: float) -> String:
 static func item_text(id: String) -> String:
 	return "\n".join(ITEMS[id].s.keys().map(func(k): return stat_text(k, ITEMS[id].s[k])))
 
-## The computer opponent. Difficulty changes reflexes and aim only; it gets no extra stats or offerings.
+## The computer opponent. Difficulty changes reflexes, aim and judgement only; it gets no extra stats or offerings.
+## team: whether it goes for the best target and comes to the help of friends. Without that it goes for the nearest and often misjudges a fight.
 const BOT := {
-	easy = { react = 0.5, dodge = 0.1, aim = 0.45, noise = 130.0, last = 0.35, abil = 0.35, aggr = 0.8 },
-	normal = { react = 0.28, dodge = 0.35, aim = 0.8, noise = 65.0, last = 0.7, abil = 0.7, aggr = 1.0 },
-	hard = { react = 0.14, dodge = 0.7, aim = 1.0, noise = 22.0, last = 0.97, abil = 1.0, aggr = 1.15 },
+	easy = { react = 0.5, dodge = 0.1, aim = 0.45, noise = 130.0, last = 0.35, abil = 0.35, aggr = 0.8, team = false },
+	normal = { react = 0.28, dodge = 0.35, aim = 0.8, noise = 65.0, last = 0.7, abil = 0.7, aggr = 1.0, team = true },
+	hard = { react = 0.14, dodge = 0.7, aim = 1.0, noise = 22.0, last = 0.97, abil = 1.0, aggr = 1.15, team = true },
 }
 ## What the computer buys for each hero, in this order, part by part. The shop suggests the same to you.
 const BUILD := {

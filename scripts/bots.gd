@@ -4,7 +4,6 @@ extends RefCounted
 
 var g: Game
 var wits: Wits
-var chores := {}   ## hero id -> the camp of creatures they are busy with
 
 func _init(game: Game) -> void:
 	g = game
@@ -158,8 +157,12 @@ func think(h: Unit, dt: float) -> void:
 				g.move(h, h.pos + Vector2(v.y, -v.x) * (1 if side >= 0 else -1) * 150)
 				return
 	for z in g.zones:
-		if z.look == "smite" and z.team != h.team and z.pos.distance_to(h.pos) < z.r + 30 and g.rng.randf() < 0.3 + skill.dodge:
+		if z.look in ["smite", "bolt"] and z.team != h.team and z.pos.distance_to(h.pos) < z.r + 30 and g.rng.randf() < 0.3 + skill.dodge:
 			g.move(h, z.pos + (h.pos - z.pos + Vector2(1, 0)).normalized() * 240)
+			return
+
+		if z.look == "wildfire" and z.strip == h.brush and z.dur - z.t < 5 and g.rng.randf() < 0.3 + skill.dodge:  # the brush is going up in flames around it
+			g.move(h, h.pos + (home - h.pos).normalized() * 320)
 			return
 
 	for z in g.zones:  # step out of poison, unless the cloud is on this very hero
@@ -242,8 +245,6 @@ func think(h: Unit, dt: float) -> void:
 
 	if foe == null and _flush(h, hpf, skill):
 		return
-	if hpf > 0.45 and not ward and h.cast.is_empty() and h.hid <= 0 and not h.whirl and _hunt(h, fd, around):
-		return
 
 	if h.whirl:  # stay on top of whoever is caught in it
 		_go(h, foe.pos if foe and fd < 700 else h.pos)
@@ -268,10 +269,12 @@ func think(h: Unit, dt: float) -> void:
 	var close := foe  # the nearest enemy; `foe` from here on is the one worth going for
 	var closest := fd
 	if foe:
-		var odds := wits.odds(h.team, h.pos.lerp(foe.pos, 0.5)) if h.doomed.is_empty() else 9.0
-		brave = odds * skill.aggr > 0.95
-		losing = odds * skill.aggr < 0.6
-		foe = wits.prey(h, foe)
+		var odds: float = wits.odds(h.team, h.pos.lerp(foe.pos, 0.5)) * skill.aggr if h.doomed.is_empty() else 9.0
+		if not skill.team:  # a beginner is often wrong about it
+			odds *= 1 + 0.5 * sin(g.t * 0.3 + h.id * 2)
+		brave = odds > 0.95
+		losing = odds < 0.6
+		foe = wits.prey(h, foe) if skill.team else foe
 		fd = h.pos.distance_to(foe.pos)
 		killable = foe.hp < foe.max_hp * 0.35
 		var bait := tower != null and h.pos.distance_to(tower.pos) < tower.attack_range + h.r + 20  # troops are no shield for whoever hits a hero there
@@ -321,7 +324,7 @@ func think(h: Unit, dt: float) -> void:
 		_go(h, _behind(h, ward, foe, tower, soak))
 		return
 
-	if not ward and hpf > 0.45 and (foe == null or fd > 1000):
+	if skill.team and not ward and hpf > 0.45 and (foe == null or fd > 1000):
 		var friend := wits.in_need(h)
 		if friend:
 			_go(h, friend.pos)
@@ -373,34 +376,6 @@ func _back(h: Unit, l: int, foe: Unit) -> Vector2:
 		return h.pos + ((h.pos - foe.pos).normalized() + (GameMap.HOME[h.team] - h.pos).normalized()) * 300
 	return p
 
-## Nothing going on in the lane: the creatures of a camp close by are worth something too.
-func _hunt(h: Unit, fd: float, around: Array[Unit]) -> bool:
-	var now: int = chores.get(h.id, -1)
-	chores.erase(h.id)
-	if true or fd < 1300 or g.t < Data.RULES.camp_first:
-		return false
-	for u in around:
-		if u.team == 1 - h.team and u.kind in ["troop", "struct"] and u.pos.distance_to(h.pos) < (350.0 if now >= 0 else 760.0):
-			return false
-	var i := wits.camp_for(h, now)
-	if i < 0:
-		return false
-	chores[h.id] = i
-	var prey: Unit = null
-	var n := 0
-	for u in g.near(g.camps[i].pos, 560):
-		if u.kind == "neutral" and u.camp == i and g.sees(h.team, u):
-			n += 1
-			if prey == null or u.hp < prey.hp:
-				prey = u
-	if prey == null or h.pos.distance_to(prey.pos) > 700:
-		_go(h, g.camps[i].pos)
-		return true
-	if n > 1 and h.mana > h.max_mana * 0.5 and h.pos.distance_to(prey.pos) < 260 + h.attack_range * 0.5 and g.ready(h, "Q") and g.use(h, "Q", prey.pos):
-		return true
-	_hit(h, prey)
-	return true
-
 ## Off to spend what it has earned. The more there is to spend, and the more it is hurt, the sooner it leaves its troops for that.
 func _errand_to_shop(h: Unit, next: String, foe: Unit, fd: float, threat: int, friends: int, hpf: float) -> bool:
 	if next == "":
@@ -441,7 +416,7 @@ func _forage(h: Unit, foe: Unit) -> bool:
 func _slip_home(h: Unit) -> void:
 	if h.recall > 0:
 		return
-	var n := GameMap.brush_near(h.pos, 550)
+	var n := g.brush_near(h.pos, 550)
 	if h.brush < 0 and n >= 0:
 		_go(h, GameMap.brush_middle(n))
 	else:
@@ -451,7 +426,7 @@ func _slip_home(h: Unit) -> void:
 func _flush(h: Unit, hpf: float, skill: Dictionary) -> bool:
 	if h.seen_foe.is_empty() or g.t - h.seen_foe.t > 3.0 or h.cast:
 		return false
-	var n := GameMap.brush_near(h.seen_foe.pos, 130)
+	var n := g.brush_near(h.seen_foe.pos, 130)
 	if n < 0 or n == h.brush or hpf * skill.aggr < maxf(h.seen_foe.hpf, 0.35) or h.pos.distance_to(h.seen_foe.pos) > 900:
 		return false
 	var spot := GameMap.brush_middle(n)
@@ -524,7 +499,7 @@ func _hold(h: Unit, l: int, goal: Unit, tower: Unit, soak: int, skill: Dictionar
 		var edge := _prog(h.team, l, tower.pos) - tower.attack_range - 130
 		p = edge if _dry(h.team, l) else minf(p, edge)
 	var spot := _at(h.team, l, p)
-	var n := GameMap.brush_near(spot, 300)
+	var n := g.brush_near(spot, 300)
 	if n >= 0 and (int(g.t / 20) + h.id) % 2 == 0 and (tower == null or GameMap.brush_middle(n).distance_to(tower.pos) > tower.attack_range + 60):
 		_go(h, GameMap.brush_middle(n))   # wait out of sight, some of the time
 		return
