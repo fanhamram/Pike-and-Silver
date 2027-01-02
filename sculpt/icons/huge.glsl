@@ -1,6 +1,6 @@
 #define VIEW vec3(.22, .04, -.55)
 #define SHIFT vec2(.10, .02)
-#define ZOOM .90
+#define ZOOM .85
 Hit map(vec3 p) {
 	Hit h = none(); add(h, cyl(p - vec3(0, -.80, 0), .068, .92, .02), BLUE, p); for (int i = 0; i < 4; i++) { add(h, tor(p - vec3(0, -.10 - .32 * float(i), 0), .078, .036), GOLD, p); } float sp = sin(atan(p.x, p.z) * 2. + p.y * 22.); add(h, max(length(p.xz) - .070 - .016 * sst(.6, 1., sp), max(p.y + .06, -p.y - 1.6)) * .7, GOLD, p);
 	vec3 o = p - vec3(0, .48, 0); add(h, length(o) - .290, GEM, o * 1.5); add(h, cone(p - vec3(0, .08, 0), .10, .07, .20, .03), GOLD, p);

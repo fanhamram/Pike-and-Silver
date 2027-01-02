@@ -1,9 +1,13 @@
 class_name ItemIcon
 ## The pictures of the items, ui/items/<id>.png, and the frame they sit in. sculpt/icons.gd makes the pictures.
 
+static var kept := {}      ## once loaded they stay, so that the shop opens without a hitch
+
 static func of(id: String) -> Texture2D:
-	var at := "res://ui/items/%s.png" % id
-	return load(at) if ResourceLoader.exists(at) else null
+	if not id in kept:
+		var at := "res://ui/items/%s.png" % id
+		kept[id] = load(at) if ResourceLoader.exists(at) else null
+	return kept[id]
 
 ## An item in a frame of its category's colour, with a dot for each step it has been built up. One with no picture yet shows its first letters.
 static func framed(id: String, size: float, radius := 5) -> Panel:
@@ -12,14 +16,15 @@ static func framed(id: String, size: float, radius := 5) -> Panel:
 	box.custom_minimum_size = Vector2(size, size)
 	box.size = box.custom_minimum_size
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_theme_stylebox_override("panel", Look.flat(tint.darkened(0.55), radius, Color.TRANSPARENT, 0, 0))
 	var pic := of(id)
+	box.add_theme_stylebox_override("panel", StyleBoxEmpty.new() if pic else Look.flat(tint.darkened(0.55), radius, Color.TRANSPARENT, 0, 0))
 	if pic:
 		var t := TextureRect.new()
 		t.texture = pic
 		t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		t.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-		_fill(t, 1)
+		t.material = _rounded(radius / size)
+		_fill(t)
 		box.add_child(t)
 	else:
 		var short := ""
@@ -46,10 +51,29 @@ static func framed(id: String, size: float, radius := 5) -> Panel:
 			box.add_child(dot)
 	return box
 
-static func _fill(c: Control, inset := 0.0) -> void:
+## Several side by side, and what each does when the cursor rests on it.
+static func row(ids: Array, size: float) -> HBoxContainer:
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 3)
+	for id in ids:
+		var p := framed(id, size, 4)
+		p.mouse_filter = Control.MOUSE_FILTER_STOP
+		p.tooltip_text = tip(id)
+		h.add_child(p)
+	return h
+
+static func tip(id: String) -> String:
+	return Data.ITEMS[id].name + "\n" + Data.item_text(id)
+
+static var corners := {}
+
+static func _rounded(corner: float) -> ShaderMaterial:
+	if not corner in corners:
+		corners[corner] = ShaderMaterial.new()
+		corners[corner].shader = preload("res://shaders/rounded.gdshader")
+		corners[corner].set_shader_parameter("corner", corner)
+	return corners[corner]
+
+static func _fill(c: Control) -> void:
 	c.set_anchors_preset(Control.PRESET_FULL_RECT)
-	c.offset_left = inset
-	c.offset_top = inset
-	c.offset_right = -inset
-	c.offset_bottom = -inset
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE

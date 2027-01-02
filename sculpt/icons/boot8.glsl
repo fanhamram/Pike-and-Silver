@@ -10,4 +10,4 @@ Hit map(vec3 p) {
 	return h;
 }
 void paint(float m, vec3 q, vec3 p, vec3 n, inout Mat a) { if (m == BLUE) { a.c = vec3(.030, .060, .23) * (1. + .9 * (fbm(q * 4.) - .5)); a.rough = .36; float d = bolt2(p.xy - vec2(-.20, .27)); a.glow = HUE * .5 * exp(-max(d, 0.) * 12.) * step(0., n.z); } if (m == MAGIC) { a.glow = vec3(.75, .90, 1.3); } }
-vec4 haze(vec3 p) { float d = zap(p, vec3(-.9, .95, -.2), vec3(.35, -.66, .32), .1); d = min(d, zap(p, vec3(.95, .80, -.2), vec3(.10, -.20, .30), .45)); d = min(d, zap(p, vec3(.95, -.15, .1), vec3(.45, -.62, .30), .8)); return vec4(mix(HUE, vec3(.85, .95, 1.), exp(-d * 40.)), 20. * exp(-d * 48.) + 1.1 * exp(-d * 9.)); }
+vec4 haze(vec3 p) { float d = zap(p, vec3(-.9, .95, -.2), vec3(.35, -.66, .32), .1); d = min(d, zap(p, vec3(.95, .80, -.2), vec3(.10, -.20, .30), .45)); d = min(d, zap(p, vec3(.95, -.15, .1), vec3(.45, -.62, .30), .8)); return vec4(mix(HUE, vec3(.85, .95, 1.), exp(-d * 40.)), 20. * exp(-d * 48.) + .55 * exp(-d * 11.)); }
