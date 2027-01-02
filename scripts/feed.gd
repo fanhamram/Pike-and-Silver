@@ -140,6 +140,8 @@ func news(team: int, first: int) -> Dictionary:
 
 ## An event that would tell a side about somebody it cannot see.
 func _secret(e: Dictionary, team: int) -> bool:
+	if e.k == "call":   # only for their own side
+		return e.team != team
 	if not e.has("id") or not e.k in ["hit", "dmg", "level", "learn", "text", "cast", "veil"]:
 		return false
 	for h in g.heroes:

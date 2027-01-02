@@ -2838,6 +2838,21 @@ func _golem() -> void:
 	run(1.2)
 	ok("no farther than he can throw", absf(from.distance_to(a.pos) - Data.of(m).abilities.W.range * A.W.then.range / A.W.range) < 60, from.distance_to(a.pos))
 
+	m = _with_golem()
+	g._spawn_camp(0)
+	var beast: Unit = g.units.back()
+	var wall: Vector2 = g.structs[0][1].tower1.pos
+	put(m, wall + Vector2(400, 0))
+	put(beast, m.pos + Vector2(100, 0))
+	put(a, GameMap.HOME[1])
+	run(0.1)
+	g.use(m, "W", beast.pos)
+	run(A.W.cast + 0.2)
+	var caught: bool = m.grip.get("on") == beast
+	g.use(m, "W", wall)
+	run(A.W.then.cast + 0.2)
+	ok("a creature of the jungle can be thrown like anyone else, and lands beside what stands in the way", caught and beast.shove.has("lands") and g.blocked(wall, 0) and not g.blocked(beast.shove.to, 0), [caught, beast.shove.get("to")])
+
 	# what makes him let go
 	m = _with_golem()
 	near_ = _foe("kratt", m.pos + Vector2(300, 0))

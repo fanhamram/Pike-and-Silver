@@ -47,6 +47,11 @@ func _gui_input(e: InputEvent) -> void:
 	elif e.button_mask & MOUSE_BUTTON_MASK_LEFT:
 		looked.emit(p)
 
+## The place on the map under the cursor, or INF when the cursor is somewhere else.
+func spot() -> Vector2:
+	var p := get_local_mouse_position() / size
+	return p * GameMap.SIZE if Rect2(0, 0, 1, 1).has_point(p) and is_visible_in_tree() and not shut() else Vector2.INF
+
 func shut() -> bool:
 	return world != null and world.me != null and not world.me.dead and world.me.blind_t > 0
 
@@ -127,6 +132,10 @@ func _marks() -> void:
 		if not h.dead and g.sees(me.team, h):
 			dot.call(h.pos, 5.0, Look.GOOD if h == me else own if h.team == me.team else foe)
 			marks.draw_arc(h.pos * k, 5.6, 0, TAU, 14, Color.WHITE, 1.5)
+	for c in world.calls:
+		var s := fposmod(c.l, 1.0)
+		marks.draw_arc(c.pos * k, 6 + 14 * s, 0, TAU, 24, Color(dark, minf(1, c.l)), 4.5, true)
+		marks.draw_arc(c.pos * k, 6 + 14 * s, 0, TAU, 24, Color(Look.GOLD, minf(1, c.l)), 2.5, true)
 	var v := get_viewport_rect().size
 	var q := PackedVector2Array()
 	for p in [Vector2.ZERO, Vector2(v.x, 0), v, Vector2(0, v.y), Vector2.ZERO]:

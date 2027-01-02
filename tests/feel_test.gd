@@ -57,6 +57,25 @@ func _flocks() -> void:
 	go.call(f.at + Vector2(-120, 0), GameMap.HOME[1])
 	ok("and fly up when the player comes", f.state == "up" and f.birds.any(func(b): return b.h > 5))
 
+## G calls the player's own side to the cursor.
+func _calls() -> void:
+	m.pick = "jacques"
+	m.size = 2
+	m.begin()
+	var g := m.g
+	g.events.clear()
+	var mate: Unit = g.heroes.filter(func(h): return h != m.me and h.team == m.me.team)[0]
+	m.mouse = m.me.pos + Vector2(600, 0)
+	key(KEY_G)
+	m._events()
+	ok("G calls a friend to the cursor", g.calls[m.me.team].get("who") == [mate.id] and g.calls[m.me.team].pos.distance_to(m.mouse) < 700, g.calls[m.me.team])
+	ok("and the call is seen on the map", m.world.calls.size() == 1)
+	m.world.calls.clear()
+	g.events.clear()
+	g.call_out(g.heroes.filter(func(h): return h.team != m.me.team)[0], m.mouse)
+	m._events()
+	ok("a call of the other side is not", m.world.calls.is_empty())
+
 func key(k: Key) -> void:
 	var e := InputEventKey.new()
 	e.physical_keycode = k
@@ -181,6 +200,7 @@ func _init() -> void:
 	ok("and the other way round for whoever plays the other side", Sides.of(1, Winds.AIR) == Winds.AIR and Sides.area(1, m.g.heroes[1].id) == Marks.YOURS and Sides.area(0, m.me.id) == Marks.THEIRS)
 	m.world.set_game(m.g, m.me)
 	_flocks()
+	_calls()
 	fresh("jacques")
 	key(KEY_A)
 	ok("A walks toward the cursor and attacks on the way", m.me.order == "amove")
