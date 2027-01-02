@@ -30,6 +30,8 @@ Towers and guardians have `idle`, `aim` and `attack`, and the second tower has `
 A bone called `Mirror` is also tipped down at the target, and shots leave from a bone called `Muzzle`. A bone called `Sun` is the shot itself: it vanishes when it is thrown and grows back.
 Any that are missing fall back to `attack` or `idle`, and a model with no animations simply stands still.
 
+`musketeer.glb` is a planned hero, the Pope's guardsman. He has `idle`, `ready`, `walk`, `attack` (0.95 seconds, with its two shots at 0.20 and 0.36), `stun` and `die`, and 28,600 triangles. His abilities are still being decided, so the game does not use him yet.
+
 Osman's swordsmen also have `aim`, `rise` (0.6 seconds, as long as `rise` in `OSMAN` in `scripts/data.gd`) and `die`. His archers have one clip, `volley`, in which they shoot at 0.4 seconds, when Osman does. His banner has `plant`, `idle` and `die`.
 
 **Budget.** Heroes here have about 25,000 triangles (Condamne, with the most detailed face, has 28,000, Osman, with the most layers, has 28,000, and Swan, with a shield and a flail to carry, has 28,600) and one 2048 colour texture. That is about twice what
