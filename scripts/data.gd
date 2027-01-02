@@ -259,7 +259,7 @@ const GRIET := {
 	hook = 1750.0, reel = 1250.0,              # Hook Shot: how fast the hook flies, and how fast it drags whoever it catches
 	lands = 24.0, daze = 0.35,                 # how much room it leaves between the two of them, and how long they stay stunned once they are there
 	flight = 0.95,                             # Mortar Bomb: how long it is in the air, however far it goes
-	walls = 0.6,                               # how much of their damage her bombs do to towers and the rest of a base
+	walls = 0.4,                               # how much of their damage her bombs do to towers and the rest of a base
 	gap = 0.32, falls = 0.75, shell = 170.0,   # Bombardment: the time from one bomb to the next, how long each is on its way, and how wide it bursts
 }
 
@@ -561,7 +561,7 @@ const HEROES := {
 		name = "Griet", role = "Ranged artillery, breaks towers from afar", shot = "iron",
 		hp = 580.0, hp_l = 86.0, dmg = 66.0, dmg_l = 5.2, rate = 0.58, rate_l = 0.02, mana = 320.0, mana_l = 30.0, mana_regen = 3.5,
 		range = 640.0, ms = 320.0, armor = 22.0, armor_l = 3.1, mres = 26.0, regen = 1.8, r = 28.0, proj = 1500.0, turn = 0.2, wind = 0.26,
-		innate = { name = "Iron Shot", pierce = [0.2, 0.28, 0.36],
+		innate = { name = "Iron Shot", pierce = [0.15, 0.22, 0.3],
 			text = "Griet loads iron instead of lead. Her attacks and abilities ignore {pierce} of armor, that of towers too." },
 		abilities = {
 			Q = { name = "Grapeshot", cd = [9.0, 8.5, 8.0, 7.5, 7.0], mana = 50, range = 520.0, w = 520.0, cast = 0.26, aim = "cone", arc = 0.72,
@@ -571,11 +571,11 @@ const HEROES := {
 				dmg = [60, 95, 130, 165, 200], share = 0.3,
 				text = "Fire a grappling hook on a rope. It catches the first enemy in its way and drags them to her feet, helpless until they get there." },
 			E = { name = "Mortar Bomb", cd = [12.0, 11.0, 10.0, 9.0, 8.0], mana = 60, range = 1350.0, w = 190.0, cast = 0.4, aim = "spot",
-				dmg = [80, 130, 180, 230, 280], share = 0.6,
-				text = "Lob a bomb very far. It bursts a second later and hurts every enemy there. Towers and the rest of a base take 60% of the damage." },
+				dmg = [75, 120, 165, 210, 255], share = 0.55,
+				text = "Lob a bomb very far. It bursts a second later and hurts every enemy there. Towers and the rest of a base take 40% of the damage." },
 			R = { name = "Bombardment", cd = [110.0, 102.5, 95.0, 87.5, 80.0], mana = 110, range = 2400.0, w = 400.0, cast = 0.8, aim = "spot",
 				dmg = [110, 135, 160, 185, 210], share = 0.3, bombs = [7, 8, 9, 10, 11],
-				text = "Rain {bombs} bombs on a place very far away, one after another. Every second one falls where an enemy hero stands. Towers and the rest of a base take 60% of the damage." },
+				text = "Rain {bombs} bombs on a place very far away, one after another. Every second one falls where an enemy hero stands. Towers and the rest of a base take 40% of the damage." },
 		},
 	},
 }
