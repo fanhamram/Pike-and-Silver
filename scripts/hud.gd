@@ -36,6 +36,7 @@ var sheet := PanelContainer.new()  ## shop, pause and result all use this one
 var sheet_is := ""
 var start := Control.new()
 var portraits := {}
+var faces := {}             ## close-ups of their faces, for the bottom of the screen
 var lanes: LaneSelect             ## while you choose your lane, otherwise null
 var from_above: ImageTexture      ## the whole map, for choosing a lane on
 var slot_key := ""
@@ -853,7 +854,16 @@ func _abilities(id: String) -> Control:
 		row.add_child(v)
 	return p
 
-## Takes a picture of each hero, whichever model they are using.
+## How each hero's face is framed at the bottom of the screen, close enough that it fills the picture, as in Dota.
+## `up` and `side` go from the model's `Head` bone to the middle of the picture, `tall` is how much of the hero fits in it from top to bottom,
+## and `turn` is how far they look away from you, in degrees. A hero who is not listed gets FACE.
+const FACE := { up = 7.5, side = 3.5, tall = 39.0, turn = 22.0 }
+const FACES := {
+	leshy = { up = 9.0, side = 8.0, tall = 56.0 },  # a stag's skull is long
+	kratt = { up = 5.0, side = 3.0, tall = 78.0 },  # he has no face, only the blade of a spade
+}
+
+## Takes two pictures of each hero, whichever model they are using: one from the waist up and one of the face.
 func take_portraits() -> void:
 	for id in Data.HEROES:
 		var vp := SubViewport.new()
@@ -895,6 +905,17 @@ func take_portraits() -> void:
 		await RenderingServer.frame_post_draw
 		await RenderingServer.frame_post_draw
 		portraits[id] = _shot(vp)
+		var look: Dictionary = FACE.merged(FACES.get(id, {}), true)
+		vp.size = Vector2i(384, 416)
+		f.rotation.y = deg_to_rad(look.turn - 90)
+		c.fov = 20
+		c.near = 5
+		var at := f.head() + Vector3(look.side, look.up, 0)
+		c.position = at + Vector3(0, 0, look.tall / 2 / tan(deg_to_rad(c.fov / 2)))
+		c.look_at(at)
+		await RenderingServer.frame_post_draw
+		await RenderingServer.frame_post_draw
+		faces[id] = _shot(vp)
 		vp.queue_free()
 	await _take_map()
 
