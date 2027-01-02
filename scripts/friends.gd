@@ -13,7 +13,7 @@ var address := ""
 func setup(m: Main, pics: Dictionary) -> void:
 	main = m
 	portraits = pics
-	player = m.net.me.name if m.net.me.name else Accounts.title_name()
+	player = m.net.me.name if Accounts.guest() else Accounts.title_name()  # several people may share this computer
 	address = m.net.me.address
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	var shade := ColorRect.new()

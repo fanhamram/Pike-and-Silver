@@ -39,9 +39,10 @@ Matches count once they have been played to the end, unless the testing tools in
 | --- | --- |
 | Click | move, or attack what you clicked |
 | Q, W, E, R | show where the ability lands, then left-click casts it. Right-click or Escape cancels |
-| | Augustine's spin (Q) and rallying cry (R), Leshy's bloom (R), Kratt's wind walk (W) and storm (R), and the Green Man's slam (E) fire straight away |
+| | Augustine's spin (Q) and rallying cry (R), Leshy's bloom (R), Kratt's wind walk (W) and storm (R), the Green Man's slam (E), Wolfe's change (R) and the werewolf's howl (E) fire straight away |
 | | The Green Man's ultimate (R) goes off by itself when he or an ally near him falls |
 | W again, as Swan | takes the planted shield up before its time is over |
+| R again, as the werewolf | turns back into Wolfe before the time is over |
 | Ctrl or Shift + Q, W, E, R | spend a point on that ability, or click the + above it. Use Shift in a browser, where Ctrl+W closes the tab |
 | A, then click | walk there and attack anything on the way |
 | S | stop |
@@ -100,8 +101,13 @@ The match runs on the host's computer, so it ends if the host leaves, and nobody
 | What Condamne's fire looks like | `scripts/flames.gd`, `shaders/flame.gdshader` for the flames, `shaders/scorch.gdshader` for burning ground |
 | What Swan's shield, armor links and wagons look like | `scripts/bulwark.gd` |
 | How wide his planted shield covers, and how many wagons make the fort | `SWAN` in `scripts/data.gd` |
+| What Jacinto's bullets, his voice and the Interdict look like | `scripts/edicts.gd` |
+| How long Jacinto weakens, how fast his voice carries, and what mana hurts as it burns | `JACINTO` in `scripts/data.gd` |
 | What the Green Man's brambles, vines, slam and revival look like | `scripts/thickets.gd`. Its models come from `sculpt/greenman_growths.py` |
 | How long his brambles stand, how his vines pull and drain, and how long the fallen lie before he brings them back | `GREENMAN` in `scripts/data.gd` |
+| What Wolfe's shot, net, claws, change, bite and howl look like | `scripts/hunt.gd` |
+| How far his recoil and his arm throw, how long the net flies and the leap takes, and how far his shot scatters | `WOLFE` in `scripts/data.gd` |
+| What a hero who changes shape is while it lasts | `FORMS` in `scripts/data.gd` |
 | What Osman's dead and his growing strength look like | `scripts/risen.gd` |
 | What Corvino's musket, smoke, flash and blessed ball look like | `scripts/powder.gd`, `shaders/powder.gdshader` |
 | What a blinded player still sees, and someone in an enemy's smoke | `_murk` in `scripts/overlay.gd` and `shaders/blind.gdshader`, and `shut` in `scripts/minimap.gd` for the map |
@@ -115,7 +121,10 @@ The match runs on the host's computer, so it ends if the host leaves, and nobody
 | The river: its course, its width | `BENDS` and `RIVER_HALF` in `scripts/scenery.gd`, and the same numbers in `shaders/land.gdshaderinc` |
 | The water's colours, foam and speed | `shaders/water.gdshader` |
 | How long the day and the night last, and how far everyone sees in the dark | `day`, `night`, `dusk`, `night_hero` and `night_troop` in `scripts/data.gd` |
+| How long before a wave the summoning circles light up, and how long their light stays | `GATHER` and `SURGE` in `scripts/bases.gd` |
 | The colours of dusk and moonlight | `GLOW` and `MOON` in `scripts/hours.gd` |
+| When the ship of Isis comes, how fast it sails, and what it gives | `SHIP` and `GIFTS` in `scripts/data.gd`. Its rules are in `scripts/wilds.gd` and its looks in `scripts/wonders.gd` |
+| When the computer players leave their lane for it | `scripts/errands.gd` |
 | The wind and the cloud shadows | `shaders/land.gdshaderinc` |
 | Where abilities land, range circles, the rings under heroes | `shaders/marks.gdshader` for the look, `scripts/marks.gd` for the shapes, `_aim` in `scripts/main.gd` for which ability gets which |
 | The colours that tell whose ability it is | `scripts/marks.gd`: markers on the ground are `YOURS` (blue) for the player's own, `OURS` (white) for a teammate's and `THEIRS` (red) for an enemy's. `scripts/sides.gd` also turns every effect of the enemy's red, and leaves your side's in the hero's colours |
@@ -132,11 +141,13 @@ The match runs on the host's computer, so it ends if the host leaves, and nobody
 | Lighting | `scripts/world.gd` |
 | Menus, bars, shop | `scripts/hud.gd` |
 
-Jacques, Augustine, Leshy, Kratt, Condamne, Osman, Corvino, Swan and the Green Man are sculpted and painted by the scripts in `sculpt/`, in the style of League of Legends. So are the troops: hoplites and putti for the Pantheon, jackal-headed troopers and ba-birds for the Balance (`troops.py`, `troop_moves.py`), the towers and the rubble they leave (`towers.py`, `tower_moves.py`), and the base guardians, a brazen bull and a giant scarab (`guardians.py`, `guardian_moves.py`). Cannons, summoning circles and thrones are still plain stand-ins.
+Jacques, Augustine, Leshy, Kratt, Condamne, Osman, Corvino, Swan, the Green Man, Jacinto and Wolfe are sculpted and painted by the scripts in `sculpt/`, in the style of League of Legends.
+So are the troops: hoplites and putti for the Pantheon, jackal-headed troopers and ba-birds for the Balance (`troops.py`, `troop_moves.py`), the towers and the rubble they leave (`towers.py`, `tower_moves.py`), and the base guardians, a brazen bull and a giant scarab (`guardians.py`, `guardian_moves.py`),
+and the summoning circles with the ruins they leave, an altar of the twelve gods and the star ceiling of an Egyptian temple (`shrines.py`, `shrine_moves.py`). Cannons and thrones are still plain stand-ins.
 `masonry.py` is what the towers and the guardians are made of: their marble, sandstone, paint, gilding and carved signs, and the light painted on them, which is the same from every side because towers and their tops face any way.
-`common.py` holds what every hero shares, `jacques.py`, `augustine.py`, `leshy.py`, `kratt.py`, `condamne.py`, `osman.py`, `corvino.py`, `swan.py` and `greenman.py` are the heroes, `swan_arms.py` draws the swan and the chalice on Swan's shield, `swan_wagon.py` is his war wagon, `dead.py` is the dead Osman raises and his banner, `ornament.py` draws the Ottoman vines and medallions on their clothes, `leshy_growths.py` is the roots and mushrooms Leshy makes grow, and the `_moves.py` files are their animations. `wolfe.py` and `werewolf.py` are the two shapes of a planned hero, Wolfe, who has his models but cannot be played yet, and `wolfe_net.py` is the net he throws.
+`common.py` holds what every hero shares, `jacques.py`, `augustine.py`, `leshy.py`, `kratt.py`, `condamne.py`, `osman.py`, `corvino.py`, `swan.py`, `greenman.py` and `jacinto.py` are the heroes, `swan_arms.py` draws the swan and the chalice on Swan's shield, `swan_wagon.py` is his war wagon, `jacinto_candle.py` is the candle Jacinto rings his Interdict with, `dead.py` is the dead Osman raises and his banner, `ornament.py` draws the Ottoman vines and medallions on their clothes, `leshy_growths.py` is the roots and mushrooms Leshy makes grow, and the `_moves.py` files are their animations. `wolfe.py` and `werewolf.py` are the two shapes of Wolfe, and `wolfe_net.py` is the net he throws.
 `foliage.py` is what the Green Man is made with: vines laid along a body, and leaves grown on it. `greenman_growths.py` is what his abilities grow: a clump of brambles, a length of vine that joins on to the next, and the flowers that come up round the fallen.
-`kalthoff.py` is another planned hero who has his model but cannot be played yet, and `kalthoff_turret.py` is the turret he builds.
+`kalthoff.py` is a planned hero who has his model but cannot be played yet, and `kalthoff_turret.py` is the turret he builds.
 To rebuild one, inside `sculpt/`: `python jacques.py out.pkl final`, then `python rig.py out.pkl ../models/jacques.glb`. For a troop: `python troops.py hoplite out.pkl`, then `python rig.py out.pkl ../models/pike_0.glb`. For a tower: `python towers.py mirror out.pkl`, then `python rig.py out.pkl ../models/tower2_0.glb`. For a guardian: `python guardians.py bull out.pkl`, then `python rig.py out.pkl ../models/guardian_0.glb`
 (needs numpy, scipy, scikit-image, fast_simplification, trimesh, embreex, xatlas and Pillow, and pymeshlab for the troops, towers, guardians and Swan's wagon, which on Linux also needs the packages `libopengl0` and `libglu1-mesa`).
 To change only how a hero moves, edit their `_moves.py` and run `python move.py ../models/jacques.glb`, which leaves the shape and the paint alone and takes seconds.
@@ -150,6 +161,8 @@ To change only how a hero moves, edit their `_moves.py` and run `python move.py 
 Osman is a dead Janissary officer, and proud of both: a tall cap of white felt with a plume of bird-of-paradise feathers, a plain iron Kipchak war mask with a hooked nose and bronze ears, a red kaftan edged with sable whose front corners are tucked up into a striped sash, yellow boots, and a bare ribcage with his soul burning in it. He never runs: he walks, chest out and chin up, with long heel-first steps, his shoulders rolling (a real man's swagger, measured, with longer steps). He shoots the Turkish way, with the string drawn by the thumb. His bow bends as it is drawn (the `BowU` and `BowD` bones in `rig.py`), and the arrow in his hand is the `Arrow` bone.
 
 Swan is a soldier of the old Hussite faith: a kettle hat, mail over a dagged hood, a quilted coat, a threshing flail made for war, and a tall ridged shield with a swan and a chalice. At rest the shield stands on the ground with his hand on it, and he keeps it between himself and the enemy whatever he does. His shield is placed by itself and his hand follows it (`pavise`, `onL` and `onR` in `rig.py`). The beater of his flail is never posed by hand: it falls and swings from the top of the pole as a real one would (`swing` in `swan_moves.py`), and `rig.py` only points the `Chain` and `Flail` bones where it says.
+
+Jacinto is a Dominican friar dressed for war as Cromwell's horsemen were: a white habit split for riding, a black cloak with its hood thrown back, a shaved crown, a rosary and a book hanging from his belt, and with them a plain square collar, a blackened breastplate, buff sleeves, gauntlets, high boots and spurs. The green cross of two rough branches on his scapular and his cloak is the one on the Inquisition's own banner. He stands stiff and still, looks at people from under his brows, and now and then makes the sign of the cross with his pistol. He has a pistol in each hand (the `PistolL` and `PistolR` bones, which hang from the hands, so `rig.py` needs nothing new for them), and his moves say where each fist is and where its barrel points (`fit` in `jacinto_moves.py`). He shoots with his right hand in `attack` and his left in `attack_left`.
 
 Kalthoff makes guns that kings buy, and dresses as the well-off townsman he is: a tall black felt hat without a feather, a white linen ruff, a black wool jerkin with a close row of pewter buttons over sleeves and breeches of dark red-brown wool, grey knitted stockings, and a purse on his belt. Over it he wears his workshop apron, black with grease, with the marks of his fingers and one whole hand on it, and the grease has got onto his ruff, his cuffs, his handkerchief and his face. The legs of his next turret are in a leather case on his back. The tall hat and the ruff keep him apart from Jacques, who also has a hat and a gun. His gun is the real Kalthoff repeater, a wheel lock with a row of balls under the barrel, and after each shot he throws its lever round as the real one is worked (`lever` in `kalthoff_moves.py`). His apron is never posed by hand: it is pushed forward by whichever knee comes up and hangs from there, and the handkerchief lies on it (`drape`). His turret is a small clockwork gun on three legs like those in the case, with a winding key behind, a funnel of balls on top and one of his lenses to aim with.
 
@@ -187,6 +200,10 @@ One leaves each outer lane behind its first tower, leads through the wild forest
 while towers and guardians have fires and see as far as ever. The sun or the moon beside the clock shows how much is left. Both follow from the match's clock alone (`scripts/hours.gd`), so every computer in a shared match agrees.
 Every shader takes the colour of the hour from `shaders/hours.gdshaderinc`. Firelight on the ground is the green of the picture that says what your team sees: `FIRES` and `lanterns` in `scripts/world.gd` list what burns.
 
+**The ship of Isis.** At 1:40, and about two minutes after each one is gone, a small ship without a crew sets out on the river, from the north-west and the south-east by turns. The minimap shows at once where it will land and the sail what it brings.
+Once it has landed, a side claims it by standing beside it for two and a half seconds with no enemy hero there. Then every living hero of that side gets its gift: fair winds (20% faster), strength (15% more damage), healing, clear sight (every enemy hero shows) or riches.
+Nobody claims it for 50 seconds, and it sinks. Greek and Egyptian ports really launched such a ship each spring, and Apuleius describes the one he saw: see `sculpt/isis_ship.py`. All there is to know about it is in its zone in `g.zones`, so shared matches need nothing more.
+
 Brush hides heroes and troops from every enemy outside that strip, towers included. Attacking or using an ability from it shows you for a moment, and so does anything that reveals you.
 All sight goes through `_spots` and `sees` in `scripts/game.gd`, so the computer players are fooled by brush too.
 
@@ -205,6 +222,7 @@ python3 tests/bad_line.py 16221 60 25 4      # a bad connection: 60 ms late, 25 
 xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/troop_pictures.gd -- out_folder   # pictures of the troops
 xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/neutral_pictures.gd -- out_folder   # a fight at the neutral camps of every lane
 xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/tower_pictures.gd -- out_folder game   # the towers shooting, leave out game for the models by themselves
+xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/base_pictures.gd -- out_folder circle0_wave circle1_broken   # the bases: see the top of the file for what can be shown
 xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/marks_pictures.gd -- out_folder   # every ability's marker on grass, sand and river
 xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/side_pictures.gd -- out_folder   # every ability used by your side and by the enemy
 xvfb-run -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --fixed-fps 60 -s tests/hero_effects.gd -- out_folder   # the heroes in every state

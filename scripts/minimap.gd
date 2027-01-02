@@ -103,6 +103,9 @@ func _marks() -> void:
 			var at: Vector2 = c.pos * k + Vector2(-Look.bold.get_string_size(s, 0, -1, 13).x / 2, 5)
 			marks.draw_string_outline(Look.bold, at, s, 0, -1, 13, 4, dark)
 			marks.draw_string(Look.bold, at, s, 0, -1, 13)
+	for z in g.zones:
+		if z.look == "ship":
+			_ship(z, k, dark)
 	for u in g.units:
 		if u.dead or not g.sees(me.team, u):  # what the others see is on it even while smoke hides it from you
 			continue
@@ -124,3 +127,22 @@ func _marks() -> void:
 	marks.draw_polyline(q, Color(1, 1, 1, 0.85), 1)
 	if lid > 0:
 		_lid()
+
+## The ship of Isis in the color of what it brings, and the place it is bound for.
+func _ship(z: Dictionary, k: float, dark: Color) -> void:
+	var c := Wonders.colour(z.gift)
+	var beat := 0.5 + 0.5 * sin(world.clock * 5)
+	if z.won < 0:
+		marks.draw_arc(z.pos * k, 8 + 2.5 * beat, 0, TAU, 20, dark, 3.5, true)
+		marks.draw_arc(z.pos * k, 8 + 2.5 * beat, 0, TAU, 20, c, 2, true)
+	var p := Wilds.ship_at(z, maxf(0, z.sail)) * k
+	for grow in [1.0, 0.0]:
+		var pts := [PackedVector2Array([Vector2(-7, 1), Vector2(7, 1), Vector2(4, 5), Vector2(-4, 5)]), PackedVector2Array([Vector2(0, -8), Vector2(6, -1), Vector2(0, -1)])]
+		for shape: PackedVector2Array in pts:
+			for i in shape.size():
+				shape[i] += p
+			if grow:
+				shape.append(shape[0])
+				marks.draw_polyline(shape, dark, 4, true)
+			else:
+				marks.draw_colored_polygon(shape, c)

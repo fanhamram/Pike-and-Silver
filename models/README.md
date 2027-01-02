@@ -5,12 +5,14 @@ No code needs to change. Godot imports it the next time the project is opened.
 
 | File | What it is |
 | --- | --- |
-| `jacques.glb`, `augustine.glb`, `leshy.glb`, `kratt.glb`, `condamne.glb`, `osman.glb`, `corvino.glb`, `swan.glb`, `greenman.glb` | the heroes |
+| `jacques.glb`, `augustine.glb`, `leshy.glb`, `kratt.glb`, `condamne.glb`, `osman.glb`, `corvino.glb`, `swan.glb`, `greenman.glb`, `jacinto.glb`, `wolfe.glb` | the heroes |
 | `jacques_royal.glb` and other names made of a hero and an outfit | what a hero wears instead of the usual look, listed in `scripts/skins.gd`. These have no animations: they borrow their hero's, along with the size |
 | `greenman_bramble.glb`, `greenman_vine.glb`, `greenman_spring.glb` | what the Green Man's abilities grow, drawn by `scripts/thickets.gd`. The vine lies along X from 0 to 1, so that lengths of it join end to end |
-| `wolfe.glb`, `werewolf.glb` | a [planned hero](../docs/planned-heroes.md#wolfe) and what he turns into. He cannot be played yet, and his animations are listed below |
-| `wolfe_net.glb` | the net he throws. Nothing draws it yet |
+| `werewolf.glb` | what Wolfe turns into |
+| `wolfe_net.glb` | the net he throws, drawn by `scripts/hunt.gd` |
+| `isis_ship.glb`, `isis_sail.glb` | the ship of Isis, which brings an offering along the river, and its sail, which the game colors after what it brings. Drawn by `scripts/wonders.gd` |
 | `swan_wagon.glb` | one war wagon of Swan's fort, drawn by `scripts/bulwark.gd` |
+| `jacinto_candle.glb` | one candle of the ring round Jacinto's Interdict, drawn by `scripts/edicts.gd`, which also lights it |
 | `kalthoff.glb`, `kalthoff_turret.glb` | a planned hero and the turret he builds. He has `idle`, `ready`, `walk`, `attack`, `stun` and `die`, and no abilities, because they are still [undecided](../docs/planned-heroes.md#kalthoff). The turret has `idle`, `aim`, `attack`, `plant` (being set up) and `die` |
 | `risen.glb`, `archer.glb`, `banner.glb` | the swordsmen Osman raises, the archers who shoot with him, and his banner |
 | `leshy_roots.glb`, `leshy_shrooms.glb` | the roots and mushrooms that Leshy's abilities grow, drawn by `scripts/growths.gd` |
@@ -18,6 +20,7 @@ No code needs to change. Godot imports it the next time the project is opened.
 | `pike_1.glb`, `shot_1.glb`, `cannon_1.glb` | The Balance's troops |
 | `tower1_0.glb`, `tower2_0.glb`, `guardian_0.glb`, `circle_0.glb`, `throne_0.glb` | The Pantheon's structures (`_1` for The Balance) |
 | `rubble_0.glb`, `rubble_1.glb` | what is left of a fallen tower or guardian |
+| `circle_ruin_0.glb`, `circle_ruin_1.glb` | what is left of a broken summoning circle. Any structure can have a ruin of its own this way: one unit of the model is 100 in the game |
 | `draugr.glb`, `dwarf.glb` | the neutral camps beside the first lane, Norse: one big, two small |
 | `boar.glb`, `reborn.glb` | beside the second lane, Celtic |
 | `idol.glb`, `domovoi.glb` | beside the third lane, Slavic |
@@ -29,7 +32,7 @@ upright and face forward the usual glTF way (+Z). In Blender that means facing t
 A mesh whose name begins with `Weapon` is left out of that measurement, so a long weapon does not shrink its owner.
 
 **Animations.** Name them `idle`, `walk`, `attack`, `ability_q`, `ability_w`, `ability_e`, `ability_r`, `stun` and `die`.
-Jacques, Augustine, Condamne, Osman, Corvino, Swan and the Green Man also have `ready`, how they stand while there is a fight on. Augustine has `charge`, his run with the halberd levelled. Swan has `guard`, how he kneels behind his planted shield, and `lift`, taking it up again. Kratt has `stalk`, his walk while unseen, and `whirl`, one turn of his storm.
+Jacques, Augustine, Condamne, Osman, Corvino, Swan, the Green Man, Jacinto, Wolfe and the werewolf also have `ready`, how they stand while there is a fight on. Augustine has `charge`, his run with the halberd levelled. Swan has `guard`, how he kneels behind his planted shield, and `lift`, taking it up again. Jacinto has `attack_left`, the same shot with his other pistol: a hero who has one uses it for every second attack. Kratt has `stalk`, his walk while unseen, and `whirl`, one turn of his storm.
 Kratt's wheel is turned by the game, not by the animations, except in `whirl` and `die`. Condamne's fires are lit by the game at the `Basket` bone and in her left hand. Troops can have `aim`, played while they take aim.
 Towers and guardians have `idle`, `aim` and `attack`, and the second tower has `beam` instead of `attack`. The game turns every bone directly under `Root` to face the target, so weight whatever should stand still to `Root` itself.
 A bone called `Mirror` is also tipped down at the target, and shots leave from a bone called `Muzzle`. A bone called `Sun` is the shot itself: it vanishes when it is thrown and grows back.
@@ -49,7 +52,7 @@ What each of the Green Man's animations shows. The times have to match `cast` an
 
 Osman's swordsmen also have `aim`, `rise` (0.6 seconds, as long as `rise` in `OSMAN` in `scripts/data.gd`) and `die`. His archers have one clip, `volley`, in which they shoot at 0.4 seconds, when Osman does. His banner has `plant`, `idle` and `die`.
 
-Wolfe's animations are ready for abilities that are not written yet. Which key each of them sits on was a guess, so rename them if it turns out otherwise:
+What each of Wolfe's animations shows, as a man and as a werewolf. The times have to match `cast` and `wind` in `HEROES` and `FORMS` in `scripts/data.gd`, and the ones in `WOLFE` there:
 
 | Model | Animation | What he does | When it lands |
 | --- | --- | --- | --- |
@@ -66,8 +69,9 @@ Wolfe's animations are ready for abilities that are not written yet. Which key e
 
 `wolfe_net.glb` is the open net, 2.3 metres across at the size of `wolfe.glb`, with its middle at 0 and +Z the way it flies. The game moves it. `fly` (0.40 s) opens it out of a bundle. `land` lays it flat on the ground, where it slows everyone. `caught` drops it over the head and shoulders of somebody of a hero's height instead, with `struggle` to repeat while it is on them.
 
-**Budget.** Heroes here have about 25,000 triangles (Condamne, with the most detailed face, has 28,000, Osman, with the most layers, has 28,000, Swan, with a shield and a flail to carry, has 28,600, Corvino, with his musket's two locks and his cape, has 30,800, Kalthoff, with everything that hangs from his belt, has 27,500, and Wolfe has 29,500 as a man and 27,600 as a werewolf) and one 2048 colour texture. That is about twice what
+**Budget.** Heroes here have about 25,000 triangles (Condamne, with the most detailed face, has 28,000, Osman, with the most layers, has 28,000, Swan, with a shield and a flail to carry, has 28,600, Jacinto, with a pistol in each hand, has 28,500, Corvino, with his musket's two locks and his cape, has 30,800, Kalthoff, with everything that hangs from his belt, has 27,500, and Wolfe has 29,500 as a man and 27,600 as a werewolf) and one 2048 colour texture. That is about twice what
 fan-made League of Legends skins use (around 11,000 to 13,000). Troops come in crowds, so they have about 3,400 to 5,500 triangles and one 1024 colour texture each.
 Towers have 5,500 to 9,000 triangles and guardians 12,500 to 16,600, with one 2048 colour texture each, because they stand twice as tall as a hero. Their rubble has a 1024 one.
+Summoning circles have 2,400 to 7,200 triangles and one 1536 by 1536 colour texture. Their `idle` turns the disc round once in 40 seconds, and whatever is painted to glow brightens by itself before the troops arrive (`scripts/bases.gd`).
 
 Corvino's `attack` lasts 0.95 seconds, with its two shots at 0.20 and 0.36. The second follows `gap` in `CORVINO` in `scripts/data.gd`, so change both together.
