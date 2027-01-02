@@ -50,8 +50,17 @@ const LIST := {
 		{ id = "redhood", name = "The Red Hood", about = "In this telling the huntsman and the wolf are the same man. He kept the hood, the basket and the nightcap." },
 		{ id = "hound", name = "Hound of God", about = "Old Thiess told his judges in Livonia that werewolves go down to hell and bring back the grain that witches stole." },
 	],
+	golem = [
+		{ id = "vertumnus", name = "Vertumnus", about = "Arcimboldo painted the emperor Rudolf as the god of the seasons, out of fruit and vegetables. Prague has not forgotten." },
+		{ id = "stove", name = "Tiled Stove", about = "Clay and fire also make a good stove. The washing dries on his back and the cat will not be moved." },
+	],
+	kalthoff = [
+		{ id = "court", name = "Court Gunmaker", about = "How he goes to see a king: satin, lace and ostrich plumes. Nobody has dared to mention the apron." },
+		{ id = "jack", name = "Jack of the Clock", about = "The painted man who strikes the hour on the tower climbed down one night. Somebody has to keep winding him up." },
+	],
 }
 const USUAL := "The usual look"
+const GEAR := { golem = "golem_boulder", kalthoff = "kalthoff_turret" }   ## what a hero throws or builds that has a model for some outfits, res://models/<thing>_<id>.glb
 const OFTEN := 0.5            ## how often a computer player dresses up
 
 static func of(hero: String) -> Array:
@@ -89,3 +98,8 @@ static func drawn(hero: String) -> String:
 static func file(hero: String, skin: String) -> String:
 	var f := "res://models/%s_%s.glb" % [hero, skin]
 	return f if ok(hero, skin) and ResourceLoader.exists(f) else ""
+
+## The model of what goes with an outfit, or "" when it is the usual one.
+static func gear(hero: String, skin: String) -> String:
+	var f := "res://models/%s_%s.glb" % [GEAR.get(hero, ""), skin]
+	return f if GEAR.has(hero) and ok(hero, skin) and ResourceLoader.exists(f) else ""

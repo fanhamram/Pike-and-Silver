@@ -2613,7 +2613,7 @@ func _tick_projs(dt: float) -> void:
 		else:
 			_tick_shot(p, dt)
 			if p.done and p.has("bowls"):  # on a hero, on a shield, or because it has rolled as far as it goes
-				emit("shatter", { pos = p.pos, a = p.a, team = p.team })
+				emit("shatter", { pos = p.pos, a = p.a, team = p.team, skin = p.src.skin })
 	projs = projs.filter(func(p): return not p.done)
 
 func _tick_homing(p: Dictionary, dt: float) -> void:

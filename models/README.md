@@ -8,6 +8,7 @@ Then run `python3 tools/graphics_card.py` once: it has Godot store the model's p
 | --- | --- |
 | `jacques.glb`, `augustine.glb`, `leshy.glb`, `kratt.glb`, `condamne.glb`, `osman.glb`, `corvino.glb`, `swan.glb`, `greenman.glb`, `jacinto.glb`, `wolfe.glb`, `kalthoff.glb`, `golem.glb` | the heroes |
 | `jacques_royal.glb` and other names made of a hero and an outfit | what a hero wears instead of the usual look, listed in `scripts/skins.gd`. These have no animations: they borrow their hero's, along with the size |
+| `golem_boulder_stove.glb`, `kalthoff_turret_jack.glb` and the like | what a hero throws or builds, to go with an outfit. Without one the usual model is used. `GEAR` in `scripts/skins.gd` says which heroes have them |
 | `greenman_bramble.glb`, `greenman_vine.glb`, `greenman_spring.glb` | what the Green Man's abilities grow, drawn by `scripts/thickets.gd`. The vine lies along X from 0 to 1, so that lengths of it join end to end |
 | `werewolf.glb` | what Wolfe turns into |
 | `wolfe_net.glb` | the net he throws, drawn by `scripts/hunt.gd` |

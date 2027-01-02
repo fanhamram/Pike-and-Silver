@@ -161,7 +161,7 @@ func _keg(z: Dictionary) -> void:
 func _holds(h: Unit, key: String) -> void:
 	var f = w.figures.get(h.id)
 	if not hands.has(h.id):
-		var n := barrel() if key == "E" else Figures.folded(h.team)
+		var n := barrel() if key == "E" else Figures.folded(h.team, h.skin)
 		add_child(n)
 		hands[h.id] = { key = key, node = n, hand = {} }
 		if f is Figure:

@@ -45,6 +45,22 @@ func _init() -> void:
 			ok(what + " is light enough", faces < 35000, str(faces))
 			f.free()
 		usual.free()
+	for hero in Skins.GEAR:   # what goes with an outfit must do everything the usual one does, and look as large
+		var usual: Node3D = load("res://models/%s.glb" % Skins.GEAR[hero]).instantiate()
+		for s in Skins.of(hero):
+			var what := "%s %s" % [Skins.GEAR[hero], s.id]
+			var f := Skins.gear(hero, s.id)
+			ok(what + " has a model", f != "")
+			if f:
+				var n: Node3D = load(f).instantiate()
+				var a := Figures._bounds(usual).size
+				var b := Figures._bounds(n).size
+				ok(what + " is about as large", absf(b.x / a.x - 1) < 0.15 and absf(b.z / a.z - 1) < 0.15 and absf(b.y / a.y - 1) < 0.2, "%s %s" % [a, b])
+				var names := func(m: Node3D): return m.find_children("*", "Skeleton3D", true, false).map(func(k): return range(k.get_bone_count()).map(k.get_bone_name))
+				ok(what + " has the same bones", names.call(n) == names.call(usual))
+				n.free()
+		usual.free()
+	ok("and there is none for the usual look or a wrong one", Skins.gear("golem", "") == "" and Skins.gear("golem", "pyjamas") == "" and Skins.gear("jacques", "royal") == "")
 	ok("an outfit nobody knows is the usual look", Skins.ok("jacques", "pyjamas") == "" and Skins.ok("nobody", "royal") == "" and Skins.named("jacques", "pyjamas") == Skins.USUAL and Skins.file("jacques", "pyjamas") == "")
 	Skins.wear("jacques", "royal")
 	ok("you wear what you chose", Skins.worn("jacques") == "royal" and Skins.worn("augustine") == "")
