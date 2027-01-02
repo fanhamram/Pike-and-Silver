@@ -110,7 +110,13 @@ func frame(dt: float) -> void:
 
 ## Whether your side can see that spot.
 func _lit(p: Vector2) -> bool:
-	return w.me == null or w.g.near(p, 1500).any(func(u): return u.team == w.me.team and not u.dead and u.pos.distance_to(p) < w.g.sight(u) + 250)
+	if w.me == null:
+		return true
+	if Game.dimmed(w.me, p, 200):
+		return false
+	return w.g.near(p, 1500).any(func(u):
+		var v := w.g.view(u)
+		return u.team == w.me.team and not u.dead and v[0].distance_to(p) < v[1] + 250)
 
 func _cloud(z: Dictionary) -> void:
 	var p: Vector2 = w.at(z.host) if z.get("host") else z.pos
