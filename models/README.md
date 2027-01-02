@@ -11,6 +11,7 @@ No code needs to change. Godot imports it the next time the project is opened.
 | `werewolf.glb` | what Wolfe turns into |
 | `wolfe_net.glb` | the net he throws, drawn by `scripts/hunt.gd` |
 | `isis_ship.glb`, `isis_sail.glb` | the ship of Isis, which brings an offering along the river, and its sail, which the game colors after what it brings. Drawn by `scripts/wonders.gd` |
+| `serpent.glb` | the great serpent in the middle of the river, with `idle`, `rise` (it comes up), `attack` (it bites), `spit`, `wave` and `die`. Only its neck turns in the game, about the bone `Hips`. Its water and venom are drawn by `scripts/brine.gd` |
 | `swan_wagon.glb` | one war wagon of Swan's fort, drawn by `scripts/bulwark.gd` |
 | `jacinto_candle.glb` | one candle of the ring round Jacinto's Interdict, drawn by `scripts/edicts.gd`, which also lights it |
 | `kalthoff.glb`, `kalthoff_turret.glb` | a planned hero and the turret he builds. He has `idle`, `ready`, `walk`, `attack`, `stun` and `die`, and no abilities, because they are still [undecided](../docs/planned-heroes.md#kalthoff). The turret has `idle`, `aim`, `attack`, `plant` (being set up) and `die` |

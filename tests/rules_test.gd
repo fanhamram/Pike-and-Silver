@@ -1253,10 +1253,12 @@ func _softening() -> void:
 
 func _brush() -> void:
 	fresh(6)
-	var n := GameMap.brush_at(MID)
-	ok("brush grows at the centre of the map", n >= 0)
-	var out := MID + Vector2.from_angle(deg_to_rad(48 + 90)) * 330
-	put(a, MID)
+	var mid: Vector2 = GameMap.BRUSH_WILD.back()[0]
+	var along := Vector2.from_angle(deg_to_rad(GameMap.BRUSH_WILD.back()[1]))
+	var n := GameMap.brush_at(mid)
+	ok("brush grows in the river, in sight of the middle of the map", n >= 0 and mid.distance_to(MID) < 900)
+	var out := mid + along.orthogonal() * 330
+	put(a, mid)
 	put(j, out)
 	g.stop(a)
 	g.stop(j)
@@ -1271,7 +1273,7 @@ func _brush() -> void:
 	ok("an ability gives you away at once", g.sees(0, a))
 	run(Data.RULES.brush_stir + 0.2)
 	ok("and only for a moment", not g.sees(0, a))
-	put(j, MID + Vector2.from_angle(deg_to_rad(48)) * 110)
+	put(j, mid + along * 110)
 	run(0.2)
 	ok("two in the same brush see each other", g.sees(0, a) and g.sees(1, j))
 	var other := GameMap.brush_at(GameMap.brush_middle(n + 1 if n + 1 < GameMap.brush.size() else n - 1))
@@ -1863,7 +1865,8 @@ func _condamne() -> void:
 	c = _with_condamne(500)
 	g.use(c, "E", c.pos + Vector2(300, 0))
 	run(0.5)
-	ok("the wall stands across her aim, and hurts nobody beside it", g.zones.size() == 1 and absf(g.zones[0].ends[0].x - g.zones[0].ends[1].x) < 1 and absf(g.zones[0].ends[0].distance_to(g.zones[0].ends[1]) - A.E.w) < 1 and a.hp == full)
+	var wall: Dictionary = g.zones.filter(func(z): return z.look == "wall")[0]
+	ok("the wall stands across her aim, and hurts nobody beside it", absf(wall.ends[0].x - wall.ends[1].x) < 1 and absf(wall.ends[0].distance_to(wall.ends[1]) - A.E.w) < 1 and a.hp == full)
 	g.move(a, c.pos)
 	run(0.7)
 	ok("crossing it burns and slows him", a.fire and a.slow_t > 0 and a.slow == A.E.slow[2] and a.hp < full, a.slow)

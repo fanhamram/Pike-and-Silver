@@ -63,10 +63,10 @@ const SERPENT := {
 	name = "Jörmungandr",
 	first = 280.0, every = 300.0, warns = 20.0,   # when the water first stirs, how long after its death it is back, and how long before that everybody is told
 	rises = 2.2, r = 125.0, far = 1000.0,         # how long it takes to come up, how much room it takes, and how far off it still goes for somebody
-	hp = 1800.0, hp_each = 1000.0, grows = 0.09, armor = 25.0, mres = 25.0,   # hp_each: for every hero on a side
+	hp = 2200.0, hp_each = 1100.0, grows = 0.09, armor = 25.0, mres = 25.0,   # hp_each: for every hero on a side
 	calms = 5.0, mends = 0.08,                    # left alone for this long it goes back to rest, and heals this share of its health a second
 	turns = 2.6, reach = 330.0, rests = 1.0,      # how fast its neck turns, in radians a second, how far it bites, and how long it waits after each thing it does
-	bite = 130.0, bite_more = 9.0, jaws = 100.0, bites = 0.45,
+	bite = 145.0, bite_more = 10.0, jaws = 100.0, bites = 0.45,
 	spit = { every = 8.0, r = 165.0, lands = 1.05, stays = 5.0, hits = 110.0, hits_more = 7.0, burns = 45.0, burns_more = 3.0, slows = 0.3 },   # burns: the damage a second to whoever stands in it
 	wave = { at = [0.66, 0.33], r = 560.0, lands = 1.15, fades = 0.7, hits = 120.0, hits_more = 8.0, throws = 420.0, slows = 0.4 },   # at: the shares of its health at which it does that
 	takes = { attack = 1.05, spit = 1.25, wave = 2.43 },   # how long each lasts, as in sculpt/serpent_moves.py. The wave is played slower there than it was made

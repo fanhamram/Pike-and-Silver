@@ -106,7 +106,7 @@ func coil(u: Unit, act: Array, clock: float, dt: float, dark: float) -> void:
 	_play("rise" if u.rise > 0 else act[0] if busy else "idle")
 	player.speed_scale = pace if busy else 1.0
 	light(0.45 * clampf(u.hurt / 0.12, 0, 1), dt)
-	shown.embers = lerpf(shown.get("embers", 0.0), (0.75 if busy else 0.3 + 0.08 * sin(clock * 1.7)) * (1 + dark), 1 - exp(-dt * 5))
+	shown.embers = lerpf(shown.get("embers", 0.0), (0.5 if busy else 0.3 + 0.08 * sin(clock * 1.7)) * (1 + 0.3 * dark), 1 - exp(-dt * 5))
 	_embers(shown.embers)
 
 func _embers(k: float) -> void:
@@ -425,7 +425,7 @@ func pose(u: Unit, at: Vector2, clock: float, dt: float, since: float) -> void:
 			if not shown.has("scaled"):
 				shown.scaled = 1.0
 				for m: GeometryInstance3D in find_children("*", "GeometryInstance3D", true, false):
-					m.set_instance_shader_parameter("aura", Color(Sides.of(u.team, Data.SERPENT.c), 0.9))
+					m.set_instance_shader_parameter("aura", Sides.mark(u.team, Color("18e07c")))
 	if quirks:
 		if u.hurt > 0.1 and hurt <= 0.1:
 			quirks.hit()

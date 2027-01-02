@@ -42,7 +42,7 @@ void fragment() {
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 	EMISSION = c.rgb * (glow + painted) + c.rgb * rim * mix(0.35, 0.6, metal) * seen;
 	EMISSION += texture(albedo_tex, UV).rgb * burns;
-	EMISSION += aura.rgb * aura.a * (0.10 + 1.5 * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 1.7)) * seen;
+	EMISSION += aura.rgb * aura.a * (0.05 + 0.95 * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.4)) * seen;
 	EMISSION = mix(EMISSION, vec3(1.0, 0.93, 0.84), 0.75 * hit);
 	ALBEDO *= 1.0 - 0.75 * hit;
 }
