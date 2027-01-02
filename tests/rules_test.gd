@@ -189,6 +189,7 @@ func _init() -> void:
 	_swan()
 	_green_man()
 	_jacinto()
+	_griet()
 	_innates()
 	_items()
 	print("%d failed" % failed)
@@ -2341,6 +2342,180 @@ func _kalthoff() -> void:
 	run(0.5)
 	g.kill(k, a)
 	ok("and it ends when he falls", not Game.overwound(k))
+
+func _with_griet(far := 400.0, level := 9) -> Unit:
+	fresh(6)
+	var m := g.add_hero("griet", 0, "", 0)
+	m.level = level
+	m.know(5)
+	g.recalc(m)
+	m.hp = m.max_hp
+	m.mana = m.max_mana
+	put(m, GameMap.at(1, GameMap.lengths[1] / 2))
+	m.face = 0
+	put(j, GameMap.HOME[0])
+	put(a, m.pos + Vector2(far, 0))
+	g.stop(a)
+	a.regen = 0
+	a.ranks.W = 0
+	run(0.1)
+	g.events.clear()
+	return m
+
+## Whether her hook brings them all the way to her.
+func _dragged(m: Unit) -> bool:
+	g.use(m, "W", a.pos)
+	run(1.4)
+	return a.pos.distance_to(m.pos) < 120
+
+func _griet() -> void:
+	var K := Data.GRIET
+	var I: Dictionary = Data.HEROES.griet.innate
+	var A: Dictionary = Data.HEROES.griet.abilities
+	# Iron Shot
+	var m: Unit
+	for i in 3:
+		m = _with_griet(300, [1, 7, 13][i])
+		var bare := a.armor + a.crowd * Game.gift(a, "tough")
+		var left: float = 100 / (100 + bare * (1 - I.pierce[i]))
+		ok("her iron goes through part of their armor", absf(g.mitigate(m, a, 100, "phys") - 100 * left) < 0.01 and g.mitigate(j, a, 100, "phys") < 100 * left, [left])
+	m.s.pen = 0.25
+	ok("what an item ignores comes on top, and never more than all of it", absf(g.mitigate(m, a, 100, "phys") - 10000 / (100 + (a.armor + a.crowd * Game.gift(a, "tough")) * 0.75 * (1 - I.pierce[2]))) < 0.01)
+	var tower: Unit = g.structs[1][1].tower1
+	m.s.pen = 0.0
+	ok("towers too", g.mitigate(m, tower, 100, "phys") > g.mitigate(j, tower, 100, "phys") * 1.05)
+	m = _with_griet(600)
+	var hp := a.hp
+	g.attack(m, a)
+	run(1.0)
+	ok("she shoots from farther than any other hero", a.hp < hp and m.pos.distance_to(a.pos) > 570 and Data.HEROES.keys().all(func(k): return k == "griet" or Data.HEROES[k].range < Data.HEROES.griet.range), [hp - a.hp, m.pos.distance_to(a.pos)])
+
+	# Grapeshot
+	var did := []
+	for far in [150.0, 400.0, A.Q.range + a.r - 4, A.Q.range + a.r + 6]:
+		m = _with_griet(far)
+		hp = a.hp
+		g.use(m, "Q", a.pos)
+		run(0.6)
+		did.append((hp - a.hp) / g.mitigate(m, a, g.worth(m, "Q"), "phys"))
+	ok("grapeshot hurts most up close, half as much at its end, and nobody beyond it", absf(did[0] - 1) < 0.01 and did[1] < 0.9 and did[1] > 0.55 and absf(did[2] - A.Q.least) < 0.02 and did[3] == 0, did)
+	m = _with_griet(300)
+	var p1 := _troop(1, m.pos + Vector2(260, 60))
+	var p2 := _troop(1, m.pos + Vector2(0, 260))
+	g.use(m, "Q", a.pos)
+	run(0.6)
+	ok("it hits everyone in front of her and nobody beside her", p1.hp < p1.max_hp and p2.hp == p2.max_hp)
+
+	# Hook Shot
+	m = _with_griet(800)
+	hp = a.hp
+	var from := m.pos
+	var helpless := [true]
+	g.use(m, "W", a.pos)
+	run(A.W.cast + 800 / K.hook + 0.1)
+	ok("the hook catches them from afar", a.hp < hp and a.drag.has("rope") and a.stun > 0, a.drag)
+	run(0.55, func(): helpless[0] = helpless[0] and a.stun > 0)
+	ok("and drags them to her feet, helpless all the way", a.pos.distance_to(m.pos) < m.r + a.r + K.lands + 8 and m.pos == from and helpless[0], a.pos.distance_to(m.pos))
+	run(0.7)
+	ok("then they are free again", a.stun <= 0 and a.drag.is_empty())
+	m = _with_griet(800)
+	p1 = _troop(1, m.pos + Vector2(400, 0))
+	g.use(m, "W", a.pos)
+	run(1.3)
+	ok("whoever stands in front takes the hook instead", p1.pos.distance_to(m.pos) < 120 and a.pos.distance_to(m.pos) > 780, p1.pos.distance_to(m.pos))
+	m = _with_griet(A.W.range + Game.MUZZLE + A.W.w / 2 + a.r + 15)
+	g.use(m, "W", a.pos)
+	run(1.3)
+	ok("past the end of her rope it catches nobody", a.drag.is_empty() and a.hp == a.max_hp and _told("unhook").size() == 1)
+	m = _with_griet(700)
+	ok("trees do not hold them up", not g.clear(m.pos, m.pos + Vector2(700, 0), 1) and _dragged(m))
+	m = _with_griet(0)
+	var wall: Vector2 = GameMap.CORNER[1] + Vector2.from_angle((GameMap.gates[1][1] + GameMap.gates[1][2]) / 2) * GameMap.BASE_R
+	var inward: Vector2 = (GameMap.CORNER[1] - wall).normalized()
+	put(m, wall - inward * 300)
+	put(a, wall + inward * 300)
+	a.revealed = 9
+	ok("but nobody is dragged through the wall of a base", not _dragged(m) and a.pos.distance_to(GameMap.CORNER[1]) < GameMap.BASE_R, a.pos.distance_to(GameMap.CORNER[1]))
+	m = _with_griet(700)
+	a.brace = { t = 5.0, dur = 5.0, dir = PI, block = 0.95 }
+	g.use(m, "W", a.pos)
+	run(1.3)
+	ok("a planted shield stops the hook", a.pos.distance_to(m.pos) > 650 and not a.brace.is_empty() and a.drag.is_empty())
+	m = _with_griet(700)
+	g.zones.append({ id = 9999, look = "fort", pos = a.pos, a = 0.0, r = 200.0, t = 5.0, dur = 5.0, src = a, team = 1 })
+	g.forts.append(g.zones[-1])
+	g.use(m, "W", a.pos)
+	run(1.3)
+	ok("and so do wagons", a.pos.distance_to(m.pos) > 650)
+	m = _with_griet(700)
+	g.use(m, "W", a.pos)
+	run(0.95)
+	g.kill(m, a)
+	run(0.1)
+	ok("if she falls the rope lets go", a.drag.is_empty() and a.pos.distance_to(m.pos) > 150, a.pos.distance_to(m.pos))
+	m = _with_griet(600)
+	var k := _foe("kalthoff", a.pos)
+	put(a, a.pos + Vector2(0, 600))
+	k.know(3)
+	k.mana = 999
+	g.use(k, "W", k.pos - Vector2(250, 0))
+	run(1.2)
+	var t: Unit = g.turrets(k)[0]
+	var at := t.pos
+	hp = t.hp
+	g.use(m, "W", t.pos)
+	run(1.2)
+	ok("a turret is hurt but stays where it stands", t.dead or t.pos == at and t.hp < hp)
+	m = _with_griet(700)
+	a.cast = { key = "R", lock = null, t = 3.0, dur = 3.0, turn = false, dir = 0.0, to = a.pos }
+	g.use(m, "W", a.pos)
+	run(0.95)
+	ok("it breaks off what they were winding up", a.cast.is_empty())
+
+	# Mortar Bomb
+	m = _with_griet(1300)
+	hp = a.hp
+	g.use(m, "E", a.pos + Vector2(100, 0))
+	run(A.E.cast + K.flight - 0.1)
+	ok("the bomb takes its time", a.hp == hp)
+	run(0.3)
+	ok("then it hurts whoever is still there", absf(hp - a.hp - g.mitigate(m, a, g.worth(m, "E"), "phys")) < 1, hp - a.hp)
+	m = _with_griet(900)
+	tower = g.structs[1][1].tower1
+	put(m, tower.pos + (m.pos - tower.pos).normalized() * 1300)
+	_troop(0, tower.pos + (m.pos - tower.pos).normalized() * 300)
+	hp = tower.hp
+	g.use(m, "E", tower.pos)
+	run(1.7)
+	ok("towers take part of it", absf(hp - tower.hp - g.mitigate(m, tower, g.worth(m, "E") * K.walls, "phys")) < 20 and tower.hp < hp, hp - tower.hp)
+	var second: Unit = g.structs[1][1].tower2
+	hp = second.hp
+	g._kindle(m, "bomb", { pos = second.pos, from = m.pos, a = 0.0, r = 190.0, t = 0.1, cast = { key = "E", form = "", paid = false }, dmg = 500.0 })
+	run(0.3)
+	ok("but not one that stands behind another", second.hp == hp)
+
+	# Bombardment
+	for rank in [1, 5]:
+		m = _with_griet(2000)
+		m.ranks.R = rank
+		a.max_hp = 1e5
+		a.hp = 1e5
+		a.revealed = 60
+		g.use(m, "R", a.pos + Vector2(150, 0))
+		run(A.R.cast + 12 * K.gap + K.falls + 0.3)
+		ok("as many bombs as its rank says, and they all burst", _told("bomb").size() == A.R.bombs[rank - 1] and not g.zones.any(func(z): return z.look in ["shell", "barrage"]), _told("bomb").size())
+		var hits: float = (1e5 - a.hp) / g.mitigate(m, a, g.worth(m, "R"), "phys")
+		ok("whoever stays is hit by every second one at least", hits >= ceili(A.R.bombs[rank - 1] / 2.0) - 0.1, hits)
+		ok("all of them inside the circle she chose", _told("bomb").all(func(e): return e.pos.distance_to(a.pos + Vector2(150, 0)) < A.R.w))
+	m = _with_griet(500)
+	g.use(m, "R", a.pos)
+	run(1.0)
+	g.kill(m, a)
+	run(0.1)
+	ok("what she has fired comes down even if she falls", g.zones.any(func(z): return z.look == "barrage"))
+	for i in 3:
+		run(1.5)
+	ok("and nothing of it is left over", not g.zones.any(func(z): return z.look in ["shell", "barrage"]))
 
 func _corvino() -> void:
 	var K := Data.CORVINO

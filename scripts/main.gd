@@ -850,8 +850,8 @@ func _aim(h: Unit, key: String, to: Vector2, foe: bool) -> void:
 		on.lane(p, p + d * a.range, wide / 2, c, 1, 1, done)
 	elif h.sub == "augustine" and key == "E":
 		on.lane(p, p + d * a.range, Data.CHARGE_WIDE, c, 1, 1, done)
-	else:  # Kratt's wind pulls, so its arrows run back to him
-		on.lane(p + d * Game.MUZZLE, p + d * (Game.MUZZLE + a.range), wide / 2, c, 1, -1 if h.sub + key == "krattE" else 1, done)
+	else:  # Kratt's wind and Griet's hook pull, so their arrows run back
+		on.lane(p + d * Game.MUZZLE, p + d * (Game.MUZZLE + a.range), wide / 2, c, 1, -1 if h.sub + key in ["krattE", "grietW"] else 1, done)
 
 func _ring(p: Vector2, r: float, l: float, c: Color) -> void:
 	rings.append({ p = p, r = r, l = l, m = l, c = c })
