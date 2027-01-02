@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cmoq1o0whxueu"
-path="res://.godot/imported/greenman_vine_1.jpg-4f7ac6fa5ad33de767e93ce5ba76dd4a.ctex"
+path.s3tc="res://.godot/imported/greenman_vine_1.jpg-4f7ac6fa5ad33de767e93ce5ba76dd4a.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "f6f8f0c5a777817412e0b92f15de5bcf"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/greenman_vine_1.jpg"
-dest_files=["res://.godot/imported/greenman_vine_1.jpg-4f7ac6fa5ad33de767e93ce5ba76dd4a.ctex"]
+dest_files=["res://.godot/imported/greenman_vine_1.jpg-4f7ac6fa5ad33de767e93ce5ba76dd4a.s3tc.ctex"]
 
 [params]
 
-compress/mode=1
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.9

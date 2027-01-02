@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dp5msrd0h8e0r"
-path="res://.godot/imported/wall_greek_0.jpg-cc4d6350ba4504126cca9fa6a71bfebd.ctex"
+path.s3tc="res://.godot/imported/wall_greek_0.jpg-cc4d6350ba4504126cca9fa6a71bfebd.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "da97d5d82a14217126010326f97f6a88"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://scenery/wall_greek_0.jpg"
-dest_files=["res://.godot/imported/wall_greek_0.jpg-cc4d6350ba4504126cca9fa6a71bfebd.ctex"]
+dest_files=["res://.godot/imported/wall_greek_0.jpg-cc4d6350ba4504126cca9fa6a71bfebd.s3tc.ctex"]
 
 [params]
 
-compress/mode=1
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.88

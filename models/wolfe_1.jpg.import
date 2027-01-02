@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bpdnq3x2ayvom"
-path="res://.godot/imported/wolfe_1.jpg-8c242231fe68ae4b2e563b010a67d6f9.ctex"
+path.s3tc="res://.godot/imported/wolfe_1.jpg-8c242231fe68ae4b2e563b010a67d6f9.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "d2b67d880bea86fa39c901a3e77219e5"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/wolfe_1.jpg"
-dest_files=["res://.godot/imported/wolfe_1.jpg-8c242231fe68ae4b2e563b010a67d6f9.ctex"]
+dest_files=["res://.godot/imported/wolfe_1.jpg-8c242231fe68ae4b2e563b010a67d6f9.s3tc.ctex"]
 
 [params]
 
-compress/mode=1
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.9

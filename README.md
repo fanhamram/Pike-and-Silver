@@ -45,7 +45,7 @@ Matches count once they have been played to the end, unless the testing tools in
 | W again, as the Golem | throws whoever he is holding where you click. He holds them for 5 seconds, and then lets go |
 | R again, as the werewolf | turns back into Wolfe before the time is over |
 | Ctrl or Shift + Q, W, E, R | spend a point on that ability, or click the + above it. Use Shift in a browser, where Ctrl+W closes the tab |
-| A, then click | walk there and attack anything on the way |
+| A | walk toward the cursor and attack anything on the way. A left click right after it does the same where you click |
 | S | stop |
 | B | recall to base |
 | P | shop, in your base or at either jungle shop |
@@ -269,6 +269,8 @@ xvfb-run -s "-screen 0 1280x720x24" godot --rendering-method gl_compatibility --
 godot --headless -s tests/wits_test.gd       # how the computer judges fights and lanes
 godot --headless -s tests/duel_test.gd -- /tmp/old.gd 6 8 30   # the computer players against an older bots.gd, copied without its class_name line
 godot --headless -s tests/sim_test.gd -- 6 1 45 1    # heroes per side, matches, minutes, first seed
+godot --headless -s tests/balance.gd -- play out.jsonl 0 20   # matches with the heroes dealt at random, then the same with read instead of play for how strong each one is
+godot --headless --fixed-fps 30 -s tests/soak_test.gd -- kratt 45   # a whole match in the real game with random keys and clicks, which lists every error
 ```
 
 ## Export

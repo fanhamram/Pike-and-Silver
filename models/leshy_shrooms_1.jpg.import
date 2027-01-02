@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dnakyl34ah0wf"
-path="res://.godot/imported/leshy_shrooms_1.jpg-a90559c29ed61968d9954b87d5fc2f73.ctex"
+path.s3tc="res://.godot/imported/leshy_shrooms_1.jpg-a90559c29ed61968d9954b87d5fc2f73.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "954f6c425f685d9f9d1f46fe4e5f1c59"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/leshy_shrooms_1.jpg"
-dest_files=["res://.godot/imported/leshy_shrooms_1.jpg-a90559c29ed61968d9954b87d5fc2f73.ctex"]
+dest_files=["res://.godot/imported/leshy_shrooms_1.jpg-a90559c29ed61968d9954b87d5fc2f73.s3tc.ctex"]
 
 [params]
 
-compress/mode=1
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.9

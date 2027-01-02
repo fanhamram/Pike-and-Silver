@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bmtufqypiflsb"
-path="res://.godot/imported/sphinx_0.jpg-c74257e0c3a6a033dfd8ee929949cf9c.ctex"
+path.s3tc="res://.godot/imported/sphinx_0.jpg-c74257e0c3a6a033dfd8ee929949cf9c.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "bbe753ebc8d89c41102a31253864ee56"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://scenery/sphinx_0.jpg"
-dest_files=["res://.godot/imported/sphinx_0.jpg-c74257e0c3a6a033dfd8ee929949cf9c.ctex"]
+dest_files=["res://.godot/imported/sphinx_0.jpg-c74257e0c3a6a033dfd8ee929949cf9c.s3tc.ctex"]
 
 [params]
 
-compress/mode=1
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.88

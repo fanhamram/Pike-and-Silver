@@ -22,6 +22,7 @@ const TIPS := {
 }
 const SMOKE := Color("e8e4d6")
 const FIRE := Color("ffbe50")
+const HUNT := 1.5          ## seconds after A in which a left click is an attack on the way too
 
 var world := World.new()
 var hud := Hud.new()
@@ -41,6 +42,7 @@ var paused := false
 var ended := false
 var tested := false        ## the testing tools were used, so the match does not count toward anyone's progress
 var armed := ""            ## the ability whose aim is showing
+var hunting := 0.0         ## seconds since A in which a left click still means "and attack on the way"
 var held := false
 var hands: Press            ## the player's ability keys
 var waiting: Dictionary:    ## an ability asked for a moment too early: key, at, t. It goes off as soon as it can
@@ -96,6 +98,7 @@ func take_likes() -> void:
 
 func _reset() -> void:
 	armed = ""
+	hunting = 0
 	tested = false
 	held = false
 	hands = null
@@ -291,6 +294,11 @@ func _click(e: InputEventMouseButton) -> void:
 		if e.button_index == MOUSE_BUTTON_LEFT:
 			_fire(k)
 			return
+	if hunting > 0:
+		hunting = 0
+		if e.button_index == MOUSE_BUTTON_LEFT:
+			_hunt()
+			return
 	held = true  # a right click cancels the aim and moves
 	held_t = 0.18
 	_order(true)
@@ -328,10 +336,14 @@ func _key(e: InputEventKey) -> void:
 		KEY_Y: _lock(not locked)
 		KEY_S:
 			hands.waiting = {}
+			hunting = 0
 			give("stop")
-		KEY_A:
+		KEY_A:  # at once toward the cursor, and again with a click for those used to "A, then click"
+			armed = ""
 			give("attack_move", [mouse])
 			marks.append({ p = mouse, l = 0.5, c = Color("ff6a55") })
+			hunting = HUNT
+			held = false
 		KEY_M:
 			sounds.mute = not sounds.mute
 			hud.feed("Sound off" if sounds.mute else "Sound on")
@@ -350,6 +362,7 @@ func press(k: String) -> void:
 	var a: Dictionary = Data.of(me).abilities[k]
 	if a.has("passive"):
 		return
+	hunting = 0
 	if k == "W" and me.brace:  # the shield comes up again, with nothing to aim
 		give("use", [k, mouse])
 		return
@@ -399,6 +412,15 @@ func _fire(k: String) -> void:
 	if Data.of(me).abilities[k].has("lock"):
 		hud.overlay.word(me.pos, "No enemy hero in sight", Look.BAD)
 
+## The click after A: what is under the cursor, or else anything on the way there.
+func _hunt() -> void:
+	var u := _under()
+	if u and g.vulnerable(u):
+		give("attack", [u])
+		return
+	give("attack_move", [mouse])
+	marks.append({ p = mouse, l = 0.5, c = Color("ff6a55") })
+
 func _order(first: bool) -> void:
 	var u := _under() if first else null
 	if u and g.vulnerable(u):
@@ -438,6 +460,7 @@ func _process(delta: float) -> void:
 	if g == null:
 		return
 	mouse = world.ground_at(get_viewport().get_mouse_position())
+	hunting = maxf(0, hunting - dt)
 	if not still():
 		acc += dt * (net.mirror.pace() if net.mirror else 1.0)
 		var n := 0

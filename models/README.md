@@ -2,6 +2,7 @@
 
 Drop a `.glb` file in this folder with one of the names below and the game uses it instead of the plain stand-in.
 No code needs to change. Godot imports it the next time the project is opened.
+Then run `python3 tools/graphics_card.py` once: it has Godot store the model's pictures the way graphics cards read them, which saves memory and loading time.
 
 | File | What it is |
 | --- | --- |

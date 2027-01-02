@@ -501,6 +501,8 @@ func set_game(game: Game, hero: Unit) -> void:
 	slipping.clear()
 	arrived.clear()
 	last_hit.clear()
+	for h in g.heroes:
+		Figures.fetch(h.sub, h.skin)
 
 func at(u: Unit) -> Vector2:
 	return u.prev.lerp(u.pos, blend)

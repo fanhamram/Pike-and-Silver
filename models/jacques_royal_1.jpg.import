@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b44e43k7cw7v1"
-path="res://.godot/imported/jacques_royal_1.jpg-c5e03f6c9d4206635b4dbe0d4d0495ac.ctex"
+path.s3tc="res://.godot/imported/jacques_royal_1.jpg-c5e03f6c9d4206635b4dbe0d4d0495ac.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "04e06e86baa583339f44b810bd07f8ca"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/jacques_royal_1.jpg"
-dest_files=["res://.godot/imported/jacques_royal_1.jpg-c5e03f6c9d4206635b4dbe0d4d0495ac.ctex"]
+dest_files=["res://.godot/imported/jacques_royal_1.jpg-c5e03f6c9d4206635b4dbe0d4d0495ac.s3tc.ctex"]
 
 [params]
 
-compress/mode=1
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.9

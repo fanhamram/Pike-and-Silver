@@ -3,19 +3,20 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://xuhoe0hkjn42"
-path="res://.godot/imported/ground_pool_desert.webp-72d06cca87540b6b0321a151d7b42f4b.ctex"
+path.s3tc="res://.godot/imported/ground_pool_desert.webp-72d06cca87540b6b0321a151d7b42f4b.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://scenery/ground_pool_desert.webp"
-dest_files=["res://.godot/imported/ground_pool_desert.webp-72d06cca87540b6b0321a151d7b42f4b.ctex"]
+dest_files=["res://.godot/imported/ground_pool_desert.webp-72d06cca87540b6b0321a151d7b42f4b.s3tc.ctex"]
 
 [params]
 
-compress/mode=1
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.86

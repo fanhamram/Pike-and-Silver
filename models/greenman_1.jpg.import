@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cjljl4icvwisn"
-path="res://.godot/imported/greenman_1.jpg-c73afa815441f1404548f393ac6c84d0.ctex"
+path.s3tc="res://.godot/imported/greenman_1.jpg-c73afa815441f1404548f393ac6c84d0.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "9709bc1921fd784c8985242c796c533f"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/greenman_1.jpg"
-dest_files=["res://.godot/imported/greenman_1.jpg-c73afa815441f1404548f393ac6c84d0.ctex"]
+dest_files=["res://.godot/imported/greenman_1.jpg-c73afa815441f1404548f393ac6c84d0.s3tc.ctex"]
 
 [params]
 
-compress/mode=1
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.9
