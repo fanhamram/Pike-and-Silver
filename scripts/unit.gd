@@ -78,6 +78,7 @@ var carried: Unit = null
 var carry_slot := 0
 var hidden := [false, false]  ## out of sight of each team
 var smite := 2.0
+var scaled := false       ## a trooper with the strength of the great serpent in it
 
 # heroes only
 var bot := ""             ## how well the computer plays it, or "" for a person. Everything from here on is only told about heroes: see `feed.gd`

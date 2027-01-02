@@ -22,6 +22,7 @@ var powder := Powder.new(self)    ## and Corvino's musket and smoke
 var thickets := Thickets.new(self)  ## and what the Green Man makes grow
 var beams := Beams.new(self)      ## and the towers'
 var wildfire := Wildfire.new(self)   ## brush on fire, and lightning
+var brine := Brine.new(self)         ## the great serpent's water and venom
 var wonders := Wonders.new(self)  ## what the map itself brings: the ship of Isis
 var bases := Bases.new(self)      ## and the shrines'
 var idols := Idols.new(self)      ## and the two gods on their thrones
@@ -80,6 +81,7 @@ func _ready() -> void:
 	add_child(winds)
 	add_child(flames)
 	add_child(wildfire)
+	add_child(brine)
 	add_child(risen)
 	add_child(bulwark)
 	add_child(hunt)
@@ -179,7 +181,7 @@ func _lanterns(tex: Texture2D, k: float) -> void:
 		sight_pen.draw_texture_rect(tex, Rect2((p - Vector2.ONE * r) * k, Vector2.ONE * 2 * r * k), false, Color(0, a, 0))
 	for l in lanterns:
 		lamp.call(l.p, l.r, l.k)
-	for l in wonders.lamps():
+	for l in wonders.lamps() + brine.lamps():
 		lamp.callv(l)
 	for u in g.units:
 		if u.dead:
@@ -465,6 +467,7 @@ func set_game(game: Game, hero: Unit) -> void:
 	winds.clear()
 	flames.clear()
 	wildfire.clear()
+	brine.clear()
 	risen.clear()
 	bulwark.clear()
 	hunt.clear()
@@ -572,7 +575,7 @@ func frame(dt: float) -> void:
 			f.age = clock - arrived.get(u.id, -9.0)
 			if turned:
 				f.change()
-		f.visible = in_view(p, 450 if u.kind == "struct" else 200)
+		f.visible = in_view(p, 450 if u.kind == "struct" or u.sub == "serpent" else 200)
 		if u.kind == "struct":
 			_struct(u, f, dt)
 			continue
@@ -580,6 +583,9 @@ func frame(dt: float) -> void:
 			f.player.active = f.visible
 		if not f.visible:
 			f.position = Vector3(p.x, 0, p.y)
+			continue
+		if u.sub == "serpent":
+			f.coil(u, brine.acts.get(u.id, ["", 0.0]), clock, dt, g.gloom)
 			continue
 		impacts.sway(u.id, f)
 		f.pose(u, p, clock, dt, clock - last_hit.get(u.id, -9.0))
@@ -593,6 +599,8 @@ func frame(dt: float) -> void:
 				fading.append(figures[id])
 			elif figures[id].mats and figures[id].visible and _slipped(id):
 				slipping.append(figures[id])
+			elif figures[id].sub == "serpent" and figures[id].visible and not g.units.any(func(u): return u.id == id):
+				fading.append(figures[id])
 			elif figures[id].sub in ["risen", "banner"] and figures[id].visible and not g.units.any(func(u): return u.id == id and not u.dead):
 				risen.drop(figures[id])
 			else:
@@ -626,6 +634,7 @@ func frame(dt: float) -> void:
 	winds.frame(dt)
 	flames.frame(dt)
 	wildfire.frame(dt)
+	brine.frame(dt)
 	risen.frame(dt)
 	bulwark.frame(dt)
 	hunt.frame(dt)

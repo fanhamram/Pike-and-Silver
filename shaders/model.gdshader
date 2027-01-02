@@ -14,6 +14,7 @@ instance uniform float hit = 0.0; // a blow flashes white
 uniform vec3 theirs : source_color = vec3(1.0, 0.24, 0.13); // the enemy's red, from Marks
 instance uniform float foe = 0.0; // 1 for what an enemy's ability makes: whatever glows on it is red
 instance uniform float dyed = 0.0; // and how much of all the rest
+instance uniform vec4 aura : source_color = vec4(0.0); // a light round a trooper who has the great serpent's strength
 #include "res://shaders/hours.gdshaderinc"
 varying vec3 where;
 
@@ -41,6 +42,7 @@ void fragment() {
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 	EMISSION = c.rgb * (glow + painted) + c.rgb * rim * mix(0.35, 0.6, metal) * seen;
 	EMISSION += texture(albedo_tex, UV).rgb * burns;
+	EMISSION += aura.rgb * aura.a * (0.10 + 1.5 * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 1.7)) * seen;
 	EMISSION = mix(EMISSION, vec3(1.0, 0.93, 0.84), 0.75 * hit);
 	ALBEDO *= 1.0 - 0.75 * hit;
 }

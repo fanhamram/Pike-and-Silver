@@ -4,11 +4,11 @@ class_name Figures
 ## Each figure looks for a sculpted model first: res://models/<name>.glb (see models/README.md for the names).
 ## When there is none it builds a plain stand-in from a few blocks, so the game always runs.
 
-const HEIGHT := { jacques = 150.0, augustine = 160.0, leshy = 190.0, kratt = 252.0, condamne = 160.0, osman = 190.0, corvino = 172.0, swan = 168.0, greenman = 184.0, jacinto = 152.0, kalthoff = 180.0, kalthoff_turret = 96.0, wolfe = 165.0, werewolf = 190.0, risen = 100.0, banner = 250.0, pike = 100.0, shot = 104.0, cannon = 60.0, sprite = 60.0, stump = 120.0,
+const HEIGHT := { jacques = 150.0, augustine = 160.0, leshy = 190.0, kratt = 252.0, condamne = 160.0, osman = 190.0, corvino = 172.0, swan = 168.0, greenman = 184.0, jacinto = 152.0, kalthoff = 180.0, kalthoff_turret = 96.0, wolfe = 165.0, werewolf = 190.0, risen = 100.0, banner = 250.0, pike = 100.0, shot = 104.0, cannon = 60.0, sprite = 60.0, stump = 120.0, serpent = 490.0,
 	tower1 = 300.0, tower2 = 390.0, guardian = 430.0, circle = 80.0, throne = 390.0 }
 
 ## How tall each sculpted troop is from foot to crown, where that differs from the height its health bar needs (putti and ba-birds hover, the scarab rears up).
-const SIZE := { pike_0 = 100.0, pike_1 = 105.0, shot_0 = 72.0, shot_1 = 64.9, guardian_1 = 335.0, circle_0 = 80.5, circle_1 = 82.5, throne_0 = 392.0, throne_1 = 372.5 }
+const SIZE := { pike_0 = 100.0, pike_1 = 105.0, shot_0 = 72.0, shot_1 = 64.9, guardian_1 = 335.0, circle_0 = 80.5, circle_1 = 82.5, throne_0 = 392.0, throne_1 = 372.5, serpent_2 = 526.0 }
 
 ## The creatures of the neutral camps, one myth to a lane: Norse, Celtic, Slavic, Basque. A camp has one of the big and two of the small.
 const CAMPS := { stump = ["draugr", "boar", "idol", "basajaun"], sprite = ["dwarf", "reborn", "domovoi", "lamia"] }
@@ -31,7 +31,7 @@ static func setup(sight: Texture2D) -> void:
 	bright = _mat(0.0, 1.0)
 	for m in sight_mats:
 		m.set_shader_parameter("sight", sight)
-	for k in ["pike", "shot", "risen", "archer", "banner"] + CAMPS.stump + CAMPS.sprite:
+	for k in ["pike", "shot", "risen", "archer", "banner", "serpent"] + CAMPS.stump + CAMPS.sprite:
 		for t in 2:
 			var f := file_for(k, t)
 			if f and not scenes.has(f):
@@ -286,6 +286,9 @@ static func make(u: Unit) -> Figure:
 		elif u.kind == "struct" and u.dmg > 0:
 			f.sculpt(_sculpted(file, SIZE.get("%s_%d" % [u.sub, u.team], f.height), f.mats, Beams.GLOW[u.team], true))
 			f.stand()
+		elif u.sub == "serpent":
+			f.sculpt(_sculpted(file, SIZE.serpent_2, null, Color.WHITE, true))
+			f.coils()
 		elif u.sub in ["circle", "throne"]:
 			f.sculpt(_sculpted(file, SIZE.get("%s_%d" % [u.sub, u.team], f.height), f.mats, Bases.GLOW[u.team], true))
 		else:
