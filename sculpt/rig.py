@@ -15,7 +15,8 @@ class Rig:
         J, R, X = s.J, {}, {}; k = dict(k)
         up = A([0, s.up, 0]); root = turn(k.get('root', 0)); R['Root'], X['Root'] = root, A([0, 0, 0.])
         R['Hips'] = turn(*k.get('hipR', (0, 0, 0))); X['Hips'] = J['Hips'] + A(k.get('hip', (0, 0, 0)), float)
-        def kid(n, p, r): R[n] = r; X[n] = X[p] + R[p] @ (J[n] - J[p])
+        sh = k.get('shift', {})   # shift: bone -> how far it is moved from its place on the bone before it
+        def kid(n, p, r): R[n] = r; X[n] = X[p] + R[p] @ (J[n] - J[p] + (A(sh[n], float) if n in sh else 0))
         c = turn(*k.get('chestR', (0, 0, 0))); mid = Ro.from_matrix(np.stack([R['Hips'], c])).mean().as_matrix(); kid('Spine', 'Hips', mid); kid('Chest', 'Spine', c)
         h = turn(*k.get('headR', (0, 0, 0))); kid('Neck', 'Chest', Ro.from_matrix(np.stack([c, h])).mean().as_matrix()); kid('Head', 'Neck', h)
         pl = k.get('plume', (0, 0))
