@@ -450,6 +450,9 @@ func refresh() -> void:
 				text = "Lv %d" % g.next_rank_at(me, k)
 			elif k == "W" and me.brace:  # how long the shield can still stand
 				text = "%.1f" % me.brace.t
+			elif k == "W" and me.grip:  # how long he can still hold them
+				wait = 1 - me.grip.t / me.grip.dur
+				text = "%.1f" % me.grip.t
 			elif k == "R" and me.form:  # how long they stay what they have become
 				wait = 1 - me.form_t / me.form_dur
 				text = str(ceili(me.form_t)) if me.form_t > 9.5 else "%.1f" % maxf(me.form_t, 0)
@@ -458,6 +461,8 @@ func refresh() -> void:
 				text = str(ceili(me.cd[k])) if me.cd[k] > 9.5 else "%.1f" % me.cd[k]
 			elif k == "W" and me.sub == "osman" and me.fervor > 0:
 				text = "%d%%" % roundi(me.fervor * 100)
+			if me.grip and k != "W" and text == "":  # no hand free
+				locked = true
 			var silent: bool = me.mute > 0 and not Data.of(me).abilities[k].has("passive") and not (k == "W" and me.brace)
 			s.b.modulate = Color(0.55, 0.55, 0.55) if locked or me.dead else Color(0.5, 0.38, 0.72) if silent else Color(0.6, 0.72, 1.2) if me.mana < g.num(me, k, "mana") else Color.WHITE
 			for i in s.pips.get_child_count():
