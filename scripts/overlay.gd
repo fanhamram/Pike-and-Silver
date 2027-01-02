@@ -163,6 +163,9 @@ func _bar(u: Unit) -> void:
 		_cracked(o + Vector2(w + 15 * k, 7 * k), k, Color(Flames.FIRE if u.melt_hot else Flames.GOLD, a * clampf(u.melt_t * 3, 0, 1)))
 	if u.shred_t > 0:  # how much of their armor Condamne has softened, beside the shield if it has melted too
 		_say(o + Vector2(w + (50 if u.melt_t > 0 else 26) * k, 14 * k), "-%d%%" % roundi(u.shred * 100), int(19 * k), Flames.FIRE, a * clampf(u.shred_t * 3, 0, 1))
+	var stolen := "-%d%% attack" % roundi(u.robbed * 100) if u.robbed_t > 0 else "+%d attack" % roundi(u.loot) if u.loot >= 1 else ""
+	if stolen:  # what Kratt has taken from them, or holds himself
+		_say(o + Vector2(w / 2, 34 * k), stolen, int(16 * k), Winds.STEEL, a * (clampf(u.robbed_t * 3, 0, 1) if u.robbed_t > 0 else 1.0))
 	draw_circle(o + Vector2(-13, 8) * k, 14 * k, Color(Color("0a120d"), a))
 	_say(o + Vector2(-13, 14) * k, str(u.level), int(17 * k), Look.GOLD, a)
 	_say(q + Vector2(0, -h - 7 * k), u.name, int(18 * k), Look.INK, a)

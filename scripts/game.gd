@@ -429,9 +429,9 @@ func mitigate(src: Unit, tg: Unit, amt: float, type: String) -> float:
 func one_hit(h: Unit, tg: Unit) -> bool:
 	return (tg.maker == null or tg.team != h.team) and mitigate(h, tg, might(h) * (_boost(h) + headshot(h, tg)), "phys") >= tg.hp
 
-## A hero's attack damage at this moment, with what Osman has gained by fighting.
+## A hero's attack damage at this moment, with what Osman has gained by fighting and what Kratt has stolen.
 static func might(h: Unit) -> float:
-	return h.dmg * (1 + h.fervor * _drums(h))
+	return h.dmg * (1 - h.robbed if h.robbed_t > 0 else 1.0) * (1 + h.fervor * _drums(h)) + h.loot
 
 ## What War Drums adds at its height, by its rank.
 static func _drums(h: Unit) -> float:
@@ -462,6 +462,21 @@ func _expose(src: Unit, tg: Unit) -> void:
 	if gift(src, "window") > 0 and tg.kind == "hero" and not tg.dead:
 		tg.exposed_to = src
 		tg.exposed_t = gift(src, "window")
+
+## Kratt's innate passive: a little more of their attack damage is his, and the time starts over.
+func _rob(h: Unit, tg: Unit) -> void:
+	var part := gift(h, "steal")
+	tg.robbed = minf((tg.robbed if tg.robbed_t > 0 and tg.robbed_by == h else 0.0) + part, part * gift(h, "times"))
+	tg.robbed_t = gift(h, "time")
+	tg.robbed_by = h
+	_count_loot(h)
+	emit("steal", { id = h.id, pos = h.pos, at = tg.pos })
+
+func _count_loot(h: Unit) -> void:
+	h.loot = 0
+	for o in heroes:
+		if o.robbed_t > 0 and o.robbed_by == h:
+			h.loot += o.dmg * o.robbed
 
 ## Condamne's innate passive: each time she hurts someone, a little more of their armor goes, and the time starts over.
 func _soften(src: Unit, tg: Unit) -> void:
@@ -590,6 +605,8 @@ func _ability_lifesteal(h: Unit, n: float) -> void:
 				mend(h, o, n * h.s.share)
 
 func _attack_landed(h: Unit, tg: Unit, raw: float) -> void:
+	if tg.kind == "hero" and gift(h, "steal") > 0:
+		_rob(h, tg)
 	if tg.kind == "hero":
 		if h.s.hitslow > 0:
 			slow(tg, h.s.hitslow, FX.hitslow_time)
@@ -893,6 +910,10 @@ func _hero_down(h: Unit, by: Unit) -> void:
 	h.melt_t = 0
 	h.shred_t = 0
 	h.exposed_t = 0
+	h.loot = 0
+	for o in heroes:  # what Kratt stole goes back
+		if o.robbed_by == h:
+			o.robbed_t = 0
 	h.burn = {}
 	h.shield = 0
 	h.fervor = 0
@@ -1570,6 +1591,7 @@ func step() -> void:
 		u.melt_t -= dt
 		u.shred_t -= dt
 		u.exposed_t -= dt
+		u.robbed_t -= dt
 		u.weak_t -= dt
 		if u.poisons:
 			_tick_poison(u, dt)
@@ -1742,6 +1764,8 @@ func _tick_hero(h: Unit, dt: float) -> void:
 		if h.cd[k] > 0:
 			h.cd[k] -= dt
 	h.haste -= dt
+	if h.loot > 0:
+		_count_loot(h)
 	if h.sub == "osman":  # the drums: louder while he fights, fading once he stops
 		h.fray -= dt
 		h.fervor = clampf(h.fervor + (dt / Data.OSMAN.full if h.fray > 0 else -dt / Data.OSMAN.fade), 0, 1)

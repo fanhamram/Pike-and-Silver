@@ -307,6 +307,7 @@ func _innates() -> void:
 	ok("every innate passive has a name, a text and an icon", odd.is_empty(), odd)
 	_headshots()
 	_softening()
+	_stealing()
 
 func _headshots() -> void:
 	var I: Dictionary = Data.HEROES.jacques.innate
@@ -388,6 +389,35 @@ func _headshots() -> void:
 		ok("%s opens him to one" % Data.HEROES.jacques.abilities[k].name, got[0])
 		run(I.window)
 		ok("for a moment only", not Game.lined_up(j, a))
+
+func _stealing() -> void:
+	var I: Dictionary = Data.HEROES.kratt.innate
+	var k := _with_kratt()
+	a.ranks.W = 0
+	var mine := Game.might(k)
+	var his := Game.might(a)
+	g._strike(k, a)
+	ok("an attack of Kratt's steals 3% of a hero's attack damage", absf(Game.might(a) - his * 0.97) < 0.01 and absf(Game.might(k) - mine - his * 0.03) < 0.01, [Game.might(k) - mine, his - Game.might(a)])
+	g.damage(k, a, 10, "phys", { cast = { key = "Q", paid = true } })
+	ok("his abilities steal nothing", is_equal_approx(a.robbed, 0.03))
+	for i in 7:
+		g._strike(k, a)
+	ok("up to 5 times", is_equal_approx(a.robbed, 0.15) and absf(Game.might(k) - mine - his * 0.15) < 0.01)
+	put(k, GameMap.HOME[0])
+	g.stop(a)
+	run(I.time - 0.2)
+	ok("he keeps it for 5 seconds", Game.might(k) > mine and Game.might(a) < his)
+	run(0.4)
+	ok("and then it goes back", is_equal_approx(Game.might(k), mine) and is_equal_approx(Game.might(a), his))
+	k.level = 13
+	g._strike(k, a)
+	ok("5% from level 13", is_equal_approx(a.robbed, 0.05))
+	g.kill(k, a)
+	ok("it goes back if he falls", is_equal_approx(Game.might(a), his) and k.loot == 0)
+	k = _with_kratt()
+	g._spawn_wave(1, 1)
+	g._strike(k, g.units.filter(func(o): return o.sub == "pike" and o.team == 1)[0])
+	ok("troops have nothing to steal", k.loot == 0)
 
 func _softening() -> void:
 	var I: Dictionary = Data.HEROES.condamne.innate

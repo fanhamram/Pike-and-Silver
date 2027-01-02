@@ -565,6 +565,10 @@ func _events() -> void:
 				if e.from >= 0:
 					world.growths.flow(e.at, to)
 				told_mend[e.id] = told_mend.get(e.id, 0.0) + e.n
+			"steal":
+				var thief: Unit = g.heroes.filter(func(h): return h.id == e.id)[0]
+				if seen and world.shown(thief):
+					world.growths.flow(e.at, thief, Winds.STEEL)
 			"text": hud.overlay.word(e.pos, e.s, { bad = Look.BAD, deny = Color("d9a6ff"), gold = Color("ffd54a"), fire = Flames.FIRE }[e.c], 24)
 			"coin":
 				if mine:

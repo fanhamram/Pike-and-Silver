@@ -64,6 +64,9 @@ var melt := 0.0           ## the share of its armor that has melted away, while 
 var melt_t := 0.0
 var shred := 0.0          ## the share of its armor that Condamne's innate passive has softened, while shred_t runs
 var shred_t := 0.0
+var robbed := 0.0         ## the share of its attack damage that robbed_by, a Kratt, holds while robbed_t runs
+var robbed_t := 0.0
+var robbed_by: Unit = null
 var exposed_to: Unit = null  ## the Jacques who can shoot it in the head at once, from afar, while exposed_t runs
 var exposed_t := 0.0
 var root_most := 1.0      ## how long it was held for
@@ -132,6 +135,7 @@ var fervor := 0.0         ## Osman's growing strength, from 0 to 1
 var fray := 0.0           ## seconds until it starts to fade
 var cheat_cd := 0.0
 var combat := 0.0
+var loot := 0.0           ## Kratt: the attack damage he has stolen and still holds
 var tally := 0            ## Jacques: attacks since his last headshot
 var respawn := 0.0
 var last_hero: Unit = null
@@ -168,6 +172,7 @@ func forget() -> void:  # drop links to other units so they can be freed
 	under = null
 	grudge = null
 	exposed_to = null
+	robbed_by = null
 	carried = null
 	owed_to = null
 	poisons.clear()

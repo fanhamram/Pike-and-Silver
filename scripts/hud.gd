@@ -252,8 +252,8 @@ func show_innate(id: String) -> void:
 func _refresh_innate(me: Unit) -> void:
 	var every := int(Game.gift(me, "every"))
 	var full := every > 0 and me.tally >= every
-	innate.n.text = str(every - me.tally) if every > 0 and not full else ""  # attacks left until the next headshot
-	innate.pic.modulate = Look.GOLD if full else Color(1, 1, 1, 0.45) if every > 0 else Color.WHITE
+	innate.n.text = str(every - me.tally) if every > 0 and not full else "+%d" % roundi(me.loot) if me.loot > 0 else ""  # attacks left until the next headshot, or what Kratt has stolen
+	innate.pic.modulate = Look.GOLD if full else Color(1, 1, 1, 0.45) if innate.n.text else Color.WHITE
 	innate.box.get_theme_stylebox("panel").border_color = Look.GOLD if full else Look.LINE
 	innate.box.modulate = Color(0.55, 0.55, 0.55) if me.dead else Color.WHITE
 

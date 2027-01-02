@@ -177,6 +177,8 @@ const HEROES := {
 		name = "Kratt", role = "Melee ambusher",
 		hp = 690.0, hp_l = 102.0, dmg = 62.0, dmg_l = 4.8, rate = 0.66, rate_l = 0.022, mana = 290.0, mana_l = 26.0, mana_regen = 3.2,
 		range = 225.0, ms = 342.0, armor = 29.0, armor_l = 3.5, mres = 28.0, regen = 3.0, r = 30.0, proj = 0.0, turn = 0.15, wind = 0.24,
+		innate = { name = "Light Fingers", steal = [0.03, 0.04, 0.05], times = 5, time = 5.0,
+			text = "Each of Kratt's attacks on an enemy hero steals {steal} of their attack damage and adds it to his own, up to 5 times. He keeps it until he has not hit them for 5 seconds, or falls." },
 		abilities = {
 			Q = { name = "Scythe Sweep", cd = [8.0, 7.5, 7.0, 6.5, 6.0], mana = 45, range = 330.0, w = 330.0, cast = 0.3,
 				dmg = [85, 140, 195, 250, 305], share = 0.8,
@@ -238,6 +240,7 @@ const HEROES := {
 const RANKED := {
 	reach = { label = "Weapon reach" },
 	more = { label = "Headshot damage", pct = true },
+	steal = { label = "Attack damage stolen", pct = true },
 	w = { label = "Radius" },
 	archers = { label = "Archers" },
 	men = { label = "Swordsmen" },

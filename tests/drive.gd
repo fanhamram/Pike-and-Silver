@@ -478,7 +478,7 @@ func innates() -> void:
 	m.hud.first_screen()
 	await frames(4)
 	await snap("innate_choose_condamne")
-	for hero in ["jacques", "condamne"]:
+	for hero in ["jacques", "condamne", "kratt"]:
 		await new_match(hero, 1)
 		var me := m.me
 		var foe: Unit = m.g.heroes[1]
@@ -493,7 +493,7 @@ func innates() -> void:
 		var at := GameMap.at(1, 5300)
 		var along := (GameMap.at(1, 5700) - at).normalized()
 		put(me, at)
-		put(foe, at + along * 420)
+		put(foe, at + along * (420 if hero != "kratt" else 220))
 		me.face = along.angle()
 		foe.face = me.face + PI
 		await frames(10)
@@ -529,6 +529,12 @@ func innates() -> void:
 			while foe.exposed_t > 0:
 				await process_frame
 			print("  shot from ", roundi(me.pos.distance_to(foe.pos)), " away without a step: ", me.pos.distance_to(from) < 2, ", count ", me.tally)
+		elif hero == "kratt":
+			while foe.robbed < 0.085:
+				await process_frame
+			await frames(10)
+			print("  stole ", me.loot)
+			await snap("innate_stolen")
 		else:
 			m.g._release(me, { key = "Q", lock = null, dir = along.angle(), to = foe.pos })
 			await frames(110)
