@@ -17,6 +17,7 @@ var winds := Winds.new(self)      ## and what Kratt's do
 var flames := Flames.new(self)    ## and Condamne's fire
 var risen := Risen.new(self)      ## and Osman's dead
 var bulwark := Bulwark.new(self)  ## and Swan's shield and wagons
+var hunt := Hunt.new(self)        ## and what Wolfe does in both his shapes
 var powder := Powder.new(self)    ## and Corvino's musket and smoke
 var thickets := Thickets.new(self)  ## and what the Green Man makes grow
 var beams := Beams.new(self)      ## and the towers'
@@ -72,6 +73,7 @@ func _ready() -> void:
 	add_child(flames)
 	add_child(risen)
 	add_child(bulwark)
+	add_child(hunt)
 	add_child(powder)
 	add_child(thickets)
 	add_child(beams)
@@ -435,6 +437,7 @@ func set_game(game: Game, hero: Unit) -> void:
 	flames.clear()
 	risen.clear()
 	bulwark.clear()
+	hunt.clear()
 	powder.clear()
 	thickets.clear()
 	beams.clear()
@@ -522,7 +525,10 @@ func frame(dt: float) -> void:
 		live[u.id] = true
 		var p := at(u)
 		var f: Figure = figures.get(u.id)
-		if f == null:
+		var turned: bool = f != null and u.kind == "hero" and f.sub != u.shape()
+		if turned:  # into something else, where they stand
+			f.queue_free()
+		if f == null or turned:
 			f = Figures.make(u)
 			if u.maker:
 				Figures.dye(f, u.team)
@@ -530,6 +536,8 @@ func frame(dt: float) -> void:
 			add_child(f)
 			figures[u.id] = f
 			f.age = clock - arrived.get(u.id, -9.0)
+			if turned:
+				f.change()
 		f.visible = in_view(p, 450 if u.kind == "struct" else 200)
 		if u.kind == "struct":
 			_struct(u, f, dt)
@@ -582,6 +590,7 @@ func frame(dt: float) -> void:
 	flames.frame(dt)
 	risen.frame(dt)
 	bulwark.frame(dt)
+	hunt.frame(dt)
 	powder.frame(dt)
 	thickets.frame(dt)
 	beams.frame(dt)
@@ -741,10 +750,10 @@ func _hero_marks(u: Unit, p: Vector2) -> void:
 		var turn: float = (1 - u.spin.t / Data.SPIN_TIME) * TAU
 		var tail := minf(turn, 2.4)
 		ink.arc(p, 95, Data.HEROES.augustine.abilities.Q.w, u.spin.dir + turn - tail, maxf(tail, 0.05), Sides.of(u.team, Color("fff0b0")), 0.75, 76)
-	if u.cast and u.cast.lock and Data.HEROES[u.sub].abilities[u.cast.key].has("pick"):
+	if u.cast and u.cast.lock and Data.of(u).abilities[u.cast.key].has("pick"):
 		if shown(u.cast.lock):  # spores gather round whoever gets the cloud
 			var q: float = 1 - u.cast.t / u.cast.dur
-			var r: float = Data.HEROES[u.sub].abilities[u.cast.key].w
+			var r: float = Data.of(u).abilities[u.cast.key].w
 			marks.area(at(u.cast.lock), r, Sides.area(u.team, u.id), 0.4 + q * 0.6, q, clock * 0.02)
 	elif u.cast and u.cast.lock and shown(u.cast.lock):
 		var tg := at(u.cast.lock)
@@ -836,6 +845,10 @@ func _shots() -> void:
 				p.node.rotation = Vector3(clock * 7, -p.a, clock * 5)
 				_tail(q, back, 170, 40, Sides.of(p.team, Color("9a3fc0")), 0.5, h)
 				_tail(q, back, 95, 17, Sides.of(p.team, Color("7df0b0")), 0.75, h)
+			"scatter":
+				p.node.rotation = Vector3(clock * 9, -p.a, 0)
+				for i in 3:
+					_tail(q + back.orthogonal() * (i - 1) * 13, back, 62, 5, Sides.of(p.team, Color("ffe0a0")), 0.6, h + (i % 2) * 9)
 			"lead", "stray", "pair", "blessed":
 				p.node.rotation.y = -p.a
 				powder.ball(p, q, h, back)
