@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cle4vdvljo7se"
-path="res://.godot/imported/leshy_roots_0.jpg-2cc0aea6c2c0bb22d9a79c011860290a.ctex"
+path.s3tc="res://.godot/imported/leshy_roots_0.jpg-2cc0aea6c2c0bb22d9a79c011860290a.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "ad5323baa920c6fc8f83830d23f64267"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/leshy_roots_0.jpg"
-dest_files=["res://.godot/imported/leshy_roots_0.jpg-2cc0aea6c2c0bb22d9a79c011860290a.ctex"]
+dest_files=["res://.godot/imported/leshy_roots_0.jpg-2cc0aea6c2c0bb22d9a79c011860290a.s3tc.ctex"]
 
 [params]
 
-compress/mode=1
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.9

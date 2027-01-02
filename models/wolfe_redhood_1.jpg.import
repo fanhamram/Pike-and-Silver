@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://rsuvg28pnf4r"
-path="res://.godot/imported/wolfe_redhood_1.jpg-f5f6f47f819e1977f973f0bbf51e9da8.ctex"
+path.s3tc="res://.godot/imported/wolfe_redhood_1.jpg-f5f6f47f819e1977f973f0bbf51e9da8.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "5cf441eaca47110558ffc682b3e3ebb8"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/wolfe_redhood_1.jpg"
-dest_files=["res://.godot/imported/wolfe_redhood_1.jpg-f5f6f47f819e1977f973f0bbf51e9da8.ctex"]
+dest_files=["res://.godot/imported/wolfe_redhood_1.jpg-f5f6f47f819e1977f973f0bbf51e9da8.s3tc.ctex"]
 
 [params]
 
-compress/mode=1
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.9

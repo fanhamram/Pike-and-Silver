@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://chhxqta8cnbnh"
-path="res://.godot/imported/risen_0.jpg-3bb58add7dac4c70bc52332cc468c3fb.ctex"
+path.s3tc="res://.godot/imported/risen_0.jpg-3bb58add7dac4c70bc52332cc468c3fb.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "c5e120046c1c1b7ba3b6075cb279c479"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/risen_0.jpg"
-dest_files=["res://.godot/imported/risen_0.jpg-3bb58add7dac4c70bc52332cc468c3fb.ctex"]
+dest_files=["res://.godot/imported/risen_0.jpg-3bb58add7dac4c70bc52332cc468c3fb.s3tc.ctex"]
 
 [params]
 
-compress/mode=1
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.9

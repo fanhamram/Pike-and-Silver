@@ -1,6 +1,6 @@
 # Pike and Silver
 
-A 1622 pike-and-shot MOBA prototype in Godot 4.8. Eight heroes, four lanes, six a side, alone against the computer or with friends over the network.
+A 1622 pike-and-shot MOBA prototype in Godot 4.8. Thirteen heroes, four lanes, six a side, alone against the computer or with friends over the network.
 
 ## Open it
 
@@ -45,7 +45,7 @@ Matches count once they have been played to the end, unless the testing tools in
 | W again, as the Golem | throws whoever he is holding where you click. He holds them for 5 seconds, and then lets go |
 | R again, as the werewolf | turns back into Wolfe before the time is over |
 | Ctrl or Shift + Q, W, E, R | spend a point on that ability, or click the + above it. Use Shift in a browser, where Ctrl+W closes the tab |
-| A, then click | walk there and attack anything on the way |
+| A | walk toward the cursor and attack anything on the way. A left click right after it does the same where you click |
 | S | stop |
 | B | recall to base |
 | P | shop, in your base or at either jungle shop |
@@ -116,6 +116,8 @@ The match runs on the host's computer, so it ends if the host leaves, and nobody
 | What a hero who changes shape is while it lasts | `FORMS` in `scripts/data.gd` |
 | What Osman's dead and his growing strength look like | `scripts/risen.gd` |
 | What Corvino's musket, smoke, flash and blessed ball look like | `scripts/powder.gd`, `shaders/powder.gdshader` |
+| What Kalthoff's gun, turrets, powder keg and Overwound look like | `scripts/clockwork.gd`, with the brushes of `scripts/powder.gd` |
+| How long his turrets stand, how far the keg throws people, and how much faster everything he winds too tight shoots | `KALTHOFF` and `TURRET` in `scripts/data.gd` |
 | What a blinded player still sees, and someone in an enemy's smoke | `_murk` in `scripts/overlay.gd` and `shaders/blind.gdshader`, and `shut` in `scripts/minimap.gd` for the map |
 | How near a blinded hero still sees, how far his shots bounce, and how much harder the blessed ball hits each time | `CORVINO` in `scripts/data.gd` |
 | How long Osman's dead and his banner last, and how fast his strength grows and fades | `OSMAN`, `DEAD` and `BANNER` in `scripts/data.gd` |
@@ -151,15 +153,14 @@ The match runs on the host's computer, so it ends if the host leaves, and nobody
 | Lighting | `scripts/world.gd` |
 | Menus, bars, shop | `scripts/hud.gd` |
 
-Jacques, Augustine, Leshy, Kratt, Condamne, Osman, Corvino, Swan, the Green Man, Jacinto, Wolfe and the Golem of Prague are sculpted and painted by the scripts in `sculpt/`, in the style of League of Legends.
+Jacques, Augustine, Leshy, Kratt, Condamne, Osman, Corvino, Swan, the Green Man, Jacinto, Wolfe, Kalthoff and the Golem of Prague are sculpted and painted by the scripts in `sculpt/`, in the style of League of Legends.
 So are the troops: hoplites and putti for the Pantheon, jackal-headed troopers and ba-birds for the Balance (`troops.py`, `troop_moves.py`), the towers and the rubble they leave (`towers.py`, `tower_moves.py`), and the base guardians, a brazen bull and a giant scarab (`guardians.py`, `guardian_moves.py`),
 and the summoning circles with the ruins they leave, an altar of the twelve gods and the star ceiling of an Egyptian temple (`shrines.py`, `shrine_moves.py`),
 and the two gods on their thrones, Zeus after the lost statue at Olympia and Osiris with the scales that weigh hearts (`gods.py`, `gods_moves.py`, and `falling.py`, which works out how they come down), and the kerbs and lamps of the springs heroes return to (`springs.py`). Cannons are still plain stand-ins.
 What stands on the walls of the bases is in `ramparts.py`: golden eagles, falcons with the double crown, fire bowls, flagpoles and the cloth of their flags. `temples.py` has the two temples behind the bases, a Doric one and one with a pylon. `scripts/ramparts.gd` puts all of it in its place.
 `masonry.py` is what the towers and the guardians are made of: their marble, sandstone, paint, gilding and carved signs, and the light painted on them, which is the same from every side because towers and their tops face any way.
-`common.py` holds what every hero shares, `jacques.py`, `augustine.py`, `leshy.py`, `kratt.py`, `condamne.py`, `osman.py`, `corvino.py`, `swan.py`, `greenman.py` and `jacinto.py` are the heroes, `swan_arms.py` draws the swan and the chalice on Swan's shield, `swan_wagon.py` is his war wagon, `jacinto_candle.py` is the candle Jacinto rings his Interdict with, `dead.py` is the dead Osman raises and his banner, `ornament.py` draws the Ottoman vines and medallions on their clothes, `leshy_growths.py` is the roots and mushrooms Leshy makes grow, and the `_moves.py` files are their animations. `wolfe.py` and `werewolf.py` are the two shapes of Wolfe, and `wolfe_net.py` is the net he throws. `golem.py` is the Golem and `golem_boulder.py` the boulder he tears out of the ground.
+`common.py` holds what every hero shares, `jacques.py`, `augustine.py`, `leshy.py`, `kratt.py`, `condamne.py`, `osman.py`, `corvino.py`, `swan.py`, `greenman.py`, `jacinto.py` and `kalthoff.py` are the heroes, `swan_arms.py` draws the swan and the chalice on Swan's shield, `swan_wagon.py` is his war wagon, `jacinto_candle.py` is the candle Jacinto rings his Interdict with, `dead.py` is the dead Osman raises and his banner, `ornament.py` draws the Ottoman vines and medallions on their clothes, `leshy_growths.py` is the roots and mushrooms Leshy makes grow, and the `_moves.py` files are their animations. `wolfe.py` and `werewolf.py` are the two shapes of Wolfe, and `wolfe_net.py` is the net he throws. `kalthoff_turret.py` is the turret Kalthoff builds. `golem.py` is the Golem and `golem_boulder.py` the boulder he tears out of the ground.
 `foliage.py` is what the Green Man is made with: vines laid along a body, and leaves grown on it. `greenman_growths.py` is what his abilities grow: a clump of brambles, a length of vine that joins on to the next, and the flowers that come up round the fallen.
-`kalthoff.py` is a planned hero who has his model but cannot be played yet, and `kalthoff_turret.py` is the turret he builds.
 To rebuild one, inside `sculpt/`: `python jacques.py out.pkl final`, then `python rig.py out.pkl ../models/jacques.glb`. For a troop: `python troops.py hoplite out.pkl`, then `python rig.py out.pkl ../models/pike_0.glb`. For a tower: `python towers.py mirror out.pkl`, then `python rig.py out.pkl ../models/tower2_0.glb`. For a guardian: `python guardians.py bull out.pkl`, then `python rig.py out.pkl ../models/guardian_0.glb`
 (needs numpy, scipy, scikit-image, fast_simplification, trimesh, embreex, xatlas and Pillow, and pymeshlab for the troops, towers, guardians and Swan's wagon, which on Linux also needs the packages `libopengl0` and `libglu1-mesa`).
 To change only how a hero moves, edit their `_moves.py` and run `python move.py ../models/jacques.glb`, which leaves the shape and the paint alone and takes seconds.
@@ -179,7 +180,7 @@ Swan is a soldier of the old Hussite faith: a kettle hat, mail over a dagged hoo
 
 Jacinto is a Dominican friar dressed for war as Cromwell's horsemen were: a white habit split for riding, a black cloak with its hood thrown back, a shaved crown, a rosary and a book hanging from his belt, and with them a plain square collar, a blackened breastplate, buff sleeves, gauntlets, high boots and spurs. The green cross of two rough branches on his scapular and his cloak is the one on the Inquisition's own banner. He stands stiff and still, looks at people from under his brows, and now and then makes the sign of the cross with his pistol. He has a pistol in each hand (the `PistolL` and `PistolR` bones, which hang from the hands, so `rig.py` needs nothing new for them), and his moves say where each fist is and where its barrel points (`fit` in `jacinto_moves.py`). He shoots with his right hand in `attack` and his left in `attack_left`.
 
-Kalthoff makes guns that kings buy, and dresses as the well-off townsman he is: a tall black felt hat without a feather, a white linen ruff, a black wool jerkin with a close row of pewter buttons over sleeves and breeches of dark red-brown wool, grey knitted stockings, and a purse on his belt. Over it he wears his workshop apron, black with grease, with the marks of his fingers and one whole hand on it, and the grease has got onto his ruff, his cuffs, his handkerchief and his face. The legs of his next turret are in a leather case on his back. The tall hat and the ruff keep him apart from Jacques, who also has a hat and a gun. His gun is the real Kalthoff repeater, a wheel lock with a row of balls under the barrel, and after each shot he throws its lever round as the real one is worked (`lever` in `kalthoff_moves.py`). His apron is never posed by hand: it is pushed forward by whichever knee comes up and hangs from there, and the handkerchief lies on it (`drape`). His turret is a small clockwork gun on three legs like those in the case, with a winding key behind, a funnel of balls on top and one of his lenses to aim with.
+Kalthoff makes guns that kings buy, and dresses as the well-off townsman he is: a tall black felt hat without a feather, a white linen ruff, a black wool jerkin with a close row of pewter buttons over sleeves and breeches of dark red-brown wool, grey knitted stockings, and a purse on his belt. Over it he wears his workshop apron, black with grease, with the marks of his fingers and one whole hand on it, and the grease has got onto his ruff, his cuffs, his handkerchief and his face. The legs of his next turret are in a leather case on his back. The tall hat and the ruff keep him apart from Jacques, who also has a hat and a gun. His gun is the real Kalthoff repeater, a wheel lock with a row of balls under the barrel, and after each shot he throws its lever round as the real one is worked (`lever` in `kalthoff_moves.py`). His apron is never posed by hand: it is pushed forward by whichever knee comes up and hangs from there, and the handkerchief lies on it (`drape`). His turret is a small clockwork gun on three legs like those in the case, with a winding key behind, a funnel of balls on top and one of his lenses to aim with. He can shoot while he walks: the game turns him at the waist toward the enemy, and walks him backward when they are behind him (`_bearing` in `scripts/figure.gd`, `twist` in `scripts/quirks.gd`).
 
 Wolfe is an old soldier turned huntsman, in a green coat, a leather shoulder cape and a tall felt hat, with a short gun whose mouth opens like a bell, and his left arm is turning into a wolf's: it is still his own at the shoulder, in a torn sleeve, then the skin darkens and the first grey hair comes through, and from the elbow on it is all wolf. At rest that arm rises by itself until he notices and shakes it down. In his moves the gun is placed first, and both hands follow it (`gun` and `held` in `wolfe_moves.py`), so that they never leave it unless a pose says so. The werewolf has burst out of the same clothes, and what is left of them still hangs on him, his hunting horn and red neckcloth included. He stands like a man and runs on all fours the way a person would: hips high, palms flat on the ground, knees outside his arms. His hands and feet are set down where they belong, not swung (`plantL`, `plantR`, `kneeL` and `kneeR` in `rig.py`).
 
@@ -269,6 +270,8 @@ xvfb-run -s "-screen 0 1280x720x24" godot --rendering-method gl_compatibility --
 godot --headless -s tests/wits_test.gd       # how the computer judges fights and lanes
 godot --headless -s tests/duel_test.gd -- /tmp/old.gd 6 8 30   # the computer players against an older bots.gd, copied without its class_name line
 godot --headless -s tests/sim_test.gd -- 6 1 45 1    # heroes per side, matches, minutes, first seed
+godot --headless -s tests/balance.gd -- play out.jsonl 0 20   # matches with the heroes dealt at random, then the same with read instead of play for how strong each one is
+godot --headless --fixed-fps 30 -s tests/soak_test.gd -- kratt 45   # a whole match in the real game with random keys and clicks, which lists every error
 ```
 
 ## Export

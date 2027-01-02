@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c01rm8j5y8wtr"
-path="res://.godot/imported/pike_1_1.jpg-679e14187ff2fb259d6b10b0383bcd64.ctex"
+path.s3tc="res://.godot/imported/pike_1_1.jpg-679e14187ff2fb259d6b10b0383bcd64.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "e7f27fc602ad184d48bdf4782907c0b7"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/pike_1_1.jpg"
-dest_files=["res://.godot/imported/pike_1_1.jpg-679e14187ff2fb259d6b10b0383bcd64.ctex"]
+dest_files=["res://.godot/imported/pike_1_1.jpg-679e14187ff2fb259d6b10b0383bcd64.s3tc.ctex"]
 
 [params]
 
-compress/mode=1
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.9

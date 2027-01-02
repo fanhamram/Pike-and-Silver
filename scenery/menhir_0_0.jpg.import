@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://kto8e4mcm6mu"
-path="res://.godot/imported/menhir_0_0.jpg-9d133797e587c137061d37b91e4d8313.ctex"
+path.s3tc="res://.godot/imported/menhir_0_0.jpg-9d133797e587c137061d37b91e4d8313.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "ff062fe26ee41e6d10320ea40965f8df"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://scenery/menhir_0_0.jpg"
-dest_files=["res://.godot/imported/menhir_0_0.jpg-9d133797e587c137061d37b91e4d8313.ctex"]
+dest_files=["res://.godot/imported/menhir_0_0.jpg-9d133797e587c137061d37b91e4d8313.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

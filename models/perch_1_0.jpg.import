@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://s3a1r75nueo"
-path="res://.godot/imported/perch_1_0.jpg-06131f1c2b05b06f0b3111a13aff8303.ctex"
+path.s3tc="res://.godot/imported/perch_1_0.jpg-06131f1c2b05b06f0b3111a13aff8303.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "427e59e1e327ab34857e5f1a32a03169"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/perch_1_0.jpg"
-dest_files=["res://.godot/imported/perch_1_0.jpg-06131f1c2b05b06f0b3111a13aff8303.ctex"]
+dest_files=["res://.godot/imported/perch_1_0.jpg-06131f1c2b05b06f0b3111a13aff8303.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

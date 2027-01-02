@@ -203,6 +203,16 @@ const GREENMAN := {
 	wake_time = 3.0, wake_health = 0.5,        # Second Spring: how long until the fallen stand up again, and with how much of their health
 }
 
+## Kalthoff. His turrets are troops that stay where he puts them.
+const KALTHOFF := {
+	twice = 2.0,                               # Overwound: how many times as fast he and his turrets shoot
+	forget = 2.5,                              # how long he remembers whom he was shooting at, while they are out of reach and he walks
+	gap = 0.1, leash = 150.0,                  # Rapid Fire: the time between two shots, and how much farther than its range they may get before he gives up
+	turret_time = 30.0, setup = 0.9,           # Clockwork Turret: how long one stands, and how long before it can shoot
+	flight = 0.5, knock = 240.0, fly = 0.35,   # Powder Keg: how long it is in the air, how far it throws people, and in what time
+}
+const TURRET := { range = 540.0, rate = 0.9, r = 24.0, armor = 15.0, pay = 12, proj = 1700.0, wind = 0.12 }  # its health and damage come with the ability
+
 ## The Golem of Prague.
 const GOLEM := {
 	leap_time = 0.5, slow_time = 1.5,          # Heavy Landing: how long he is in the air, however far it goes, and how long the ground he shook slows people
@@ -226,7 +236,7 @@ const JACINTO := {
 ## Any number can be a list but range and cast. Read w with Game.wide if it may be one. RANKED below names those the player is shown, and {name} in the text is where it goes.
 ## share: how much of the hero's attack damage is added to dmg. A passive takes the place of a basic.
 ## range 0 means centred on the hero, so it fires the moment the key is pressed.
-## lock: follows an enemy hero. pick: cast on one hero or troop of either side, whoever is nearest the cursor.
+## lock: follows an enemy hero. prey: one enemy of any kind, whoever is nearest the cursor, heroes first. pick: cast on one hero or troop of either side, whoever is nearest the cursor.
 ## aim: what it covers when that is not a line. spot: a circle of w round the cursor. cone: out to its range. wall: a line of length w across the aim. guard: what the planted shield covers.
 ##
 ## innate: a passive every hero is to have besides those four. It works from the start, has no key and no ranks, and takes no points.
@@ -378,6 +388,27 @@ const HEROES := {
 			R = { name = "Blessed Ball", cd = [100.0, 92.5, 85.0, 77.5, 70.0], mana = 100, range = 1300.0, w = 76.0, cast = 0.8,
 				dmg = [190, 235, 280, 325, 370], share = 0.6,
 				text = "Bless a single ball, then fire it. It bounces between up to 5 enemies, heroes first, and hits 20% harder with each bounce." },
+		},
+	},
+	kalthoff = {
+		name = "Kalthoff", role = "Ranged builder, shoots without a pause", shot = "slug",
+		hp = 630.0, hp_l = 94.0, dmg = 45.0, dmg_l = 3.5, rate = 0.95, rate_l = 0.024, mana = 320.0, mana_l = 30.0, mana_regen = 3.6,
+		range = 525.0, ms = 325.0, armor = 25.0, armor_l = 3.5, mres = 28.0, regen = 2.2, r = 28.0, proj = 1800.0, turn = 0.17, wind = 0.14,
+		innate = { name = "Never Reloads", walking = [0.6, 0.75, 0.9],
+			text = "While Kalthoff walks he goes on shooting at whoever he attacked last, for as long as they are in range. Those shots do {walking} of the damage." },
+		abilities = {
+			Q = { name = "Rapid Fire", cd = [9.0, 8.5, 8.0, 7.5, 7.0], mana = 45, range = 560.0, w = 0.0, cast = 0.15, prey = true,
+				dmg = [18, 20, 22, 24, 26], share = 0.17, shots = [4, 5, 6, 7, 8],
+				text = "Empty {shots} shots into one enemy as fast as the lock will turn. Kalthoff can walk while he does." },
+			W = { name = "Clockwork Turret", cd = [16.0, 15.0, 14.0, 13.0, 12.0], mana = 60, range = 450.0, w = 540.0, cast = 0.3, aim = "spot",
+				guns = [1, 1, 2, 2, 3], gun_hp = [220, 290, 360, 430, 500], gun_dmg = [17, 22, 27, 32, 37], gun_share = 0.18,
+				text = "Set up a small clockwork gun for 30 seconds. It shoots whoever Kalthoff is shooting at, or else the nearest enemy. {guns} can stand at a time, and enemies can break them." },
+			E = { name = "Powder Keg", cd = [15.0, 14.0, 13.0, 12.0, 11.0], mana = 60, range = 700.0, w = 200.0, cast = 0.25, aim = "spot",
+				dmg = [70, 110, 150, 190, 230], share = 0.4,
+				text = "Throw a keg of gunpowder with its fuse lit. It blows up where it lands, and throws every enemy near it back." },
+			R = { name = "Overwound", cd = [100.0, 92.5, 85.0, 77.5, 70.0], mana = 100, range = 0.0, w = 0.0, cast = 0.35,
+				lasts = [5.0, 6.0, 7.0, 8.0, 9.0],
+				text = "Wind every spring too tight. For {lasts} Kalthoff and all his turrets shoot twice as fast, and the turrets start their 30 seconds over." },
 		},
 	},
 	swan = {
@@ -557,6 +588,11 @@ const RANKED := {
 	hunt = { label = "More damage to the weak", pct = true },
 	scent = { label = "Smells them from" },
 	chance = { label = "Chance to bounce", pct = true },
+	walking = { label = "Damage while walking", pct = true },
+	shots = { label = "Shots" },
+	guns = { label = "Turrets at a time" },
+	gun_hp = { label = "Turret's health" },
+	gun_dmg = { label = "Turret's damage" },
 	rebound = { label = "Damage after the bounce", pct = true },
 	quick = { label = "Move and attack speed", pct = true },
 	gives = { label = "Healing shared", pct = true },
@@ -605,6 +641,7 @@ const LEARN := {
 	condamne = ["Q", "W", "E"],
 	osman = ["Q", "W", "E"],
 	corvino = ["Q", "E", "W"],
+	kalthoff = ["Q", "W", "E"],
 	swan = ["Q", "E", "W"],
 	wolfe = ["W", "Q", "E"],
 	greenman = ["W", "Q", "E"],
@@ -832,6 +869,7 @@ const BUILD := {
 	condamne = ["mana", "boot1", "ap1", "burn", "boot4", "huge", "boot8", "save", "reset"],
 	osman = ["dmg1", "boot1", "ls1", "ramp", "boot2", "over", "boot6", "crit", "save", "finish"],
 	corvino = ["dmg1", "boot1", "ls1", "finish", "boot2", "over", "boot6", "crit", "save", "reset"],
+	kalthoff = ["dmg1", "boot1", "ls1", "ramp", "boot2", "over", "boot6", "crit", "finish", "save"],
 	swan = ["hp1", "boot1", "arm", "boot5", "weaken", "boot9", "ref", "reset", "save", "cheat"],
 	wolfe = ["dmg1", "boot1", "ls1", "crit", "boot2", "over", "weaken", "boot6", "finish", "cheat"],
 	greenman = ["hp1", "boot1", "arm", "als", "boot5", "share", "weaken", "boot9", "save", "burn"],
