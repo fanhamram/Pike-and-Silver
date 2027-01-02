@@ -357,8 +357,8 @@ const HEROES := {
 	},
 	kalthoff = {
 		name = "Kalthoff", role = "Ranged builder, shoots without a pause", shot = "slug",
-		hp = 590.0, hp_l = 86.0, dmg = 42.0, dmg_l = 3.3, rate = 0.95, rate_l = 0.024, mana = 320.0, mana_l = 30.0, mana_regen = 3.6,
-		range = 500.0, ms = 325.0, armor = 21.0, armor_l = 3.1, mres = 26.0, regen = 1.7, r = 28.0, proj = 1800.0, turn = 0.17, wind = 0.14,
+		hp = 630.0, hp_l = 94.0, dmg = 45.0, dmg_l = 3.5, rate = 0.95, rate_l = 0.024, mana = 320.0, mana_l = 30.0, mana_regen = 3.6,
+		range = 525.0, ms = 325.0, armor = 25.0, armor_l = 3.5, mres = 28.0, regen = 2.2, r = 28.0, proj = 1800.0, turn = 0.17, wind = 0.14,
 		innate = { name = "Never Reloads", walking = [0.6, 0.75, 0.9],
 			text = "While Kalthoff walks he goes on shooting at whoever he attacked last, for as long as they are in range. Those shots do {walking} of the damage." },
 		abilities = {
@@ -366,7 +366,7 @@ const HEROES := {
 				dmg = [18, 20, 22, 24, 26], share = 0.17, shots = [4, 5, 6, 7, 8],
 				text = "Empty {shots} shots into one enemy as fast as the lock will turn. Kalthoff can walk while he does." },
 			W = { name = "Clockwork Turret", cd = [16.0, 15.0, 14.0, 13.0, 12.0], mana = 60, range = 450.0, w = 540.0, cast = 0.3, aim = "spot",
-				guns = [1, 1, 2, 2, 3], gun_hp = [190, 245, 300, 355, 410], gun_dmg = [14, 18, 22, 26, 30], gun_share = 0.14,
+				guns = [1, 1, 2, 2, 3], gun_hp = [220, 290, 360, 430, 500], gun_dmg = [17, 22, 27, 32, 37], gun_share = 0.18,
 				text = "Set up a small clockwork gun for 30 seconds. It shoots whoever Kalthoff is shooting at, or else the nearest enemy. {guns} can stand at a time, and enemies can break them." },
 			E = { name = "Powder Keg", cd = [15.0, 14.0, 13.0, 12.0, 11.0], mana = 60, range = 700.0, w = 200.0, cast = 0.25, aim = "spot",
 				dmg = [70, 110, 150, 190, 230], share = 0.4,

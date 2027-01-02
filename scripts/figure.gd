@@ -45,6 +45,7 @@ var turret: Turret  # on towers and guardians: what turns toward the target
 var gaze: Gaze  # on the two gods: what turns toward whom they look at
 var hurt := 0.0
 var backward := false    ## he walks backward, to keep his gun on someone behind him
+var fired := 9.0         ## seconds since the last shot, as it was a moment ago
 var pressing := 0.0      ## how far he has turned at the waist for that, 0 to 1
 var planted := -1.0      ## how long a turret has been there, as it is drawn
 var lifted := 9.0        ## how long ago a planted shield was taken up
@@ -258,6 +259,9 @@ func _hero(u: Unit, sp: float, moving: bool, dt: float, since: float) -> void:
 		kick = 0.0
 	lifted = 0.0 if u.brace else lifted + dt
 	var presses := moving and _aims_at(u) != null
+	if presses and since < fired:  # his walk goes on, so the shot shows only in his shoulders
+		quirks.recoil = 0.0
+	fired = since
 	if u.burst and not moving:  # he goes on hammering until the last ball is out
 		kick = 0.0
 		was_cast = "Q"
