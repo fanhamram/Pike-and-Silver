@@ -4,7 +4,7 @@ class_name Figures
 ## Each figure looks for a sculpted model first: res://models/<name>.glb (see models/README.md for the names).
 ## When there is none it builds a plain stand-in from a few blocks, so the game always runs.
 
-const HEIGHT := { jacques = 150.0, augustine = 160.0, leshy = 190.0, kratt = 252.0, condamne = 160.0, osman = 190.0, swan = 168.0, greenman = 184.0, wolfe = 165.0, werewolf = 190.0, risen = 100.0, banner = 250.0, pike = 100.0, shot = 104.0, cannon = 60.0, sprite = 60.0, stump = 120.0,
+const HEIGHT := { jacques = 150.0, augustine = 160.0, leshy = 190.0, kratt = 252.0, condamne = 160.0, osman = 190.0, corvino = 172.0, swan = 168.0, greenman = 184.0, wolfe = 165.0, werewolf = 190.0, risen = 100.0, banner = 250.0, pike = 100.0, shot = 104.0, cannon = 60.0, sprite = 60.0, stump = 120.0,
 	tower1 = 300.0, tower2 = 390.0, guardian = 430.0, circle = 80.0, throne = 390.0 }
 
 ## How tall each sculpted troop is from foot to crown, where that differs from the height its health bar needs (putti and ba-birds hover, the scarab rears up).
@@ -15,7 +15,7 @@ const CAMPS := { stump = ["draugr", "boar", "idol", "basajaun"], sprite = ["dwar
 const CREATURE := { draugr = 150.0, boar = 155.0, idol = 160.0, basajaun = 158.0, dwarf = 78.0, reborn = 84.0, domovoi = 72.0, lamia = 84.0 }  ## how tall each is
 
 ## The colour of each hero's power.
-const MAGIC := { jacques = Color("a8bcf0"), augustine = Color("ffb938"), leshy = Color("7df0b0"), kratt = Color("ff8434"), condamne = Color("ff5a24"), osman = Color("3fe0e6"), swan = Color("8fd0ff"), greenman = Color("ffc23c"), wolfe = Color("ffb050"), werewolf = Color("ffb050") }
+const MAGIC := { jacques = Color("a8bcf0"), augustine = Color("ffb938"), leshy = Color("7df0b0"), kratt = Color("ff8434"), condamne = Color("ff5a24"), osman = Color("3fe0e6"), corvino = Color("cdb8ff"), swan = Color("8fd0ff"), greenman = Color("ffc23c"), wolfe = Color("ffb050"), werewolf = Color("ffb050") }
 
 static var sight_mats: Array[ShaderMaterial] = []
 static var cache := {}
@@ -463,6 +463,13 @@ static func shot(p: Dictionary) -> Node3D:
 	var dye := func(c: String) -> String: return Sides.of(p.team, Color(c)).to_html(false)
 	if look == "rot":
 		part(n, "shot_rot%s" % foe, func(): return [P(ball(12, 7, 4), dye.call("7a3a8c")), P(ball(7, 6, 3), dye.call("c45ae0"), Vector3(7, 6, 5)), P(ball(6, 6, 3), dye.call("7df0b0"), Vector3(3, 3, -9)), P(ball(6, 6, 3), dye.call("d98bf0"), Vector3(-6, 8, -2)), P(ball(5, 6, 3), dye.call("a4f5c8"), Vector3(-4, -3, 10))], bright)
+		return n
+	if look in ["lead", "stray", "pair", "blessed"]:  # Corvino's: plain lead, and light round it once it has glanced off somebody. Powder draws the trails
+		var c: String = dye.call("fff3d6")
+		if look == "pair":
+			part(n, "shot_pair" + c, func(): return [P(ball(8, 7, 4), c, Vector3(0, 0, 13)), P(ball(8, 7, 4), c, Vector3(0, 0, -13))], bright)
+		else:
+			part(n, "shot_%s%s" % [look, c], func(): return [P(ball({ lead = 5.0, stray = 6.0, blessed = 15.0 }[look], 8, 5), c)], bright)
 		return n
 	if look == "flame":
 		part(n, "shot_flame", func(): return [P(ball(8, 7, 4), "ff7a1f", Vector3(-3, 0, 0), Vector3.ZERO, Vector3(1.7, 1, 1)), P(ball(6.2, 7, 4), "ffc53a", Vector3(3, 1.5, 0), Vector3.ZERO, Vector3(1.3, 1, 1.15)), P(ball(4.2, 6, 3), "fff3b0", Vector3(8, 2.5, 0))], bright)

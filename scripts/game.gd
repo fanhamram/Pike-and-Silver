@@ -357,7 +357,7 @@ func closest(u: Unit, rad: float, kind := "") -> Unit:
 	var b: Unit = null
 	var bd := rad
 	for o in near(u.pos, rad):
-		if o.team != 1 - u.team or o.sub == "banner" or (kind and o.kind != kind) or not vulnerable(o) or o.whirl or not sees(u.team, o) or walled(u.team, u.pos, o.pos):
+		if o.team != 1 - u.team or o.sub == "banner" or (kind and o.kind != kind) or not vulnerable(o) or o.whirl or not makes_out(u, o) or walled(u.team, u.pos, o.pos):
 			continue
 		var d := u.pos.distance_to(o.pos) - o.r
 		if d < bd:
@@ -445,7 +445,7 @@ func mitigate(src: Unit, tg: Unit, amt: float, type: String) -> float:
 
 ## Drives the white health bars.
 func one_hit(h: Unit, tg: Unit) -> bool:
-	return (tg.maker == null or tg.team != h.team) and mitigate(h, tg, might(h) * (_boost(h) + headshot(h, tg)), "phys") >= tg.hp
+	return (tg.maker == null or tg.team != h.team) and mitigate(h, tg, might(h) * (_boost(h) + headshot(h, tg)) * (2 * Data.CORVINO.part if h.sub == "corvino" else 1.0), "phys") >= tg.hp
 
 ## A hero's attack damage at this moment, with what Osman has gained by fighting and what Kratt has stolen.
 static func might(h: Unit) -> float:
@@ -552,7 +552,7 @@ func _soften(src: Unit, tg: Unit) -> void:
 	tg.shred = minf((tg.shred if tg.shred_t > 0 else 0.0) + gift(src, "shred"), gift(src, "most"))
 	tg.shred_t = gift(src, "time")
 
-## opt: atk (an auto attack), dead (dealt by someone the hero raised), cast (which ability), crit, dot (a beat of something lasting), burn, echo (an item's own damage, which sets off nothing more), from (where the blow came from, if not from src), over (it came down from above or up from the ground, so no shield or wagon stops it)
+## opt: atk (an auto attack), again (the second shot of the same attack), stray (a ball that bounced there by chance), dead (dealt by someone the hero raised), cast (which ability), crit, dot (a beat of something lasting), burn, echo (an item's own damage, which sets off nothing more), from (where the blow came from, if not from src), over (it came down from above or up from the ground, so no shield or wagon stops it)
 func damage(src: Unit, tg: Unit, amt: float, type: String, opt := {}) -> float:
 	if tg.dead or winner >= 0 or tg.immune > 0 or tg.whirl or not vulnerable(tg):
 		return 0.0
@@ -591,7 +591,7 @@ func damage(src: Unit, tg: Unit, amt: float, type: String, opt := {}) -> float:
 			if not opt.has("dead") and not opt.has("dot"):
 				src.fray = Data.OSMAN.hold
 			tg.fray = Data.OSMAN.hold
-			fought(src, tg, not opt.has("dot"))
+			fought(src, tg, not opt.has("dot") and not opt.has("stray"))
 			if tg.lent_t > 0:
 				helped(tg.lent_by, tg)
 			tg.last_hero = src
@@ -622,7 +622,7 @@ func damage(src: Unit, tg: Unit, amt: float, type: String, opt := {}) -> float:
 		if opt.has("atk") and src.s.ls > 0 and tg.kind != "struct":
 			_lifesteal(src, amt * src.s.ls)
 		if opt.has("atk"):
-			_attack_landed(src, tg, raw)
+			_attack_landed(src, tg, raw, opt.has("again"))
 			if on_hero and passes >= 1 and gift(src, "steal") > 0:
 				_rob(src, tg)
 		if on_hero and cast:
@@ -684,14 +684,14 @@ func _ability_lifesteal(h: Unit, n: float) -> void:
 			if o != h and o.team == h.team and o.pos.distance_to(h.pos) < FX.share_range:
 				mend(h, o, n * h.s.share)
 
-func _attack_landed(h: Unit, tg: Unit, raw: float) -> void:
+func _attack_landed(h: Unit, tg: Unit, raw: float, again := false) -> void:
 	if h.sub == "swan" and tg.kind != "struct":
 		slow(tg, gift(h, "slow_run" if runs_from(tg, h) else "slow"), Data.SWAN.flail_time)
 	if tg.kind == "hero":
 		if h.s.hitslow > 0:
 			slow(tg, h.s.hitslow, FX.hitslow_time)
 		_run(h, h.s.hitrun)
-		if h.s.ramp > 0:
+		if h.s.ramp > 0 and not again:
 			h.ramp = mini(FX.ramp_most, h.ramp + 1)
 			h.ramp_t = FX.ramp_time
 	if h.s.splash > 0 and tg.kind != "struct":
@@ -774,7 +774,7 @@ func heal(u: Unit, n: float) -> void:
 		u.hp = minf(u.max_hp, u.hp + n)
 
 ## Notes for the bounty: who fought a hero, and who healed or boosted one.
-## again: false for poison and the like that only goes on working, which towers do not hold against anyone a second time.
+## again: false for poison and the like that only goes on working, which towers do not hold against anyone a second time, and for a ball that bounced there by chance.
 func fought(src: Unit, tg: Unit, again := true) -> void:
 	if src and src.kind == "hero" and tg.kind == "hero" and src.team != tg.team:
 		tg.fought_by[src.id] = t
@@ -996,6 +996,9 @@ func _hero_down(h: Unit, by: Unit) -> void:
 	h.melt_t = 0
 	h.shred_t = 0
 	h.exposed_t = 0
+	h.blind_t = 0
+	h.smoke_t = 0
+	h.second = {}
 	h.loot = 0
 	h.crowd = 0
 	h.doomed = {}
@@ -1071,6 +1074,9 @@ func _strike(u: Unit, tg: Unit) -> void:
 		else:
 			u.heat = 0
 			dmg *= 1.35
+	if u.sub == "corvino":
+		dmg *= Data.CORVINO.part
+		u.second = { at = tg, t = Data.CORVINO.gap, dmg = dmg, crit = crit }
 	_stir(u)
 	emit("atk", { pos = u.pos, a = u.face, kind = u.kind, sub = u.sub, id = u.id, team = u.team, head = head > 0 })
 	var sp := 950.0 if u.kind == "struct" else u.proj
@@ -1231,7 +1237,7 @@ func lock_target(h: Unit, at: Vector2) -> Unit:
 	var b: Unit = null
 	var bd := 1e9
 	for u in heroes:
-		if u.team != h.team and not u.dead and not u.whirl and sees(h.team, u) and u.pos.distance_to(h.pos) < Data.HEROES[h.sub].abilities.R.range:
+		if u.team != h.team and not u.dead and not u.whirl and makes_out(h, u) and u.pos.distance_to(h.pos) < Data.HEROES[h.sub].abilities.R.range:
 			var d := u.pos.distance_to(at)
 			if d < bd:
 				bd = d
@@ -1243,14 +1249,14 @@ func pick_target(h: Unit, at: Vector2, reach: float) -> Unit:
 	var b: Unit = h
 	var bd := h.pos.distance_to(at)
 	for u in heroes:
-		if not u.dead and (u.team == h.team or not u.whirl) and sees(h.team, u) and u.pos.distance_to(h.pos) < reach + u.r and u.pos.distance_to(at) < bd:
+		if not u.dead and (u.team == h.team or not u.whirl) and makes_out(h, u) and u.pos.distance_to(h.pos) < reach + u.r and u.pos.distance_to(at) < bd:
 			bd = u.pos.distance_to(at)
 			b = u
 	if bd < 110:
 		return b
 	bd = 70
 	for u in near(at, 70):
-		if u.kind == "troop" and sees(h.team, u) and u.pos.distance_to(h.pos) < reach + u.r and u.pos.distance_to(at) < bd:
+		if u.kind == "troop" and makes_out(h, u) and u.pos.distance_to(h.pos) < reach + u.r and u.pos.distance_to(at) < bd:
 			bd = u.pos.distance_to(at)
 			b = u
 	return b
@@ -1351,6 +1357,17 @@ func _release(h: Unit, c: Dictionary) -> void:
 		"osmanR":
 			cast.paid = true
 			_plant(h, free_near(c.to, h.team), a.w)
+		"corvinoQ":
+			shot.merge({ look = "pair", vel = d * 2000, rebound = num(h, "Q", "rebound"), dmg = dmg }, true)
+			projs.append(shot)
+		"corvinoW":
+			_kindle(h, "pot", { pos = c.to, from = h.pos, a = c.dir, r = a.w, t = Data.CORVINO.flight, lasts = num(h, "W", "lasts"), slow = num(h, "W", "slow"), cast = cast })
+		"corvinoE":
+			_flash(h, a, c.dir, dmg, cast)
+		"corvinoR":
+			cast.paid = true
+			shot.merge({ look = "blessed", vel = d * 2100, left_to_hit = Data.CORVINO.balls, leaps = 0, dmg = dmg }, true)
+			projs.append(shot)
 		"swanQ":
 			_bash(h, d, a, dmg, cast)
 		"swanW":
@@ -1512,6 +1529,24 @@ func _kindle(h: Unit, look: String, more: Dictionary) -> void:
 func sees(team: int, u: Unit) -> bool:
 	return u.team == team or (u.kind == "struct" and u.sub != "banner") or u.revealed > 0 or not u.hidden[team]
 
+## Whether that one unit knows of `u`: what its side sees, less what blindness or an enemy's smoke keeps from it.
+func makes_out(o: Unit, u: Unit) -> bool:
+	return u == o or sees(o.team, u) and not dimmed(o, u.pos, u.r)
+
+## Whether blindness or an enemy's smoke keeps `o` from seeing something of that size at a place. Inside the smoke they still see one another.
+static func dimmed(o: Unit, p: Vector2, r := 0.0) -> bool:
+	if o.blind_t > 0 and o.pos.distance_to(p) >= Data.CORVINO.blind_sight + r:
+		return true
+	return o.smoke_t > 0 and o.smoke.pos.distance_to(p) >= o.smoke.r + r
+
+## What one unit sees for its side: the middle of it, and how far from there. Small while it is blinded or stands in an enemy's smoke.
+func view(u: Unit) -> Array:
+	if u.blind_t > 0:
+		return [u.pos, Data.CORVINO.blind_sight]
+	if u.smoke_t > 0:
+		return [u.smoke.pos, u.smoke.r]
+	return [u.pos, sight(u)]
+
 ## How far `u` sees at this hour.
 func sight(u: Unit) -> float:
 	match u.kind:
@@ -1525,7 +1560,7 @@ func sight(u: Unit) -> float:
 func _spots(o: Unit, u: Unit) -> bool:
 	if u.hid >= 1 and (not o.kind in ["hero", "struct"] or o.pos.distance_to(u.pos) >= Data.KRATT.seen_from):
 		return false
-	if o.pos.distance_to(u.pos) >= sight(o):
+	if o.pos.distance_to(u.pos) >= sight(o) or dimmed(o, u.pos, u.r):
 		return false
 	return u.brush < 0 or u.brush == o.brush or u.stirred > 0
 
@@ -1702,6 +1737,10 @@ func step() -> void:
 		u.slow_t -= dt
 		u.hurt -= dt
 		u.revealed -= dt
+		u.blind_t -= dt
+		u.smoke_t -= dt
+		if u.smoke and u.smoke_t <= 0:
+			u.smoke = {}
 		u.stirred -= dt
 		u.atk_cd -= dt
 		u.immune -= dt
@@ -1934,6 +1973,7 @@ func _tick_hero(h: Unit, dt: float) -> void:
 				return
 	if h.carried:
 		h.wind = 0
+		h.second = {}
 		h.cast = {}
 		h.brace = {}
 		h.dash = {}
@@ -1951,6 +1991,9 @@ func _tick_hero(h: Unit, dt: float) -> void:
 		h.wind = 0
 		h.cast = {}
 		h.brace = {}
+		h.second = {}
+		return
+	if h.second and _second(h, dt):
 		return
 	if h.brace:
 		h.face = h.brace.dir
@@ -2000,13 +2043,16 @@ func _tick_hero(h: Unit, dt: float) -> void:
 	if h.order == "amove":
 		if h.target == null or h.target.dead or h.pos.distance_to(h.target.pos) > reach_to(h, h.target) + 350:
 			h.target = closest(h, h.attack_range + 200)
-			if h.target and not sees(h.team, h.target):
+			if h.target and not makes_out(h, h.target):
 				h.target = null
 		if h.target == null:
 			_follow(h, dt)
 			return
 	var tg := h.target
-	if tg and not tg.dead and not sees(h.team, tg):  # lost sight: go where they were
+	if tg and not tg.dead and not makes_out(h, tg):  # lost sight: go where they were
+		if h.blind_t > 0 and h.order == "attack":  # it will be over in a moment, so stand and wait for it
+			h.wind = 0
+			return
 		if h.order == "attack":
 			move(h, tg.pos)
 		else:
@@ -2162,6 +2208,7 @@ func interrupt(u: Unit) -> void:
 	u.spin = {}
 	u.sweep = {}
 	u.brace = {}
+	u.second = {}
 	u.wind = 0
 	u.recall = 0
 
@@ -2199,7 +2246,7 @@ func _tick_minor(u: Unit, dt: float) -> void:
 			return
 	else:
 		var tower := u.kind == "struct"
-		var ok := u.target != null and not u.target.dead and not u.target.whirl and vulnerable(u.target) and sees(u.team, u.target) and not walled(u.team, u.pos, u.target.pos) and u.pos.distance_to(u.target.pos) - u.target.r <= (u.attack_range if tower else 560.0)
+		var ok := u.target != null and not u.target.dead and not u.target.whirl and vulnerable(u.target) and makes_out(u, u.target) and not walled(u.team, u.pos, u.target.pos) and u.pos.distance_to(u.target.pos) - u.target.r <= (u.attack_range if tower else 560.0)
 		if (not ok and (u.target or (tick + u.id) % 5 == 0)) or (u.aggro <= 0 and u.aggro > -5):
 			u.aggro = -9
 			_pick_target(u, tower)
@@ -2280,6 +2327,8 @@ func _tick_projs(dt: float) -> void:
 	for p in projs:
 		if p.has("homing"):
 			_tick_homing(p, dt)
+		elif p.has("hop"):
+			_tick_hop(p, dt)
 		elif p.has("lock"):
 			_tick_pact(p, dt)
 		else:
@@ -2301,7 +2350,9 @@ func _tick_homing(p: Dictionary, dt: float) -> void:
 		p.pos = to
 		return
 	p.done = true
-	damage(p.src, tg, p.dmg, "phys", { atk = true, crit = p.crit, from = p.pos })
+	damage(p.src, tg, p.dmg, "phys", { atk = true, crit = p.crit, from = p.pos }.merged({ again = true } if p.has("again") else {}))
+	if gift(p.src, "chance") > 0 and rng.randf() < gift(p.src, "chance"):
+		_ricochet(p, tg)
 	if p.look == "head" and tg.kind == "hero" and not guards(tg, p.pos):
 		emit("text", { id = tg.id, pos = tg.pos + Vector2(0, 110), s = "Headshot", c = "gold" })
 	if p.splash > 0:
@@ -2374,6 +2425,12 @@ func _tick_shot(p: Dictionary, dt: float) -> void:
 			if u.kind == "hero":
 				emit("text", { pos = u.pos, s = "Tracked", c = "gold" })
 		damage(p.src, u, p.dmg * k, "phys", { cast = p.cast, from = from })
+		if p.has("rebound"):
+			_rebound(p, u)
+		if p.has("leaps"):
+			emit("bless", { pos = u.pos, team = p.team, n = 0 })
+			_leap(p, u.pos)
+			return
 		if not p.pierce:
 			p.done = true
 			return
@@ -2406,6 +2463,8 @@ func _tick_zones(dt: float) -> void:
 				emit("rain", { pos = z.pos, r = z.r, team = z.team })
 				for u in _caught(z.pos, z.r, z.team):
 					damage(z.src, u, z.dmg, "phys", { cast = z.cast, over = true })
+		elif z.look in ["pot", "smoke"]:
+			_tick_smoke(z)
 		elif z.look == "fort":
 			pass  # it only stands there
 		elif z.look == "brambles":
@@ -2486,6 +2545,123 @@ func _tick_blaze(z: Dictionary) -> void:
 func _caught(p: Vector2, rad: float, team: int) -> Array[Unit]:
 	return near(p, rad).filter(func(u): return u.team != team and u.kind != "struct" and not u.dead and not u.whirl)
 
+# ---------------------------------------------------------------- Corvino
+
+## His other barrel goes off a moment after the first. He stands still for that moment. True while he does.
+func _second(h: Unit, dt: float) -> bool:
+	var s := h.second
+	var tg: Unit = s.at
+	if tg.dead or tg.whirl or not makes_out(h, tg):
+		h.second = {}
+		return false
+	if h.cast.is_empty():
+		_turn(h, (tg.pos - h.pos).angle(), dt)
+	s.t -= dt
+	if s.t > 0.001:
+		return h.cast.is_empty()
+	h.second = {}
+	_stir(h)
+	emit("atk", { pos = h.pos, a = h.face, kind = h.kind, sub = h.sub, id = h.id, team = h.team, head = false, again = true })
+	projs.append({ homing = tg, pos = h.pos + Vector2.from_angle(h.face) * h.r, sp = h.proj, dmg = s.dmg, crit = s.crit, src = h, team = h.team, r = 6.0, look = "lead", a = h.face, done = false, splash = 0.0, again = true })
+	return false
+
+## Whoever a ball would jump to from that place: the nearest enemy his side can see who has not been hit by it. heroes: whether a hero comes before anyone nearer.
+## along: the line it came in on, when it can only go on within `spread` of it.
+func bounce_to(team: int, from: Vector2, far: float, hit: Array, heroes_first := false, along := INF) -> Unit:
+	var b: Unit = null
+	var best := 1e9
+	for u in near(from, far):
+		if u.team == team or u.kind == "struct" or u.whirl or u.doomed or u in hit or not sees(team, u) or walled(team, from, u.pos):
+			continue
+		if along != INF and absf(angle_difference(along, (u.pos - from).angle())) > Data.CORVINO.spread:
+			continue
+		var d := u.pos.distance_to(from) + (1e5 if heroes_first and u.kind != "hero" else 0.0)
+		if d < best:
+			best = d
+			b = u
+	return b
+
+## A ball on its way from one victim to the next. It cannot miss, but wagons and a planted shield stop it.
+func _send(p: Dictionary, from: Vector2, to: Unit, more: Dictionary) -> void:
+	emit("bounce", { pos = from, a = (to.pos - from).angle(), to = to.pos, team = p.team, look = more.look, n = more.get("leaps", 0) })
+	projs.append({ hop = to, pos = from, sp = Data.CORVINO.stray, src = p.src, team = p.team, r = 6.0, a = (to.pos - from).angle(), done = false }.merged(more))
+
+## His innate passive.
+func _ricochet(p: Dictionary, tg: Unit) -> void:
+	var to := null if guards(tg, p.pos) else bounce_to(p.team, tg.pos, gift(p.src, "leap"), [tg])
+	if to:
+		_send(p, tg.pos, to, { look = "stray", dmg = p.dmg * gift(p.src, "keeps"), opt = { stray = true, echo = true, crit = p.crit } })
+
+func _rebound(p: Dictionary, tg: Unit) -> void:
+	var to := bounce_to(p.team, tg.pos, Data.CORVINO.behind, [tg], true, p.a)
+	if to:
+		_send(p, tg.pos, to, { look = "pair", dmg = p.dmg * p.rebound, opt = { cast = p.cast } })
+
+## The blessed ball goes on to the next enemy, harder each time, until it has hit as many as it can.
+func _leap(p: Dictionary, from: Vector2) -> void:
+	p.done = true
+	var to: Unit = bounce_to(p.team, from, Data.CORVINO.leap, p.hit, true) if p.hit.size() < p.left_to_hit else null
+	if to:
+		_send(p, from, to, { look = "blessed", dmg = p.dmg, hit = p.hit, left_to_hit = p.left_to_hit, leaps = p.leaps + 1, cast = p.cast, opt = { cast = p.cast, crit = true } })
+
+func _tick_hop(p: Dictionary, dt: float) -> void:
+	var tg: Unit = p.hop
+	if tg.dead or tg.whirl:
+		p.done = true
+		if p.has("leaps"):  # someone else got them first
+			p.leaps -= 1
+			_leap(p, p.pos)
+		return
+	var s: float = p.sp * dt
+	p.a = (tg.pos - p.pos).angle()
+	var hits: bool = p.pos.distance_to(tg.pos) <= s + tg.r * 0.5
+	var to: Vector2 = tg.pos if hits else p.pos + Vector2.from_angle(p.a) * s
+	if _stopped(p, p.pos, to):
+		return
+	if not hits:
+		p.pos = to
+		return
+	p.done = true
+	var met := guards(tg, p.pos)
+	damage(p.src, tg, p.dmg * (1 + Data.CORVINO.climb * p.get("leaps", 0)), "phys", p.opt.merged({ from = p.pos }))
+	if p.has("leaps") and not met:
+		emit("bless", { pos = tg.pos, team = p.team, n = p.leaps })
+		p.hit.append(tg)
+		_leap(p, tg.pos)
+
+## The pot bursts where it lands, and the smoke stands there. Whoever it was thrown at is caught in it as it bursts, or it has missed.
+func _tick_smoke(z: Dictionary) -> void:
+	var burst: bool = z.look == "pot"
+	if burst:
+		if z.t > 0:
+			return
+		z.look = "smoke"
+		z.t = z.lasts
+		z.dur = z.lasts
+		emit("smoke", { pos = z.pos, r = z.r, team = z.team })
+	for u in near(z.pos, z.r):
+		if u.team == z.team or u.kind == "struct" or u.whirl or u.pos.distance_to(z.pos) >= z.r:
+			continue
+		u.smoke = { pos = z.pos, r = z.r }
+		u.smoke_t = 0.1
+		slow(u, z.slow, 0.25)
+		if u.kind == "hero":
+			fought(z.src, u, burst)
+			if burst and not z.cast.paid:
+				_landed(z.src, z.cast)
+
+## Everyone in front of him who is not behind a shield or wagons is blinded.
+func _flash(h: Unit, a: Dictionary, dir: float, dmg: float, cast: Dictionary) -> void:
+	for u in _caught(h.pos, a.range, h.team):
+		var wide := atan2(u.r, h.pos.distance_to(u.pos))  # the edge of a body counts
+		if absf(angle_difference(dir, (u.pos - h.pos).angle())) > a.arc / 2 + wide:
+			continue
+		if not walled(h.team, h.pos, u.pos) and not guards(u, h.pos) and u.immune <= 0:
+			u.blind_t = maxf(u.blind_t, a.blind)
+			if u.kind == "hero":
+				emit("blind", { id = u.id, pos = u.pos, team = h.team })
+		damage(h, u, dmg, "magic", { cast = cast })
+
 # ---------------------------------------------------------------- Swan
 
 ## Everyone right in front of him is hit and stunned at once.
@@ -2549,7 +2725,7 @@ func _stopped(p: Dictionary, from: Vector2, to: Vector2) -> bool:
 		emit("clank", { pos = from, wood = true })
 		return true
 	for h in heroes:
-		if h.brace.is_empty() or h.team == p.team or h.dead or p.get("homing") == h or h in p.get("hit", []):
+		if h.brace.is_empty() or h.team == p.team or h.dead or p.get("homing") == h or p.get("hop") == h or h in p.get("hit", []):
 			continue
 		var d := Vector2.from_angle(h.brace.dir)
 		var mid: Vector2 = h.pos + d * Data.SWAN.plate_at
