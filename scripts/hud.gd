@@ -163,14 +163,14 @@ func _deck() -> void:
 	row.add_child(mid)
 	bars.hp = _bar(Color("4cae4f"), 22)
 	bars.mana = _bar(Color("3f6fe0"), 17)
-	mid.add_child(bars.hp.box)
-	mid.add_child(bars.mana.box)
 	var line := HBoxContainer.new()
 	line.add_theme_constant_override("separation", 7)
 	mid.add_child(line)
 	line.add_child(_innate_box())
 	for k in ["Q", "W", "E", "R", "B"]:
 		line.add_child(_skill(k))
+	mid.add_child(bars.hp.box)
+	mid.add_child(bars.mana.box)
 	var bag := HBoxContainer.new()
 	bag.add_theme_constant_override("separation", 10)
 	bag.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -472,7 +472,7 @@ func refresh() -> void:
 			s.plus.visible = g.can_learn(me, k)
 			s.plus.modulate = Color.WHITE if k == suggested else Color(0.78, 0.78, 0.78)
 			s.plus.size = s.plus.custom_minimum_size
-			s.plus.global_position = Vector2(s.b.global_position.x + (s.b.size.x - s.plus.size.x) / 2, bars.hp.box.global_position.y - 54)
+			s.plus.global_position = Vector2(s.b.global_position.x + (s.b.size.x - s.plus.size.x) / 2, s.b.global_position.y - 54)
 		s.shade.material.set_shader_parameter("left", wait)
 		s.n.text = text
 		s.armed.visible = main.armed == k
