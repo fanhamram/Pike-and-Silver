@@ -3,9 +3,10 @@ extends Node3D
 ## Everything Leshy makes grow: the spore cloud, the mushrooms, the roots, the poison on its victims and the health flowing back.
 ## Reads the match and never changes it.
 
-const MINT := Color("7df0b0")    ## health
+const MINT := Color("7df0b0")    ## health, and the numbers that tell of it
 const ROT := Color("c45ae0")     ## poison
-const FOE := Color("ff4fa0")     ## the edge of an enemy's cloud
+
+const DYED := { shrooms = 0.9, roots = 0.7 }   ## how far an enemy's turn red
 
 static var soft: StandardMaterial3D
 
@@ -40,13 +41,14 @@ func _mesh(what: String) -> Mesh:
 	return meshes[what][0]
 
 ## Stands one piece at p. up: 0 still under the ground, 1 fully grown.
-func _stand(key: String, what: String, p: Vector2, turn: float, size: float, up: float) -> void:
+func _stand(key: String, what: String, p: Vector2, turn: float, size: float, up: float, team: int) -> void:
 	keep[key] = true
 	var m: MeshInstance3D = pieces.get(key)
 	if m == null:
 		m = MeshInstance3D.new()
 		m.mesh = _mesh(what)
 		m.material_override = meshes[what][1]
+		Figures.dye(m, team, DYED[what])
 		pieces[key] = m
 		add_child(m)
 	m.visible = up > 0.02 and w.in_view(p, 120)
@@ -80,13 +82,13 @@ func frame(dt: float) -> void:
 			clouds.erase(id)
 	for h in g.heroes:
 		if not h.dead and h.root > 0 and h.root_look == "roots" and w.shown(h):
-			_stand("held%d" % h.id, "roots", w.at(h), h.id * 1.3, 92, minf(1.1, _spring(h.root_most - h.root + 0.05)) * clampf(h.root * 5, 0, 1))
+			_stand("held%d" % h.id, "roots", w.at(h), h.id * 1.3, 92, minf(1.1, _spring(h.root_most - h.root + 0.05)) * clampf(h.root * 5, 0, 1), 1 - h.team)
 	for p in g.projs:
 		if p.look == "roots":
 			_furrow(p)
 	for b in bursts:
 		b.t += dt
-		_stand(b.key, "roots", b.p, b.turn, b.size, _spring(b.t * 1.6) * clampf((0.8 - b.t) * 4, 0, 1))
+		_stand(b.key, "roots", b.p, b.turn, b.size, _spring(b.t * 1.6) * clampf((0.8 - b.t) * 4, 0, 1), b.team)
 	bursts = bursts.filter(func(b): return b.t < 0.8)
 	for u in g.units:
 		if u.poisons and not u.dead and w.shown(u) and w.in_view(u.pos, 60):
@@ -97,7 +99,7 @@ func frame(dt: float) -> void:
 		for i in 4:
 			var q := clampf(k * 1.25 - i * 0.08, 0, 1)
 			var p: Vector2 = t.from.lerp(w.at(t.to), q * q * (3 - 2 * q)) + t.side * sin(q * PI)
-			w.ink.disc(p, 13 - i * 2.4, MINT, (1 - k * k) * (0.95 - i * 0.17), 70 + sin(q * PI) * 60)
+			w.ink.disc(p, 13 - i * 2.4, Sides.of(t.to.team, t.c), (1 - k * k) * (0.95 - i * 0.17), 70 + sin(q * PI) * 60)
 	threads = threads.filter(func(t): return t.t < 1)
 	for k in pieces.keys():
 		if not keep.has(k):
@@ -108,25 +110,22 @@ func frame(dt: float) -> void:
 func _lit(p: Vector2) -> bool:
 	return w.me == null or w.g.near(p, 1500).any(func(u): return u.team == w.me.team and not u.dead and u.pos.distance_to(p) < Game.sight(u) + 250)
 
-func _foe(team: int) -> bool:
-	return w.me != null and team != w.me.team
-
 func _cloud(z: Dictionary) -> void:
 	var p: Vector2 = w.at(z.host) if z.get("host") else z.pos
 	var c: CPUParticles3D = clouds.get(z.id)
 	if c == null:
-		c = _spores(54, z.r * 0.8, 1.5, 62)
+		c = _spores(54, z.r * 0.8, 1.5, 62, z.team)
 		c.preprocess = 0.35
 		clouds[z.id] = c
 	c.position = Vector3(p.x, 26, p.y)
-	var edge := FOE if _foe(z.team) else MINT
+	var edge := Sides.mark(z.team, MINT)
 	var a := clampf(z.t * 2, 0, 1)
 	w.marks.area(p, z.r, edge, 0.85 * a, 0, w.clock * 0.02)
 	var k := fmod(w.clock * 0.9, 1.0)
 	w.ink.ring(p, z.r * (0.25 + 0.75 * k), 5, edge, 0.4 * (1 - k) * a, 4)
 
 ## Soft round puffs that rise and thin out. They stay where they were let go, so a cloud trails behind whoever carries it.
-func _spores(n: int, r: float, life: float, size: float) -> CPUParticles3D:
+func _spores(n: int, r: float, life: float, size: float, team: int) -> CPUParticles3D:
 	if soft == null:
 		var fade := Gradient.new()
 		fade.set_color(0, Color.WHITE)
@@ -165,10 +164,12 @@ func _spores(n: int, r: float, life: float, size: float) -> CPUParticles3D:
 	grow.add_point(Vector2(1, 0.8))
 	e.scale_amount_curve = grow
 	var mix := Gradient.new()
-	mix.set_color(0, Color(ROT, 0))
-	mix.add_point(0.25, Color(ROT, 0.42))
-	mix.add_point(0.6, Color(MINT, 0.38))
-	mix.set_color(mix.get_point_count() - 1, Color(MINT, 0))
+	var rot := Sides.of(team, ROT)
+	var mint := Sides.of(team, MINT)
+	mix.set_color(0, Color(rot, 0))
+	mix.add_point(0.25, Color(rot, 0.42))
+	mix.add_point(0.6, Color(mint, 0.38))
+	mix.set_color(mix.get_point_count() - 1, Color(mint, 0))
 	e.color_ramp = mix
 	var q := QuadMesh.new()
 	q.size = Vector2.ONE * 2
@@ -181,7 +182,7 @@ func _spores(n: int, r: float, life: float, size: float) -> CPUParticles3D:
 func _bloom(z: Dictionary) -> void:
 	var age: float = Data.LESHY.bloom_time - z.t
 	var a := clampf(z.t * 2, 0, 1)
-	var edge := FOE if _foe(z.team) else MINT
+	var edge := Sides.mark(z.team, MINT)
 	var wide: float = z.r * minf(1, age * 4)
 	w.marks.area(z.pos, wide, edge, 0.9 * a, 0, w.clock * 0.01)
 	var k := fmod(age / Data.LESHY.beat * 0.5, 1.0)
@@ -191,11 +192,11 @@ func _bloom(z: Dictionary) -> void:
 		var p: Vector2 = z.pos + Vector2.from_angle(i * 2.39996 + z.id) * d
 		var size := 62 + 34 * fmod(i * 0.618, 1.0)
 		var up := minf(1.25, _spring(age - d / z.r * 0.3)) * clampf((z.t - 0.1 * fmod(i * 0.37, 1.0)) * 4, 0, 1)
-		_stand("z%d_%d" % [z.id, i], "shrooms", p, i * 1.9, size * (1 + 0.04 * sin(w.clock * 3 + i)), up)
+		_stand("z%d_%d" % [z.id, i], "shrooms", p, i * 1.9, size * (1 + 0.04 * sin(w.clock * 3 + i)), up, z.team)
 	if age < 0.1 and not z.has("puffed"):
 		z.puffed = true
 		for i in 9:
-			w.puff(z.pos + Vector2.from_angle(i * TAU / 9) * z.r * 0.55, 30, null, 7, MINT if i % 2 else ROT, 210, 8, 0.9)
+			w.puff(z.pos + Vector2.from_angle(i * TAU / 9) * z.r * 0.55, 30, null, 7, Sides.of(z.team, MINT if i % 2 else ROT), 210, 8, 0.9)
 
 ## Roots break the ground one after another as the line runs out.
 func _furrow(p: Dictionary) -> void:
@@ -208,20 +209,21 @@ func _furrow(p: Dictionary) -> void:
 	while gone <= far:
 		var q: Vector2 = p.start + Vector2.from_angle(p.a) * gone
 		var i := int(gone / 62)
-		bursts.append({ key = "b%d_%d" % [hash(p.start), i], p = q + Vector2.from_angle(p.a + PI / 2) * (16 if i % 2 else -16), turn = i * 2.1, size = 62.0 + 14 * (i % 3), t = 0.0 })
+		bursts.append({ key = "b%d_%d" % [hash(p.start), i], p = q + Vector2.from_angle(p.a + PI / 2) * (16 if i % 2 else -16), turn = i * 2.1, size = 62.0 + 14 * (i % 3), t = 0.0, team = p.team })
 		w.puff(q, 12, null, 3, Color("8a6a48"), 120, 7, 0.45)
 		gone += 62
 	p.furrow = gone
 
-## Violet specks rising off the poisoned.
+## Specks rising off the poisoned.
 func _sick(u: Unit) -> void:
+	var c := Sides.of(u.poisons[0].src.team, ROT)
 	var p := w.at(u)
 	var n := 4 if u.kind == "hero" else 2
 	for i in n:
 		var k := fmod(w.clock * 0.9 + i / float(n) + u.id * 0.31, 1.0)
-		w.ink.disc(p + Vector2.from_angle(i * 2.4 + u.id + k * 1.5) * u.r * 0.8, (9 if u.kind == "hero" else 6) * (1 - k * 0.6), ROT, 0.95 * (1 - k), 20 + k * w.height_of(u))
+		w.ink.disc(p + Vector2.from_angle(i * 2.4 + u.id + k * 1.5) * u.r * 0.8, (9 if u.kind == "hero" else 6) * (1 - k * 0.6), c, 0.95 * (1 - k), 20 + k * w.height_of(u))
 	if u.kind == "hero":
-		w.ink.ring(p, u.r * 1.15, 5, ROT, 0.7, 4)
+		w.ink.ring(p, u.r * 1.15, 5, c, 0.7, 4)
 
-func flow(from: Vector2, to: Unit) -> void:
-	threads.append({ from = from, to = to, t = 0.0, side = (to.pos - from).orthogonal().normalized() * randf_range(-60, 60) })
+func flow(from: Vector2, to: Unit, c := MINT) -> void:
+	threads.append({ c = c, from = from, to = to, t = 0.0, side = (to.pos - from).orthogonal().normalized() * randf_range(-60, 60) })

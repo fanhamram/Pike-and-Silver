@@ -131,6 +131,17 @@ func _init() -> void:
 		same = same and f.player != null and f.height == Figures.CREATURE[beast]
 		f.free()
 	ok("each lane's two camps hold the creatures of one myth", same and seen.size() == 8, str(seen.values()))
+	fresh("jacques")
+	var wrong := []
+	for c in [Winds.AIR, Winds.STRAW, Growths.MINT, Growths.ROT, Risen.SOUL, Bulwark.STEEL, Flames.FIRE, Flames.GOLD, Flames.MOLTEN, Color.WHITE, Color.BLACK]:
+		var theirs := Sides.of(1, c)
+		if Sides.of(0, c) != c or Sides.mark(0, c) != c or theirs.r < theirs.b + 0.2:
+			wrong.append(c)
+	ok("every colour of an ability stays as it is for your side and turns red for the enemy", wrong.is_empty(), str(wrong))
+	ok("where an ability lands is blue for your own, white for a teammate's and red for an enemy's", Sides.area(0, m.me.id) == Marks.YOURS and Sides.area(0, m.me.id + 1000) == Marks.OURS and Sides.area(1, m.g.heroes[1].id) == Marks.THEIRS)
+	m.world.set_game(m.g, m.g.heroes[1])
+	ok("and the other way round for whoever plays the other side", Sides.of(1, Winds.AIR) == Winds.AIR and Sides.area(1, m.g.heroes[1].id) == Marks.YOURS and Sides.area(0, m.me.id) == Marks.THEIRS)
+	m.world.set_game(m.g, m.me)
 	for what in Sounds.TAKES:
 		if m.sounds.made[what].is_empty():
 			ok("there is a sound for " + what, false)
