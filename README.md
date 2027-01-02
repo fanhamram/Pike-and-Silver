@@ -31,6 +31,7 @@ Every ability has five ranks. Q, W and E can never go past half your level, roun
 **Outfits.** Open the wardrobe from the first screen to dress a hero in something else. Drag the hero to turn them, and click to see their moves. Outfits are free, they change nothing but the look, and your account remembers what you chose. Computer players sometimes dress up too.
 
 **Accounts.** Make one from the corner of the first screen and it keeps your experience, your rank, how well you know each hero, your last 40 matches, the feats you have earned with their titles, and your settings.
+It also gives you three orders at a time: small goals such as winning as a certain hero, which pay experience and are replaced when done.
 Accounts are files on your own computer (`user://accounts`), one each, with no password and nothing sent anywhere. Several people can have one on the same computer. Without one you play as a guest, and an account made before you close the game takes over what you did.
 Matches count once they have been played to the end, unless the testing tools in the menu were used. To take an account to another computer, copy its `.json` file (Accounts, Show the files).
 
@@ -79,6 +80,7 @@ The match runs on the host's computer, so it ends if the host leaves, and nobody
 | How see-through brush is with someone you can see inside | `shaders/scenery.gdshaderinc`, the parts marked `BRUSH` |
 | What a match is worth, the ranks, and what it takes to master a hero | `XP`, `SKILL`, `RANKS`, `need` and `MASTERY` in `scripts/accounts.gd` |
 | The feats and their titles | `scripts/feats.gd`. Saved accounts hold their ids, so add to them but never rename one |
+| The orders | `scripts/orders.gd` |
 | The outfits a hero can wear, and how often computer players wear one | `scripts/skins.gd`. Saved accounts hold their ids too |
 | The wardrobe | `scripts/wardrobe.gd` |
 | The profile screen, and what you see of an account elsewhere | `scripts/profile.gd` |
