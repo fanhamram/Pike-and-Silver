@@ -26,7 +26,7 @@ In the shop, click an item to see what it is made from and builds into, and doub
 **Abilities.** You start with one point, and every level up to 20 gives another. A point teaches an ability or raises it a rank, passives too, and nothing works before it is learned.
 Every ability has five ranks. Q, W and E can never go past half your level, rounded up. R goes up at levels 6, 9, 12, 15 and 18. Points can be saved, and spent while dead. This is League of Legends' system, with two more ranks for the ultimate and two more levels to pay for them.
 
-**Innate passives.** Besides those four, a hero can have a passive that works from the start, takes no points and cannot be upgraded. It is in the round box left of Q.
+**Innate passives.** Besides those four, every hero has a passive that works from the start, takes no points and cannot be upgraded. It is in the round box left of Q.
 
 | Key | What it does |
 | --- | --- |

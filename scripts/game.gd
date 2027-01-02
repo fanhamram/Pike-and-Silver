@@ -390,6 +390,8 @@ func _push(u: Unit, c: Vector2, rad: float) -> void:
 		u.pos = c + n * rad + Vector2(-n.y, n.x) * side * 1.4
 
 func vulnerable(u: Unit) -> bool:
+	if u.doomed:
+		return false
 	if u.kind != "struct" or u.sub == "banner":
 		return true
 	if u.sub == "throne":
@@ -414,7 +416,7 @@ func next_target(team: int, l: int) -> Unit:
 # ---------------------------------------------------------------- combat
 
 func mitigate(src: Unit, tg: Unit, amt: float, type: String) -> float:
-	var a := (tg.mres if type == "magic" else tg.armor + (tg.lent if tg.lent_t > 0 else 0.0)) * (1 - tg.melt if tg.melt_t > 0 else 1.0) * (1 - tg.shred if tg.shred_t > 0 else 1.0)
+	var a := ((tg.mres if type == "magic" else tg.armor + (tg.lent if tg.lent_t > 0 else 0.0)) + tg.crowd * gift(tg, "tough")) * (1 - tg.melt if tg.melt_t > 0 else 1.0) * (1 - tg.shred if tg.shred_t > 0 else 1.0)
 	var hero := src != null and src.kind == "hero"
 	if hero and type == "phys":
 		a *= 1 - src.s.pen
@@ -485,6 +487,57 @@ func _count_loot(h: Unit) -> void:
 		if o.robbed_t > 0 and o.robbed_by == h:
 			h.loot += o.dmg * o.robbed
 
+## Augustine's innate passive: who of the other side stands near him, where his own side can see them.
+func _count_crowd(h: Unit) -> void:
+	h.crowd = heroes.filter(func(o): return o.team != h.team and not o.dead and o.pos.distance_to(h.pos) < gift(h, "near") and sees(h.team, o)).size()
+
+## Leshy's innate passive: a mushroom where someone he had poisoned fell, for the first hurt hero of his side who gets there.
+func _sprout(tg: Unit) -> void:
+	for p in tg.poisons:
+		if gift(p.src, "mushroom") <= 0 or tg.maker:
+			continue
+		var old := zones.filter(func(z): return z.look == "mushroom" and z.src == p.src and z.t > 0)
+		if old.size() >= gift(p.src, "most"):
+			old[0].t = 0
+		uid += 1
+		var hero := tg.kind == "hero"
+		zones.append({ id = uid, look = "mushroom", pos = tg.pos, r = 60.0, t = gift(p.src, "time"), dur = gift(p.src, "time"), src = p.src, team = p.src.team, big = hero,
+			heal = gift(p.src, "mushroom") * p.src.power * (gift(p.src, "big") if hero else 1.0) })
+		return
+
+func _tick_mushroom(z: Dictionary) -> void:
+	var b: Unit = null
+	for h in heroes:
+		if h.team == z.team and not h.dead and not h.doomed and h.hp < h.max_hp - 1 and h.pos.distance_to(z.pos) < z.r + h.r and (b == null or h.hp / h.max_hp < b.hp / b.max_hp):
+			b = h
+	if b:
+		z.t = 0
+		mend(z.src, b, z.heal)
+		emit("pluck", { pos = z.pos, id = b.id, big = z.big })
+
+## Osman's innate passive: the blow that would have killed him only starts the clock. Nothing touches his health until it runs out.
+func _fights_on(tg: Unit, n: float, by: Unit) -> bool:
+	var time := gift(tg, "last")
+	if time <= 0 or tg.hp > n:
+		return false
+	_sprout(tg)
+	tg.hp = 1
+	tg.immune = time + 1  # kill ends it
+	tg.doomed = { t = time, dur = time, by = by }
+	tg.poisons.clear()
+	tg.fire = {}
+	tg.burn = {}
+	tg.recall = 0
+	if tg.carried == null:
+		tg.stun = 0
+		tg.root = 0
+		tg.slow_t = 0
+	tg.last_hero_t += time  # so that whoever took part now still has when he falls
+	for id in tg.fought_by:
+		tg.fought_by[id] += time
+	emit("doom", { id = tg.id, pos = tg.pos })
+	return true
+
 ## Condamne's innate passive: each time she hurts someone, a little more of their armor goes, and the time starts over.
 func _soften(src: Unit, tg: Unit) -> void:
 	tg.shred = minf((tg.shred if tg.shred_t > 0 else 0.0) + gift(src, "shred"), gift(src, "most"))
@@ -550,6 +603,8 @@ func damage(src: Unit, tg: Unit, amt: float, type: String, opt := {}) -> float:
 	var through := _soak(tg, amt)
 	if _cheats(tg, through):
 		return amt
+	if _fights_on(tg, through, src):
+		through = 0
 	tg.hp -= through
 	_saves(tg)
 	tg.hurt = 0.04 if opt.has("dot") or opt.has("beam") else 0.12
@@ -588,7 +643,7 @@ func damage(src: Unit, tg: Unit, amt: float, type: String, opt := {}) -> float:
 
 ## Shields do not add up: the bigger one stays.
 func give_shield(u: Unit, n: float, time: float) -> void:
-	if u.dead or n < u.shield:
+	if u.dead or u.doomed or n < u.shield:
 		return
 	u.shield = n
 	u.shield_t = time
@@ -600,7 +655,7 @@ func _soak(u: Unit, n: float) -> float:
 	return n - took
 
 func _saves(u: Unit) -> void:
-	if u.kind == "hero" and u.hp > 0 and u.s.save > 0 and u.save_cd <= 0 and u.hp < u.max_hp * FX.save_below:
+	if u.kind == "hero" and u.hp > 0 and not u.doomed and u.s.save > 0 and u.save_cd <= 0 and u.hp < u.max_hp * FX.save_below:
 		u.save_cd = FX.save_every
 		give_shield(u, u.max_hp * u.s.save, FX.save_time)
 		emit("text", { id = u.id, pos = u.pos, s = "Shielded", c = "gold" })
@@ -704,7 +759,7 @@ func _landed(h: Unit, c: Dictionary) -> void:
 	emit("landed", { pos = h.pos, id = h.id })
 
 func heal(u: Unit, n: float) -> void:
-	if not u.dead:
+	if not u.dead and not u.doomed:
 		u.hp = minf(u.max_hp, u.hp + n)
 
 ## Notes for the bounty: who fought a hero, and who healed or boosted one.
@@ -757,7 +812,7 @@ func _lately(notes: Dictionary, o: Unit) -> bool:
 ## Health given by an ability. It counts toward what the healer has done, and shows.
 func mend(src: Unit, u: Unit, n: float, from: Unit = null) -> void:
 	n = minf(n, u.max_hp - u.hp)
-	if u.dead or n <= 0:
+	if u.dead or u.doomed or n <= 0:
 		return
 	u.hp += n
 	src.healed += n
@@ -798,7 +853,7 @@ func most_wounded(h: Unit, rad: float) -> Unit:
 	var b: Unit = null
 	var low := 0.999
 	for o in heroes:
-		if o.team == h.team and not o.dead and o.pos.distance_to(h.pos) < rad and o.hp / o.max_hp < low:
+		if o.team == h.team and not o.dead and not o.doomed and o.pos.distance_to(h.pos) < rad and o.hp / o.max_hp < low:
 			low = o.hp / o.max_hp
 			b = o
 	return b
@@ -849,6 +904,7 @@ func pay(h: Unit, n: float) -> void:
 		emit("level", { pos = h.pos, id = h.id, level = h.level })
 
 func kill(tg: Unit, src: Unit) -> void:
+	_sprout(tg)
 	tg.dead = true
 	tg.hp = 0
 	var hero: Unit = src if src and src.kind == "hero" else null
@@ -927,6 +983,9 @@ func _hero_down(h: Unit, by: Unit) -> void:
 	h.shred_t = 0
 	h.exposed_t = 0
 	h.loot = 0
+	h.crowd = 0
+	h.doomed = {}
+	h.immune = 0
 	for o in heroes:  # what Kratt stole goes back
 		if o.robbed_by == h:
 			o.robbed_t = 0
@@ -1793,12 +1852,19 @@ func _tick_hero(h: Unit, dt: float) -> void:
 		elif h.bot:
 			bots.shop(h)
 		return
+	if h.doomed:
+		h.doomed.t -= dt
+		if h.doomed.t <= 0:
+			kill(h, h.doomed.by)
+			return
 	for k in h.cd:
 		if h.cd[k] > 0:
 			h.cd[k] -= dt
 	h.haste -= dt
 	if h.loot > 0:
 		_count_loot(h)
+	if gift(h, "tough") > 0:
+		_count_crowd(h)
 	if h.sub == "osman":  # the drums: louder while he fights, fading once he stops
 		h.fray -= dt
 		h.fervor = clampf(h.fervor + (dt / Data.OSMAN.full if h.fray > 0 else -dt / Data.OSMAN.fade), 0, 1)
@@ -2282,6 +2348,8 @@ func _tick_zones(dt: float) -> void:
 					_expose(z.src, h)
 					damage(z.src, h, z.dmg, "magic", { cast = z.cast, over = true })
 					break
+		elif z.look == "mushroom":
+			_tick_mushroom(z)
 		elif z.look in ["spores", "bloom"]:
 			_tick_growth(z, dt)
 		elif z.look in FIRES:
