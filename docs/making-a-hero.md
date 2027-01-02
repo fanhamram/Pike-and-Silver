@@ -8,11 +8,12 @@ Who is still to be made is in [planned-heroes.md](planned-heroes.md).
 These come from the game's designer and apply to every hero.
 
 **Abilities**
-- Three basic abilities and an ultimate. A passive takes the place of a basic, it is never an extra.
+- Three basic abilities and an ultimate. A passive with ranks takes the place of a basic.
+- Besides those four, every hero has one innate passive. It works from the start, has no key, and cannot be upgraded with points.
 - Abilities cost mana. How much mana a hero has, and how fast it returns, grows with magic.
 - There is no reloading.
 - Landing skillshots should be rewarded.
-- Every ability has five ranks, the ultimate and passives included.
+- Every ability has five ranks, the ultimate and learned passives included.
 - Pressing an ability shows where it will land and a click casts it. One that needs no aiming goes off straight away. One with a wind-up fills a bar.
 
 **Looks**
@@ -28,7 +29,7 @@ These come from the game's designer and apply to every hero.
 
 ## 1. Settle the hero
 
-Write down the four abilities, what makes the hero different from those already in the game, and one sentence on how they move. Ask about anything the plan leaves open before building it.
+Write down the four abilities and the innate passive, what makes the hero different from those already in the game, and one sentence on how they move. Ask about anything the plan leaves open before building it.
 
 Then look up references: dress and equipment of about 1622, the weapon, the face or creature, and how such a person moves. Put what you learned at the top of the hero's script, as `sculpt/jacques.py` and `sculpt/condamne.py` do, so the next person knows why it looks that way.
 
@@ -96,6 +97,7 @@ Make `sculpt/<hero>_moves.py`. It ends in `CLIPS`, which gives each animation it
 | Name, role, numbers and abilities | `HEROES` in `scripts/data.gd`. A number that grows is a list of five. `range`, `w` and `cast` must stay plain numbers |
 | A label for each new kind of number that grows | `RANKED` in `scripts/data.gd` |
 | The order the computer learns in, and what it buys | `LEARN` and `BUILD` in `scripts/data.gd` |
+| The innate passive | `innate` in their `HEROES` entry, next to `abilities`. Read its numbers with `gift` in `scripts/game.gd`. A list in it has three entries, for hero levels 1, 7 and 13 |
 | What each ability does | `_release` in `scripts/game.gd`, one case for each, named hero plus key, such as `"jacquesQ"` |
 | How the computer plays them | `_cast` in `scripts/bots.gd`, and `think` for using abilities on troops or while fleeing |
 | The marker while aiming | `aim` on the ability, drawn by `_aim` in `scripts/main.gd` |
@@ -105,7 +107,7 @@ Make `sculpt/<hero>_moves.py`. It ends in `CLIPS`, which gives each animation it
 | What their shots look like | `shot` in their `HEROES` entry, drawn by `shot` in `scripts/figures.gd` |
 | What their weapon sounds like where it lands | `LANDS` in `scripts/main.gd` |
 | Effects | a script of their own, as `scripts/winds.gd` is for Kratt |
-| Ability icons | `ui/<hero>_q.svg`, `_w`, `_e` and `_r`, all four, drawn like the others |
+| Ability icons | `ui/<hero>_q.svg`, `_w`, `_e`, `_r` and `_innate`, all five, drawn like the others |
 | The face in a match, if the usual framing misses | `FACES` in `scripts/hud.gd`, and `LOW` in `scripts/lane_select.gd` for the lane screen |
 
 The hero and lane screens pick up a new hero from `HEROES`. A second support needs more than that: `line_up` in `scripts/game.gd` gives each side the first support it finds.

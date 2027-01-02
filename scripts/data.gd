@@ -16,6 +16,7 @@ const RULES := {
 	backdoor_cut = 0.6, sell_back = 0.6,
 	troop_hp_per_min = 0.07, troop_dmg_per_min = 0.08,
 	levels = [0, 250, 600, 1050, 1600, 2250, 3000, 3900, 4900, 6000, 7300, 8800, 10300, 11800, 13300, 14800, 16300, 17800, 19300, 20800],   # offerings earned to reach each level
+	innate_levels = [1, 7, 13],   # the hero levels at which the numbers of an innate passive that are lists move on to their next entry
 	ranks = 5, ult_levels = [6, 9, 12, 15, 18],   # each level gives a point. How far a basic ability goes, and the level each rank of an ultimate waits for
 }
 
@@ -108,6 +109,10 @@ const BANNER := { armor = 20.0, r = 26.0 }
 ## range 0 means centred on the hero, so it fires the moment the key is pressed.
 ## lock: follows an enemy hero. pick: cast on one hero or troop of either side, whoever is nearest the cursor.
 ## aim: what it covers when that is not a line. spot: a circle of w round the cursor. cone: out to its range. wall: a line of length w across the aim.
+##
+## innate: a passive every hero is to have besides those four. It works from the start, has no key and no ranks, and takes no points.
+## A number in it that is a list has one entry for each of `innate_levels`, so it grows with the hero's own level. Read them with Game.gift. Its icon is ui/<hero>_innate.svg.
+## `reach` in it is added to the hero's attack range.
 const HEROES := {
 	jacques = {
 		name = "Jacques", role = "Ranged skirmisher",
@@ -227,6 +232,7 @@ const HEROES := {
 
 ## How the numbers that grow are named to the player. pct shows a share as a percentage, unit follows the number.
 const RANKED := {
+	reach = { label = "Weapon reach" },
 	w = { label = "Radius" },
 	archers = { label = "Archers" },
 	men = { label = "Swordsmen" },
@@ -274,6 +280,10 @@ static func at_rank(a: Dictionary, what: String, rank: int) -> float:
 ## The numbers of an ability that grow, in the order RANKED has them.
 static func growing(a: Dictionary) -> Array:
 	return RANKED.keys().filter(func(k): return a.get(k) is Array)
+
+## Which entry of its lists an innate passive has come to at that level, counted from 1.
+static func innate_step(level: int) -> int:
+	return RULES.innate_levels.filter(func(l): return level >= l).size()
 
 static func plain(what: String, v: float) -> String:
 	return String.num(v * 100 if RANKED[what].has("pct") else v, 2).trim_suffix(".0")

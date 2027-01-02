@@ -136,6 +136,7 @@ func begin() -> void:
 		hud.skills[k].b.icon = load("res://ui/%s_%s.svg" % [pick, k.to_lower()])
 		var passive: bool = Data.HEROES[pick].abilities[k].has("passive")
 		hud.skills[k].key.text = "Passive" if passive else k
+	hud.show_innate(pick)
 	hud.skills.B.b.icon = load("res://ui/recall.svg")
 	hud.clear_start()
 	hud.start.visible = false
