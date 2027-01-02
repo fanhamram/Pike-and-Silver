@@ -3,6 +3,7 @@ extends SceneTree
 ## The host's news goes through bytes, as it would on the way to another computer, but without a network.
 
 var failed := 0
+var strayed := {}   ## "side shot" of every shot that flew after somebody that side could not see, if only for a while. There it goes where they were last seen, and it may still be behind when they come back into sight
 
 func _at(p: Dictionary) -> Unit:
 	return p.get("homing", p.get("lock", p.get("hop")))
@@ -63,10 +64,7 @@ func differs(g: Game, m: Mirror, team: int) -> Array[String]:
 	if flying.size() != c.projs.size():
 		out.append("%d shots, not %d" % [c.projs.size(), flying.size()])
 	for p in g.projs:
-		var tg: Unit = p.get("homing", p.get("lock", p.get("hop")))
-		if tg and not g.sees(team, tg):
-			continue  # flying after someone this side has lost sight of
-		if m.shots.has(p.nr) and m.shots[p.nr].pos.distance_to(p.pos) > 40:
+		if not strayed.has("%d %d" % [team, p.nr]) and m.shots.has(p.nr) and m.shots[p.nr].pos.distance_to(p.pos) > 40:
 			out.append("shot %s is %.1f off" % [p.look, m.shots[p.nr].pos.distance_to(p.pos)])
 	for k in Feed.SHARED:
 		if g.get(k) != c.get(k) and not (g.get(k) is float and absf(g.get(k) - c.get(k)) < 0.1):
@@ -128,6 +126,9 @@ func _init() -> void:
 			var moved := feed.moves(team, me, me.pos)
 			b = Time.get_ticks_usec()
 			spent[1] += b - a
+			for p in g.projs:
+				if _at(p) and not g.sees(team, _at(p)):
+					strayed["%d %d" % [team, p.nr]] = true
 			bytes[0] += said.size()
 			bytes[1] += moved.size()
 			if g.tick > 1:
