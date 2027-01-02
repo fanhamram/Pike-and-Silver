@@ -50,6 +50,7 @@ var last_hit := {}              ## unit id -> when it last attacked
 var shots := {}
 var traps := {}
 var wards: Array[Dictionary] = []
+var calls: Array[Dictionary] = []   ## calls for help on your side that are still to be seen
 var falling: Array[Dictionary] = []
 var sinking: Array[ShaderMaterial] = []   ## scenery that ducks when it would hide your hero
 var menhirs: Array[ShaderMaterial] = []   ## the standing stones

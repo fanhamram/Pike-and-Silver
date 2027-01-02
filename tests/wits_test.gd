@@ -166,5 +166,40 @@ func _init() -> void:
 		if all.size() == 2:
 			break
 	ok("its second great item keeps it alive", "crit" in all and "cheat" in all, all)
+	meet(six[0], six[1])
+	g.t = 200
+	for o in g.heroes:
+		put(o, o.home)
+	var you := g.heroes[0]
+	you.bot = ""
+	tower = g.next_target(0, 1)
+	var way := (GameMap.HOME[0] - tower.pos).normalized()
+	for i in 6:
+		put(g.heroes[i], tower.pos + way * (1500 + 500 * i))
+	g.heroes[2].hp *= 0.3
+	look()
+	ok("a call to an enemy tower is about taking it", g.call_out(you, tower.pos + way * 200) and g.calls[0].what == "take" and g.calls[0].on == tower, g.calls[0].what)
+	ok("the three nearest who are well come, and nobody else", g.calls[0].who == [g.heroes[1].id, g.heroes[3].id, g.heroes[4].id] and Calls.heard(g, g.heroes[5]).is_empty() and Calls.heard(g, g.heroes[2]).is_empty(), g.calls[0].who)
+	h = g.heroes[4]
+	h.plan_t = 99.0
+	h.lane = 3
+	decide(h)
+	ok("they go there, whatever lane they were in", h.order == "move" and h.goal.distance_to(tower.pos) < 1100 and h.lane == 1, [h.order, h.goal, h.lane])
+	ok("another call right away is not heard", not g.call_out(you, you.pos))
+	var feed := Feed.new(g)
+	var said: Dictionary = g.events.filter(func(e): return e.k == "call")[0]
+	ok("the other side does not hear of it", feed._secret(said, 1) and not feed._secret(said, 0))
+	g.t += Calls.LASTS + 1
+	ok("after a while they go back to their own work", Calls.heard(g, h).is_empty())
+	var them := g.heroes[6]
+	put(them, you.pos + Vector2(500, 0))
+	look()
+	g.call_out(you, them.pos + Vector2(60, 0))
+	ok("a call to an enemy hero is about attacking them", g.calls[0].what == "foe" and g.calls[0].on == them, g.calls[0].what)
+	put(them, them.home)
+	look()
+	g.t += Calls.EVERY
+	Net.order(g, Press.new(g, you), "call_out", [Vector2(-9e9, 5200)])
+	ok("a call from another computer stays on the map", g.calls[0].what == "here" and g.calls[0].pos.x == 0, g.calls[0].pos)
 	print("%d failed" % failed)
 	quit(failed)
