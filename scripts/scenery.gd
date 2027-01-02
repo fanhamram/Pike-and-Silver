@@ -22,7 +22,7 @@ const GRADE := { palm = Color(0.95, 0.94, 0.80), palm_twin = Color(0.95, 0.94, 0
 ## Each Greek piece and what stands in its place across the map.
 const TWIN := { olive = "palm", cypress = "palm_twin", rock_lime_a = "rock_sand_a", rock_lime_b = "rock_sand_b", column = "obelisk", temple = "hypostyle", lavender = "aloe", broom = "aloe", thyme = "tuft", stone_lime = "stone_sand", tuft = "tuft", bloom = "tuft", reed = "papyrus", lily = "lily", brush_greek = "brush_desert", menhir_0 = "menhir_0", menhir_1 = "menhir_1", menhir_2 = "menhir_2" }
 
-## The river between the two halves. It is only a look: everyone wades through it at full speed.
+## The river between the two halves. Everyone wades through it at full speed, except in the rain: then it carries them, see scripts/weather.gd.
 ## Its course bends round both shops and past the thick of the trees, and is the same seen from either side.
 ## It is written twice, here and in shaders/land.gdshaderinc. Change both together.
 const RIVER_HALF := 190.0
@@ -44,6 +44,14 @@ static func river_at(a: float) -> Vector2:
 	for b in BENDS:
 		mid += b[0] * sin(TAU / b[1] * a)
 	return Vector2(SIZE + (a + mid) * sqrt(2.0), SIZE + (a - mid) * sqrt(2.0)) / 2
+
+## Which way it flows at `p`: toward the south-east, along its bends.
+static func current(p: Vector2) -> Vector2:
+	var a := (p.x + p.y - SIZE) / sqrt(2.0)
+	var slope := 0.0
+	for b in BENDS:
+		slope += b[0] * TAU / b[1] * cos(TAU / b[1] * a)
+	return Vector2(1 + slope, 1 - slope).normalized()
 
 ## Above zero on The Balance's half.
 static func side(p: Vector2) -> float:

@@ -34,6 +34,7 @@ func _init() -> void:
 	_ship()
 	_rings()
 	_fires()
+	_storms()
 	_serpent()
 	print("%d failed" % failed)
 	quit(1 if failed else 0)
@@ -212,7 +213,7 @@ func _fires() -> void:
 	var rings := 0
 	for i in 60:
 		g.zones.clear()
-		Wilds.storm(g)
+		Wilds.strike(g)
 		var z: Dictionary = g.zones[0]
 		rings += int(GameMap.brush[z.strip].has("r"))
 		even = even and GameMap.brush_gap(z.strip, z.pos) < 0 and (g.zones.size() == 2 and GameMap.mir(z.pos).distance_to(g.zones[1].pos) < 1 and GameMap.brush_gap(g.zones[1].strip, g.zones[1].pos) < 0 or g.zones.size() == 1 and GameMap.mir(GameMap.brush_middle(z.strip)).distance_to(GameMap.brush_middle(z.strip)) < 1)
@@ -220,7 +221,7 @@ func _fires() -> void:
 	g.zones.clear()
 	g.next_bolt = 0.01
 	run(0.1)
-	ok("it comes when it is time, and is announced", g.zones.any(func(z): return z.look == "bolt") and g.next_bolt > F.every - 1, g.next_bolt)
+	ok("it comes when it is time, and is announced", g.zones.any(func(z): return z.look == "bolt") and g.next_bolt > Data.STORM.bolts - 1, g.next_bolt)
 	var n := GameMap.BRUSH_LANE.size() * 2   # the first away from the lanes, where no troops come by
 	var p := GameMap.brush_middle(n)
 	g.zones[0].strip = n
@@ -256,6 +257,61 @@ func _fires() -> void:
 	g.ignite(c, j, 1, 3, {})
 	run(0.5)
 	ok("and so does whoever is on fire", Wilds.burning(g, n))
+
+## Storms: when they come, how lightning goes with them, and what the rain does to the river and to burnt brush.
+func _storms() -> void:
+	var S := Data.STORM
+	fresh([{ id = "jacques", team = 0 }, { id = "condamne", team = 1 }])
+	var j := g.heroes[0]
+	ok("a match begins dry", Weather.wet(g) == 0 and Weather.dull(g) == 0 and Weather.damp(g) == 0)
+	var upstream := Scenery.river_at(-2600)
+	var wade := func(from: Vector2, to: Vector2) -> float:
+		put(j, from)
+		j.face = from.angle_to_point(to)
+		g.move(j, to)
+		run(1)
+		g.stop(j)
+		return j.pos.distance_to(from)
+	var dry: float = wade.call(upstream, Scenery.river_at(-1600))
+	g.next_storm = 0.01
+	var bolts := 0
+	var early := 0
+	var wet := 0.0
+	var began := g.t
+	var said := 0
+	g.events.clear()
+	for i in int((Weather.LONG + 2) / Game.STEP):
+		var had := g.next_bolt
+		g.step()
+		if g.next_bolt > had:
+			bolts += 1
+			early += int(Weather.wet(g) == 0)
+		wet = maxf(wet, Weather.wet(g))
+		said += int(g.events.any(func(e): return e.k == "storm"))
+		g.events.clear()
+	ok("then clouds gather, once, and it is announced", said == 1 and g.storm > began and g.next_storm > S.every - 3, g.next_storm)
+	ok("lightning strikes before the rain and during it, and not afterwards", bolts >= 2 and bolts <= 5 and early >= 1 and g.next_bolt == INF, [bolts, early])
+	ok("it rains hard, and stops", wet == 1 and Weather.wet(g) == 0 and Weather.damp(g) > 0.5)
+	g.zones.clear()
+	g.storm = g.t - S.gathers - 10
+	var down: float = wade.call(upstream, Scenery.river_at(-1600))
+	var up: float = wade.call(upstream, Scenery.river_at(-3600))
+	ok("in the rain the river carries whoever wades with it, and holds back whoever wades against it", down > dry + S.flow * 0.8 and up < dry - S.flow * 0.8, [up, dry, down])
+	put(j, upstream)
+	g.stop(j)
+	run(1)
+	ok("but nobody who stands still", j.pos == upstream)
+	var land := GameMap.at(1, GameMap.lengths[1] * 0.3)
+	var goal := GameMap.at(1, GameMap.lengths[1] * 0.3 + 600)
+	var walked: float = wade.call(land, goal)
+	g.storm = Weather.NEVER
+	ok("nor anyone on land", absf(walked - wade.call(land, goal)) < 1)
+	g.storm = g.t - S.gathers - 8
+	var F := Data.WILDFIRE
+	var n := GameMap.BRUSH_LANE.size() * 2
+	Wilds.kindle(g, n, GameMap.brush_middle(n))
+	run((F.burns + F.bare + F.grows) / F.rained + 0.5)
+	ok("burnt brush grows back sooner", not Wilds.burning(g, n) and Weather.wet(g) == 1)
 
 ## The rings of standing stones: when they carry a hero, what breaks it, and that both sides can walk in.
 func _rings() -> void:
