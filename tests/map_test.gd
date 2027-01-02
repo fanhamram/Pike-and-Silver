@@ -31,8 +31,191 @@ func run(s: float, f := Callable()) -> void:
 func _init() -> void:
 	_night()
 	_paths()
+	_ship()
+	_rings()
+	_fires()
 	print("%d failed" % failed)
 	quit(1 if failed else 0)
+
+## The ship of Isis: where it sails, who may claim it and what it gives.
+func _ship() -> void:
+	fresh()
+	var j := g.heroes[0]
+	var a := g.heroes[1]
+	var ends := [0, 0]
+	var wet := true
+	var boulders := 0
+	for i in 40:
+		var z := Wilds.launch(g)
+		ends[0 if z.from < 0 else 1] += 1
+		for k in 60:
+			var p := Wilds.ship_at(z, z.sail * k / 59.0)
+			wet = wet and absf(Scenery.river(p)) < 5
+			for n in GameMap.trees_near(p):
+				boulders += int(p.distance_to(Vector2(GameMap.trees[n].x, GameMap.trees[n].y)) < GameMap.trees[n].z + Data.SHIP.wide)
+	ok("ships come from both ends of the river by turns", ends == [20, 20], ends)
+	ok("and keep to the middle of it", wet and boulders == 0, boulders)
+	fresh()
+	j = g.heroes[0]
+	a = g.heroes[1]
+	g.next_ship = 0.5
+	run(1)
+	var z: Dictionary = g.zones.filter(func(o): return o.look == "ship")[0]
+	ok("one sets out when it is time", z.sail > 10 and g.next_ship == INF, z.sail)
+	put(j, z.pos + Vector2(120, 0))
+	run(4)
+	ok("nobody claims it before it lands", z.held == 0 and z.won < 0)
+	for h in [j, a]:
+		h.dmg = 0   # they are not here to fight
+	run(z.sail + 0.1, func(): put(j, z.pos + Vector2(120, 0)))
+	put(a, z.pos + Vector2(-120, 0))
+	var held: float = z.held
+	run(3, func():
+		put(j, z.pos + Vector2(120, 0))
+		put(a, z.pos + Vector2(-120, 0)))
+	ok("with heroes of both sides there nobody gets it", absf(z.held - held) < 0.05 and z.won < 0, z.held)
+	put(a, a.home)
+	z.gift = "swift"
+	var slow := g.speed(j)
+	run(2.6, func(): put(j, z.pos + Vector2(120, 0)))
+	ok("a side alone by it gets its gift", z.won == 0 and j.boon == "swift" and j.boon_t > 35 and a.boon_t <= 0, [z.won, j.boon_t])
+	ok("fair winds make faster", absf(g.speed(j) / slow - 1.2) < 0.01, g.speed(j) / slow)
+	run(3)
+	ok("then it is gone, and the next one waits its turn", not z in g.zones and g.next_ship > 100 and g.next_ship < 126, g.next_ship)
+	z = Wilds.launch(g, "swift")
+	put(j, j.home)
+	run(z.dur + 0.2)
+	ok("an offering nobody wants sinks", not z in g.zones and g.next_ship < INF, g.next_ship)
+	var hits := []
+	for gift in ["", "might"]:
+		a.hp = a.max_hp
+		j.boon = ""
+		if gift:
+			Wilds.give(g, 0, gift)
+		hits.append(g.damage(j, a, 100, "magic", { dot = true }))
+	ok("strength hits harder", absf(hits[1] / hits[0] - 1.15) < 0.01, hits)
+	put(j, GameMap.trails[1][0])   # away from the base, which heals as well
+	j.hp = 10
+	Wilds.give(g, 0, "health")
+	run(Data.GIFTS.health.time)
+	ok("healing gives back its share", j.hp > j.max_hp * 0.45 and j.hp < j.max_hp * 0.7, j.hp / j.max_hp)
+	ok("far from everyone a hero is unseen", not g.sees(0, a))
+	Wilds.give(g, 0, "sight")
+	ok("clear sight shows every enemy, and only to those who have it", g.sees(0, a) and not (g.sees(1, j) and j.pos.distance_to(a.pos) > 1500))
+	var had := j.earned
+	g.t = 600
+	Wilds.give(g, 0, "wealth")
+	ok("riches grow with the match", absf(j.earned - had - 200) < 0.5, j.earned - had)
+
+## Brush on fire: what starts it, that nobody hides in the ashes, and that it grows back.
+func _fires() -> void:
+	var F := Data.WILDFIRE
+	fresh([{ id = "jacques", team = 0 }, { id = "condamne", team = 1 }])
+	var j := g.heroes[0]
+	var c := g.heroes[1]
+	var even := true
+	var rings := 0
+	for i in 60:
+		g.zones.clear()
+		Wilds.storm(g)
+		var z: Dictionary = g.zones[0]
+		rings += int(GameMap.brush[z.strip].has("r"))
+		even = even and GameMap.brush_gap(z.strip, z.pos) < 0 and (g.zones.size() == 2 and GameMap.mir(z.pos).distance_to(g.zones[1].pos) < 1 and GameMap.brush_gap(g.zones[1].strip, g.zones[1].pos) < 0 or g.zones.size() == 1 and GameMap.mir(GameMap.brush_middle(z.strip)).distance_to(GameMap.brush_middle(z.strip)) < 1)
+	ok("lightning strikes mirrored strips, and no ring round a shop", even and rings == 0, rings)
+	g.zones.clear()
+	g.next_bolt = 0.01
+	run(0.1)
+	ok("it comes when it is time, and is announced", g.zones.any(func(z): return z.look == "bolt") and g.next_bolt > F.every - 1, g.next_bolt)
+	var n: int = g.zones[0].strip
+	var p := GameMap.brush_middle(n)
+	g.zones[0].pos = p
+	put(j, p)
+	put(c, p + Vector2(0, 400))
+	c.dmg = 0
+	j.dmg = 0
+	run(1)
+	ok("brush hides whoever waits in it", not g.sees(1, j) and j.hp > j.max_hp - 1)
+	run(F.warns - 1)
+	ok("the bolt hurts them and sets it alight", j.hp < j.max_hp - 50 and Wilds.burning(g, n), j.max_hp - j.hp)
+	j.hp = j.max_hp
+	run(F.gone + 0.2)
+	ok("soon they hide no more, and burn", g.sees(1, j) and g.brush_at(p) == -1 and GameMap.brush_at(p) == n and j.hp < j.max_hp - 20, j.max_hp - j.hp)
+	ok("and a computer player looks for other brush", g.brush_near(p, 300) != n)
+	run(F.burns + 2)
+	j.hp = j.max_hp
+	run(3)
+	ok("ashes hurt nobody", j.hp >= j.max_hp - 1)
+	run(F.bare + F.grows - 6)
+	ok("once it has grown back it hides them again", not g.sees(1, j) and g.brush_at(p) == n and not Wilds.burning(g, n))
+	g.next_bolt = INF
+	g.zones.clear()
+	g.uid += 1
+	g.zones.append({ id = g.uid, look = "cinders", pos = p + Vector2(0, 60), r = 120.0, t = 1.0, dur = 1.0, src = c, team = 1, dps = 1.0, cast = {} })
+	run(0.4)
+	ok("fire on the ground spreads to it", Wilds.burning(g, n))
+	g.zones.clear()
+	run(0.1)
+	g.ash.fill(0)
+	run(0.1)
+	g.ignite(c, j, 1, 3, {})
+	run(0.5)
+	ok("and so does whoever is on fire", Wilds.burning(g, n))
+
+## The rings of standing stones: when they carry a hero, what breaks it, and that both sides can walk in.
+func _rings() -> void:
+	fresh()
+	var j := g.heroes[0]
+	var a := g.heroes[1]
+	var w: Vector2 = GameMap.rings[0]
+	var e: Vector2 = GameMap.rings[1]
+	ok("the rings are each other's mirror image", GameMap.mir(w).distance_to(e) < 0.5 and GameMap.stones.size() == GameMap.RING_STONES.size() * 2)
+	var shut := 0
+	for team in 2:
+		for p in GameMap.rings:
+			for l in GameMap.LANES:
+				put(g.heroes[team], GameMap.at(l, GameMap.lengths[l] / 2))
+				var path := g.find_path(g.heroes[team], p)
+				shut += int(path.is_empty() or path[path.size() - 1].distance_to(p) > 40)
+	ok("both sides can walk into them from every lane", shut == 0, shut)
+	var crossings := func() -> int: return g.zones.filter(func(z): return z.look == "crossing").size()
+	put(j, w + Vector2(60, 20))
+	put(a, a.home)
+	run(4)
+	ok("by day the stones carry nobody", j.pos.distance_to(w) < 100 and crossings.call() == 0)
+	g.t = Data.RULES.day + 1
+	run(1.5)
+	ok("by night they begin once somebody stands still", crossings.call() == 1)
+	g.move(j, w + Vector2(-60, 0))
+	run(0.2)
+	ok("moving breaks it", crossings.call() == 0)
+	run(2)
+	var had: float = Wilds.crossing(g, j).t
+	g.damage(a, j, 20, "magic", { dot = true })
+	run(0.04)
+	ok("and so does a hit, after which it starts again", had < 1.5 and Wilds.crossing(g, j).t > 2.9, had)
+	run(2.6)
+	ok("it takes its full time again", j.pos.distance_to(w) < 100)
+	var from := j.pos
+	g.events.clear()
+	run(0.6)
+	ok("then it carries them to the same spot in the other ring", j.pos.distance_to(GameMap.mir(from)) < 30, j.pos)
+	ok("and both ends are told", g.events.filter(func(o): return o.k == "cross").size() == 2)
+	run(15)
+	ok("not back again at once", j.pos.distance_to(e) < 100 and crossings.call() == 0, j.crossed)
+	run(Data.RING.rests - 15 + 3.5)
+	ok("but after a rest", j.pos.distance_to(w) < 100)
+	put(a, e + Vector2(0, 30))
+	g.stop(a)
+	run(1)
+	g.t = Hours.ROUND - 1
+	run(3)
+	ok("at dawn they let go of whoever still waits", a.pos.distance_to(e) < 100 and crossings.call() == 0)
+	g.t = Data.RULES.day + 5
+	j.crossed = 0
+	put(j, w + Vector2(-500, -300))
+	var far := Scenery.river_at(3000)
+	var door := Errands._door(g, j, far)
+	ok("a computer player finds the quicker way through them", door and door.at == w and Errands._door(g, j, Scenery.river_at(-3000)).is_empty())
 
 ## Every trail can be walked from end to end by both teams, and is the same at the mirrored spot.
 func _paths() -> void:

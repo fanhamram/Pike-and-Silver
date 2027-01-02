@@ -44,6 +44,9 @@ func _ready() -> void:
 	clips.horn = _notes([196, 294], 0.9, true)
 	clips.dusk = _notes([147, 110, 73], 2.4)
 	clips.dawn = _notes([294, 370, 440, 587], 1.3)
+	clips.sistrum = _mix([0.9, 0.5, 1.0, 0.45, 0.9, 0.5, 1.0].map(func(k): return _mix([_noise(0.16, 0.95, 0.10 * k), _bell([3120 + 90 * k, 4410, 5870, 7390], 0.34)], 0.004)), 0.115)   # the rattle of Isis's priests
+	clips.thunder = _mix([_noise(0.12, 0.8, 0.9), _noise(1.6, 0.02, 1.1), _noise(1.2, 0.03, 0.6)], 0.05)
+	clips.stones = _mix([_notes([98, 147, 196, 294], 1.5), _bell([588, 881, 1176, 1764], 1.6)], 0.18)   # a hero crosses from one ring of stones to the other
 	clips.bad = _notes([220, 165], 0.22)
 	clips.catch = _noise(0.4, 0.45, 0.3)
 	clips.bellow = _throat(1.0, [[0.0, 62], [0.12, 104], [0.45, 92], [1.0, 48]], 0.30)

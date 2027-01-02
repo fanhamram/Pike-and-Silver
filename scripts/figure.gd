@@ -7,7 +7,7 @@ const CLIPS := {
 	idle = ["idle"], walk = ["walk", "run"], attack = ["attack", "attack1"], attack_left = ["attack_left", "attack"], Q = ["ability_q", "attack"], E = ["ability_e", "attack"],
 	R = ["ability_r", "attack"], W = ["ability_w", "attack"], stun = ["stun", "idle"], charge = ["charge", "ability_e", "run", "walk"],
 	beam = ["beam", "aim"], aim = ["aim", "idle"], ready = ["ready", "idle"], stalk = ["stalk", "walk"], whirl = ["whirl", "ability_r"], die = ["die", "stun"], rise = ["rise", "idle"], plant = ["plant", "idle"],
-	press = ["walk_aim", "walk"], guard = ["guard", "ability_w"], lift = ["lift", "idle"],
+	press = ["walk_aim", "walk"], guard = ["guard", "ability_w"], lift = ["lift", "idle"], wake = ["wake", "idle"],
 }
 ## The speed at which the feet in a hero's walk keep hold of the ground. It is the speed the clip was made for, see sculpt/.
 const STRIDE := { jacques = 325.0, augustine = 345.0, leshy = 330.0, kratt = 342.0, condamne = 328.0, osman = 330.0, corvino = 325.0, swan = 330.0, greenman = 340.0, jacinto = 330.0, kalthoff = 325.0, wolfe = 330.0, werewolf = 375.0 }
@@ -42,6 +42,7 @@ var who := ""
 var sub := ""
 var quirks: Quirks
 var turret: Turret  # on towers and guardians: what turns toward the target
+var gaze: Gaze  # on the two gods: what turns toward whom they look at
 var hurt := 0.0
 var backward := false    ## he walks backward, to keep his gun on someone behind him
 var pressing := 0.0      ## how far he has turned at the waist for that, 0 to 1
@@ -95,6 +96,13 @@ func stand() -> void:
 		turret = Turret.new()
 		s.add_child(turret)
 		turret.fit(s)
+
+## For a god on its throne.
+func face_up() -> void:
+	for s: Skeleton3D in find_children("*", "Skeleton3D", true, false):
+		gaze = Gaze.new()
+		s.add_child(gaze)
+		gaze.fit(s)
 
 ## Towers and guardians. Their feet stay where they were built; what stands on them turns to the target, gathers the shot and throws it.
 func guard(u: Unit, aimed: Vector2, dt: float, since: float) -> void:

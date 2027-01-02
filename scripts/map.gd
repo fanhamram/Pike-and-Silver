@@ -32,6 +32,15 @@ const TRAIL_HALF := 72.0      ## half the width of a trail
 const TRAIL_CLEAR := 135.0    ## how far from its middle no tree stands
 const TRAIL_OPEN := 215.0     ## and how far you can walk from its middle where it leads through the forest outside the map
 
+## The two rings of standing stones, in the river where it crosses a glade. [angle from the way the river runs, in degrees, and which of the three stones stands there].
+## They leave four ways in: along the river, wide enough for a ship, and where the trails come from.
+const RING_AT := -5200.0      ## along the river from the map's middle. The other is at the mirrored spot
+const RING_R := 240.0
+const RING_STONES := [[28.0, 0], [80.0, 2], [133.0, 1], [154.0, 0], [206.0, 1], [257.0, 2], [310.0, 0], [332.0, 1]]
+const STONE_R := 36.0         ## how much room a stone takes
+
+const FAIRWAY := 130.0        ## how far from the river's middle no boulder lies, so that a ship gets through
+
 const LANE_HALF := 165.0      ## half the width of the road
 const SAMPLE := 75.0          ## spacing of the points a lane is stored as
 const BASE_R := 2150.0        ## the wall is a quarter circle around the corner
@@ -62,6 +71,8 @@ static var lengths: Array[float] = []
 static var gates: Array[PackedFloat32Array] = [PackedFloat32Array(), PackedFloat32Array()]  ## angle of each lane's gate, seen from the base's corner
 static var camps: Array[Vector2] = []
 static var trees: PackedVector3Array = []   ## x, y, radius
+static var rings: Array[Vector2] = []       ## the middles of the two rings of standing stones
+static var stones: Array[Dictionary] = []   ## theirs: { kind, turn }, for the last of `trees`
 static var forest: PackedVector3Array = []  ## scenery outside the playable edge
 static var lane_dist := PackedFloat32Array()
 static var trails: Array[PackedVector2Array] = []   ## the line down the middle of each
@@ -275,7 +286,7 @@ static func _plant() -> void:
 			var d := road(p)
 			if d < 400 or trail(p) < TRAIL_CLEAR + size or glade(p) < size or in_base(p) >= 0 or p.distance_to(CORNER[0]) < BASE_R + 260 or is_outside(p):
 				continue
-			if n.get_noise_2d(p.x, p.y) < (-0.12 if d < 520 else 0.02):
+			if n.get_noise_2d(p.x, p.y) < (-0.12 if d < 520 else 0.02) or absf(Scenery.river(p)) < FAIRWAY:
 				continue
 			var ok := true
 			for c in camps:
@@ -288,6 +299,7 @@ static func _plant() -> void:
 				trees.append(Vector3(p.x, p.y, size))
 				var q := mir(p)
 				trees.append(Vector3(q.x, q.y, size))
+	_raise()
 	for i in trees.size():
 		var t := trees[i]
 		for y in range(int((t.y - 130) / 200), int((t.y + 130) / 200) + 1):
@@ -304,6 +316,24 @@ static func _plant() -> void:
 			if inside and (p.x < 0 or p.y < 0 or p.x > SIZE or p.y > SIZE or not is_outside(p) or road(p) < 540 or trail(p) < TRAIL_OPEN + 70 or glade(p) < 90 or in_base(p) >= 0):
 				continue
 			forest.append(Vector3(p.x, p.y, r.randf_range(62, 90)))
+
+## The standing stones. Each faces the middle of its ring with one carved side and the world with the other.
+static func _raise() -> void:
+	rings = [Scenery.river_at(RING_AT), Scenery.river_at(-RING_AT)]
+	var flow := (Scenery.river_at(RING_AT + 60) - Scenery.river_at(RING_AT - 60)).angle()
+	for s in RING_STONES:
+		var a: float = flow + deg_to_rad(s[0])
+		for i in 2:
+			var p := rings[i] + Vector2.from_angle(a + PI * i) * RING_R
+			trees.append(Vector3(p.x, p.y, STONE_R))
+			stones.append({ kind = s[1], turn = PI / 2 - a - PI * i })
+
+## The ring `p` is in, as far as `r` from its middle, or -1.
+static func ring_at(p: Vector2, r: float) -> int:
+	for i in rings.size():
+		if p.distance_to(rings[i]) < r:
+			return i
+	return -1
 
 static func _sow() -> void:
 	var strips := []

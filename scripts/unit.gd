@@ -181,6 +181,9 @@ var denies := 0
 var landed := 0
 var thrown := 0
 var healed := 0.0         ## health given to allies and to itself by its abilities
+var boon := ""            ## the ship of Isis's gift to this hero, one of `GIFTS`, while boon_t runs
+var boon_t := 0.0
+var crossed := 0.0        ## seconds until the standing stones carry this hero again
 # the computer player's notes
 var think := 0.0
 var flee := false

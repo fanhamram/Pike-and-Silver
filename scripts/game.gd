@@ -30,6 +30,10 @@ var camps: Array[Dictionary] = []
 var structs := [[], []]           ## [team][lane] -> { tower1, tower2, guardian, circle }
 var thrones: Array[Unit] = []
 var solid_structs: Array[Unit] = []
+var next_ship: float = Data.SHIP.first   ## seconds until the ship of Isis comes again
+var next_bolt: float = Data.WILDFIRE.first   ## seconds until lightning strikes brush
+var ash := PackedByteArray()      ## 1 for each strip of brush that has burnt down and hides nobody
+var ships := 0                    ## how many have come
 var winner := -1
 var rng := RandomNumberGenerator.new()
 var nav: Array[AStarGrid2D] = []
@@ -448,7 +452,7 @@ func mitigate(src: Unit, tg: Unit, amt: float, type: String) -> float:
 
 ## Drives the white health bars.
 func one_hit(h: Unit, tg: Unit) -> bool:
-	return (tg.maker == null or tg.team != h.team) and mitigate(h, tg, might(h) * (_boost(h) + headshot(h, tg)) * (2 * Data.CORVINO.part if h.sub == "corvino" else 1.0), "phys") >= tg.hp
+	return (tg.maker == null or tg.team != h.team) and mitigate(h, tg, might(h) * (_boost(h) + headshot(h, tg)) * (2 * Data.CORVINO.part if h.sub == "corvino" else 1.0), "phys") * (1 + Wilds.boon(h, "might")) >= tg.hp
 
 ## A hero's attack damage at this moment, with what Osman has gained by fighting and what Kratt has stolen.
 static func might(h: Unit) -> float:
@@ -589,6 +593,8 @@ func damage(src: Unit, tg: Unit, amt: float, type: String, opt := {}) -> float:
 		amt *= 1 - src.weak
 	if (opt.has("atk") or opt.has("cast")) and caught_out(src, tg):
 		amt *= 1 + gift(src, "caught")
+	if by_hero:
+		amt *= 1 + Wilds.boon(src, "might")
 	if on_hero:
 		if by_ability and tg.s.ward > 0:
 			amt *= 100.0 / (100.0 + tg.s.ward)
@@ -1025,6 +1031,7 @@ func _hero_down(h: Unit, by: Unit) -> void:
 	h.veil = 0
 	h.hid = 0
 	h.haste = 0
+	h.boon_t = 0
 	h.carried = null
 	h.recall = 0
 	h.stun = 0
@@ -1699,9 +1706,26 @@ func _spots(o: Unit, u: Unit) -> bool:
 		return false
 	return u.brush < 0 or u.brush == o.brush or u.stirred > 0
 
+## Which strip of brush hides whoever is at `p`, or -1. Unlike the map's own `brush_at` it leaves out what has burnt down.
+func brush_at(p: Vector2) -> int:
+	var n := GameMap.brush_at(p)
+	return -1 if n >= 0 and n < ash.size() and ash[n] else n
+
+## The strip nearest to `p` that hides anyone now and whose edge is within `reach`, or -1.
+func brush_near(p: Vector2, reach: float) -> int:
+	var b := -1
+	for n in GameMap.brush.size():
+		if n < ash.size() and ash[n]:
+			continue
+		var d := GameMap.brush_gap(n, p)
+		if d < reach:
+			reach = d
+			b = n
+	return b
+
 func _look() -> void:
 	for u in units:
-		u.brush = -1 if u.kind == "struct" else GameMap.brush_at(u.pos)  # a banner stands out above the brush
+		u.brush = -1 if u.kind == "struct" else brush_at(u.pos)  # a banner stands out above the brush
 	for u in units:
 		if not u.dead and (u.kind != "struct" or u.sub == "banner"):
 			_watch(u)
@@ -1920,6 +1944,7 @@ func step() -> void:
 	_separate()
 	_tick_projs(dt)
 	_tick_zones(dt)
+	Wilds.step(self, dt)
 	_tick_thrones(dt)
 	var keep: Array[Unit] = []
 	for u in units:
@@ -1994,7 +2019,7 @@ func _spawn_camp(i: int) -> void:
 func speed(u: Unit) -> float:
 	var boots := 1.0
 	if u.kind == "hero":
-		boots += (u.run if u.run_t > 0 else 0.0) + (u.s.swift if u.combat <= 0 else 0.0)
+		boots += (u.run if u.run_t > 0 else 0.0) + (u.s.swift if u.combat <= 0 else 0.0) + Wilds.boon(u, "swift")
 	return u.ms * boots * (1 + u.rally_by if u.rally > 0 else 1.0) * (1 + gift(u, "quick") if u.quick > 0 else 1.0) * (1 - u.slow if u.slow_t > 0 else 1.0) * (1 + Data.KRATT.stalk_speed * u.hid if u.veil > 0 else Data.KRATT.whirl_speed if u.whirl else 1.0)
 
 ## Turns a hero toward an angle, at the pace set by `turn` in Data. True once they face it closely enough to walk, strike or cast, as in Dota 2.
@@ -2088,6 +2113,9 @@ func _tick_hero(h: Unit, dt: float) -> void:
 	h.haste -= dt
 	h.wound -= dt
 	h.aims = false
+	h.crossed -= dt
+	if h.boon_t > 0:
+		Wilds.tick_boon(self, h, dt)
 	if h.loot > 0:
 		_count_loot(h)
 	if gift(h, "tough") > 0:
@@ -2653,6 +2681,8 @@ func _tick_zones(dt: float) -> void:
 				_blow_up(z)
 		elif z.look == "fort":
 			pass  # it only stands there
+		elif z.look in Wilds.LOOKS:
+			Wilds.tick(self, z, dt)
 		elif z.look == "brambles":
 			_tick_brambles(z, dt)
 		elif z.look == "hush":
@@ -2705,6 +2735,8 @@ func _tick_blaze(z: Dictionary) -> void:
 			z.t = K.cinders_time if z.look == "cinders" else K.pyre_time
 			z.dur = z.t
 		"cinders", "pyre":
+			if tick % 6 == 0:
+				Wilds.catch_fire(self, z.pos, z.r)
 			for u in _caught(z.pos, z.r, z.team):
 				ignite(z.src, u, z.dps, K.linger, z.cast)
 		"sheet":
@@ -2723,6 +2755,9 @@ func _tick_blaze(z: Dictionary) -> void:
 					emit("text", { id = u.id, pos = u.pos + Vector2(0, 110), s = "Armor melted", c = "fire" if hot else "gold" })
 				damage(z.src, u, z.dmg, "magic", { cast = z.cast, from = z.pos })
 		"wall":
+			if tick % 6 == 0:
+				for i in 7:
+					Wilds.catch_fire(self, z.ends[0].lerp(z.ends[1], i / 6.0), K.wall_half)
 			for u in _caught(z.pos, z.r + K.wall_half, z.team):
 				if Geometry2D.get_closest_point_to_segment(u.pos, z.ends[0], z.ends[1]).distance_to(u.pos) > K.wall_half + u.r:
 					continue

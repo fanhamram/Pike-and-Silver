@@ -22,6 +22,10 @@ var powder := Powder.new(self)    ## and Corvino's musket and smoke
 var clockwork := Clockwork.new(self)  ## and Kalthoff's gun, turrets and keg
 var thickets := Thickets.new(self)  ## and what the Green Man makes grow
 var beams := Beams.new(self)      ## and the towers'
+var wildfire := Wildfire.new(self)   ## brush on fire, and lightning
+var wonders := Wonders.new(self)  ## what the map itself brings: the ship of Isis
+var bases := Bases.new(self)      ## and the shrines'
+var idols := Idols.new(self)      ## and the two gods on their thrones
 var impacts := Impacts.new(self)  ## what a blow does to whoever it hits
 var edicts := Edicts.new(self)    ## and what Jacinto orders
 var sun := DirectionalLight3D.new()
@@ -43,6 +47,7 @@ var traps := {}
 var wards: Array[Dictionary] = []
 var falling: Array[Dictionary] = []
 var sinking: Array[ShaderMaterial] = []   ## scenery that ducks when it would hide your hero
+var menhirs: Array[ShaderMaterial] = []   ## the standing stones
 var brushes: Array[ShaderMaterial] = []   ## the plants heroes hide in
 var opened := PackedFloat32Array()        ## how far each strip of brush has opened up, counted from 1
 var map_mat := ShaderMaterial.new()
@@ -71,8 +76,10 @@ func _ready() -> void:
 	add_child(ink)
 	add_child(marks)
 	add_child(growths)
+	add_child(wonders)
 	add_child(winds)
 	add_child(flames)
+	add_child(wildfire)
 	add_child(risen)
 	add_child(bulwark)
 	add_child(hunt)
@@ -80,6 +87,8 @@ func _ready() -> void:
 	add_child(clockwork)
 	add_child(thickets)
 	add_child(beams)
+	add_child(bases)
+	add_child(idols)
 	add_child(impacts)
 	add_child(edicts)
 
@@ -169,6 +178,8 @@ func _lanterns(tex: Texture2D, k: float) -> void:
 		sight_pen.draw_texture_rect(tex, Rect2((p - Vector2.ONE * r) * k, Vector2.ONE * 2 * r * k), false, Color(0, a, 0))
 	for l in lanterns:
 		lamp.call(l.p, l.r, l.k)
+	for l in wonders.lamps():
+		lamp.callv(l)
 	for u in g.units:
 		if u.dead:
 			continue
@@ -310,6 +321,10 @@ func _scatter(piece: String, list: Array) -> void:
 	if piece.begins_with("brush"):
 		mat.shader = preload("res://shaders/brush.gdshader")
 		brushes.append(mat)
+	elif piece.begins_with("menhir"):
+		mat.shader = preload("res://shaders/menhir.gdshader")
+		mat.set_shader_parameter("feel_tex", from.get_active_material(0).roughness_texture)
+		menhirs.append(mat)
 	mat.set_shader_parameter("albedo_tex", from.get_active_material(0).albedo_texture)
 	mat.set_shader_parameter("sight", sight.get_texture())
 	mat.set_shader_parameter("noise", noise_tex)
@@ -439,6 +454,7 @@ func set_game(game: Game, hero: Unit) -> void:
 	growths.clear()
 	winds.clear()
 	flames.clear()
+	wildfire.clear()
 	risen.clear()
 	bulwark.clear()
 	hunt.clear()
@@ -446,8 +462,11 @@ func set_game(game: Game, hero: Unit) -> void:
 	clockwork.clear()
 	thickets.clear()
 	beams.clear()
+	bases.clear()
+	idols.clear()
 	impacts.clear()
 	edicts.clear()
+	wonders.clear()
 	for f in falling:
 		f.node.queue_free()
 	falling.clear()
@@ -594,14 +613,18 @@ func frame(dt: float) -> void:
 	growths.frame(dt)
 	winds.frame(dt)
 	flames.frame(dt)
+	wildfire.frame(dt)
 	risen.frame(dt)
 	bulwark.frame(dt)
 	hunt.frame(dt)
 	powder.frame(dt)
 	thickets.frame(dt)
 	beams.frame(dt)
+	bases.frame(dt)
+	idols.frame(dt)
 	impacts.frame(dt)
 	edicts.frame(dt)
+	wonders.frame(dt)
 
 func arrive(id: int) -> void:
 	arrived[id] = clock
@@ -642,12 +665,20 @@ func _waking(u: Unit, live: Dictionary, dt: float) -> void:
 func _struct_down(u: Unit, live: Dictionary) -> void:
 	live[u.id] = true
 	var f: Node3D = figures.get(u.id)
+	if u.sub == "throne" and f is Figure and f.player:  # a god comes apart where it sits
+		idols.down(u, f)
+		return
 	if f is Figure:
-		falling.append({ node = f, t = 0.0, h = f.height })
+		if u.sub == "circle":  # it lies flat already, so it breaks where it is
+			bases.broke(u)
+			f.queue_free()
+		else:
+			falling.append({ node = f, t = 0.0, h = f.height })
 		f = null
 	if f == null:
 		f = Figures.rubble(u)
 		f.position = Vector3(u.pos.x, 0, u.pos.y)
+		f.rotation.y = -u.face if u.sub == "circle" else 0.0
 		add_child(f)
 		figures[u.id] = f
 
@@ -659,7 +690,11 @@ func _struct(u: Unit, f: Figure, dt: float) -> void:
 		f.scale = Vector3.ONE * (1.03 if u.hurt > 0 else 1.0)
 		f.rotation.y = -PI / 2 - 0.2  # the flag flies across the view, whoever planted it
 		return
-	if f.turret:
+	if u.sub == "circle" and f.player:
+		bases.shrine(u, f, dt)
+	elif u.sub == "throne" and f.player:
+		idols.throne(u, f, dt)
+	elif f.turret:
 		f.player.active = f.visible
 		if f.visible:
 			f.guard(u, at(u.target) if u.target else u.pos, dt, clock - last_hit.get(u.id, -9.0))
@@ -779,7 +814,7 @@ func _zones() -> void:
 			_trap(z.id, z.pos, 1.0)
 			if Sides.foe(z.team):
 				marks.reach(z.pos, z.r, Marks.THEIRS, 0.8, 0, 0, 4)
-		elif z.look == "smite":
+		elif z.look == "smite" and not g.thrones[z.team].dead:
 			marks.area(z.pos, z.r - 15, Sides.area(z.team, -1), 1, 1 - z.t / z.dur, clock * 0.02)
 	for h in g.heroes:
 		if not h.dead and h.root > 0 and h.root_look == "snare" and shown(h):
@@ -803,7 +838,7 @@ func _shots() -> void:
 		if not p.has("node"):
 			p.node = Figures.shot(p)
 			p.shown_at = p.pos
-			p.h0 = (190.0 if p.look == "bolt" else 58.0) if p.has("homing") else 80.0
+			p.h0 = (190.0 if p.look == "bolt" else Hunt.MUZZLE if p.look == "scatter" else 58.0) if p.has("homing") else 80.0
 			p.off = Vector2.ZERO
 			p.born = clock
 			p.d0 = maxf(1, p.pos.distance_to(p.homing.pos)) if p.has("homing") else 1.0

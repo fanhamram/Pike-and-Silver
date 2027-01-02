@@ -103,6 +103,11 @@ func _marks() -> void:
 			var at: Vector2 = c.pos * k + Vector2(-Look.bold.get_string_size(s, 0, -1, 13).x / 2, 5)
 			marks.draw_string_outline(Look.bold, at, s, 0, -1, 13, 4, dark)
 			marks.draw_string(Look.bold, at, s, 0, -1, 13)
+	_ashes(k)
+	_rings(k, dark)
+	for z in g.zones:
+		if z.look == "ship":
+			_ship(z, k, dark)
 	for u in g.units:
 		if u.dead or not g.sees(me.team, u):  # what the others see is on it even while smoke hides it from you
 			continue
@@ -126,3 +131,51 @@ func _marks() -> void:
 	marks.draw_polyline(q, Color(1, 1, 1, 0.85), 1)
 	if lid > 0:
 		_lid()
+
+## Brush that has burnt down, and where lightning is about to strike.
+func _ashes(k: float) -> void:
+	for z in world.g.zones:
+		if z.look == "bolt":
+			marks.draw_circle(z.pos * k, 3.5 + 2.5 * absf(sin(world.clock * 8)), Color(1, 0.85, 0.4, 0.9))
+		elif z.look == "wildfire":
+			var hot: bool = z.dur - z.t < Data.WILDFIRE.burns
+			var c := Color("ff8a3a") if hot else Color(Color("1c1512"), clampf(z.t / Data.WILDFIRE.grows, 0, 1))
+			var b: Dictionary = GameMap.brush[z.strip]
+			if b.has("r"):
+				marks.draw_arc(b.c * k, b.r * k, b.turn, b.turn + TAU / GameMap.RING_PARTS, 9, c, 4.5)
+			else:
+				var d: Vector2 = (b.b - b.a).normalized() * GameMap.BRUSH_R
+				marks.draw_line((b.a - d) * k, (b.b + d) * k, c, 4.5)
+
+## The rings of standing stones: pale by day, alight while they are open, and beating while somebody is crossing.
+func _rings(k: float, dark: Color) -> void:
+	var open := Hours.is_night(world.g.t)
+	var busy := world.g.zones.any(func(z): return z.look == "crossing")
+	var r := 6.5 + (1.8 * absf(sin(world.clock * 7)) if busy else 0.0)
+	var c: Color = Data.RING.c if open else Color("b9b2aa")
+	for p in GameMap.rings:
+		for i in 8:
+			marks.draw_circle(p * k + Vector2.from_angle(TAU * (i + 0.5) / 8) * r, 2.6, dark)
+		for i in 8:
+			marks.draw_circle(p * k + Vector2.from_angle(TAU * (i + 0.5) / 8) * r, 1.6, c)
+		if open:
+			marks.draw_circle(p * k, 2.4, c)
+
+## The ship of Isis in the color of what it brings, and the place it is bound for.
+func _ship(z: Dictionary, k: float, dark: Color) -> void:
+	var c := Wonders.colour(z.gift)
+	var beat := 0.5 + 0.5 * sin(world.clock * 5)
+	if z.won < 0:
+		marks.draw_arc(z.pos * k, 8 + 2.5 * beat, 0, TAU, 20, dark, 3.5, true)
+		marks.draw_arc(z.pos * k, 8 + 2.5 * beat, 0, TAU, 20, c, 2, true)
+	var p := Wilds.ship_at(z, maxf(0, z.sail)) * k
+	for grow in [1.0, 0.0]:
+		var pts := [PackedVector2Array([Vector2(-7, 1), Vector2(7, 1), Vector2(4, 5), Vector2(-4, 5)]), PackedVector2Array([Vector2(0, -8), Vector2(6, -1), Vector2(0, -1)])]
+		for shape: PackedVector2Array in pts:
+			for i in shape.size():
+				shape[i] += p
+			if grow:
+				shape.append(shape[0])
+				marks.draw_polyline(shape, dark, 4, true)
+			else:
+				marks.draw_colored_polygon(shape, c)

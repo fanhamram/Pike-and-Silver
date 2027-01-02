@@ -12,7 +12,7 @@ func _init() -> void:
 	var spots := {}
 	for t in GameMap.trees:
 		spots[Vector2i(roundi(t.x), roundi(t.y))] = ""
-	var tall := ["olive", "cypress", "rock_lime_a", "rock_lime_b", "column", "palm", "palm_twin", "rock_sand_a", "rock_sand_b", "obelisk", "temple", "hypostyle", "sphinx"]
+	var tall := ["olive", "cypress", "rock_lime_a", "rock_lime_b", "column", "palm", "palm_twin", "rock_sand_a", "rock_sand_b", "obelisk", "menhir_0", "menhir_1", "menhir_2", "temple", "hypostyle", "sphinx"]
 	var loose := []
 	for n in all:
 		ok("the model %s is there" % n, ResourceLoader.exists("res://scenery/%s.glb" % n), str(all[n].size()))

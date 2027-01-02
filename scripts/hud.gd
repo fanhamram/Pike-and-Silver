@@ -31,6 +31,9 @@ var info_text := Look.label("", 17, Color("24382c"))
 var info_ranks := GridContainer.new()  ## the numbers that grow, rank by rank
 var info_note := Look.label("", 16, Color("24382c"), Look.bold)
 var telling := ""           ## the ability the cursor is on
+var gift := PanelContainer.new()       ## what the ship of Isis gave you, while it lasts
+var gift_name := Look.label("", 19, Look.INK, Look.bold)
+var gift_text := Look.label("", 15, Look.DIM)
 var channel := VBoxContainer.new()
 var channel_name := Look.shadowed(Look.label("", 20, Look.INK, Look.bold))
 var channel_bar := ProgressBar.new()
@@ -42,6 +45,7 @@ var faces := {}             ## close-ups of their faces, for the bottom of the s
 var pictures := {}          ## both of those for everything a hero has been seen in
 var wearing := {}           ## what each of them wears in theirs
 var front := false          ## the first screen is showing
+var closet: Wardrobe       ## while the wardrobe is open, otherwise null
 var lanes: LaneSelect             ## while you choose your lane, otherwise null
 var friends: Friends              ## while you meet others to play with, otherwise null
 var from_above: ImageTexture      ## the whole map, for choosing a lane on
@@ -191,7 +195,9 @@ func _deck() -> void:
 func _skill(k: String) -> Control:
 	var b := Button.new()
 	b.focus_mode = Control.FOCUS_NONE
-	b.custom_minimum_size = Vector2(62, 72) if k != "B" else Vector2(48, 72)
+	var small := k == "B" and AbilityIcon.PAINTED  # a square beside the others
+	b.custom_minimum_size = Vector2(62, 72) if k != "B" else Vector2(48, 48 if small else 72)
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	b.expand_icon = true
 	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	for st in ["normal", "hover", "pressed", "disabled"]:
@@ -209,9 +215,10 @@ func _skill(k: String) -> Control:
 	n.set_anchors_preset(Control.PRESET_FULL_RECT)
 	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	n.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	n.offset_bottom = -10 if AbilityIcon.PAINTED else 0  # in the middle of the picture, not of the dots too
 	b.add_child(n)
 	var key := Look.shadowed(Look.label(k, 15, Look.GOLD, Look.bold))
-	key.position = Vector2(5, 42)
+	key.position = Vector2(5, 27 if small else 42)
 	b.add_child(key)
 	var armed := Panel.new()
 	armed.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -241,11 +248,9 @@ func _innate_box() -> Control:
 	var p := PanelContainer.new()
 	p.custom_minimum_size = Vector2(48, 48)
 	p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	p.add_theme_stylebox_override("panel", Look.flat(Color("2f5040"), 24, Look.LINE, 1, 7))
+	p.add_theme_stylebox_override("panel", Look.flat(Color("2f5040"), 24, Look.LINE, 2, 7))
 	p.get_theme_stylebox("panel").set_content_margin_all(7)
 	var pic := TextureRect.new()
-	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.add_child(pic)
 	var n := Look.shadowed(Look.label("", 22, Look.INK, Look.bold))
 	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -263,7 +268,7 @@ func show_shape() -> void:
 	in_shape = me.shape()
 	face.texture = faces.get(in_shape)
 	for k in ["Q", "W", "E", "R"]:
-		skills[k].b.icon = load("res://ui/%s_%s.svg" % [in_shape, k.to_lower()])
+		AbilityIcon.put(skills[k].b, in_shape, k)
 		skills[k].key.text = "Passive" if Data.of(me).abilities[k].has("passive") else k
 	if telling:
 		_tell(telling)
@@ -271,7 +276,9 @@ func show_shape() -> void:
 ## Puts the picked hero's innate passive in its box. One who has none yet shows no box.
 func show_innate(id: String) -> void:
 	innate.box.visible = Data.HEROES[id].has("innate")
-	innate.pic.texture = load("res://ui/%s_innate.svg" % id) if innate.box.visible else null
+	if innate.box.visible:
+		AbilityIcon.show(innate.pic, id, "innate", AbilityIcon.ROUND)
+		innate.box.get_theme_stylebox("panel").set_content_margin_all(2 if AbilityIcon.painting(id, "innate") else 7)
 
 func _refresh_innate(me: Unit) -> void:
 	var every := int(Game.gift(me, "every"))
@@ -280,7 +287,7 @@ func _refresh_innate(me: Unit) -> void:
 	# attacks left until the next headshot, what Kratt has stolen, the armor Augustine has for now, or the seconds that Osman has left or the Green Man stays quick
 	innate.n.text = str(every - me.tally) if every > 0 and not full else "%.1f" % me.doomed.t if me.doomed else "%.1f" % me.quick if me.quick > 0 else "+%d" % roundi(held) if held > 0 else ""
 	full = full or me.quick > 0  # its frame is gold while it lasts
-	innate.pic.modulate = Look.GOLD if full and not innate.n.text else Color(1, 1, 1, 0.45) if innate.n.text else Color.WHITE
+	innate.pic.modulate = AbilityIcon.lit(innate.pic.texture, full, innate.n.text != "")
 	if Game.gift(me, "caught") > 0:  # Jacinto: someone in sight has just used an ability
 		full = main.g.heroes.any(func(o): return not o.dead and main.g.caught_out(me, o) and main.g.makes_out(me, o) and o.pos.distance_to(me.pos) < 1100)
 	innate.box.get_theme_stylebox("panel").border_color = Look.GOLD if full else Look.LINE
@@ -387,8 +394,22 @@ func _middle() -> void:
 	channel_bar.add_theme_stylebox_override("fill", Look.flat(Look.GOLD, 5))
 	channel.add_child(channel_bar)
 	channel.visible = false
-	for c in [tip, channel, info]:
+	gift.add_theme_stylebox_override("panel", Look.flat(Color(Look.PANEL, 0.92), 8, Look.LINE, 2, 12))
+	gift.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var both := VBoxContainer.new()
+	both.add_theme_constant_override("separation", -3)
+	both.add_child(gift_name)
+	both.add_child(gift_text)
+	gift.add_child(both)
+	gift.visible = false
+	_pin(gift, Control.PRESET_CENTER_BOTTOM, Vector2(-385, -152))
+	for c in [tip, channel, info, gift]:
 		play.add_child(c)
+
+## What a gift of the ship of Isis does.
+static func gift_says(id: String) -> String:
+	var d: Dictionary = Data.GIFTS[id]
+	return d.text % roundi(d.n * 100) if "%d" in d.text else d.text
 
 func feed(s: String) -> void:
 	var l := Look.shadowed(Look.label(s, 23, Look.INK, Look.bold))
@@ -458,10 +479,14 @@ func refresh() -> void:
 	shop_button.pivot_offset = shop_button.size / 2
 	shop_button.modulate = Color(1.35, 1.2, 0.8) if g.at_shop(me) else Color.WHITE
 	var fading := me.veil > 0 and me.hid < 1
-	channel.visible = me.recall > 0 or not me.cast.is_empty() or fading or me.mute > 0
+	var over := Wilds.crossing(g, me)
+	channel.visible = me.recall > 0 or over or not me.cast.is_empty() or fading or me.mute > 0
 	if me.recall > 0:
 		channel_name.text = "Recall %.1f" % me.recall
 		channel_bar.value = 1 - me.recall / me.recall_max
+	elif over:
+		channel_name.text = "Crossing %.1f" % maxf(0, over.t)
+		channel_bar.value = 1 - over.t / over.dur
 	elif me.cast:
 		channel_name.text = Data.of(me).abilities[me.cast.key].name
 		channel_bar.value = 1 - me.cast.t / me.cast.dur
@@ -474,6 +499,11 @@ func refresh() -> void:
 	var k := [0, 0]
 	for h in g.heroes:
 		k[0 if h.team == me.team else 1] += h.kills
+	gift.visible = me.boon_t > 0 and not me.dead
+	if gift.visible:
+		gift_name.text = "%s  %d" % [Data.GIFTS[me.boon].name, ceili(me.boon_t)]
+		gift_name.modulate = Wonders.colour(me.boon)
+		gift_text.text = gift_says(me.boon)
 	clock.text = "%d    %d:%02d    %d" % [k[0], int(g.t / 60), int(g.t) % 60, k[1]]
 	dial.t = g.t
 	var l := main.going if main.bound else GameMap.nearest_lane(me.pos)
@@ -870,6 +900,7 @@ func profile_screen(tab := "orders") -> void:
 func clear_start() -> void:
 	lanes = null
 	friends = null
+	closet = null
 	front = false
 	for c in start.get_children():
 		start.remove_child(c)
@@ -877,9 +908,9 @@ func clear_start() -> void:
 
 func wardrobe() -> void:
 	clear_start()
-	var w := Wardrobe.new()
-	start.add_child(w)
-	w.setup(self)
+	closet = Wardrobe.new()
+	start.add_child(closet)
+	closet.setup(self)
 
 func first_screen() -> void:
 	clear_start()
@@ -991,11 +1022,7 @@ func _abilities(id: String) -> Control:
 		v.add_theme_constant_override("separation", 6)
 		var head := HBoxContainer.new()
 		head.add_theme_constant_override("separation", 10)
-		var pic := TextureRect.new()
-		pic.texture = load("res://ui/%s_%s.svg" % [id, k.to_lower()])
-		pic.custom_minimum_size = Vector2(44, 44)
-		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		head.add_child(pic)
+		head.add_child(AbilityIcon.square(id, k, 48))
 		head.add_child(Look.label(k, 24, Look.GOLD, Look.title))
 		head.add_child(Look.label(a.name + (" (passive)" if a.has("passive") else ""), 18, Look.INK, Look.bold))
 		v.add_child(head)
@@ -1013,11 +1040,7 @@ func _innate(id: String) -> Control:
 	if not Data.HEROES[id].has("innate"):
 		return row
 	var a: Dictionary = Data.HEROES[id].innate
-	var pic := TextureRect.new()
-	pic.texture = load("res://ui/%s_innate.svg" % id)
-	pic.custom_minimum_size = Vector2(44, 44)
-	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	row.add_child(pic)
+	row.add_child(AbilityIcon.square(id, "innate", 48))
 	row.add_child(Look.label(a.name + " (innate)", 18, Look.INK, Look.bold))
 	var text := Look.wrap(Look.label(Data.ability_text(a), 15, Look.DIM), 100)
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL

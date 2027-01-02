@@ -109,7 +109,7 @@ Make `sculpt/<hero>_moves.py`. It ends in `CLIPS`, which gives each animation it
 | What their shots look like | `shot` in their `HEROES` entry, drawn by `shot` in `scripts/figures.gd` |
 | What their weapon sounds like where it lands | `LANDS` in `scripts/main.gd` |
 | Effects | a script of their own, as `scripts/winds.gd` is for Kratt. Their colours come from `Sides`, see below |
-| Ability icons | `ui/<hero>_q.svg`, `_w`, `_e`, `_r` and `_innate`, all five, drawn like the others |
+| Ability icons | `sculpt/icons/abilities/<hero>_q.glsl`, `_w`, `_e`, `_r` and `_innate`, all five, painted like the others. See "The abilities' pictures" in the README |
 | The face in a match, if the usual framing misses | `FACES` in `scripts/hud.gd`, and `LOW` in `scripts/lane_select.gd` for the lane screen |
 
 The hero and lane screens pick up a new hero from `HEROES`. Each side gets one hero who has `support = true`, and the two sides never the same one (`line_up` in `scripts/game.gd`).

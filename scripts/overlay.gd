@@ -124,6 +124,10 @@ func _draw() -> void:
 	for u in world.g.units:
 		if not u.dead and world.shown(u) and world.in_view(u.pos, 150) and not (world.me and Game.dimmed(world.me, u.pos, u.r)):
 			_bar(u)
+	for z in world.g.zones:
+		if z.look == "ship" and z.won < 0 and world.in_view(z.pos, 200):
+			_gift(z)
+	_stones()
 	for t in texts:
 		var p := world.on_screen(t.p, 90 + (1.1 - t.l) * 70)
 		if t.get("jump"):
@@ -144,6 +148,30 @@ func _silenced(at: Vector2, k: float, c: Color, a: float, left: float) -> void:
 	draw_circle(at, 20 * k, Color(Color("0a120d"), 0.9 * a))
 	draw_texture_rect(SILENCED, Rect2(at - Vector2(13, 12) * k, Vector2(26, 26) * k), false, Color(c.lightened(0.25), a))
 	draw_arc(at, 20 * k, -PI / 2, -PI / 2 + TAU * left, 28, Color(c, a), 3.5 * k, true)
+
+## What the ship brings, written over the place where it lands.
+func _gift(z: Dictionary) -> void:
+	var p := world.on_screen(z.pos, 330 if z.sail <= 0 else 20)
+	var c := Wonders.colour(z.gift)
+	_say(p, Data.GIFTS[z.gift].name, 24, c)
+	_say(p + Vector2(0, 21), "Lands in %d" % ceili(z.sail) if z.sail > 0 else "Stand by it to claim it", 17, Look.INK, 0.9)
+
+## What the standing stones do, for whoever walks in among them.
+func _stones() -> void:
+	var me := world.me
+	if me == null or me.dead:
+		return
+	var n := GameMap.ring_at(me.pos, GameMap.RING_R + 40)
+	if n < 0 or Wilds.crossing(world.g, me):
+		return
+	var p := world.on_screen(GameMap.rings[n] - Vector2(0, GameMap.RING_R), 190)
+	var c: Color = Data.RING.c
+	if not Hours.is_night(world.g.t):
+		_say(p, "The stones sleep until night", 19, Look.INK, 0.85)
+	elif me.crossed > 0:
+		_say(p, "They carry you again in %d" % ceili(me.crossed), 19, c, 0.9)
+	else:
+		_say(p, "Stand still inside to cross the map", 21, c)
 
 func _cracked(p: Vector2, k: float, c: Color) -> void:
 	var half := [Vector2(-9, -9), Vector2(-1, -10), Vector2(2, -4), Vector2(-3, 0), Vector2(1, 5), Vector2(-1, 11), Vector2(-7, 5), Vector2(-9, 0)]
