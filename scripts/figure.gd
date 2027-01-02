@@ -141,6 +141,8 @@ const REST := {
 	wolfe = { Q = 0.43, W = 0.38, E = 0.48, R = 0.0 }, werewolf = { Q = 0.39, W = 0.66, E = 0.8, R = 0.0 },
 	jacinto = { Q = 0.54, W = 0.52, E = 0.58, R = 0.72 },
 }
+## The ability behind a spin, a sweep or a flight through the air, for somebody who comes into view in the middle of it.
+const MIDWAY := { augustine = "Q", kratt = "Q", wolfe = "W", werewolf = "Q" }
 ## And how long after a blow, standing still.
 const FOLLOW := { leshy = 0.6 }
 ## How long after a fight a hero stays ready for the next, before they stand at ease.
@@ -267,6 +269,8 @@ func _hero(u: Unit, sp: float, moving: bool, dt: float, since: float) -> void:
 		quirks.loose = false
 		quirks.turned = 0.0
 	var flies: bool = not u.dash.is_empty() and u.dash.has("v")  # thrown back or leaping: that is part of the ability's own clip
+	if not casts and (u.spin or u.sweep or flies):
+		was_cast = MIDWAY.get(who, was_cast)
 	if changing > 0:
 		changing = 0.0 if moving or casts or flies or u.wind > 0 or u.stun > 0 else changing - dt
 		if changing > 0:

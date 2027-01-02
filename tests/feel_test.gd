@@ -179,6 +179,26 @@ func _init() -> void:
 		await process_frame
 	Engine.time_scale = 1
 	ok("and goes again by itself", not is_instance_valid(news))
+	var midway := []
+	for who in Figure.MIDWAY:  # seen for the first time in the middle of an ability
+		fresh("wolfe" if who == "werewolf" else who)
+		if who == "werewolf":
+			m.me.know(3)
+			m.g.change(m.me, who)
+		if who == "augustine":
+			m.me.spin = { t = 0.2, hit = [], dir = 0.0 }
+		elif who == "kratt":
+			m.me.sweep = { t = 0.2, hit = [], dir = 0.0 }
+		else:
+			m.me.dash = { v = Vector2(500, 0), t = 0.2 }
+		var f := Figures.make(m.me)
+		root.add_child(f)
+		f.pose(m.me, m.me.pos, 0.0, 0.1, 9.0)
+		f.pose(m.me, m.me.pos, 0.1, 0.1, 9.0)
+		if f.clip != Figure.MIDWAY[who] or not f.player.is_playing():
+			midway.append([who, f.clip])
+		f.free()
+	ok("whoever comes into view in the middle of an ability is shown doing it", midway.is_empty(), str(midway))
 	for what in Sounds.TAKES:
 		if m.sounds.made[what].is_empty():
 			ok("there is a sound for " + what, false)
