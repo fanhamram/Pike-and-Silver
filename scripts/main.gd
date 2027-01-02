@@ -510,7 +510,7 @@ func _aim(h: Unit, key: String, to: Vector2, foe: bool) -> void:
 			on.reach(p, a.range, c, 0.7)
 		on.area(p + d * minf(a.range, p.distance_to(to)), wide, c, 1, done, turn)
 	elif a.get("aim") == "cone":
-		on.sweep(p, a.range * 0.3, a.range, d.angle() - Data.CONDAMNE.melt_arc / 2, Data.CONDAMNE.melt_arc, c, 1, done)
+		on.sweep(p, a.range * 0.3, a.range, d.angle() - a.get("arc", Data.CONDAMNE.melt_arc) / 2, a.get("arc", Data.CONDAMNE.melt_arc), c, 1, done)
 	elif a.get("aim") == "wall":
 		if not foe:
 			on.reach(p, a.range, c, 0.7)
@@ -540,7 +540,7 @@ func _events() -> void:
 	for e in g.events:
 		if _unseen(e):
 			continue
-		var seen: bool = e.has("pos") and world.in_view(e.pos, 100)
+		var seen: bool = e.has("pos") and world.in_view(e.pos, 100) and not (me and Game.dimmed(me, e.pos, 60))
 		var mine: bool = me != null and e.get("id", -1) == me.id
 		match e.k:
 			"atk":
@@ -652,6 +652,27 @@ func _events() -> void:
 					world.look_at_point = me.pos
 				if seen:
 					_ring(e.pos, 110, 0.7, Color("aae1ff"))
+			"bounce":
+				if seen:
+					world.powder.bounce(e)
+					sounds.play("ping", 0.9 if e.look == "pair" else 0.55 if e.look == "stray" else 0.4, 1 + 0.12 * e.n + randf_range(-0.05, 0.05))
+			"bless":
+				if seen:
+					world.powder.bless(e)
+					sounds.play("bell", 1.1, 1 + 0.1225 * e.n)
+					world.shake = maxf(world.shake, 3)
+			"smoke":
+				if seen:
+					world.puff(e.pos, 20, null, 9, Color("6d5a50"), 240, 7, 0.5)
+					sounds.play("clash", 0.7, 0.7)
+					sounds.play("hiss", 1.2)
+			"blind":
+				if mine:
+					hud.overlay.glare = 1.25
+					peek = Vector2.INF
+					sounds.play("ringing", 1.2)
+				if (seen or mine) and g.heroes.any(func(h): return h.id == e.id and world.shown(h)):
+					hud.overlay.word(e.pos + Vector2(0, -90), "Blinded", Sides.of(e.team, Powder.LIGHT), 26)
 			"fort":
 				if seen:
 					_ring(e.pos, e.r, 0.5, Sides.mark(e.team, Bulwark.STEEL))
@@ -715,7 +736,7 @@ func _events() -> void:
 		told_mend.clear()
 
 ## What a blow sounds like where it lands, by who struck it. Anyone not named here sounds like a blade up close and like a shot from afar.
-const LANDS := { swan = "heavy", augustine = "blade", kratt = "blade", pike = "blade", leshy = "soft", condamne = "sear", jacques = "shot", sprite = "blade", stump = "blade", risen = "blade" }
+const LANDS := { swan = "heavy", augustine = "blade", kratt = "blade", pike = "blade", leshy = "soft", condamne = "sear", jacques = "shot", corvino = "shot", sprite = "blade", stump = "blade", risen = "blade" }
 
 func _lands(who: String) -> String:
 	return LANDS.get(who, "blade" if Data.HEROES.has(who) and Data.HEROES[who].proj <= 0 else "shot")
@@ -789,6 +810,9 @@ func _attack_seen(e: Dictionary) -> void:
 		sounds.play("bow", 0.8)
 	elif e.sub == "swan":
 		sounds.play("scythe", 0.35, 0.8)
+	elif e.sub == "corvino":
+		world.powder.fire(e)
+		sounds.play("bang", 0.75, 1.0 if e.get("again") else 1.1)
 	elif e.sub == "risen":
 		sounds.play("clash", 0.2)
 	elif e.sub == "shot" and e.team == 0:
@@ -825,6 +849,25 @@ func _ability_seen(e: Dictionary) -> void:
 	if e.sub == "osman":
 		if e.key == "Q":
 			sounds.play("volley", 1.2)
+		return
+	if e.sub == "corvino":
+		if e.key == "Q":
+			world.powder.fire(e, 1.5)
+			world.powder.fire(e.merged({ again = true }), 1.5)
+			sounds.play("bang", 1.3)
+			sounds.play("boom", 0.5, 1.3)
+			world.shake = maxf(world.shake, 4)
+		elif e.key == "W":
+			sounds.play("wind", 0.35, 1.5)
+		elif e.key == "E":
+			world.powder.flash(e)
+			sounds.play("flare", 1.2, 1.3)
+			sounds.play("bang", 0.7, 1.5)
+		else:
+			world.powder.fire(e, 1.6, true)
+			sounds.play("bang", 1.4, 0.85)
+			sounds.play("bell", 1.2, 0.75)
+			world.shake = maxf(world.shake, 8)
 		return
 	if e.sub == "swan":
 		if e.key == "Q":

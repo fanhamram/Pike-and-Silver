@@ -17,6 +17,7 @@ var winds := Winds.new(self)      ## and what Kratt's do
 var flames := Flames.new(self)    ## and Condamne's fire
 var risen := Risen.new(self)      ## and Osman's dead
 var bulwark := Bulwark.new(self)  ## and Swan's shield and wagons
+var powder := Powder.new(self)    ## and Corvino's musket and smoke
 var beams := Beams.new(self)      ## and the towers'
 var impacts := Impacts.new(self)  ## what a blow does to whoever it hits
 var sun := DirectionalLight3D.new()
@@ -70,6 +71,7 @@ func _ready() -> void:
 	add_child(flames)
 	add_child(risen)
 	add_child(bulwark)
+	add_child(powder)
 	add_child(beams)
 	add_child(impacts)
 
@@ -128,10 +130,11 @@ func _make_sight() -> void:
 		if me == null:
 			sight_pen.draw_rect(Rect2(0, 0, 208, 208), Color.WHITE)
 			return
-		for u in g.units:
-			var r := Game.sight(u) if u.team == me.team else 260.0 if u.revealed > 0 and u.kind == "hero" else 0.0
-			if r > 0 and not u.dead:
-				sight_pen.draw_texture_rect(tex, Rect2((u.pos - Vector2.ONE * r) * k, Vector2.ONE * 2 * r * k), false))
+		for u in [me] if dim() else g.units:
+			if u.dead or u.team != me.team and (u.revealed <= 0 or u.kind != "hero"):
+				continue
+			var v := Game.view(u) if u.team == me.team else [u.pos, 260.0]
+			sight_pen.draw_texture_rect(tex, Rect2((v[0] - Vector2.ONE * v[1]) * k, Vector2.ONE * 2 * v[1] * k), false))
 
 # ---------------------------------------------------------------- scenery
 
@@ -392,6 +395,7 @@ func set_game(game: Game, hero: Unit) -> void:
 	flames.clear()
 	risen.clear()
 	bulwark.clear()
+	powder.clear()
 	beams.clear()
 	impacts.clear()
 	for f in falling:
@@ -410,7 +414,11 @@ func at(u: Unit) -> Vector2:
 	return u.prev.lerp(u.pos, blend)
 
 func shown(u: Unit) -> bool:
-	return me == null or g.sees(me.team, u)
+	return me == null or (g.sees(me.team, u) if u.kind == "struct" else g.makes_out(me, u))
+
+## Whether the player sees only a small place round their hero: they are blinded, or in an enemy's smoke.
+func dim() -> bool:
+	return me != null and not me.dead and (me.blind_t > 0 or me.smoke_t > 0)
 
 func ground_at(screen: Vector2) -> Vector2:
 	var o := cam.project_ray_origin(screen)
@@ -456,6 +464,9 @@ func frame(dt: float) -> void:
 				_struct_down(u, live)
 			continue
 		if not shown(u):
+			if figures.has(u.id) and g.sees(me.team, u):  # only the player cannot see them, and not for long
+				live[u.id] = true
+				figures[u.id].visible = false
 			continue
 		live[u.id] = true
 		var p := at(u)
@@ -520,6 +531,7 @@ func frame(dt: float) -> void:
 	flames.frame(dt)
 	risen.frame(dt)
 	bulwark.frame(dt)
+	powder.frame(dt)
 	beams.frame(dt)
 	impacts.frame(dt)
 
@@ -732,6 +744,9 @@ func _shots() -> void:
 			if p.look == "cannonball":
 				h += sin(f * PI) * 90
 		p.node.position = Vector3(q.x, h, q.y)
+		p.node.visible = me == null or not Game.dimmed(me, q, 30)
+		if not p.node.visible:
+			continue
 		var back := -Vector2.from_angle(p.a)
 		match p.look:
 			"arrow":
@@ -753,6 +768,9 @@ func _shots() -> void:
 				p.node.rotation = Vector3(clock * 7, -p.a, clock * 5)
 				_tail(q, back, 170, 40, Sides.of(p.team, Color("9a3fc0")), 0.5, h)
 				_tail(q, back, 95, 17, Sides.of(p.team, Color("7df0b0")), 0.75, h)
+			"lead", "stray", "pair", "blessed":
+				p.node.rotation.y = -p.a
+				powder.ball(p, q, h, back)
 			"ball": _tail(q, back, 40, 6, Color("fff0c8"), 0.7, h)
 			"head":
 				_tail(q, back, 150, 22, Sides.of(p.team, Color("ffb52e")), 0.5, h)

@@ -1,8 +1,9 @@
-"""Corvino, a guardsman of the Pope: a black helmet with a tall comb, a cloth mask he breathes through, black armor over slashed silk, and a musket with two locks.
+"""Corvino, a guardsman of the Pope: a black helmet with a tall comb, a cloth mask he breathes through, black armor over a close suit of slit silk, and a musket with two locks.
 python corvino.py out.pkl [final]
 
 Jason's picture shows a troop of them, and every man in it wears his own mix of crimson, orange, yellow and purple. In those he looked too much
 like Augustine, so he wears what his name and the cardinal in the same picture suggest (corvino: raven black): black silk slashed over cardinal red, red stockings and gloves, and silver for gold.
+The men in the picture wear breeches and sleeves as wide as Augustine's. His are cut close to the arm and the leg, so that he has a lean outline of his own, and his armor is shaped to that.
 From the references. The helmet is a foot soldier's burgonet of about 1580: a one-piece skull with a high comb, a peak, a flaring neck guard, and hinged cheek pieces pierced with
 five holes in a cross, as on one from the arsenal of Solothurn. The keys of Saint Peter are beaten into its sides, where the Pope's guards still wear a badge today. The breastplate is
 a peascod, drawn to a ridge and a point at the waist, its edges rolled over and filed like rope. Papal guards wore theirs blued almost black with gilt lines; his lines are silver. Plates on the thighs (tassets) hang from
@@ -22,12 +23,19 @@ DOG = [A([.020, y, -.047]) for y in (.196, .332)]   # where each lock's dog, the
 
 def own(J, HC):
     "his own bones: the bag he breathes from and its front, which swells, the two dogs of the gun, and what swings at his belt"
-    h, c = J['hips'], J['chest']; return [('Bag', 'Chest', BAG(J)), ('Breath', 'Bag', BAG(J) + A([0, .0, -.01])), ('Sword', 'Hips', h + A([.215, .060, .040])), ('Flask', 'Hips', h + A([-.250, .060, -.020])), ('DogA', 'Weapon', DOG[0]), ('DogB', 'Weapon', DOG[1])]
+    h, c = J['hips'], J['chest']; return [('Bag', 'Chest', BAG(J)), ('Breath', 'Bag', BAG(J) + A([0, .0, -.01])), ('Sword', 'Hips', h + A([.215, .060, .040])), ('Flask', 'Hips', h + A([-.250, .060, -.020])), ('DogA', 'Weapon', DOG[0]), ('DogB', 'Weapon', DOG[1])] + [('Cape%s%d' % (c, i + 1), 'Cape%s%d' % (c, i) if i else 'Chest', cape_at(u, CAPE_V[i])) for c, u in zip('LMR', CAPE_U) for i in range(4)]
 def BAG(J): return A([.050, J['chest'][1] + .135, .262])
+
+# the cape: a piece of a cone round his back. How far down it is, v, from 0 at the neck to 1 at the hem behind his knees, gives how far out it hangs and how far round him it reaches
+CAPE_Y, CAPE_V, CAPE_U = (1.666, .640), (.10, .33, .56, .78, 1.), (.85, 0., -.85)   # where its bones are: three strings of four
+def cape_r(v): return prof(v, [(0, .150), (.045, .205), (.10, .262), (.16, .276), (.26, .282), (.36, .290), (.50, .306), (1., .410), (1.2, .45)])
+def cape_w(v): return prof(v, [(0, .98), (.05, .90), (.10, .84), (.17, .78), (.30, .81), (.45, .88), (.60, .93), (.80, .97), (1., 1.), (1.2, 1.)])
+def cape_fold(u, v): return prof(v, [(.06, 0), (.16, .004), (.30, .008), (.50, .016), (1., .036), (1.2, .040)]) * (.72 * np.cos(u * 10.5 + .35 + .5 * np.sin(v * 3)) + .28 * np.sin(u * 17 + 1.1 - v * 2))
+def cape_at(u, v): a = u * cape_w(A([v]))[0]; r = cape_r(A([v]))[0]; return A([r * np.sin(a), CAPE_Y[0] + (CAPE_Y[1] - CAPE_Y[0]) * v, -.80 * r * np.cos(a)])
 
 def build():
     K = kit(S, own); K.py = lambda x, y, z: A([x, y + K.up, z]); K.sec = lambda P, f=.80: (np.arctan2(P[:, 0], P[:, 2] / f), np.hypot(P[:, 0], P[:, 2] / f))
-    armor(K); belt(K); head(K); arms(K); legs(K); musket(K); return K
+    armor(K); cape(K); belt(K); head(K); arms(K); legs(K); musket(K); return K
 
 def rope(a, b, r, turns): return np.hypot(a, b) - r * (1 + .04 * np.sin(turns))   # an edge turned over and filed like rope, along where two surfaces meet
 def roped(c, k, turns, w): s = sst(-.5, .5, np.sin(turns)); return mix(c, mix(tone(k + .30, 'blued'), tone(k - .22, 'blued'), s), .85 * np.clip(w, 0, 1))   # the strands of it, painted
@@ -44,12 +52,12 @@ def keys_(X, Y, k=1.):
 def armor(K):
     J, HC, hk, add, Wt, value, metal, dy, py, sec = K.J, K.HC, K.hk, K.add, K.Wt, K.value, K.metal, K.up, K.py, K.sec; blued = metal('blued')
     # ------------------------------------------------------------ breast and back: one outline, the front lying a little over the back at the sides
-    pp = [(1.015, .222), (1.035, .204), (1.065, .184), (1.11, .192), (1.20, .226), (1.30, .256), (1.39, .262), (1.455, .236), (1.505, .176), (1.545, .126), (1.60, .112)]; SH = J['shoulder']
+    pp = [(1.015, .206), (1.035, .189), (1.065, .171), (1.11, .175), (1.20, .203), (1.30, .234), (1.39, .245), (1.455, .228), (1.505, .175), (1.545, .126), (1.60, .112)]; SH = J['shoulder']
     def pl(P):
-        th, r = sec(P); a = np.abs(th); y = P[:, 1] - dy; y1 = y + .050 * np.exp(-(a / .42) ** 2) * sst(1.20, 1.06, y); pod = np.exp(-(a / .62) ** 2); R = prof(y1, pp) + .040 * pod * sst(1.00, 1.11, y) * sst(1.44, 1.16, y) + .010 * np.exp(-(a / .075) ** 2) * sst(1.02, 1.08, y) * sst(1.50, 1.40, y) + .006 * sst(1.66, 1.62, a)
+        th, r = sec(P); a = np.abs(th); y = P[:, 1] - dy; y1 = y + .050 * np.exp(-(a / .42) ** 2) * sst(1.20, 1.06, y); pod = np.exp(-(a / .62) ** 2); R = prof(y1, pp) + .032 * pod * sst(1.00, 1.11, y) * sst(1.44, 1.16, y) + .010 * np.exp(-(a / .075) ** 2) * sst(1.02, 1.08, y) * sst(1.50, 1.40, y) + .006 * sst(1.66, 1.62, a)
         return th, r, y, y1, R
     def body(P): th, r, y, y1, R = pl(P); return (r - R) * .80
-    def hole(P): X = np.abs(P[:, 0]); return np.where(X > .10, .118 - np.hypot(P[:, 1] - SH[1] + .022, (P[:, 2] - SH[2]) * 1.05 - .004) - .05 * np.maximum(.20 - X, 0), -.1)   # the armholes: above 0 inside them
+    def hole(P): X = np.abs(P[:, 0]); return np.where(X > .10, .110 - np.hypot(P[:, 1] - SH[1] + .022, (P[:, 2] - SH[2]) * 1.05 - .004) - .05 * np.maximum(.20 - X, 0), -.1)   # the armholes: above 0 inside them
     def plate(P):
         th, r, y, y1, R = pl(P); b = (r - R) * .80; d = smax(b, np.maximum(1.020 - y1, y - 1.600), .004); h_ = hole(P); d = smax(d, h_, .004); an = np.arctan2(P[:, 1] - SH[1], P[:, 2] - SH[2])
         d = np.minimum(d, np.where(np.abs(P[:, 0]) > .13, rope(b + .002, h_, .0105, an * 26), 9.)); return np.minimum(d, rope(b - .001, y1 - 1.022, .0085, th * 60))
@@ -61,16 +69,16 @@ def armor(K):
     wP = Wt(Spine=lambda P: .75 * sst(1.20 + dy, 1.02 + dy, P[:, 1]), Chest=lambda P: 1 - .75 * sst(1.20 + dy, 1.02 + dy, P[:, 1]), Hips=lambda P: .35 * sst(1.07 + dy, 1.00 + dy, P[:, 1]))
     add('plate', plate, (-.32, .955 + dy, -.26), (.32, 1.61 + dy, .29), 2100, wP, platep, h=.0052, res=1.15); K.body = body
     # a shirt under it, seen only in the armholes, and the seat of the breeches
-    add('shirt', lambda P: np.minimum(ell(P, py(0, 1.38, 0), (.245, .15, .15)), cap(np.abs(P) * [1, 1, 0] + P * [0, 0, 1], py(.12, 1.47, -.01), SH * [1, 1, 1], .075, .085)), (-.36, 1.25 + dy, -.18), (.36, 1.56 + dy, .18), 200, Wt(Chest=1), K.cloth('sleeve', k0=-.10), h=.008, res=.6)
-    def seat(P): x = np.abs(P[:, 0]); th = np.arctan2(P[:, 0], P[:, 2]); d = smax(blend(.05, ell(P, J['hips'] + A([0, -.030, -.018]), (.200, .135, .172)), ell(P, J['hips'] + A([0, .04, -.006]), (.170, .09, .148))), body(P) + .014 - .10 * sst(1.000, .945, P[:, 1] - dy), .012); return d + .010 * np.exp(-(x / .012) ** 2) - .004 * np.sin(th * 26) * sst(-.04, .05, P[:, 1] - J['hips'][1])
+    add('shirt', lambda P: np.minimum(ell(P, py(0, 1.38, 0), (.228, .15, .15)), cap(np.abs(P) * [1, 1, 0] + P * [0, 0, 1], py(.12, 1.47, -.01), SH * [1, 1, 1], .075, .085)), (-.36, 1.25 + dy, -.18), (.36, 1.56 + dy, .18), 200, Wt(Chest=1), K.cloth('sleeve', k0=-.10), h=.008, res=.6)
+    def seat(P): x = np.abs(P[:, 0]); th = np.arctan2(P[:, 0], P[:, 2]); d = smax(blend(.05, ell(P, J['hips'] + A([0, -.030, -.018]), (.176, .128, .146)), ell(P, J['hips'] + A([0, .04, -.006]), (.158, .09, .132))), body(P) + .014 - .10 * sst(1.000, .945, P[:, 1] - dy), .012); return d + .010 * np.exp(-(x / .012) ** 2) - .004 * np.sin(th * 26) * sst(-.04, .05, P[:, 1] - J['hips'][1])
     def seatp(t): k = value(t) - .03; x = t['P'][:, 0]; c = tone(k, 'trunk'); return mix(c, tone(k * .9 - .02, 'lining'), .8 * np.exp(-(x / .0055) ** 2))
     add('seat', seat, (-.22, .80 + dy, -.215), (.22, 1.10 + dy, .19), 380, Wt(Hips=1), seatp, h=.0074, res=1.)
     # ------------------------------------------------------------ the ruff: a long strip of starched linen set in figures of eight, higher behind
     N = 21; RC = py(0, 1.577, .014)
     def rf(P): q = P - RC; th = np.arctan2(q[:, 0], q[:, 2]); r = np.hypot(q[:, 0], q[:, 2]); return th, r, q[:, 1] + .010 * np.cos(th) * sst(.05, .18, r) + .004
     def ruff(P):
-        th, r, y = rf(P); a = .0055 + .0190 * sst(.095, .165, r); w = np.sin(N * th); w = np.sign(w) * np.abs(w) ** .8; R = .186 + .004 * np.cos(N * th * 2); sl = 1 / np.sqrt(1 + (a * N / np.maximum(r, .05) * np.cos(N * th)) ** 2); return smax((np.abs(y - a * w) * sl - .0052) * .8, np.maximum(r - R, .078 - r), .004)
-    def ruffp(t): th, r, y = rf(t['P']); k = value(t); k = .30 + .72 * k - .20 * sst(.165, .10, r); c = tone(k, 'white'); return mix(c, tone(k + .2, 'white'), .6 * sst(.0035, .002, np.abs(r - .176)))
+        th, r, y = rf(P); a = .0055 + .0165 * sst(.092, .148, r); w = np.sin(N * th); w = np.sign(w) * np.abs(w) ** .8; R = .165 + .004 * np.cos(N * th * 2); sl = 1 / np.sqrt(1 + (a * N / np.maximum(r, .05) * np.cos(N * th)) ** 2); return smax((np.abs(y - a * w) * sl - .0052) * .8, np.maximum(r - R, .078 - r), .004)
+    def ruffp(t): th, r, y = rf(t['P']); k = value(t); k = .30 + .72 * k - .20 * sst(.148, .095, r); c = tone(k, 'white'); return mix(c, tone(k + .2, 'white'), .6 * sst(.0035, .002, np.abs(r - .155)))
     add('ruff', ruff, RC - [.20, .065, .20], RC + [.20, .065, .20], 1520, Wt(Neck=.55, Chest=.45), ruffp, h=(.0046, .0040, .0046), res=1.15)
     # ------------------------------------------------------------ the strap his sword hangs by: over the right shoulder, across the breast to the left hip, and back up
     def onto(x, y, out, back=False):
@@ -80,19 +88,41 @@ def armor(K):
     def strp(t): T, s, n = sl(t['P']); k = value(t); c = tone(k, 'leather') * [.92, .84, .84]; c = mix(c, tone(k + .22, 'leather'), .7 * sst(.0026, .0014, np.abs(np.abs(s) - .0155)) * (np.sin(T * 1050) > -.1)); r = np.hypot(((T * 46) % 1 - .5) / 46 * 2.35, s); return dark(mix(c, tone(k + .18 + 6 * (.007 - r), 'gilt'), sst(.0078, .0064, r)), sst(.0092, .0052, r), .4)
     lo, hi = around(strap, .05); add('strap', lambda P: (lambda T, s, n: smax(np.abs(s) - .0225, n - .0085 - .002 * np.exp(-((np.abs(s) - .018) / .004) ** 2), .004))(*sl(P)), lo, hi, 640, wP, strp, h=.0052)
 
+def cape(K):
+    "a soldier's cape of black wool lined with cardinal red, as long as his knees. It hangs from the shoulders behind, so that his arms and his waist stay clear of it. On its back it has the keys of Saint Peter, one silver and one gold: the Pope's soldiers were called clavisignati, those signed with the keys, for wearing them on their clothes"
+    add, Wt, value, metal = K.add, K.Wt, K.value, K.metal; gold = metal('gilt')
+    def uv(P): a = np.arctan2(P[:, 0], -P[:, 2] / .80); v = (CAPE_Y[0] - P[:, 1]) / (CAPE_Y[0] - CAPE_Y[1]); return a / cape_w(v), v, np.hypot(P[:, 0], P[:, 2] / .80)
+    def hem(u): return 1. - .060 * np.abs(u) ** 3
+    def f(P):
+        u, v, r = uv(P); d = np.abs(r - cape_r(v) - cape_fold(u, v)) * .64 - .0075; e = np.maximum((np.abs(u) - 1) * .20, np.maximum(-v, v - hem(u)) * .9); return smax(d, e, .008)
+    def paint(t):
+        u, v, r = uv(t['P']); k = value(t); out = r > cape_r(v) + cape_fold(u, v); e = np.minimum((1 - np.abs(u)) * .20, (hem(u) - v) * 1.0)   # how far from the edge
+        c = tone(k + .01, 'sleeve'); band = sst(.040, .037, e) * sst(.0135, .0165, e); c = mix(c, tone(k + .02, 'band'), band); ln = np.maximum(sst(.0035, .0020, np.abs(e - .0125)), sst(.0030, .0016, np.abs(e - .0410)))
+        X, Y = t['P'][:, 0], 1.318 - t['P'][:, 1]; a, b = keys_(X, -Y, 2.35); m0, m1 = sst(.0022, -.0012, a), sst(.0022, -.0012, b); rim = sst(.0100, .0070, np.minimum(a, b)); c = mix(c, tone(k * .6 - .05, 'sleeve'), rim)   # sewn on, with a dark edge
+        c = mix(c, tone(k + .16, 'gilt'), m0); c = mix(c, tone(k + .16, 'gold'), np.where(a < .004, 0., m1)); c = mix(c, tone(k + .10, 'gilt'), ln); inn = mix(tone(k + .04, 'lining'), tone(k + .05, 'gilt'), sst(.0100, .0080, e)); return np.where(out[:, None], c, inn)
+    def rows(v): m = A([(a + b) / 2 for a, b in zip(CAPE_V, CAPE_V[1:])]); m = np.r_[.085, m]; return np.stack([np.interp(v, m, np.eye(5)[i]) for i in range(5)], 1)   # the chest, then the four bones of a string
+    def cols(u): q = np.clip(np.abs(u) / .85, 0, 1); return dict(L=np.where(u > 0, q, 0), M=1 - q, R=np.where(u < 0, q, 0))
+    w = {'Cape%s%d' % (c, i): (lambda P, c=c, i=i: (lambda u, v, r: cols(u)[c] * rows(v)[:, i])(*uv(P))) for c in 'LMR' for i in range(1, 5)}
+    add('cape', f, (-.40, .58, -.40), (.40, 1.685, .03), 2300, Wt(Chest=lambda P: rows(uv(P)[1])[:, 0], **w), paint, h=.0062, res=.95, stuff=dict(sleeve='wool', lining='damask'))
+    # a silver rose on each shoulder holds it to the backplate, clear of where the butt of the musket goes
+    for s, x in (('L', 1), ('R', -1)):
+        n = nrm(A([.50 * x, .45, -.74])); c = cape_at(.86 * x, .078) + n * .0085; e1 = nrm(np.cross(n, [0, 0, 1.])); e2 = np.cross(n, e1)
+        def rose(P, c=c, n=n, e1=e1, e2=e2): q = P - c; h = q @ n; a, b = q @ e1, q @ e2; r = np.hypot(a, b); th = np.arctan2(a, b); R = .0245 + .0022 * np.abs(np.cos(2.5 * th)) - .0016; d = smax(r - R, np.abs(h) - .0070 - .0045 * np.sqrt(np.clip(1 - (r / .026) ** 2, 0, 1)) * (.55 + .45 * np.abs(np.cos(2.5 * th))), .004); return np.minimum(d, ell(P, c + n * .0100, (.0085,) * 3))
+        add('rose' + s, rose, c - .042, c + .042, 190, Wt(Chest=1), gold, h=.0036, res=1.1)
+
 def belt(K):
     "round the waist of the armor, and what hangs there: the sword, a powder flask, and a dagger across the small of his back"
     J, add, Wt, value, metal, dy, py, sec = K.J, K.add, K.Wt, K.value, K.metal, K.up, K.py, K.sec; gold, steel, leather = metal('gilt'), metal('steel', k0=-.08), K.cloth('leather')
     Y0 = 1.066
     def bl(P): th, r = sec(P); y = P[:, 1] - dy - Y0 + .030 * np.exp(-(th / .5) ** 2) - .008 * np.cos(th); return th, r, y
-    def f(P): th, r, y = bl(P); return smax(np.abs((r - .196 - .034 * np.exp(-(th / .60) ** 2) - .010 * np.exp(-(th / .08) ** 2) - .15 * np.abs(y)) * .80) - .010 - .002 * np.exp(-((np.abs(y) - .019) / .004) ** 2), np.abs(y) - .0240, .004)
+    def f(P): th, r, y = bl(P); return smax(np.abs((r - .1845 - .034 * np.exp(-(th / .60) ** 2) - .010 * np.exp(-(th / .08) ** 2) - .15 * np.abs(y)) * .80) - .010 - .002 * np.exp(-((np.abs(y) - .019) / .004) ** 2), np.abs(y) - .0240, .004)
     def fp(t): th, r, y = bl(t['P']); k = value(t); c = tone(k - .04, 'leather') * [.86, .78, .80]; return mix(c, tone(k + .2, 'leather'), .7 * sst(.0026, .0014, np.abs(np.abs(y) - .0165)) * (np.sin(th * 150) > 0))
     wB = Wt(Hips=.5, Spine=.5); add('belt', f, (-.25, 1.00 + dy, -.21), (.25, 1.12 + dy, .25), 380, wB, fp, h=.005)
-    bz = .205; bc = py(0, Y0 - .022, bz)
+    bz = .199; bc = py(0, Y0 - .022, bz)
     def buckle(P): q = P - bc; d = smax(rbox(P, bc, (.040, .034, .010), .008), -rbox(P, bc + [0, 0, .01], (.026, .020, .03), .005), .003); d = np.minimum(d, cap(P, bc + [-.032, 0, .005], bc + [.034, 0, .011], .0055, .004)); return np.minimum(d, np.min([ell(P, bc + [a * .038, b * .032, .004], (.009, .009, .009)) for a in (-1, 1) for b in (-1, 1)], 0))
     add('buckle', buckle, bc - .07, bc + .07, 260, wB, gold, h=.0036, res=1.2)
     # ---- the sword: slim, a swept guard, a fluted pommel. It points back and down
-    g0 = py(.246, 1.045, .075); sd = nrm(A([.16, -.72, -.66])); L = Limb(g0, g0 + sd, (1., 0, .2)); sx, sz = L.x, L.z
+    g0 = py(.246, 1.045, .075); sd = nrm(A([.24, -.80, -.55])); L = Limb(g0, g0 + sd, (1., 0, .2)); sx, sz = L.x, L.z
     def loc(P): q = P - g0; return q @ sx, q @ sd, q @ sz
     def blade(P):
         a, y, b = loc(P); d = smax(np.hypot(a / 1.0, b / .62) - prof(y, [(.0, .0225), (.45, .0185), (.66, .0120), (.70, .0070)]), np.maximum(.004 - y, y - .700), .004) * .7
@@ -104,7 +134,7 @@ def belt(K):
     G = [curve([at_(0, .000, -.088), at_(0, -.006, -.045), at_(0, .004, 0), at_(0, .010, .045), at_(0, .004, .090)], 14), curve([at_(0, .004, .030), at_(0, -.030, .064), at_(0, -.085, .056), at_(0, -.120, .020)], 14), curve([at_(0, .004, -.036), at_(.040, .012, -.022), at_(.048, .014, .010), at_(.006, .006, .040)], 14), curve([at_(.006, .012, -.030), at_(.034, .046, 0), at_(.006, .014, .034)], 12)]
     lo, hi = around(np.vstack(G), .03); add('guard', lambda P: np.minimum(np.min([tube(P, g, [(0, .0062), (1, .0062)]) for g in G], 0), np.minimum(ell(P, G[0][0], (.0115,) * 3), ell(P, G[0][-1], (.0115,) * 3))), lo, hi, 530, Wt(Sword=1), steel, h=.0038, res=1.1)
     # ---- the flask: a wedge of horn in a brass frame, with a spout that measures the powder, on a cord
-    fc = py(-.348, .930, -.045); fn = nrm(A([-1., .05, -.12])); fu = nrm(A([0, 1., 0]) - fn * fn[1]); fs = np.cross(fu, fn)
+    fc = py(-.292, .930, -.045); fn = nrm(A([-1., .05, -.12])); fu = nrm(A([0, 1., 0]) - fn * fn[1]); fs = np.cross(fu, fn)
     def fl(P): q = P - fc; return q @ fs, q @ fu, q @ fn
     def flask(P):
         a, y, n = fl(P); w = prof(y, [(-.085, .066), (.055, .030)]); d = smax(smax(np.abs(a) - w, np.abs(y + .012) - .070, .012), np.abs(n) - .0165 - .010 * sst(.06, 0, np.hypot(a, y + .03)), .008); fr = smax(np.hypot(np.maximum(np.abs(a) - w, np.abs(y + .012) - .070), np.maximum(np.abs(n) - .012, 0)) - .0075, 0 * a - 1, .001)
@@ -114,7 +144,7 @@ def belt(K):
     add('flask', flask, fc - .13, fc + .15, 560, Wt(Flask=1), flaskp, h=.0044, res=1.1, stuff=dict(bone='bone'))
     cd = [curve([fc + fs * s * .040 + fu * .050, fc + fs * s * .060 + fu * .10 - fn * .03, py(-.204, Y0 - .002, -.020 + .05 * s)], 12) for s in (1, -1)]; lo, hi = around(np.vstack(cd), .02); add('cord', lambda P: np.min([tube(P, c, [(0, .0048), (1, .0048)]) for c in cd], 0), lo, hi, 180, Wt(Flask=lambda P: sst(Y0 + dy, Y0 + dy - .05, P[:, 1]) + .02, Hips=lambda P: sst(Y0 + dy - .05, Y0 + dy, P[:, 1])), K.cloth('ribbon', k0=.04), h=.0040, res=.8)
     # ---- the dagger: a red sheath, a black grip wound with wire
-    d0, d1 = py(-.185, 1.100, -.168), py(.160, 1.012, -.188); D = Limb(d1, d0, (0, 0, -1.))
+    d0, d1 = py(-.185, 1.100, -.158), py(.160, 1.012, -.178); D = Limb(d1, d0, (0, 0, -1.))
     def dag(P):
         t, r, th = D(P); y = t * D.L; q = P - D.a; a, b = q @ D.x, q @ D.z; s = smax(np.hypot(a, b / .55) - prof(y, [(0, .0110), (.05, .0190), (.235, .0245)]), np.maximum(-y, y - .238), .004) * .7; g = smax(np.hypot(a, b) - prof(y, [(.245, .0115), (.29, .0145), (.335, .0115)]) - .0014 * np.sin(y * 480), np.maximum(.238 - y, y - .338), .003); cr = cap(P, D.at(.245 / D.L, -.050), D.at(.245 / D.L, .050), .0078, .0078); return np.min([s, g, cr, ell(P, D.at(.348 / D.L), (.018, .016, .016)), ell(P, D.at(.245 / D.L, -.052), (.0105,) * 3), ell(P, D.at(.245 / D.L, .052), (.0105,) * 3)], 0)
     def dagp(t): u, r, th = D(t['P']); y = u * D.L; k = value(t); c = tone(k, 'ribbon'); c = mix(c, tone(k, 'black'), (y > .252) * (y < .336)); return mix(c, gold(t), np.maximum.reduce([y < .046, (y > .214) * (y < .2525), y > .3355]) * 1.)
@@ -193,31 +223,32 @@ def slashes(th, t, n, off, t0, t1, wide=.20):
     "silk cut in strips: each slash is a long leaf. Gives how deep in the slash a place is (1 inside), how full the strip is there, and its piped edge"
     u = (th / (2 * pi) * n + off) % 1; s = np.abs(u - .5) * 2; c, h = (t0 + t1) / 2, (t1 - t0) / 2; w = wide * np.clip(1 - ((t - c) / h) ** 2, 0, 1) ** .6; e = 1 - s - w; return sst(.035, -.035, e) * (w > .02), np.sqrt(np.clip(1 - s * s * .88, 0, 1)), np.exp(-((e - .060) / .035) ** 2) * (w > .03), np.floor(th / (2 * pi) * n + off)
 
+GL = [(-.20, .056), (-.10, .061), (.02, .0655), (.22, .0670), (.55, .0590), (.88, .0530), (1.0, .0545)]   # how thick his gloved forearm is
 def arms(K):
     J, add, Wt, value, metal = K.J, K.add, K.Wt, K.value, K.metal; gold = metal('gilt')
     for s, x in (('L', 1), ('R', -1)):
         m = A([x, 1, 1]); Sh, El, Wr = [J[k] * m for k in ('shoulder', 'elbow', 'wrist')]; U, F = Limb(Sh, El), Limb(El, Wr); ua, fa = 'UpperArm_' + s, 'Forearm_' + s
-        # a short roll of loops at the shoulder, then one great sleeve, drawn in above the elbow
+        # a narrow wing of loops at the shoulder, then a close sleeve, slit so that the red shows when he moves
         def rl(P, U=U): t, r, th = U(P); return t, r, th, slashes(th, 0 * t, 11, .2, -1, 1, .25)
-        def roll(P, rl=rl, U=U): t, r, th, (c, b, e, _) = rl(P); return (np.hypot(r - .104, (t + .055) * U.L * 1.05) - .0395 - .0110 * (b - .75) + .012 * c - .0025 * e) * .75
+        def roll(P, rl=rl, U=U): t, r, th, (c, b, e, _) = rl(P); return (np.hypot((r - .090) * .80, (t + .045) * U.L * 1.05) - .0195 - .0050 * (b - .75) + .007 * c - .0018 * e) * .75
         def rollp(t, rl=rl): u, r, th, (c, b, e, _) = rl(t['P']); k = value(t); q = tone(k, 'sleeve'); q = mix(q, tone(k + .06, 'piping'), .75 * sst(.5, .9, e)); return dark(mix(q, tone(k * .9 - .03, 'lining'), c), c, .4)
-        lo, hi = around([U.at(-.055)], .165); add('roll' + s, roll, lo, hi, 900, Wt(Chest=lambda P, U=U: .55 * sst(.10, -.25, U(P)[0]) + .1, **{ua: .6}), rollp, h=.0056)
-        PR = [(-.22, .055), (-.05, .118), (.16, .150), (.42, .160), (.64, .142), (.80, .116), (.90, .104), (.97, .100), (1.04, .096), (1.10, .07)]
-        def sv(P, U=U, x=x): t, r, th = U(P); return t, r, th, slashes(th + .25 * np.sin(t * 3) * x, t, 8, .1, .05, .83, .30)
-        def sleeve(P, sv=sv, U=U): t, r, th, (c, b, e, _) = sv(P); R = prof(t, PR); g = sst(.60, .80, t) + sst(.16, .0, t); return smax((r - R * (1 + .14 * (b - .75)) + .017 * c * sst(.0, .1, t) - .0035 * e - .004 * np.sin(th * 21 + 3 * np.sin(t * 9)) * g * sst(1.06, .90, t) - .006 * (noise(P, 26) - .5)) * .66, np.maximum(-.24 - t, t - 1.07) * U.L, .016)
+        lo, hi = around([U.at(-.045)], .145); add('roll' + s, roll, lo, hi, 760, Wt(Chest=lambda P, U=U: .55 * sst(.10, -.25, U(P)[0]) + .1, **{ua: .6}), rollp, h=.0048)
+        PR = [(-.22, .055), (-.05, .094), (.14, .0910), (.38, .0855), (.64, .0780), (.84, .0735), (.95, .0735), (1.04, .0745), (1.10, .065)]
+        def sv(P, U=U, x=x): t, r, th = U(P); return t, r, th, slashes(th + .25 * np.sin(t * 3) * x, t, 6, .1, .14, .80, .17)
+        def sleeve(P, sv=sv, U=U): t, r, th, (c, b, e, _) = sv(P); R = prof(t, PR); g = sst(.66, .86, t); return smax((r - R * (1 + .05 * (b - .75)) + .0075 * c - .0024 * e - .0030 * np.sin(t * 46 + 2.2 * np.sin(th - .9 * x)) * g * sst(1.02, .94, t) - .006 * (noise(P, 26) - .5)) * .66, np.maximum(-.24 - t, t - 1.07) * U.L, .016)
         def sleevep(t, sv=sv): u, r, th, (c, b, e, _) = sv(t['P']); k = value(t); q = tone(k, 'sleeve'); q = mix(q, tone(k + .06, 'piping'), .8 * sst(.5, .9, e)); q = dark(mix(q, tone(k * .9 - .02, 'lining'), c), c, .45); bd = sst(.965, .975, u); return dark(mix(q, tone(k + .03, 'band'), bd), bd, .45)
-        lo, hi = around([U.at(-.25), U.at(1.08)], .20); add('sleeve' + s, sleeve, lo, hi, 1350, Wt(**{ua: lambda P, U=U: 1 - .55 * sst(.80, 1.08, U(P)[0]), fa: lambda P, U=U: .55 * sst(.80, 1.08, U(P)[0]), 'Chest': lambda P, U=U: .5 * sst(.10, -.25, U(P)[0])}), sleevep, h=.0062, res=1.1)
+        lo, hi = around([U.at(-.25), U.at(1.08)], .135); add('sleeve' + s, sleeve, lo, hi, 1150, Wt(**{ua: lambda P, U=U: 1 - .55 * sst(.80, 1.08, U(P)[0]), fa: lambda P, U=U: .55 * sst(.80, 1.08, U(P)[0]), 'Chest': lambda P, U=U: .5 * sst(.10, -.25, U(P)[0])}), sleevep, h=.0052, res=1.1)
         # long gloves of kid, up under the sleeve
         def gl(P, F=F, x=x):
-            t, r, th = F(P); w = np.sin(t * 24 + 1.6 * np.sin(th + .6 * x)) * (sst(.45, .10, t) + .7 * sst(.72, .95, t)) + .5 * np.sin(t * 13 + 2 * np.sin(th * 2)); R = prof(t, [(-.20, .066), (-.10, .072), (.02, .079), (.22, .078), (.55, .066), (.88, .0555), (1.0, .056)]); return smax((r - R - .0036 * w ) * .8, np.maximum(-.185 - t, t - 1.0) * F.L, .030)
+            t, r, th = F(P); w = np.sin(t * 24 + 1.6 * np.sin(th + .6 * x)) * (sst(.45, .10, t) + .7 * sst(.72, .95, t)) + .5 * np.sin(t * 13 + 2 * np.sin(th * 2)); R = prof(t, GL); return smax((r - R - .0036 * w ) * .8, np.maximum(-.185 - t, t - 1.0) * F.L, .030)
         def glp(t, F=F, x=x): u, r, th = F(t['P']); k = value(t) + .02; c = tone(k, 'kid'); c = mix(c, c * [.80, .70, .66], .5 * sst(.5, .8, noise(t['P'], 15))); se = np.abs(((th - x * 2.2 + pi) % (2 * pi)) - pi) * r; c = mix(c, c * [.55, .48, .52], .8 * sst(.0030, .0016, se)); return mix(c, tone(k + .18, 'kid'), .7 * sst(.0026, .0014, np.abs(se - .0055)) * (np.sin(u * 260) > 0))
         lo, hi = around([F.at(-.2), F.at(1.)], .125); add('glove' + s, gl, lo, hi, 640, Wt(**{fa: lambda P, F=F: sst(-.20, .10, F(P)[0]) + .05, ua: lambda P, F=F: .9 * sst(.10, -.20, F(P)[0])}), glp, h=.0056, res=1.05)
         K.fist(s, x, F, Wr, 'kid', 600)
     # a rosary wound twice round his left wrist, the cross hanging at the back of the hand
     F = Limb(J['elbow'], J['wrist']); bd = []
     for j, (t0, tl) in enumerate(((.77, .035), (.86, -.030))):
-        for i in range(19): a = i / 19 * 2 * pi; tt = t0 + tl * np.sin(a + .6); R = prof(A([tt]), [(.55, .066), (.88, .0555), (1.0, .056)])[0] + .0075; bd.append(F.at(tt, R * np.sin(a), R * np.cos(a)))
-    bd = A(bd); ca = 1.25; n_ = F.at(0, np.sin(ca), np.cos(ca)) - F.a; cc = F.at(.81) + n_ * .0690; cy = F.y; cx = np.cross(cy, n_)
+        for i in range(19): a = i / 19 * 2 * pi; tt = t0 + tl * np.sin(a + .6); R = prof(A([tt]), GL)[0] + .0075; bd.append(F.at(tt, R * np.sin(a), R * np.cos(a)))
+    bd = A(bd); ca = 1.25; n_ = F.at(0, np.sin(ca), np.cos(ca)) - F.a; cc = F.at(.81) + n_ * .0650; cy = F.y; cx = np.cross(cy, n_)
     def ros(P):
         d = np.full(len(P), 9.); near = np.linalg.norm(P - F.at(.815), axis=1) < .14; Q = P[near]; d[near] = np.min([np.linalg.norm(Q - b, axis=1) for b in bd], 0) - .0088; return d
     lo, hi = around(bd, .02); add('beads', ros, lo, hi, 570, Wt(Forearm_L=1), K.cloth('walnut', k0=.06), h=.0036, res=.9, stuff=dict(walnut='none'))
@@ -226,46 +257,64 @@ def arms(K):
 
 def legs(K):
     J, add, Wt, value, metal = K.J, K.add, K.Wt, K.value, K.metal; gold = metal('gilt')
-    BR = [(-.30, .03), (-.16, .120), (.12, .164), (.42, .180), (.66, .166), (.82, .122), (.89, .102), (.95, .107), (1.02, .100), (1.07, .05)]
+    BR = [(-.30, .03), (-.16, .100), (.06, .1220), (.24, .1210), (.48, .1075), (.72, .0940), (.86, .0905), (.95, .0925), (1.02, .0910), (1.07, .05)]
+    def tuck(P): return K.body(P) + .010 - .13 * sst(1.004, .925, P[:, 1] - K.up)   # above his hips everything stays under the breastplate
+    # ------------------------------------------------------------ a plate round the front of the hips, hung from the breastplate, which the thigh plates are buckled to
+    TT = Limb(J['thigh'] + A([0, .02, 0]), J['knee']); EY = A([.952, 1.030]) + K.up
+    def fa(P):
+        th, r = K.sec(P); a = np.abs(th); y = P[:, 1] + .044 * np.exp(-(a / .42) ** 2) - .040 * sst(.80, 1.75, a); M = np.stack([np.abs(P[:, 0]), P[:, 1], P[:, 2]], 1); t, q, h = TT(M); leg = q - prof(t, BR) * (1 + .09 * np.clip(-np.cos(h), 0, 1)) - .0120
+        return a, y, blend(.06, smax(leg, tuck(P), .02), (r - prof(P[:, 1] - K.up, [(.90, .198), (.96, .195), (1.00, .189), (1.04, .178)])) * .8)
+    def fauld(P):
+        a, y, s_ = fa(P); e = smax(np.maximum(EY[0] - y, y - EY[1]), (a - 1.55) * .19, .030); q = np.abs(s_) - .0042
+        return np.minimum(smax(q, e, .003), np.where(y < EY[0] + .05, rope(s_ - .0015, e + .001, .0066, a * 46), 9.))
+    def fauldp(t):
+        a, y, s_ = fa(t['P']); k = value(t); c = metal('blued', k0=.03)(t); e = np.where(y > EY[1] - .03, 1., y - EY[0]); ln = sst(.0034, .0020, np.abs(e - .0185)); c = roped(c, k, a * 46, sst(.0085, .0045, e)); c = dark(mix(c, metal('gilt')(t), ln), ln, .4)
+        return c
+    def fleg(x): return lambda P: sst(-.12, .28, TT(np.stack([np.abs(P[:, 0]), P[:, 1], P[:, 2]], 1))[0]) * sst(-.05, .05, P[:, 0] * x) * .8 + 1e-4
+    lo, hi = A([-.29, EY[0] - .06, -.06]), A([.29, EY[1] + .05, .23]); add('fauld', fauld, lo, hi, 760, Wt(Hips=lambda P: 1 - fleg(1)(P) - fleg(-1)(P), Thigh_L=fleg(1), Thigh_R=fleg(-1)), fauldp, h=.0042, res=1.1)
     for s, x in (('L', 1), ('R', -1)):
         m = A([x, 1, 1]); Th, Kn, An = [J[k] * m for k in ('thigh', 'knee', 'ankle')]; T, Q = Limb(Th + A([0, .02, 0]), Kn), Limb(Kn, An); th_, sh_, ft = 'Thigh_' + s, 'Shin_' + s, 'Foot_' + s
-        def bv(P, T=T): t, r, th = T(P); return t, r, th, slashes(th, t, 8, .5, -.02, .82, .28)
-        def full(t, th, x=x): return prof(t, BR) * (1 - .16 * np.clip(-np.sin(th) * x, 0, 1) * sst(-.1, .1, t)) * (1 + .05 * np.clip(-np.cos(th), 0, 1))
-        def breech(P, bv=bv, T=T, full=full, x=x): t, r, th, (c, b, e, _) = bv(P); a = (th - .42 * x + pi) % (2 * pi) - pi; return smax((r - full(t, th) * (1 + .15 * (b - .75)) + .017 * c + .024 * sst(.78, .58, np.abs(a)) * sst(-.22, -.10, t) * sst(.58, .44, t) - .0035 * e - .0045 * np.sin(th * 19 + 3 * np.sin(t * 8)) * sst(.60, .80, t) * sst(1.02, .88, t) - .007 * (noise(P, 22) - .5)) * .66, np.maximum(-.30 - t, t - 1.05) * T.L, .012)
-        def breechp(t, bv=bv): u, r, th, (c, b, e, i) = bv(t['P']); k = value(t); q = tone(k, 'trunk'); q = mix(q, tone(k + .04, 'piping'), .8 * sst(.5, .9, e)); q = dark(mix(q, tone(k * .9 - .02, 'lining'), c), c, .45); bd = sst(.885, .895, u) * sst(1.01, 1.00, u); return dark(mix(q, tone(k + .02, 'band'), bd), bd, .45)
-        lo, hi = around([T.at(-.3), T.at(1.07)], .215); add('breech' + s, breech, lo, hi, 1450, Wt(**{'Hips': lambda P, T=T: sst(.28, -.12, T(P)[0]), th_: lambda P, T=T: sst(-.12, .28, T(P)[0]) + .02, sh_: lambda P, T=T: .5 * sst(.84, 1.06, T(P)[0])}), breechp, h=.0066, res=1.05)
-        # ---- plates over the thigh, each riveted over the next, and the straps they hang by
-        AC, n = .42 * x, 4; TE = np.linspace(-.17, .60, n + 1)
-        def tas(P, T=T): t, r, th = T(P); a = (th - AC + pi) % (2 * pi) - pi; return t, r, a, prof(t, [(-.20, .150), (-.05, .170), (.12, .187), (.42, .207), (.66, .206)])
-        def tasset(P, tas=tas, T=T):
-            t, r, a, R = tas(P); d = np.full(len(P), 9.)
+        AC, n = .68 * x, 5; TE = A([.00, .17, .27, .37, .47, .69])   # the thigh plates: the middle of them, and where each of the five ends
+        def off(th, AC=AC): return (th - AC + pi) % (2 * pi) - pi
+        def wide(t): return prof(t, [(-.10, 1.16), (.20, 1.18), (.45, 1.10)])
+        def under(t, a): return sst(1.16, .98, np.abs(a) / wide(t)) * sst(.71, .62, t)   # the cloth lies flat beneath them
+        def full(t, th, x=x): return prof(t, BR) * (1 - .10 * np.clip(-np.sin(th) * x, 0, 1) * sst(-.1, .1, t)) * (1 + .09 * np.clip(-np.cos(th), 0, 1) * sst(.55, .10, t))
+        def bv(P, T=T): t, r, th = T(P); return t, r, th, slashes(th, t, 7, .5, .06, .80, .15)
+        def breech(P, bv=bv, T=T, full=full, off=off, under=under, x=x): t, r, th, (c, b, e, _) = bv(P); u = under(t, off(th)); return smax((r - full(t, th) * (1 + .05 * (b - .75)) + .0080 * c * (1 - u) + .0060 * u - .0024 * e - .0017 * np.sin(t * 44 + 3.4 * np.sin(th + .5 * x)) * sst(.70, .88, t) * sst(1.00, .93, t) - .005 * (noise(P, 22) - .5)) * .70, np.maximum(np.maximum(-.30 - t, t - 1.05) * T.L, tuck(P)), .012)
+        def breechp(t, bv=bv): u, r, th, (c, b, e, i) = bv(t['P']); k = value(t); q = tone(k, 'trunk'); q = mix(q, tone(k + .04, 'piping'), .8 * sst(.5, .9, e)); q = dark(mix(q, tone(k * .9 - .02, 'lining'), c), c, .45); bd = sst(.955, .965, u); return dark(mix(q, tone(k + .02, 'band'), bd), bd, .45)
+        lo, hi = around([T.at(-.3), T.at(1.07)], .165); add('breech' + s, breech, lo, hi, 1250, Wt(**{'Hips': lambda P, T=T: sst(.28, -.12, T(P)[0]), th_: lambda P, T=T: sst(-.12, .28, T(P)[0]) + .02, sh_: lambda P, T=T: .5 * sst(.84, 1.06, T(P)[0])}), breechp, h=.0056, res=1.05)
+        # ---- five plates over the front and outside of the thigh, as close as the cloth, each slid under the one above it. The last is the deepest and round as a tongue
+        def tas(P, T=T, full=full, off=off): t, r, th = T(P); return t, r, off(th), full(t, th) + .0075 + .004 * sst(.45, .65, t)
+        def rim(t, a, wide=wide):   # below 0 inside their outline
+            A_, B = np.abs(a) / wide(t), np.maximum(t - .44, 0) / (TE[-1] - .44); return ((A_ ** 2.6 + B ** 2.6) ** (1 / 2.6) - 1) * .125
+        def tasset(P, tas=tas, rim=rim):
+            t, r, a, R = tas(P); d = np.full(len(P), 9.); e = rim(t, a)
             for i in range(n):
-                t0, t1 = TE[i] - .035, TE[i + 1]; v = (t - t0) / (t1 - t0); hw = .74 + .06 * i; end = np.maximum(t0 - t, t - t1 + (.10 * np.abs(a / hw) ** 3.5 if i == n - 1 else .010 * np.cos(a * 2.2))) * T.L; R1 = R + .0035 * i + .007 * np.clip(v, 0, 1); d = np.minimum(d, smax(np.abs((r - R1) * .85) - .0048 - .0030 * np.exp(-((t - t1) * T.L + .008) ** 2 / .005 ** 2) * (i < n - 1), np.maximum(end, (np.abs(a) - hw) * .17), .004))
-                if i == n - 1: d = np.minimum(d, np.where((v > .0) & (np.abs(a) < hw + .04), rope((r - R1) * .85, smax(end, (np.abs(a) - hw) * .17, .02), .0075, a * 46), 9.))
-            return d
-        def tassetp(t, tas=tas, T=T):
-            u, r, a, R = tas(t['P']); k = value(t); c = metal('blued', k0=.03)(t); i = np.clip(np.searchsorted(TE, u) - 1, 0, n - 1); hw = .74 + .06 * i; c = mix(c, c * [.4, .4, .5], .7 * np.exp(-((u - TE[np.clip(i, 1, n - 1)] - .012) * T.L / .005) ** 2) * (i > 0)); g = np.hypot((np.abs(a) - hw + .085) * r, (u - TE[i] - .075) * T.L); m = sst(.0085, .0068, g)
-            en = np.maximum((u - TE[-1] + .10 * np.abs(a / .92) ** 3.5) * T.L, (np.abs(a) - .92) * .17); ln = sst(.0036, .0022, np.abs(en + .020)) * (i == n - 1); c = roped(c, k, a * 46 + 200 * en, sst(-.010, -.005, en) * (i == n - 1)); c = dark(mix(c, metal('gilt')(t), ln), ln, .4); inn = (t['N'] * (t['P'] - T.at(0) - T.y * ((t['P'] - T.a) @ T.y)[:, None])).sum(1) < 0; c = dark(mix(c, tone(k + .22 + 6 * (.0075 - g), 'gilt'), m), sst(.0105, .0055, g), .4); return np.where(inn[:, None], tone(k - .2, 'leather'), c)
-        def share(P, tas=tas): i = np.clip(np.searchsorted(TE, tas(P)[0]) - 1, 0, n - 1); return A([.12, .58, .93, 1.])[i]   # as the breeches under them go
-        lo, hi = around([T.at(-.22), T.at(.62)], .235); add('tasset' + s, tasset, lo, hi, 1080, Wt(**{'Hips': lambda P, f=share: 1 - f(P), th_: share}), tassetp, h=.0052, res=1.1)
-        def straps(P, T=T, tas=tas, x=x):
+                t0, t1 = TE[i] - .030, TE[i + 1] + (0 if i == n - 1 else .012 * np.cos(a * 1.4)); v = np.clip((t - t0) / (t1 - t0), 0, 1); R1 = R + .0042 * v ** 1.5 - .0016 + .0022 * np.sin(pi * v)
+                q = np.abs((r - R1) * .88) - .0036 - .0022 * np.exp(-(((t - t1) * T.L + .006) / .0045) ** 2) * (i < n - 1); d = np.minimum(d, smax(q, np.maximum(np.maximum(t0 - t, t - t1) * T.L, e), .003))
+            return np.minimum(d, np.where(t > TE[-2] - .02, rope((r - R - .0022) * .88, e + .001, .0062, a * 44 - np.sign(a) * t * 130), 9.))
+        def tassetp(t, tas=tas, rim=rim, T=T):
+            u, r, a, R = tas(t['P']); k = value(t); c = metal('blued', k0=.03)(t); e = rim(u, a); i = np.clip(np.searchsorted(TE, u) - 1, 0, n - 1); c = mix(c, c * [.35, .35, .45], .75 * np.exp(-((u - TE[np.clip(i, 1, n - 1)] - .020) * T.L / .005) ** 2) * (i > 0))
+            ln = sst(.0034, .0020, np.abs(e + .0165)); rp = sst(-.0075, -.0040, e) * (u > TE[-2] - .01); c = roped(c, k, a * 44 - np.sign(a) * u * 130, rp); c = dark(mix(c, metal('gilt')(t), ln), ln, .4)
+            g = np.hypot((np.abs(a) - np.where(i == n - 1, .70, wide(u) - .24)) * r, (u - TE[i] - .062) * T.L); m = sst(.0074, .0058, g); c = dark(mix(c, tone(k + .22 + 6 * (.0065 - g), 'gilt'), m), sst(.0094, .0046, g), .4)
+            inn = (t['N'] * (t['P'] - T.at(0) - T.y * ((t['P'] - T.a) @ T.y)[:, None])).sum(1) < 0; return np.where(inn[:, None], tone(k - .2, 'leather'), c)
+        cloth_ = {'Hips': lambda P, T=T: sst(.28, -.12, T(P)[0]), th_: lambda P, T=T: sst(-.12, .28, T(P)[0]) + .02}   # they bend as the cloth under them does
+        lo, hi = around([T.at(-.04), T.at(.71)], .160); add('tasset' + s, tasset, lo, hi, 1080, Wt(**cloth_), tassetp, h=.0044, res=1.1)
+        # ---- two straps to each, buckled to the plate at his waist
+        def straps(P, T=T, tas=tas):
             t, r, a, R = tas(P); d = np.full(len(P), 9.)
-            for c in (-.40, .40):
-                w = (a - c) * r; d = np.minimum(d, smax(np.abs((r - R - .0112 - .030 * np.maximum(-.10 - t, 0)) * .9) - .0062, np.maximum(np.abs(w) - .0150, np.maximum(-.24 - t, t + .060) * T.L), .003)); q = np.maximum(np.abs(w) - .0200, np.abs(t + .115) * T.L - .0165); d = np.minimum(d, np.hypot(np.abs(q + .0035), (r - R - .0185) * .9) - .0042)
+            for c in (-.46, .46):
+                w = (a - c) * r; d = np.minimum(d, smax(np.abs((r - R - .0125) * .9) - .0040, np.maximum(np.abs(w) - .0125, np.maximum(.02 - t, t - .215) * T.L), .003)); q = np.maximum(np.abs(w) - .0165, np.abs(t - .135) * T.L - .0140); d = np.minimum(d, np.hypot(np.abs(q + .0030), (r - R - .0185) * .9) - .0038)
             return d
-        def strapsp(t, tas=tas, T=T): u, r, a, R = tas(t['P']); w = np.minimum(np.abs(a - .40), np.abs(a + .40)) * r; q = np.maximum(w - .0200, np.abs(u + .115) * T.L - .0165); return mix(K.cloth('leather', k0=-.02)(t), gold(t), (q > -.0078) * (np.abs(u + .115) * T.L < .022) * ((r - R) > .0150))
-        lo, hi = around([T.at(-.24), T.at(-.02)], .215); add('hangers' + s, straps, lo, hi, 420, Wt(**{'Hips': .9, th_: .1}), strapsp, h=.0044)
-        # ---- garters: a sash tied at the outside of the knee, its ends hanging
-        c0 = Q.at(.055, .100 * x, .018); o = nrm(A([x, .1, .25])); dn = nrm(A([.10 * x, -1., .05]) - o * (o @ A([.10 * x, -1., .05]))); sd = np.cross(o, dn); TL = [curve([c0 + o * .008, c0 + dn * .050 + sd * k * .018 + o * .016, c0 + dn * .105 + sd * k * .030 + o * .006, c0 + dn * l + sd * k * .034 + o * .014], 14) for k, l in ((1, .165), (-1, .140))]
-        def garter(P, Q=Q, c0=c0, o=o, dn=dn, sd=sd, TL=TL):
-            t, r, th = Q(P); d = smax(np.abs(r - .0905 - .0032 * np.sin(th * 3 + t * 90)) - .0125, np.abs(t - .055) * Q.L - .0190, .008); d = np.minimum(d, ell(P, c0 + o * .010, (.0175,) * 3))
-            for k in (1, -1):
-                q = P - c0 - sd * k * .040 - o * .012 + dn * .010; X = np.stack([q @ sd / 1.5, q @ dn, q @ o], 1); d = np.minimum(d, smax(np.abs(np.hypot(X[:, 0], X[:, 1]) - .0185) - .0060, np.abs(X[:, 2]) - .0135, .005)); u, O, D = along(P, TL[0 if k > 0 else 1]); w = O @ sd; d = np.minimum(d, smax(np.abs(w) - .0095 - .0100 * u - .002 * np.sin(u * 20), np.sqrt(np.maximum((O * O).sum(1) - w * w, 0)) - .0052, .003))
-            return d
-        def garterp(t, c0=c0, dn=dn): k = value(t) + .03; y = (t['P'] - c0) @ dn; c = tone(k, 'ribbon'); g = sst(.118, .122, y) * sst(.132, .128, y); return mix(c, tone(k + .1, 'band'), g)
-        lo, hi = around(np.vstack([Q.at(.055)[None], c0[None]] + TL), .045); lo = np.minimum(lo, Q.at(.055) - .115); hi = np.maximum(hi, Q.at(.055) + .115); add('garter' + s, garter, lo, hi, 660, Wt(**{sh_: 1}), garterp, h=.0050, stuff=dict(ribbon='damask'))
+        def strapsp(t, tas=tas, T=T): u, r, a, R = tas(t['P']); w = np.minimum(np.abs(a - .46), np.abs(a + .46)) * r; q = np.maximum(w - .0165, np.abs(u - .135) * T.L - .0140); return mix(K.cloth('leather', k0=-.02)(t), gold(t), (q > -.0070) * (np.abs(u - .135) * T.L < .019) * ((r - R) > .0155))
+        lo, hi = around([T.at(.01), T.at(.22)], .165); add('hangers' + s, straps, lo, hi, 420, Wt(**cloth_), strapsp, h=.0040)
+        # ---- a plain strap buckled under the knee
+        GT = .055; bk = 1.15 * x
+        def garter(P, Q=Q, bk=bk): t, r, th = Q(P); y = (t - GT) * Q.L; w = ((th - bk + pi) % (2 * pi) - pi) * r; d = smax(np.abs(r - .0820 - .0016 * np.exp(-((np.abs(y) - .010) / .003) ** 2)) - .0052, np.abs(y) - .0135, .004); q = np.maximum(np.abs(w) - .0165, np.abs(y) - .0175); return np.minimum(d, np.hypot(np.abs(q + .0032), (r - .0890) * .9) - .0042)
+        def garterp(t, Q=Q, bk=bk): u, r, th = Q(t['P']); y = (u - GT) * Q.L; w = ((th - bk + pi) % (2 * pi) - pi) * r; q = np.maximum(np.abs(w) - .0165, np.abs(y) - .0175); k = value(t); return mix(mix(tone(k, 'leather'), tone(k + .2, 'leather'), .6 * sst(.0024, .0012, np.abs(np.abs(y) - .0095))), gold(t), (q > -.0072) * (q < .006) * (r > .0865))
+        lo, hi = around([Q.at(GT)], .105); add('garter' + s, garter, lo, hi, 360, Wt(**{sh_: 1}), garterp, h=.0044)
         def calf(P, Q=Q, x=x):
-            t, r, th = Q(P); R = prof(t, [(-.12, .07), (.02, .0790), (.14, .0800), (.32, .0880), (.55, .0730), (.80, .0560), (1.0, .0530), (1.15, .052)]); R = R * (1 + .17 * np.clip(-np.cos(th - .25 * x), 0, 1) * np.exp(-((t - .30) / .22) ** 2) - .05 * np.clip(np.cos(th), 0, 1) * np.exp(-((t - .4) / .3) ** 2)); w = np.sin(t * 34 + 1.8 * np.sin(th + x)) * (sst(.74, .96, t) + .5 * sst(.20, .08, t)); return smax((r - R - .0030 * w) * .85, np.maximum(t - 1.12, -.12 - t) * Q.L, .01)
+            t, r, th = Q(P); R = prof(t, [(-.10, .050), (-.03, .066), (.02, .0755), (.14, .0740), (.32, .0795), (.55, .0670), (.80, .0540), (1.0, .0520), (1.15, .052)]); R = R * (1 + .17 * np.clip(-np.cos(th - .25 * x), 0, 1) * np.exp(-((t - .30) / .22) ** 2) - .05 * np.clip(np.cos(th), 0, 1) * np.exp(-((t - .4) / .3) ** 2)); w = np.sin(t * 34 + 1.8 * np.sin(th + x)) * (sst(.74, .96, t) + .5 * sst(.20, .08, t)); return smax((r - R - .0030 * w) * .85, np.maximum(t - 1.12, -.05 - t) * Q.L, .01)
         def calfp(t, Q=Q, x=x): u, r, th = Q(t['P']); k = value(t) + .01; c = tone(k, 'hose'); a = np.abs(((th - x * 1.45 + pi) % (2 * pi)) - pi) * r; w = np.where(u > .60, np.abs(a), np.abs(np.abs(a) + (u - .565) * Q.L * .5 - .007) + .004 * (u < .50)); cl = sst(.0034, .0020, w) * (u > .50); return mix(c, tone(k + .10, 'band'), np.clip(cl, 0, 1) * .9)   # a clock: gold thread sewn up the outside of the ankle
         lo, hi = around([Q.at(-.12), Q.at(1.14)], .125); add('calf' + s, calf, lo, hi, 620, Wt(**{sh_: lambda P, Q=Q: sst(1.10, .90, Q(P)[0]) + .05, ft: lambda P, Q=Q: sst(.90, 1.10, Q(P)[0])}), calfp, h=.0060)
         # ---- latchet shoes: open at the sides, two straps tied over a long tongue, a low heel

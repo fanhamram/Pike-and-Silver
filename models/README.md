@@ -5,7 +5,7 @@ No code needs to change. Godot imports it the next time the project is opened.
 
 | File | What it is |
 | --- | --- |
-| `jacques.glb`, `augustine.glb`, `leshy.glb`, `kratt.glb`, `condamne.glb`, `osman.glb`, `swan.glb` | the heroes |
+| `jacques.glb`, `augustine.glb`, `leshy.glb`, `kratt.glb`, `condamne.glb`, `osman.glb`, `corvino.glb`, `swan.glb` | the heroes |
 | `greenman.glb` | a [planned hero](../docs/planned-heroes.md#the-green-man), who cannot be played yet. His animations are listed below |
 | `swan_wagon.glb` | one war wagon of Swan's fort, drawn by `scripts/bulwark.gd` |
 | `risen.glb`, `archer.glb`, `banner.glb` | the swordsmen Osman raises, the archers who shoot with him, and his banner |
@@ -25,7 +25,7 @@ upright and face forward the usual glTF way (+Z). In Blender that means facing t
 A mesh whose name begins with `Weapon` is left out of that measurement, so a long weapon does not shrink its owner.
 
 **Animations.** Name them `idle`, `walk`, `attack`, `ability_q`, `ability_w`, `ability_e`, `ability_r`, `stun` and `die`.
-Jacques, Augustine, Condamne, Osman and Swan also have `ready`, how they stand while there is a fight on. Augustine has `charge`, his run with the halberd levelled. Swan has `guard`, how he kneels behind his planted shield, and `lift`, taking it up again. Kratt has `stalk`, his walk while unseen, and `whirl`, one turn of his storm.
+Jacques, Augustine, Condamne, Osman, Corvino and Swan also have `ready`, how they stand while there is a fight on. Augustine has `charge`, his run with the halberd levelled. Swan has `guard`, how he kneels behind his planted shield, and `lift`, taking it up again. Kratt has `stalk`, his walk while unseen, and `whirl`, one turn of his storm.
 Kratt's wheel is turned by the game, not by the animations, except in `whirl` and `die`. Condamne's fires are lit by the game at the `Basket` bone and in her left hand. Troops can have `aim`, played while they take aim.
 Towers and guardians have `idle`, `aim` and `attack`, and the second tower has `beam` instead of `attack`. The game turns every bone directly under `Root` to face the target, so weight whatever should stand still to `Root` itself.
 A bone called `Mirror` is also tipped down at the target, and shots leave from a bone called `Muzzle`. A bone called `Sun` is the shot itself: it vanishes when it is thrown and grows back.
@@ -49,4 +49,4 @@ Osman's swordsmen also have `aim`, `rise` (0.6 seconds, as long as `rise` in `OS
 fan-made League of Legends skins use (around 11,000 to 13,000). Troops come in crowds, so they have about 3,400 to 5,500 triangles and one 1024 colour texture each.
 Towers have 5,500 to 9,000 triangles and guardians 12,500 to 16,600, with one 2048 colour texture each, because they stand twice as tall as a hero. Their rubble has a 1024 one.
 
-`corvino.glb` is a planned hero, a guardsman of the Pope. He has `idle`, `ready`, `walk`, `attack` (0.95 seconds, with its two shots at 0.20 and 0.36), `stun` and `die`, and 28,600 triangles. His abilities are still being decided, so the game does not use him yet.
+Corvino's `attack` lasts 0.95 seconds, with its two shots at 0.20 and 0.36. The second follows `gap` in `CORVINO` in `scripts/data.gd`, so change both together.

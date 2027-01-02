@@ -101,6 +101,16 @@ const OSMAN := {
 const DEAD := { range = 75.0, rate = 0.85, r = 20.0, ms = 350.0, armor = 12.0, pay = 10 }  # a raised swordsman; his health and damage come with the ability
 const BANNER := { armor = 20.0, r = 26.0 }
 
+## Corvino. Each of his attacks is two shots, and what is about to hit someone by a bounce cannot miss them.
+const CORVINO := {
+	gap = 0.16, part = 0.55,                   # the second shot of an attack: how long after the first, and how much of his attack damage each of the two does
+	stray = 1500.0,                            # how fast a ball flies on after a bounce
+	behind = 480.0, spread = 1.1,              # Both Barrels: how far behind the first enemy the next may be, and how far off the line to either side, in radians
+	flight = 0.4,                              # Smoke Pot: how long it is in the air
+	blind_sight = 190.0,                       # Flash in the Pan: how far a blinded enemy can still see
+	balls = 5, leap = 650.0, climb = 0.2,      # Blessed Ball: how many it can hit, how far it jumps from one to the next, and how much harder it hits after each jump
+}
+
 ## Swan. Distances are from his own middle.
 const SWAN := {
 	flail_time = 1.0,                          # Long Flail: how long his blows slow
@@ -248,6 +258,27 @@ const HEROES := {
 				text = "Plant a banner for 12 seconds. It slows enemies around it by {slow} and raises a skeleton every 2 seconds to fight for it. Enemy heroes can attack the banner to break it." },
 		},
 	},
+	corvino = {
+		name = "Corvino", role = "Ranged skirmisher, blinds enemies", shot = "lead",
+		hp = 595.0, hp_l = 88.0, dmg = 57.0, dmg_l = 4.6, rate = 0.66, rate_l = 0.023, mana = 300.0, mana_l = 28.0, mana_regen = 3.3,
+		range = 560.0, ms = 325.0, armor = 21.0, armor_l = 3.1, mres = 26.0, regen = 1.7, r = 28.0, proj = 1900.0, turn = 0.17, wind = 0.2,
+		innate = { name = "Ricochet", chance = [0.2, 0.3, 0.4], keeps = 0.6, leap = 420.0,
+			text = "Each attack is two shots, one right after the other. Each shot has a {chance} chance to bounce off whoever it hits to the nearest other enemy, for 60% of its damage." },
+		abilities = {
+			Q = { name = "Both Barrels", cd = [9.0, 8.5, 8.0, 7.5, 7.0], mana = 45, range = 900.0, w = 64.0, cast = 0.32,
+				dmg = [60, 100, 140, 180, 220], share = 0.75, rebound = [0.6, 0.7, 0.8, 0.9, 1.0],
+				text = "Fire both barrels at once at the first enemy in a line. The shots bounce on to the enemy behind them, a hero if there is one, for {rebound} of the damage." },
+			W = { name = "Smoke Pot", cd = [18.0, 17.0, 16.0, 15.0, 14.0], mana = 55, range = 750.0, w = 260.0, cast = 0.26, aim = "spot",
+				slow = [0.15, 0.2, 0.25, 0.3, 0.35], lasts = [3.0, 3.5, 4.0, 4.5, 5.0],
+				text = "Throw a pot of burning pitch that smokes for {lasts}. Enemies inside can't see out of the smoke and are slowed by {slow}. Corvino's side sees and moves through it freely." },
+			E = { name = "Flash in the Pan", cd = [15.0, 14.0, 13.0, 12.0, 11.0], mana = 50, range = 430.0, w = 430.0, cast = 0.2, aim = "cone", arc = 1.1,
+				dmg = [50, 80, 110, 140, 170], share = 0.3, blind = 1.0,
+				text = "Set off loose powder in a blinding flash. Enemies in front of Corvino are hurt and blinded for 1 second. They see only what is right beside them, and lose their minimap." },
+			R = { name = "Blessed Ball", cd = [100.0, 92.5, 85.0, 77.5, 70.0], mana = 100, range = 1300.0, w = 76.0, cast = 0.8,
+				dmg = [190, 235, 280, 325, 370], share = 0.6,
+				text = "Bless a single ball, then fire it. It bounces between up to 5 enemies, heroes first, and hits 20% harder with each bounce." },
+		},
+	},
 	swan = {
 		name = "Swan", role = "Support, shields allies and holds the line", support = true,
 		hp = 700.0, hp_l = 104.0, dmg = 54.0, dmg_l = 3.6, rate = 0.64, rate_l = 0.018, mana = 300.0, mana_l = 27.0, mana_regen = 3.6,
@@ -279,6 +310,8 @@ const RANKED := {
 	tough = { label = "Armor for each enemy hero" },
 	mushroom = { label = "Mushroom's healing" },
 	last = { label = "Fights on", unit = " seconds" },
+	chance = { label = "Chance to bounce", pct = true },
+	rebound = { label = "Damage after the bounce", pct = true },
 	w = { label = "Radius" },
 	archers = { label = "Archers" },
 	men = { label = "Swordsmen" },
@@ -314,6 +347,7 @@ const LEARN := {
 	kratt = ["Q", "E", "W"],
 	condamne = ["Q", "W", "E"],
 	osman = ["Q", "W", "E"],
+	corvino = ["Q", "E", "W"],
 	swan = ["Q", "E", "W"],
 }
 
@@ -535,5 +569,6 @@ const BUILD := {
 	kratt = ["dmg1", "boot1", "pen", "finish", "boot2", "over", "weaken", "boot6", "reset", "cheat"],
 	condamne = ["mana", "boot1", "ap1", "burn", "boot4", "huge", "boot8", "save", "reset"],
 	osman = ["dmg1", "boot1", "ls1", "ramp", "boot2", "over", "boot6", "crit", "save", "finish"],
+	corvino = ["dmg1", "boot1", "ls1", "finish", "boot2", "over", "boot6", "crit", "save", "reset"],
 	swan = ["hp1", "boot1", "arm", "boot5", "weaken", "boot9", "ref", "reset", "save", "cheat"],
 }

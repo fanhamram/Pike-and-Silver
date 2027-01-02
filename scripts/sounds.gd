@@ -44,6 +44,10 @@ func _ready() -> void:
 	clips.bad = _notes([220, 165], 0.22)
 	clips.catch = _noise(0.4, 0.45, 0.3)
 	clips.bellow = _throat(1.0, [[0.0, 62], [0.12, 104], [0.45, 92], [1.0, 48]], 0.30)
+	clips.ping = _bell([2350, 3710, 5260], 0.28)
+	clips.bell = _bell([392, 784, 941, 1176, 1568, 2090], 1.5)
+	clips.ringing = _bell([2780, 2793], 1.3)
+	clips.hiss = _noise(1.1, 0.55, 0.13)
 	clips.buzz = _throat(0.55, [[0.0, 90], [0.15, 190], [0.6, 165], [1.0, 80]], 0.14)
 	hummer.stream = _hum()
 	hummer.volume_db = -80
@@ -199,6 +203,16 @@ func _drum(time: float) -> AudioStreamWAV:
 		var t := float(i) / RATE
 		turn += (68 + 60 * exp(-t * 22)) / RATE
 		s[i] = (sin(turn * TAU) + 0.35 * sin(turn * TAU * 1.51) * exp(-t * 9)) * 0.62 * exp(-t * 5.5) + randf_range(-0.3, 0.3) * exp(-t * 160)
+	return _wav(s)
+
+## Struck metal: pure tones that begin together, the higher the sooner gone.
+func _bell(tones: Array, time: float) -> AudioStreamWAV:
+	var s := PackedFloat32Array()
+	s.resize(int(time * RATE))
+	for n in tones.size():
+		var fade := 4.5 * (1 + 0.55 * n) / time
+		for i in s.size():
+			s[i] += sin(TAU * float(tones[n]) * i / RATE) * 0.30 / (1 + 0.5 * n) * exp(-float(i) / RATE * fade) * minf(1, i / 40.0)
 	return _wav(s)
 
 func _notes(notes: Array, time: float, horn := false) -> AudioStreamWAV:
