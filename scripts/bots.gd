@@ -3,11 +3,9 @@ extends RefCounted
 ## The computer players. They only know what their team can see.
 
 const MIND := Data.MIND
-const LINES := ["jacques"]   ## whose first ability goes through everyone in a line
 
 var g: Game
 var wits: Wits
-var chores := {}   ## hero id -> the camp of creatures they are busy with
 
 func _init(game: Game) -> void:
 	g = game
@@ -250,9 +248,6 @@ func think(h: Unit, dt: float) -> void:
 			h.recall = 0
 			_go(h, home)
 		return
-	if MIND.rest and hpf < MIND.rest and h.recall <= 0 and fd > 1500 and threat == 0 and friends == 0 and h.combat <= 0 and h.cast.is_empty() and not h.form and not _due(h, 6):
-		_slip_home(h)
-		return
 	if h.recall > 0:
 		if fd < 900:
 			h.recall = 0
@@ -262,8 +257,6 @@ func think(h: Unit, dt: float) -> void:
 		return
 
 	if foe == null and _flush(h, hpf, skill):
-		return
-	if hpf > 0.45 and not ward and h.cast.is_empty() and h.hid <= 0 and not h.whirl and _hunt(h, fd, around):
 		return
 
 	if h.whirl:  # stay on top of whoever is caught in it
@@ -291,7 +284,6 @@ func think(h: Unit, dt: float) -> void:
 	var brave := false
 	var covered := false
 	var losing := false
-	var winning := false
 	var close := foe  # the nearest enemy; `foe` from here on is the one worth going for
 	var closest := fd
 	if foe:
@@ -300,12 +292,11 @@ func think(h: Unit, dt: float) -> void:
 			odds *= 1 + 0.5 * sin(g.t * 0.3 + h.id * 2)
 		brave = odds > MIND.dare
 		losing = odds < MIND.cede
-		winning = MIND.dive > 0 and odds > MIND.dive and hpf > 0.6
 		foe = wits.prey(h, foe) if skill.team else foe
 		fd = h.pos.distance_to(foe.pos)
 		killable = foe.hp < foe.max_hp * 0.35
 		var bait := tower != null and h.pos.distance_to(tower.pos) < tower.attack_range + h.r + 20  # troops are no shield for whoever hits a hero there
-		covered = tower != null and foe.pos.distance_to(tower.pos) < tower.attack_range + 40 and (soak < 2 or bait) and not (foe.hp < h.dmg * 1.6 and hpf > 0.7 and fd < h.attack_range + 60) and not (winning and foe.hp < foe.max_hp * 0.3 and fd < h.attack_range + 300) and h.doomed.is_empty()
+		covered = tower != null and foe.pos.distance_to(tower.pos) < tower.attack_range + 40 and (soak < 2 or bait) and not (foe.hp < h.dmg * 1.6 and hpf > 0.7 and fd < h.attack_range + 60) and h.doomed.is_empty()
 		if h.cast.is_empty() and not (covered and bait) and g.rng.randf() < skill.abil and _cast(h, foe, fd, brave, covered, skill):
 			return
 	if h.sub == "leshy" and h.cast.is_empty() and g.rng.randf() < skill.abil and _mend(h):
@@ -318,27 +309,11 @@ func think(h: Unit, dt: float) -> void:
 		var away := tower.pos + (h.pos - tower.pos).normalized() * (tower.attack_range + 260)
 		_go(h, away.lerp(_at(h.team, l, _prog(h.team, l, tower.pos) - tower.attack_range - 260), 0.5))
 		return
-	if MIND.guard and losing and not killable and closest < close.attack_range + 420 and h.hid < 1:  # with a tower of their own close by they stand behind that
-		var own := g.next_target(1 - h.team, l)
-		if own and own.dmg > 0 and h.pos.distance_to(own.pos) < 1300 and hpf > 0.4:
-			var post := own.pos + (home - own.pos).normalized() * 200
-			if h.pos.distance_to(post) > 120 and close.pos.distance_to(post) > closest * 0.6:
-				_go(h, post)
-				return
-			losing = false
 	if losing and not killable and closest < close.attack_range + 420 and h.hid < 1:  # too many of them, so give ground and wait for friends
 		_go(h, _back(h, l, close))
 		return
 	if h.attack_range > 300 and close and closest < 400 and h.atk_cd > 0.3 and h.doomed.is_empty():  # keep the halberd at arm's length
 		g.move(h, h.pos + ((h.pos - close.pos).normalized() + (home - h.pos).normalized()) * 130)
-		return
-	if MIND.kite and h.attack_range > 300 and close and close.attack_range < 300 and h.atk_cd > 0.25 and h.combat > 0 and closest < h.attack_range - 70 and h.doomed.is_empty() and h.root <= 0:  # no reason to let them come closer
-		g.move(h, h.pos + ((h.pos - close.pos).normalized() * 1.5 + (home - h.pos).normalized()) * 90)
-		return
-	if MIND.press and h.attack_range > 300 and foe and h.target == foe and h.atk_cd > 0.3 and not covered and (brave or killable) and fd > h.attack_range * 0.75 and fd < h.attack_range + 250 and foe.vel.length() > 120 and foe.vel.dot(foe.pos - h.pos) > 0:  # they are running, so gain ground between shots
-		g.move(h, h.pos + (foe.pos - h.pos).normalized() * 160)
-		return
-	if MIND.sweep and h.sub in LINES and g.ready(h, "Q") and h.mana > h.max_mana * MIND.sweep and (close == null or closest > 900) and g.rng.randf() < skill.abil and _line_up(h, around):
 		return
 	if h.sub in ["augustine", "kratt"] and h.veil <= 0 and g.ready(h, "Q") and h.mana > (h.max_mana * 0.55 if h.sub == "augustine" else 230.0):  # Kratt keeps enough for an ambush
 		var n := 0
@@ -394,11 +369,11 @@ func think(h: Unit, dt: float) -> void:
 			continue
 		if tower and soak < 2 and u.pos.distance_to(tower.pos) < tower.attack_range - h.attack_range + 40:
 			continue
-		if g.one_hit(h, u) and (white == null or (u.team != h.team) != (white.team != h.team) and (u.team == h.team) == (MIND.deny > 0) or (u.team == white.team and u.hp < white.hp)):
+		if g.one_hit(h, u) and (white == null or u.team == h.team and white.team != h.team or u.team == white.team and u.hp < white.hp):
 			white = u
 		if u.team != h.team and (weak == null or u.hp < weak.hp):
 			weak = u
-	if MIND.siege and goal and soak >= 2 and goal.attack_range > 0 and (close == null or closest > 900) and h.pos.distance_to(goal.pos) < 1150:
+	if goal and soak >= 2 and goal.attack_range > 0 and (close == null or closest > 900) and h.pos.distance_to(goal.pos) < 1150:
 		_hit(h, goal)
 		return
 	if white and g.rng.randf() < skill.last:
@@ -423,44 +398,6 @@ func _back(h: Unit, l: int, foe: Unit) -> Vector2:
 	if p.distance_to(h.pos) > 1200 or (p - h.pos).normalized().dot((foe.pos - h.pos).normalized()) > 0.3:
 		return h.pos + ((h.pos - foe.pos).normalized() + (GameMap.HOME[h.team] - h.pos).normalized()) * 300
 	return p
-
-## Nothing going on in the lane: the creatures of a camp close by are worth something too.
-func _hunt(h: Unit, fd: float, around: Array[Unit]) -> bool:
-	var now: int = chores.get(h.id, -1)
-	chores.erase(h.id)
-	if MIND.camp <= 0 or fd < 1300 or g.t < Data.RULES.camp_first:
-		return false
-	for u in around:
-		if u.team == 1 - h.team and u.kind in ["troop", "struct"] and u.pos.distance_to(h.pos) < (350.0 if now >= 0 else 760.0):
-			return false
-	if now < 0 and _due(h, MIND.camp):
-		return false
-	var i := wits.camp_for(h, now)
-	if i < 0:
-		return false
-	chores[h.id] = i
-	var prey: Unit = null
-	var n := 0
-	for u in g.near(g.camps[i].pos, 560):
-		if u.kind == "neutral" and u.camp == i and g.sees(h.team, u):
-			n += 1
-			if prey == null or u.hp < prey.hp:
-				prey = u
-	if prey == null or h.pos.distance_to(prey.pos) > 700:
-		_go(h, g.camps[i].pos)
-		return true
-	if n > 1 and h.mana > h.max_mana * 0.5 and h.pos.distance_to(prey.pos) < 260 + h.attack_range * 0.5 and g.ready(h, "Q") and g.use(h, "Q", prey.pos):
-		return true
-	_hit(h, prey)
-	return true
-
-## Whether the enemy's troops will be at the front of h's lane within that many seconds.
-func _due(h: Unit, time: float) -> bool:
-	var at := wits.front(h.team, h.lane)
-	for u in g.units:
-		if u.kind == "troop" and u.team != h.team and u.lane == h.lane and not u.dead and u.pos.distance_to(at) < 400 + u.ms * time:
-			return true
-	return false
 
 ## Off to spend what it has earned. The more there is to spend, and the more it is hurt, the sooner it leaves its troops for that.
 func _errand_to_shop(h: Unit, next: String, foe: Unit, fd: float, threat: int, friends: int, hpf: float) -> bool:
@@ -654,20 +591,6 @@ func _break_away(h: Unit, foe: Unit, fd: float, home: Vector2) -> bool:
 		return true
 	return fd < 480 and g.ready(h, "W") and g.use(h, "W", foe.pos) or foe.slow_t < 0.3 and g.ready(h, "Q") and g.use(h, "Q", h.pos.lerp(foe.pos, 0.75))
 
-## A shot through as many of the enemy's troops as stand in a line, when that is three or more.
-func _line_up(h: Unit, around: Array[Unit]) -> bool:
-	var a: Dictionary = Data.of(h).abilities.Q
-	var troops := around.filter(func(u): return u.kind == "troop" and u.team == 1 - h.team and g.makes_out(h, u))
-	var most := 2
-	var at := Vector2.ZERO
-	for u in troops:
-		var end: Vector2 = h.pos + (u.pos - h.pos).normalized() * a.range
-		var n := troops.filter(func(o): return Geometry2D.get_closest_point_to_segment(o.pos, h.pos, end).distance_to(o.pos) < o.r + a.w * 0.8).size()
-		if n > most:
-			most = n
-			at = u.pos + u.vel * a.cast
-	return most > 2 and g.use(h, "Q", at)
-
 ## Whether anyone else would catch what is thrown at `foe`.
 func _in_the_way(h: Unit, foe: Unit, wide: float) -> bool:
 	return g.near(h.pos.lerp(foe.pos, 0.5), h.pos.distance_to(foe.pos) / 2).any(func(u): return u != foe and u.team != h.team and u.kind != "struct" and Geometry2D.get_closest_point_to_segment(u.pos, h.pos, foe.pos).distance_to(u.pos) < u.r + wide)
@@ -682,7 +605,7 @@ func _cast(h: Unit, foe: Unit, fd: float, brave: bool, covered: bool, skill: Dic
 	if h.sub == "jacques":
 		if fd < 900 and (brave or fd < 350) and g.ready(h, "E") and g.use(h, "E", lead.call(1900.0, 0.2)):
 			return true
-		if fd < 1150 and (h.mana > h.max_mana * MIND.thrift or foe.hp < g.worth(h, "Q") * 1.5) and g.ready(h, "Q") and g.use(h, "Q", lead.call(2100.0, 0.5)):
+		if fd < 1150 and g.ready(h, "Q") and g.use(h, "Q", lead.call(2100.0, 0.5)):
 			return true
 		if fd < 700 and g.ready(h, "W") and g.use(h, "W", foe.pos if foe.root > 0 or foe.stun > 0 else h.pos.lerp(foe.pos, 0.6)):
 			return true

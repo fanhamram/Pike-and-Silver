@@ -33,6 +33,11 @@ func look() -> void:
 		g.bots.wits.looked[team] = -1.0
 		g.bots.wits.look(team)
 
+## Has h make up its mind at once.
+func decide(h: Unit) -> void:
+	h.think = 0.0
+	g.bots.think(h, 0.01)
+
 func _init() -> void:
 	var w: Wits
 	meet(["jacques", "augustine"], ["jacques", "augustine"])
@@ -95,5 +100,37 @@ func _init() -> void:
 			g.structs[1][l][k].dead = true
 	w.share_out(0)
 	ok("nobody goes where there is nothing left to do", not w.lane_of[0].values().any(func(l): return l in [0, 1]), w.lane_of[0])
+	meet(["jacques"], ["jacques"])
+	g.t = 400
+	put(g.heroes[1], g.heroes[1].home)
+	var tower := g.next_target(0, 1)
+	var h := g.heroes[0]
+	g._spawn_wave(0, 1)
+	g._spawn_wave(1, 1)
+	var toward := (GameMap.HOME[0] - tower.pos).normalized()
+	for u in g.units:
+		if u.kind == "troop":
+			put(u, tower.pos + toward * (480 if u.team == 0 else 560) + Vector2(u.off, 0))
+	put(h, tower.pos + toward * 780)
+	h.lane = 1
+	h.plan_t = 99.0
+	look()
+	decide(h)
+	ok("with its troops under a tower it shoots the tower before the troops", h.target == tower, h.target.sub if h.target else h.order)
+	for u in g.units:
+		if u.kind == "troop" and u.team == 0:
+			u.dead = true
+	look()
+	decide(h)
+	ok("without them it leaves the tower alone", h.target != tower, h.target.sub if h.target else h.order)
+
+	meet(["jacques"], ["jacques"])
+	put(g.heroes[1], g.heroes[1].home)
+	h = g.heroes[0]
+	look()
+	Serpent._zone(g, "surge", h.pos + Vector2(60, 0), 300.0, 2.0, 1.0)
+	for i in 12:
+		decide(h)
+	ok("it runs when the serpent is about to come down on it", h.order == "move" and h.goal.distance_to(h.pos + Vector2(60, 0)) > 300, h.goal)
 	print("%d failed" % failed)
 	quit(failed)

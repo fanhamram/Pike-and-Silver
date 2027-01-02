@@ -12,7 +12,6 @@ var memory := [{}, {}]   ## for each side: an enemy hero's id -> where, when and
 var looked := [-1.0, -1.0]
 var drawn := [-99.0, -99.0]     ## when each side last shared out its lanes
 var lane_of := [{}, {}]         ## hero id -> the lane they were given
-var focus := [-1, -1]           ## the lane each side gathers in
 
 func _init(game: Game) -> void:
 	g = game
@@ -129,46 +128,6 @@ func in_need(h: Unit) -> Unit:
 			b = o
 	return b
 
-## A camp of creatures worth a quiet moment: alive as far as anyone knows, close, out of the enemy's way, and not too strong for h. -1 when there is none.
-func camp_for(h: Unit, now := -1) -> int:
-	var b := -1
-	var best := 0.0
-	for i in g.camps.size():
-		var c := g.camps[i]
-		var d := h.pos.distance_to(c.pos)
-		if c.alive == 0 or d > (2400 if i == now else 1900):
-			continue
-		if g.heroes.any(func(o): return o != h and o.team == h.team and not o.dead and o.target and o.target.kind == "neutral" and o.target.camp == i):
-			continue
-		var life := 0.0
-		var hurt := 0.0
-		for u in g.near(c.pos, 400):
-			if u.kind == "neutral" and u.camp == i:
-				life += u.hp
-				hurt += u.dmg * u.rate
-			elif u.kind == "struct" and u.team != h.team:
-				life = 1e9
-		var time := life / maxf(1, bite(h, true))
-		if hurt * time * 0.6 * 100 / (100 + h.armor) > h.hp * (0.5 if i == now else 0.35) or time + d / h.ms > MIND.camp:
-			continue
-		if g.near(c.pos, 760).any(func(u): return u.kind == "struct" and u.team != h.team and u.dmg > 0) or not safe(h.team, c.pos):
-			continue
-		var v := 1 / (time + d / h.ms + 4)
-		if i == now:
-			v *= 2
-		if v > best:
-			best = v
-			b = i
-	return b
-
-## Whether no enemy hero was seen near that place in the last few seconds.
-func safe(team: int, at: Vector2, rad := 1400.0) -> bool:
-	for id in memory[team]:
-		var m: Dictionary = memory[team][id]
-		if g.t - m.t < 8 and at.distance_to(m.pos) < rad:
-			return false
-	return true
-
 ## Shares out the lanes for a whole side: every few seconds, each to where they do the most good, given where the others go.
 ## Before the first minutes are over everyone keeps to their post, and that is left to the caller.
 func share_out(team: int) -> void:
@@ -190,11 +149,6 @@ func share_out(team: int) -> void:
 	for l in GameMap.LANES:
 		worth.append(_lane_worth(team, l))
 	var alone: bool = free.size() == 1 and there.max() == 0
-	if MIND.party > 0 and g.t > MIND.party_from:
-		focus[team] = _gather(team)
-		if focus[team] >= 0:
-			for i in [1, 2, 3]:
-				worth[focus[team]][i] += MIND.party
 	while free:  # the surest choice first
 		var b: Unit = null
 		var bl := 0
@@ -219,23 +173,6 @@ func share_out(team: int) -> void:
 		there[bl] += 1
 		free.erase(b)
 	lane_of[team] = given
-
-## The lane where a side is closest to getting through: how far its troops have come, how much has fallen there and how little is left of what stands next.
-func _gather(team: int) -> int:
-	var b := -1
-	var best := -1e9
-	for l in GameMap.LANES:
-		var goal := g.next_target(team, l)
-		if goal == null or goal.sub == "throne" or g.structs[team][l].circle.dead:
-			continue
-		var s := GameMap.along(l, front(team, l)) / GameMap.lengths[l]
-		var v := 600 * (1 - s if team else s) + 250 * (1 - goal.hp / goal.max_hp) + 120 * Data.STRUCT_ORDER.find(goal.sub)
-		if l == focus[team]:
-			v += 150
-		if v > best:
-			best = v
-			b = l
-	return b
 
 ## How far it is for a hero to where that lane's fight is.
 func _walk(h: Unit, l: int) -> float:
