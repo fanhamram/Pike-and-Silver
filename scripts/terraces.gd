@@ -7,8 +7,7 @@ extends Node3D
 
 const FACE := [Vector2(-0.28, 1), Vector2(0.30, 1)]   ## which way the shops look: at the camera, and a little toward the spring
 const GAZE := [Vector2(0.35, 1), Vector2(-0.3, 1)]    ## and the healers
-const SHOP := [1.0, 1.0]
-const HEALS := [1.0, 1.12]
+const HEALS := [1.0, 1.12]               ## and how large the healers stand
 const FENCE := 5                         ## how many pieces make half the wall
 const PIER := 87.0                       ## how high the posts at the way in are
 const COALS := Vector3(0.70, 0.50, 0.28) ## where the fire burns in Hephaestus' shop, in the model's own measure
@@ -34,8 +33,8 @@ func build() -> void:
 			var out_ := Vector2.from_angle((GameMap.THRONE[team] - c).angle() + s * deg_to_rad(GameMap.TERRACE_DOOR))
 			_stand("pier", team, c + out_ * GameMap.TERRACE, 0, out_)
 			w.ramparts._bowl(team, c + out_ * GameMap.TERRACE, PIER, 0.85, 40 + s)
-		var shop := _stand("shop", team, GameMap.MARKET[team], 0, FACE[team], SHOP[team])
-		_gives_way(shop, GameMap.MARKET[team], 120, 215)
+		var shop := _stand("shop", team, GameMap.MARKET[team], 0, FACE[team])
+		_gives_way(shop, GameMap.MARKET[team], 120, 290)   # its roof reaches back
 		var healer := _stand("healer", team, GameMap.HEALER[team], 0, GAZE[team], HEALS[team])
 		_gives_way(healer, GameMap.HEALER[team], 52, 205)
 		_stand("seat", team, GameMap.GROVE[team], 0, Vector2.DOWN)
@@ -49,7 +48,7 @@ func build() -> void:
 func _stand(kind: String, team: int, p: Vector2, y: float, face: Vector2, size := 1.0) -> Node3D:
 	var node := w.ramparts._stand(kind, team, p, y, face, size)
 	for a: AnimationPlayer in node.find_children("*", "AnimationPlayer", true, false):
-		if kind in ["shop"]:
+		if kind == "shop":
 			a.get_animation("idle").loop_mode = Animation.LOOP_LINEAR
 			a.play("idle")
 			players.append({ player = a, p = p, was = 0.0 })

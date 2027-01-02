@@ -596,6 +596,8 @@ func _hold(h: Unit, l: int, goal: Unit, tower: Unit, soak: int, skill: Dictionar
 	if tower and tower.lane == l and soak < 2:
 		var edge := _prog(h.team, l, tower.pos) - tower.attack_range - 130
 		p = edge if _dry(h.team, l) else minf(p, edge)
+	elif goal and goal.sub == "circle" and _dry(h.team, l):   # nothing guards it any more, and no troops of theirs will ever lead the way
+		p = _prog(h.team, l, goal.pos) - 500
 	var spot := _at(h.team, l, p)
 	var n := g.brush_near(spot, 300)
 	if n >= 0 and (int(g.t / 20) + h.id) % 2 == 0 and (tower == null or GameMap.brush_middle(n).distance_to(tower.pos) > tower.attack_range + 60):
