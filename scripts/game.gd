@@ -634,8 +634,8 @@ func damage(src: Unit, tg: Unit, amt: float, type: String, opt := {}) -> float:
 				slow(tg, src.s.aslow, 1.2)
 			if not cast.paid:
 				_landed(src, cast)
-		if on_hero or src == heroes[0]:
-			emit("dmg", { pos = tg.pos, r = tg.r, n = roundi(amt), crit = opt.get("crit", false), dot = opt.has("dot"), fire = opt.has("fire"), src = src.id, id = tg.id })
+		if on_hero or src.bot == "":
+			emit("dmg", { hero = on_hero, pos = tg.pos, r = tg.r, n = roundi(amt), crit = opt.get("crit", false), dot = opt.has("dot"), fire = opt.has("fire"), src = src.id, id = tg.id })
 	emit("hit", { id = tg.id, team = src.team if src else 2, pos = tg.pos, kind = tg.kind, sub = tg.sub, dot = opt.has("dot"), burn = opt.has("burn"), fire = opt.has("fire"), beam = opt.has("beam"),
 		by = src.id if src else -1, with = src.sub if src else "", from = src.pos if src else tg.pos, n = amt, share = amt / tg.max_hp,
 		crit = opt.get("crit", false), cast = opt.has("cast"), echo = opt.has("echo") })
@@ -1039,9 +1039,13 @@ func _hero_down(h: Unit, by: Unit) -> void:
 			emit("coin", { pos = h.pos, n = roundi(n), id = o.id, assist = o != k, own = o == k, bounty = true })
 			if o != k:
 				o.assists += 1
-				helpers.append(o.name)
+				helpers.append(called(o))
 	h.fought_by.clear()
-	emit("say", { s = "%s has slain %s%s" % [k.name, h.name, ", helped by " + ", ".join(helpers) if helpers else ""] if k else "%s has fallen" % h.name, team = 1 - h.team })
+	emit("say", { s = "%s has slain %s%s" % [called(k), called(h), ", helped by " + ", ".join(helpers) if helpers else ""] if k else "%s has fallen" % called(h), team = 1 - h.team })
+
+## How news speaks of a hero: with the name of whoever plays it, in a match with others.
+static func called(h: Unit) -> String:
+	return "%s (%s)" % [h.player, h.name] if h.player else h.name
 
 ## An auto attack leaves the weapon.
 func _strike(u: Unit, tg: Unit) -> void:
@@ -1537,13 +1541,13 @@ func makes_out(o: Unit, u: Unit) -> bool:
 static func dimmed(o: Unit, p: Vector2, r := 0.0) -> bool:
 	if o.blind_t > 0 and o.pos.distance_to(p) >= Data.CORVINO.blind_sight + r:
 		return true
-	return o.smoke_t > 0 and o.smoke.pos.distance_to(p) >= o.smoke.r + r
+	return o.smoke_t > 0 and o.smoke and o.smoke.pos.distance_to(p) >= o.smoke.r + r
 
 ## What one unit sees for its side: the middle of it, and how far from there. Small while it is blinded or stands in an enemy's smoke.
 func view(u: Unit) -> Array:
 	if u.blind_t > 0:
 		return [u.pos, Data.CORVINO.blind_sight]
-	if u.smoke_t > 0:
+	if u.smoke_t > 0 and u.smoke:
 		return [u.smoke.pos, u.smoke.r]
 	return [u.pos, sight(u)]
 
@@ -2879,7 +2883,7 @@ func _wake(h: Unit) -> void:
 	by.healed += h.hp
 	helped(by, h)
 	emit("wake", { id = h.id, pos = h.pos, team = h.team })
-	emit("say", { s = "%s rises again" % h.name if by == h else "%s brings %s back to life" % [by.name, h.name], team = h.team })
+	emit("say", { s = "%s rises again" % called(h) if by == h else "%s brings %s back to life" % [called(by), called(h)], team = h.team })
 
 ## A god defends itself with blows you can see coming.
 func _tick_thrones(dt: float) -> void:
