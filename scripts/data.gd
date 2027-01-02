@@ -220,8 +220,8 @@ const HEROES := {
 		name = "Condamne", role = "Ranged mage, burns wide areas", shot = "ember",
 		hp = 565.0, hp_l = 82.0, dmg = 50.0, dmg_l = 3.2, rate = 0.66, rate_l = 0.018, mana = 360.0, mana_l = 36.0, mana_regen = 4.6,
 		range = 550.0, ms = 328.0, armor = 18.0, armor_l = 2.8, mres = 28.0, regen = 1.6, r = 28.0, proj = 1250.0, turn = 0.19, wind = 0.22,
-		innate = { name = "Softened Steel", shred = 0.03, most = 0.24, time = 4.0,
-			text = "Everything Condamne does that hurts an enemy also softens their armor by 3% for 4 seconds, up to 24%. Each beat of her fire counts. They take more damage from everyone, and Melt Armor comes on top." },
+		innate = { name = "Softened Steel", shred = 0.03, most = [0.24, 0.3, 0.36], time = 4.0,
+			text = "Everything Condamne does that hurts an enemy also softens their armor by 3% for 4 seconds, up to {most}. Each beat of her fire counts. They take more damage from everyone, and Melt Armor comes on top." },
 		abilities = {
 			Q = { name = "Firebrand", cd = [9.0, 8.5, 8.0, 7.5, 7.0], mana = 50, range = 900.0, w = 165.0, cast = 0.28, aim = "spot",
 				dmg = [65, 85, 105, 125, 145], dps = [12, 15.5, 19, 22.5, 26],
@@ -307,6 +307,7 @@ const RANKED := {
 	reach = { label = "Weapon reach" },
 	more = { label = "Headshot damage", pct = true },
 	steal = { label = "Attack damage stolen", pct = true },
+	most = { label = "Most armor softened", pct = true },
 	tough = { label = "Armor for each enemy hero" },
 	mushroom = { label = "Mushroom's healing" },
 	last = { label = "Fights on", unit = " seconds" },
