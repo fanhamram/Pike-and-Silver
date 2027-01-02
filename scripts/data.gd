@@ -88,9 +88,9 @@ const CONDAMNE := {
 ## Osman. He grows stronger while he trades blows with enemy heroes, and the dead he raises fight for him.
 const OSMAN := {
 	full = 12.0, hold = 2.5, fade = 4.0,       # War Drums: seconds of fighting to full strength, how long after the last blow it holds, and how long it then takes to fade
-	gap = 74.0, more = 0.4,                    # Dead Men's Volley: how far to each side the dead archers shoot, and the share a second arrow does to the same target
-	dead_time = 10.0, rise = 0.6,              # Raise Swordsman: how long he fights, and how long he takes to climb out
-	grave_time = 1.0,                          # how long those he comes up under are slowed
+	rain = 0.6,                                # Dead Men's Volley: how long the arrows are in the air once they are loosed; everyone can see where they will land
+	dead_time = 10.0, rise = 0.6,              # Raise Swordsmen: how long they fight, and how long they take to climb out
+	grave_time = 1.0, graves = 72.0,           # how long those they come up under are slowed, and how far from the middle they come up when there are several
 	leash = 900.0, heed = 650.0,               # how far the dead go from Osman or the banner, and how near an enemy has to be for them to notice
 	banner_time = 12.0, every = 2.0, first = 2,  # Banner of the Dead: how long it stands, how often it raises someone, and how many at once when it is planted
 	most = 6,                                  # how many of its dead fight at a time
@@ -101,7 +101,7 @@ const BANNER := { armor = 20.0, r = 26.0 }
 ## Three basic abilities and an ultimate each. A passive takes the place of a basic.
 ## Three basic abilities and an ultimate each. Every ability, passives too, is learned with a point and does nothing before that.
 ## A number that grows with each further point is a list, one entry for each of its five ranks. A plain number stays the same.
-## Any number can be a list but range, w and cast. RANKED below names those the player is shown, and {name} in the text is where it goes.
+## Any number can be a list but range and cast. Read w with Game.wide if it may be one. RANKED below names those the player is shown, and {name} in the text is where it goes.
 ## share: how much of the hero's attack damage is added to dmg. A passive takes the place of a basic.
 ## range 0 means centred on the hero, so it fires the moment the key is pressed.
 ## lock: follows an enemy hero. pick: cast on one hero or troop of either side, whoever is nearest the cursor.
@@ -207,15 +207,15 @@ const HEROES := {
 		hp = 600.0, hp_l = 90.0, dmg = 52.0, dmg_l = 4.0, rate = 0.66, rate_l = 0.022, mana = 320.0, mana_l = 30.0, mana_regen = 3.6,
 		range = 575.0, ms = 330.0, armor = 21.0, armor_l = 3.0, mres = 26.0, regen = 1.8, r = 28.0, proj = 1700.0, wind = 0.22,
 		abilities = {
-			Q = { name = "Dead Men's Volley", cd = [9.0, 8.5, 8.0, 7.5, 7.0], mana = 50, range = 950.0, w = 36.0, cast = 0.4, aim = "volley",
-				dmg = [75, 110, 145, 180, 215], share = 0.55,
-				text = "Two dead archers rise beside Osman and all three shoot at once. Each arrow stops at the first enemy it hits. A second arrow does 40% to the same target." },
+			Q = { name = "Dead Men's Volley", cd = [9.0, 8.5, 8.0, 7.5, 7.0], mana = 50, range = 900.0, w = [150, 170, 190, 210, 230], cast = 0.4, aim = "spot",
+				dmg = [70, 105, 140, 175, 210], share = 0.5, archers = [2, 3, 4, 5, 6],
+				text = "{archers} dead archers rise around Osman and shoot into the sky with him. A moment later their arrows rain down on the spot he chose and hit every enemy there." },
 			W = { name = "War Drums", passive = true, cd = 0.0, mana = 0, range = 0.0, w = 0.0, cast = 0.0,
 				war = [0.15, 0.2, 0.25, 0.3, 0.35],
 				text = "Osman grows stronger while he fights enemy heroes, up to {war} more attack damage and attack speed after 12 seconds. It fades over 4 seconds once he leaves the fight." },
-			E = { name = "Raise Swordsman", cd = [15.0, 14.0, 13.0, 12.0, 11.0], mana = 65, range = 700.0, w = 115.0, cast = 0.3, aim = "spot",
-				dmg = [70, 100, 130, 160, 190], share = 0.25, slow = 0.3, dead_hp = [240, 320, 400, 490, 580], dead_dmg = [12, 18, 24, 31, 38], dead_share = 0.22,
-				text = "A dead swordsman claws out of the ground, hurting and slowing enemies there by 30%. He fights for 10 seconds and goes for whoever Osman attacks." },
+			E = { name = "Raise Swordsmen", cd = [15.0, 14.0, 13.0, 12.0, 11.0], mana = 65, range = 700.0, w = 115.0, cast = 0.3, aim = "spot",
+				dmg = [70, 100, 130, 160, 190], share = 0.25, slow = 0.3, men = [1, 2, 3, 4, 5], dead_hp = [240, 190, 170, 160, 150], dead_dmg = [18, 13, 11, 10, 9], dead_share = 0.08,
+				text = "Dead swordsmen claw out of the ground, {men} at a time, hurting and slowing enemies there by 30%. They fight for 10 seconds and go for whoever Osman attacks." },
 			R = { name = "Banner of the Dead", cd = [105.0, 97.5, 90.0, 82.5, 75.0], mana = 110, range = 600.0, w = 420.0, cast = 0.45, aim = "spot",
 				slow = [0.25, 0.275, 0.3, 0.325, 0.35], banner_hp = [670, 845, 1020, 1195, 1370], dead_hp = [290, 360, 430, 500, 570], dead_dmg = [18, 23, 28, 34, 39], dead_share = 0.14,
 				text = "Plant a banner for 12 seconds. It slows enemies around it by {slow} and raises a skeleton every 2 seconds to fight for it. Enemy heroes can attack the banner to break it." },
@@ -225,6 +225,9 @@ const HEROES := {
 
 ## How the numbers that grow are named to the player. pct shows a share as a percentage, unit follows the number.
 const RANKED := {
+	w = { label = "Radius" },
+	archers = { label = "Archers" },
+	men = { label = "Swordsmen" },
 	dmg = { label = "Damage" },
 	dps = { label = "Damage per second" },
 	heal = { label = "Healing per second" },

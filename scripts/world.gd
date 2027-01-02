@@ -712,10 +712,6 @@ func _shots() -> void:
 			"reed":
 				p.node.rotation = Vector3(0, -p.a, -0.03)
 				_tail(q, back, 75, 4, Color("fff6dc"), 0.5, h)
-			"deadshot":
-				p.node.rotation = Vector3(0, -p.a, 0)
-				_tail(q, back, 210, 26, Risen.SOUL, 0.5, h)
-				_tail(q, back, 120, 10, Color("dcffff"), 0.9, h)
 			"flame":
 				p.node.rotation = Vector3(clock * 9, -p.a, 0)
 				_tail(q, back, 70, 22, Color("ff6a1a"), 0.5, h)

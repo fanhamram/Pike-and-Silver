@@ -409,7 +409,7 @@ func osman() -> void:
 	for h in m.g.heroes:
 		h.bot = ""
 		h.level = 9
-		h.know(3)
+		h.know(5 if h == m.me else 3)
 		m.g.recalc(h)
 		h.mana = h.max_mana
 		h.hp = h.max_hp
@@ -438,7 +438,7 @@ func osman() -> void:
 		await frames(3)
 		await snap("osman_%s_aim" % k)
 		click(to)
-		for i in [12, 10, 6, 10, 20, 40]:
+		for i in [12, 16, 20, 7, 7, 36]:
 			await frames(i)
 			await snap("osman_%s_%d" % [k, n])
 			n += 1

@@ -269,7 +269,7 @@ func _learning() -> void:
 		for k in Data.HEROES[id].abilities:
 			var A: Dictionary = Data.HEROES[id].abilities[k]
 			for what in A:
-				if A[what] is Array and (A[what].size() != Data.most_rank(k) or what in ["range", "w", "cast"] or not what in Data.RANKED):
+				if A[what] is Array and (A[what].size() != Data.most_rank(k) or what in ["range", "cast"] or what == "w" and not id + k in ["osmanQ"] or not what in Data.RANKED):
 					odd.append("%s %s %s" % [id, k, what])
 			if Data.growing(A).is_empty() or "{" in Data.ability_text(A) or "{" in Data.ability_text(A, 1):
 				odd.append("%s %s text" % [id, k])
@@ -901,22 +901,51 @@ func _osman() -> void:
 	o = _with_osman()
 	var full := a.hp
 	g.use(o, "Q", a.pos)
-	run(1.2)
-	var one := full - a.hp
-	ok("someone in the middle takes one arrow", o.landed == 1 and one > 50, one)
+	run(A.Q.cast + 0.05)
+	g.stop(o)
+	run(K.rain * 0.7)
+	ok("the arrows are in the air first, and the circle is there to see", a.hp == full and g.zones.size() == 1 and g.zones[0].look == "rain" and g.zones[0].r == A.Q.w[4])
+	run(0.4)
+	ok("then they come down on him, once", o.landed == 1 and a.hp < full - 50 and g.zones.is_empty(), full - a.hp)
+	var hurt := a.hp
+	put(o, o.pos - Vector2(1500, 0))  # out of bowshot
+	g.projs.clear()
+	run(1)
+	ok("and that is all", a.hp >= hurt, [hurt, a.hp, o.order])
 	o = _with_osman()
-	put(a, a.pos + Vector2(0, K.gap / 2))
+	put(a, o.pos + Vector2(400, A.Q.w[4] + a.r - 6))
 	g.use(o, "Q", o.pos + Vector2(400, 0))
 	run(1.2)
-	ok("between two he takes both, the second for 40%", absf((full - a.hp) / one - 1 - K.more) < 0.03, full - a.hp)
+	ok("a body is hit once its edge is inside", a.hp < full)
+	for rank in [1, 5]:
+		o = _with_osman()
+		o.ranks.Q = rank
+		put(a, o.pos + Vector2(400, 200))
+		g.use(o, "Q", o.pos + Vector2(400, 0))
+		run(A.Q.cast + 0.1)
+		ok("rank %d brings %d archers" % [rank, rank + 1], g.zones[0].archers == rank + 1 and Risen.places(g.zones[0].archers).size() == rank + 1)
+		run(1)
+		ok("and their circle %s this far" % ("does not reach" if rank == 1 else "reaches"), (a.hp < full) == (rank == 5), full - a.hp)
 	o = _with_osman()
-	put(a, a.pos + Vector2(0, K.gap + A.Q.w / 2 + a.r + 4))
-	g.use(o, "Q", o.pos + Vector2(400, 0))
-	run(1.2)
-	ok("and outside all three none", a.hp == full and o.landed == 0)
+	g.use(o, "Q", a.pos)
+	run(A.Q.cast + 0.05)
+	g.move(a, a.pos + Vector2(600, 0))
+	put(a, a.pos + Vector2(A.Q.w[4] + 60, 0))
+	run(1)
+	ok("whoever gets out of the circle is safe", a.hp == full and o.landed == 0)
 
-	# Raise Swordsman
+	# Raise Swordsmen
+	for rank in 5:
+		o = _with_osman()
+		o.ranks.E = rank + 1
+		g.use(o, "E", o.pos + Vector2(200, 300))
+		run(A.E.cast + 0.1)
+		var men := _dead(o)
+		ok("rank %d raises %d" % [rank + 1, A.E.men[rank]], men.size() == A.E.men[rank] and men[0].max_hp == A.E.dead_hp[rank], men.size())
+		if rank:
+			ok("each stronger together than the last rank's, weaker alone", A.E.dead_hp[rank] < A.E.dead_hp[rank - 1] and A.E.dead_hp[rank] * A.E.men[rank] > A.E.dead_hp[rank - 1] * A.E.men[rank - 1])
 	o = _with_osman()
+	o.ranks.E = 1
 	g.use(o, "E", a.pos)
 	run(A.E.cast + 0.1)
 	var up := _dead(o)

@@ -1018,6 +1018,10 @@ func num(h: Unit, k: String, what: String) -> float:
 func worth(h: Unit, k: String, what := "dmg") -> float:
 	return (num(h, k, what) + (num(h, k, "share") * might(h) if what == "dmg" else 0.0)) * h.power
 
+## How wide an ability is for this hero. Before it is learned, how wide it would be at first.
+static func wide(h: Unit, k: String) -> float:
+	return Data.at_rank(Data.HEROES[h.sub].abilities[k], "w", maxi(1, h.ranks[k]))
+
 func ready(h: Unit, k: String) -> bool:
 	var a: Dictionary = Data.HEROES[h.sub].abilities[k]
 	return not h.dead and not a.has("passive") and h.cd[k] <= 0 and h.ranks[k] > 0 and h.mana >= num(h, k, "mana")
@@ -1103,7 +1107,7 @@ func _release(h: Unit, c: Dictionary) -> void:
 	var dmg := worth(h, c.key)
 	var d := Vector2.from_angle(c.dir)
 	var cast := { key = c.key, paid = false }
-	var shot := { pos = h.pos + d * MUZZLE, left = a.range, r = a.w / 2, src = h, team = h.team, hit = [], cast = cast, a = c.dir, done = false, pierce = false, fall = 1.0 }
+	var shot := { pos = h.pos + d * MUZZLE, left = a.range, r = wide(h, c.key) / 2, src = h, team = h.team, hit = [], cast = cast, a = c.dir, done = false, pierce = false, fall = 1.0 }
 	emit("use", { id = h.id, sub = h.sub, key = c.key, pos = h.pos, a = c.dir, to = c.to })
 	match h.sub + c.key:
 		"jacquesQ":
@@ -1170,11 +1174,7 @@ func _release(h: Unit, c: Dictionary) -> void:
 			cast.paid = true
 			_kindle(h, "omen", { pos = c.to, a = c.dir, r = a.w, t = Data.CONDAMNE.pyre_wait, cast = cast, dmg = dmg, dps = worth(h, c.key, "dps") })
 		"osmanQ":
-			var struck := []
-			for i in [0, -1, 1]:
-				var s: Dictionary = shot.duplicate()
-				s.merge({ look = "deadshot", vel = d * 1900, pos = shot.pos + d.orthogonal() * i * Data.OSMAN.gap, hit = [], struck = struck, dmg = dmg }, true)
-				projs.append(s)
+			_kindle(h, "rain", { pos = c.to, a = c.dir, r = wide(h, "Q"), t = Data.OSMAN.rain, cast = cast, dmg = dmg, archers = int(num(h, "Q", "archers")) })
 		"osmanE":
 			var q := free_near(c.to, h.team)
 			emit("grave", { pos = q, r = a.w, team = h.team })
@@ -1182,7 +1182,10 @@ func _release(h: Unit, c: Dictionary) -> void:
 				slow(u, num(h, c.key, "slow"), Data.OSMAN.grave_time)
 				fought(h, u)
 				damage(h, u, dmg, "magic", { cast = cast })
-			raise(h, q, c.dir, Data.OSMAN.dead_time)
+			var men := int(num(h, "E", "men"))
+			for i in men:  # one comes up in the middle, several in a ring round it
+				var p := q if men == 1 else free_near(q + Vector2.from_angle(c.dir + i * TAU / men) * Data.OSMAN.graves, h.team)
+				raise(h, p, c.dir, Data.OSMAN.dead_time).payout = ceilf(float(Data.DEAD.pay) / men)
 		"osmanR":
 			cast.paid = true
 			_plant(h, free_near(c.to, h.team), a.w)
@@ -2064,10 +2067,6 @@ func _tick_shot(p: Dictionary, dt: float) -> void:
 		if Geometry2D.get_closest_point_to_segment(u.pos, from, p.pos).distance_to(u.pos) > u.r + p.r:
 			continue
 		var k: float = p.fall if p.hit else 1.0
-		if p.has("struck"):  # arrows of one volley
-			if u in p.struck:
-				k = Data.OSMAN.more
-			p.struck.append(u)
 		p.hit.append(u)
 		if p.has("slow") or p.has("hold") or p.has("drag"):
 			fought(p.src, u)
@@ -2112,6 +2111,11 @@ func _tick_zones(dt: float) -> void:
 			_tick_growth(z, dt)
 		elif z.look in FIRES:
 			_tick_blaze(z)
+		elif z.look == "rain":
+			if z.t <= 0:
+				emit("rain", { pos = z.pos, r = z.r })
+				for u in _caught(z.pos, z.r, z.team):
+					damage(z.src, u, z.dmg, "phys", { cast = z.cast })
 		elif z.t <= 0:
 			emit("slam", { pos = z.pos, r = z.r, god = true })
 			for u in near(z.pos, z.r - 15):

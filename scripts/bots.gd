@@ -189,13 +189,13 @@ func think(h: Unit, dt: float) -> void:
 			return
 
 	for z in g.zones:  # out of the fire, and away from where one is about to start
-		if z.look in ["cinders", "pyre", "omen", "brand", "wall"] and z.team != h.team and h.cast.is_empty() and h.veil <= 0:
+		if z.look in ["cinders", "pyre", "omen", "brand", "wall", "rain"] and z.team != h.team and h.cast.is_empty() and h.veil <= 0:
 			var from: Vector2 = z.pos
 			var clear: float = z.r + h.r
 			if z.look == "wall":
 				from = Geometry2D.get_closest_point_to_segment(h.pos, z.ends[0], z.ends[1])
 				clear = Data.CONDAMNE.wall_half + h.r
-			if h.pos.distance_to(from) < clear + 10 and g.rng.randf() < skill.dodge * (1.2 if z.look == "omen" else 0.6):
+			if h.pos.distance_to(from) < clear + 10 and g.rng.randf() < skill.dodge * (1.2 if z.look == "omen" else 0.8 if z.look == "rain" else 0.6):
 				g.move(h, from + (h.pos - from + (home - h.pos).normalized() * 30).normalized() * (clear + 90))
 				return
 
@@ -300,7 +300,7 @@ func think(h: Unit, dt: float) -> void:
 	if h.sub == "osman" and weak_wave(h, around) and g.ready(h, "E") and h.mana > h.max_mana * 0.65 and g.rng.randf() < skill.abil:
 		if g.use(h, "E", around.filter(func(u): return u.kind == "troop" and u.team != h.team)[0].pos):
 			return
-	if h.sub == "condamne" and g.ready(h, "Q") and h.mana > h.max_mana * 0.55 and g.rng.randf() < skill.abil and _burn_wave(h):
+	if h.sub in ["condamne", "osman"] and g.ready(h, "Q") and h.mana > h.max_mana * 0.55 and g.rng.randf() < skill.abil and _burn_wave(h):
 		return
 	if h.veil > 0 and foe and brave and not covered:  # unseen, so walk right up
 		_go(h, foe.pos)
@@ -410,18 +410,18 @@ func _hold(h: Unit, l: int, goal: Unit, tower: Unit, soak: int, skill: Dictionar
 		return
 	_go(h, spot + GameMap.dir(l, GameMap.along(l, spot)).orthogonal() * sin(g.t * 0.7 + h.id) * 90 * skill.aggr)
 
-## A firebrand for the thickest knot of enemy troops, when there are three or more in reach of it.
+## Condamne's firebrand or Osman's arrows for the thickest knot of enemy troops, when there are three or more in reach.
 func _burn_wave(h: Unit) -> bool:
-	var a: Dictionary = Data.HEROES.condamne.abilities.Q
+	var a: Dictionary = Data.HEROES[h.sub].abilities.Q
 	var most := 2
 	var at := Vector2.ZERO
 	for u in g.near(h.pos, a.range):
 		if u.kind != "troop" or u.team == h.team or u.pos.distance_to(h.pos) > a.range or not g.sees(h.team, u):
 			continue
-		var n := g.near(u.pos, a.w).filter(func(o): return o.kind == "troop" and o.team != h.team).size()
+		var n := g.near(u.pos, Game.wide(h, "Q")).filter(func(o): return o.kind == "troop" and o.team != h.team).size()
 		if n > most:
 			most = n
-			at = u.pos + u.vel * (a.cast + Data.CONDAMNE.flight)
+			at = u.pos + u.vel * (a.cast + (Data.OSMAN.rain if h.sub == "osman" else Data.CONDAMNE.flight))
 	return most > 2 and g.use(h, "Q", at)
 
 ## Whether enough enemy troops are close for a raised swordsman to be worth it.
@@ -463,7 +463,7 @@ func _cast(h: Unit, foe: Unit, fd: float, brave: bool, covered: bool, skill: Dic
 			return true
 		if fd < 680 and h.mana > h.max_mana * 0.2 and g.ready(h, "E") and g.use(h, "E", lead.call(1e6, 0.3)):
 			return true
-		return fd < 930 and g.ready(h, "Q") and g.use(h, "Q", lead.call(1900.0, 0.4))
+		return fd < 880 + Game.wide(h, "Q") * 0.5 and g.ready(h, "Q") and g.use(h, "Q", lead.call(1e6, (0.4 + Data.OSMAN.rain) * 0.7))
 	if covered:
 		return false
 	if h.sub == "kratt":

@@ -480,6 +480,7 @@ func _draw_ground(dt: float) -> void:
 func _aim(h: Unit, key: String, to: Vector2, foe: bool) -> void:
 	var on := world.marks
 	var a: Dictionary = Data.HEROES[h.sub].abilities[key]
+	var wide := Game.wide(h, key)
 	var c := Marks.THEIRS if foe else Marks.YOURS
 	var p := world.at(h)
 	var d := (to - p).normalized() if to.distance_to(p) > 1 else Vector2.from_angle(h.face)
@@ -489,37 +490,33 @@ func _aim(h: Unit, key: String, to: Vector2, foe: bool) -> void:
 		on.reach(p, a.range, c, 0.8)
 		var t := g.lock_target(h, to)
 		if t:  # anyone in this line takes the bullet instead
-			on.lane(p + (world.at(t) - p).normalized() * Game.MUZZLE, world.at(t), a.w / 2, Color("ffb42e"), 0.8)
+			on.lane(p + (world.at(t) - p).normalized() * Game.MUZZLE, world.at(t), wide / 2, Color("ffb42e"), 0.8)
 			on.sight(world.at(t), 84, Color("ffb42e"), 1, turn * 8)
 	elif a.has("pick"):
 		on.reach(p, a.range, c, 0.7)
 		var t := g.pick_target(h, to, a.range)
 		c = Growths.MINT if t.team == h.team else Growths.FOE
-		on.area(world.at(t), a.w, c, 1, done, turn)
+		on.area(world.at(t), wide, c, 1, done, turn)
 		on.sight(world.at(t), t.r + 34, c, 1, turn * 8)
 	elif a.range <= 0:
-		on.area(p, a.w, c, 1, done, turn)
+		on.area(p, wide, c, 1, done, turn)
 	elif h.sub == "kratt" and key == "Q":
 		on.sweep(p, Data.KRATT.tip, a.range, d.angle() - Data.KRATT.sweep_arc / 2, Data.KRATT.sweep_arc, c, 1, done)
 	elif a.get("aim") == "spot":
 		if not foe:
 			on.reach(p, a.range, c, 0.7)
-		on.area(p + d * minf(a.range, p.distance_to(to)), a.w, c, 1, done, turn)
+		on.area(p + d * minf(a.range, p.distance_to(to)), wide, c, 1, done, turn)
 	elif a.get("aim") == "cone":
 		on.sweep(p, a.range * 0.3, a.range, d.angle() - Data.CONDAMNE.melt_arc / 2, Data.CONDAMNE.melt_arc, c, 1, done)
 	elif a.get("aim") == "wall":
 		if not foe:
 			on.reach(p, a.range, c, 0.7)
 		var q := p + d * minf(a.range, p.distance_to(to))
-		on.lane(q - d.orthogonal() * a.w / 2, q + d.orthogonal() * a.w / 2, Data.CONDAMNE.wall_half, c, 1, 0, done)
-	elif a.get("aim") == "volley":  # he shoots down the middle, and a dead man on either side
-		for i in [-1, 0, 1]:
-			var s: Vector2 = p + d.orthogonal() * i * Data.OSMAN.gap
-			on.lane(s + d * Game.MUZZLE, s + d * (Game.MUZZLE + a.range), a.w / 2, c, 1, 1, done)
+		on.lane(q - d.orthogonal() * wide / 2, q + d.orthogonal() * wide / 2, Data.CONDAMNE.wall_half, c, 1, 0, done)
 	elif h.sub == "augustine" and key == "E":
 		on.lane(p, p + d * a.range, Data.CHARGE_WIDE, c, 1, 1, done)
 	else:  # Kratt's wind pulls, so its arrows run back to him
-		on.lane(p + d * Game.MUZZLE, p + d * (Game.MUZZLE + a.range), a.w / 2, c, 1, -1 if h.sub + key == "krattE" else 1, done)
+		on.lane(p + d * Game.MUZZLE, p + d * (Game.MUZZLE + a.range), wide / 2, c, 1, -1 if h.sub + key == "krattE" else 1, done)
 
 func _ring(p: Vector2, r: float, l: float, c: Color) -> void:
 	rings.append({ p = p, r = r, l = l, m = l, c = c })
@@ -628,6 +625,12 @@ func _events() -> void:
 					world.look_at_point = me.pos
 				if seen:
 					_ring(e.pos, 110, 0.7, Color("aae1ff"))
+			"rain":
+				if seen:
+					_ring(e.pos, e.r, 0.35, Risen.SOUL)
+					world.risen.land(e.pos, e.r)
+					world.shake = maxf(world.shake, 3)
+					sounds.play("patter", 1.2)
 			"grave":
 				if seen:
 					_ring(e.pos, e.r, 0.4, Risen.SOUL)
