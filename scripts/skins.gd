@@ -8,33 +8,41 @@ class_name Skins
 const LIST := {
 	jacques = [
 		{ id = "royal", name = "King's Musketeer", about = "Louis XIII gives a company of guards muskets and blue cassocks. The year is 1622, and Jacques signs up." },
+		{ id = "woods", name = "Runner of the Woods", about = "A few French boys left the forts of Canada to live with the Wendat. Jacques stayed one winter and kept the snowshoes." },
 	],
 	augustine = [
 		{ id = "cuirassier", name = "Black Cuirassier", about = "Armor from neck to knee, black from the forge, for the last horsemen in Europe who still wear it. He left the horse at home." },
+		{ id = "fool", name = "Fastnacht Fool", about = "In the last days before Lent, a man behind a wooden mask may tell everybody the truth. The bells are to warn them." },
 	],
 	kratt = [
 		{ id = "goat", name = "Yule Goat", about = "At midwinter the boys of Livonia go from door to door in a goat's mask and a fur turned inside out. This one knocked by itself." },
+		{ id = "silver", name = "Stolen Silver", about = "Cups, candlesticks and the sun from the altar. His master told him to fetch it all, and could not stop." },
 	],
 	condamne = [
 		{ id = "pendle", name = "Witch of Pendle", about = "Lancashire hanged ten of its witches in 1612. A hat, an owl and a grudge came over the Channel." },
+		{ id = "demon", name = "Demon of Fire", about = "Louis XIII danced as a demon of fire at his own court in 1617. Somebody left the costume in a trunk." },
 	],
 	leshy = [
 		{ id = "winter", name = "Deep Winter", about = "The forest sleeps and the mushrooms are gone. Only the firs stay green, and he wears them." },
 	],
 	osman = [
 		{ id = "sultan", name = "Osman the Young", about = "The sultan of his name was 17 when his own janissaries killed him in May 1622. This one came back dressed for it." },
+		{ id = "deli", name = "Border Madman", about = "Deli means madman. They rode ahead of the army in leopard skins and eagle wings, to scare the enemy from far away." },
 	],
 	swan = [
 		{ id = "knight", name = "Swan Knight", about = "A knight in white armor came down the Rhine in a boat drawn by a swan. Nobody was allowed to ask him his name." },
 	],
 	greenman = [
 		{ id = "may", name = "King of the May", about = "On the first of May whole villages went to the woods for flowers, hung them all on one man and danced around him." },
+		{ id = "barley", name = "John Barleycorn", about = "Three men swore that he must die. They mowed him, ground him between two stones and drank him, and he got up again." },
 	],
 	corvino = [
 		{ id = "plague", name = "Plague Doctor", about = "The king's own doctor designed this coat in 1619, with a beak full of herbs against bad air. Corvino means raven." },
+		{ id = "colors", name = "Colors of the Guard", about = "Full dress of the pope's own guard: crimson, gold, orange and violet, and a feather for each of them." },
 	],
 	jacinto = [
 		{ id = "cardinal", name = "Cardinal at War", about = "Richelieu got his red hat in 1622 and soon wore armor under the robes. Jacinto thinks that is the right way round." },
+		{ id = "ironside", name = "Ironside", about = "A lobster-tailed helmet, a coat of buff leather, and a small Bible inside it. Cromwell's men sang on the way to battle." },
 	],
 	wolfe = [
 		{ id = "redhood", name = "The Red Hood", about = "In this telling the huntsman and the wolf are the same man. He kept the hood, the basket and the nightcap." },

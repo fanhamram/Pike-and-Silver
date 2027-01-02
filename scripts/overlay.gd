@@ -198,7 +198,7 @@ func _bar(u: Unit) -> void:
 	var hero := u.kind == "hero"
 	var st := u.kind == "struct"
 	var k := maxf(size.y / World.VIEW_HEIGHT * world.zoom, 0.72)
-	var w := (290.0 if great else 118.0 if hero else 96.0 if u.sub == "banner" else 150.0 if st else 50.0) * k
+	var w := (290.0 if great else 118.0 if hero else 96.0 if u.sub == "banner" else 150.0 if st else 72.0 if u.sub == "turret" else 50.0) * k
 	var h := (13.0 if hero or st or great else 7.0) * k
 	var o := q - Vector2(w / 2, h)
 	draw_rect(Rect2(o - Vector2(2, 2), Vector2(w + 4, h + 4 + (6 * k if hero else 0.0))), Color(Color("0a120d"), a))
@@ -219,6 +219,9 @@ func _bar(u: Unit) -> void:
 	if u.sub == "banner":  # how long it still stands
 		draw_rect(Rect2(o + Vector2(-2, h), Vector2(w + 4, 6 * k)), Color("0a120d"))
 		draw_rect(Rect2(o + Vector2(0, h + 1), Vector2(w * u.life / Data.OSMAN.banner_time, 4 * k)), Sides.mark(u.team, Risen.SOUL))
+	if u.sub == "turret":  # how long it still runs
+		draw_rect(Rect2(o + Vector2(-2, h), Vector2(w + 4, 5 * k)), Color("0a120d"))
+		draw_rect(Rect2(o + Vector2(0, h + 1), Vector2(w * u.life / Data.KALTHOFF.turret_time, 3 * k)), Sides.mark(u.team, Clockwork.BRASS))
 	if great:
 		for part in Data.SERPENT.wave.at:   # where it will make its wave
 			draw_rect(Rect2(o + Vector2(w * part - 1, 0), Vector2(2.5, h)), Color("0a120d"))
