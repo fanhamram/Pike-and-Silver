@@ -32,6 +32,7 @@ func _init() -> void:
 	_night()
 	_paths()
 	_ship()
+	_rings()
 	print("%d failed" % failed)
 	quit(1 if failed else 0)
 
@@ -104,6 +105,62 @@ func _ship() -> void:
 	g.t = 600
 	Wilds.give(g, 0, "wealth")
 	ok("riches grow with the match", absf(j.earned - had - 200) < 0.5, j.earned - had)
+
+## The rings of standing stones: when they carry a hero, what breaks it, and that both sides can walk in.
+func _rings() -> void:
+	fresh()
+	var j := g.heroes[0]
+	var a := g.heroes[1]
+	var w: Vector2 = GameMap.rings[0]
+	var e: Vector2 = GameMap.rings[1]
+	ok("the rings are each other's mirror image", GameMap.mir(w).distance_to(e) < 0.5 and GameMap.stones.size() == GameMap.RING_STONES.size() * 2)
+	var shut := 0
+	for team in 2:
+		for p in GameMap.rings:
+			for l in GameMap.LANES:
+				put(g.heroes[team], GameMap.at(l, GameMap.lengths[l] / 2))
+				var path := g.find_path(g.heroes[team], p)
+				shut += int(path.is_empty() or path[path.size() - 1].distance_to(p) > 40)
+	ok("both sides can walk into them from every lane", shut == 0, shut)
+	var crossings := func() -> int: return g.zones.filter(func(z): return z.look == "crossing").size()
+	put(j, w + Vector2(60, 20))
+	put(a, a.home)
+	run(4)
+	ok("by day the stones carry nobody", j.pos.distance_to(w) < 100 and crossings.call() == 0)
+	g.t = Data.RULES.day + 1
+	run(1.5)
+	ok("by night they begin once somebody stands still", crossings.call() == 1)
+	g.move(j, w + Vector2(-60, 0))
+	run(0.2)
+	ok("moving breaks it", crossings.call() == 0)
+	run(2)
+	var had: float = Wilds.crossing(g, j).t
+	g.damage(a, j, 20, "magic", { dot = true })
+	run(0.04)
+	ok("and so does a hit, after which it starts again", had < 1.5 and Wilds.crossing(g, j).t > 2.9, had)
+	run(2.6)
+	ok("it takes its full time again", j.pos.distance_to(w) < 100)
+	var from := j.pos
+	g.events.clear()
+	run(0.6)
+	ok("then it carries them to the same spot in the other ring", j.pos.distance_to(GameMap.mir(from)) < 30, j.pos)
+	ok("and both ends are told", g.events.filter(func(o): return o.k == "cross").size() == 2)
+	run(15)
+	ok("not back again at once", j.pos.distance_to(e) < 100 and crossings.call() == 0, j.crossed)
+	run(Data.RING.rests - 15 + 3.5)
+	ok("but after a rest", j.pos.distance_to(w) < 100)
+	put(a, e + Vector2(0, 30))
+	g.stop(a)
+	run(1)
+	g.t = Hours.ROUND - 1
+	run(3)
+	ok("at dawn they let go of whoever still waits", a.pos.distance_to(e) < 100 and crossings.call() == 0)
+	g.t = Data.RULES.day + 5
+	j.crossed = 0
+	put(j, w + Vector2(-500, -300))
+	var far := Scenery.river_at(3000)
+	var door := Errands._door(g, j, far)
+	ok("a computer player finds the quicker way through them", door and door.at == w and Errands._door(g, j, Scenery.river_at(-3000)).is_empty())
 
 ## Every trail can be walked from end to end by both teams, and is the same at the mirrored spot.
 func _paths() -> void:

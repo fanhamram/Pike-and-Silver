@@ -45,6 +45,7 @@ var traps := {}
 var wards: Array[Dictionary] = []
 var falling: Array[Dictionary] = []
 var sinking: Array[ShaderMaterial] = []   ## scenery that ducks when it would hide your hero
+var menhirs: Array[ShaderMaterial] = []   ## the standing stones
 var brushes: Array[ShaderMaterial] = []   ## the plants heroes hide in
 var opened := PackedFloat32Array()        ## how far each strip of brush has opened up, counted from 1
 var map_mat := ShaderMaterial.new()
@@ -316,6 +317,10 @@ func _scatter(piece: String, list: Array) -> void:
 	if piece.begins_with("brush"):
 		mat.shader = preload("res://shaders/brush.gdshader")
 		brushes.append(mat)
+	elif piece.begins_with("menhir"):
+		mat.shader = preload("res://shaders/menhir.gdshader")
+		mat.set_shader_parameter("feel_tex", from.get_active_material(0).roughness_texture)
+		menhirs.append(mat)
 	mat.set_shader_parameter("albedo_tex", from.get_active_material(0).albedo_texture)
 	mat.set_shader_parameter("sight", sight.get_texture())
 	mat.set_shader_parameter("noise", noise_tex)

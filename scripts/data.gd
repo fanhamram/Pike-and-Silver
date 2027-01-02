@@ -41,6 +41,14 @@ const GIFTS := {
 	wealth = { name = "Riches", text = "Offerings for everyone", n = 120.0, more = 8.0, time = 6.0, c = Color("ffd24a") },   # more: how much it grows with each minute of the match
 }
 
+## The two rings of standing stones, which are open by night. See scripts/wilds.gd. Where they stand is in scripts/map.gd.
+const RING := {
+	r = 165.0,      # how near the middle of a ring a hero has to stand
+	takes = 3.0,    # how long, without moving or being hit, before the stones carry them to the other ring
+	rests = 20.0,   # how long until they carry the same hero again
+	c = Color("b9a4ff"),
+}
+
 const TEAMS := [
 	{ name = "The Pantheon", main = Color("c22a35"), dark = Color("6d111d"), stone = Color("e9e2d6"), stone2 = Color("b3a99b"), gold = Color("e5b445"), glow = Color("ff8d6a") },
 	{ name = "The Balance", main = Color("2a62cc"), dark = Color("12306d"), stone = Color("deb468"), stone2 = Color("a87c3a"), gold = Color("f0c14b"), glow = Color("6fc0ff") },

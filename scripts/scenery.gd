@@ -10,6 +10,7 @@ const SIZE := GameMap.SIZE
 const PIECES := {
 	olive = [92.0, 1.0, 5.0], cypress = [112.0, 1.0, 4.0], rock_lime_a = [80.0, 1.0, 0.0], rock_lime_b = [84.0, 1.0, 0.0], column = [94.0, 1.0, 0.0],
 	palm = [122.0, 1.0, 9.0], palm_twin = [118.0, 1.0, 9.0], rock_sand_a = [80.0, 1.0, 0.0], rock_sand_b = [84.0, 1.0, 0.0], obelisk = [112.0, 1.0, 0.0],
+	menhir_0 = [115.0, 1.0, 0.0], menhir_1 = [115.0, 1.0, 0.0], menhir_2 = [115.0, 1.0, 0.0],   # the two rings
 	temple = [165.0, 0.0, 0.0], hypostyle = [165.0, 0.0, 0.0], sphinx = [150.0, 0.0, 0.0],
 	lavender = [44.0, 0.0, 4.0], broom = [44.0, 0.0, 4.0], thyme = [40.0, 0.0, 3.0], aloe = [62.0, 0.0, 2.0], jars = [52.0, 0.0, 0.0],
 	stone_lime = [26.0, 0.0, 0.0], stone_sand = [26.0, 0.0, 0.0], tuft = [30.0, 0.0, 5.0], bloom = [30.0, 0.0, 5.0],
@@ -19,7 +20,7 @@ const PIECES := {
 ## Pieces whose painted colour is shifted a little in the game.
 const GRADE := { palm = Color(0.95, 0.94, 0.80), palm_twin = Color(0.95, 0.94, 0.80), olive = Color(0.90, 0.95, 0.90), reed = Color(1.35, 1.3, 1.1), papyrus = Color(1.35, 1.25, 1.0), lily = Color(1.2, 1.2, 1.1) }
 ## Each Greek piece and what stands in its place across the map.
-const TWIN := { olive = "palm", cypress = "palm_twin", rock_lime_a = "rock_sand_a", rock_lime_b = "rock_sand_b", column = "obelisk", temple = "hypostyle", lavender = "aloe", broom = "aloe", thyme = "tuft", stone_lime = "stone_sand", tuft = "tuft", bloom = "tuft", reed = "papyrus", lily = "lily", brush_greek = "brush_desert" }
+const TWIN := { olive = "palm", cypress = "palm_twin", rock_lime_a = "rock_sand_a", rock_lime_b = "rock_sand_b", column = "obelisk", temple = "hypostyle", lavender = "aloe", broom = "aloe", thyme = "tuft", stone_lime = "stone_sand", tuft = "tuft", bloom = "tuft", reed = "papyrus", lily = "lily", brush_greek = "brush_desert", menhir_0 = "menhir_0", menhir_1 = "menhir_1", menhir_2 = "menhir_2" }
 
 ## The river between the two halves. It is only a look: everyone wades through it at full speed.
 ## Its course bends round both shops and past the thick of the trees, and is the same seen from either side.
@@ -65,7 +66,11 @@ static func plan() -> Dictionary:
 	var land := FastNoiseLite.new()
 	land.seed = 3
 	land.frequency = 0.0016
-	for i in range(0, GameMap.trees.size(), 2):
+	var wild := GameMap.trees.size() - GameMap.stones.size()
+	for i in GameMap.stones.size():
+		var tr := GameMap.trees[wild + i]
+		put.call("menhir_%d" % GameMap.stones[i].kind, Vector2(tr.x, tr.y), tr.z / 50, white, GameMap.stones[i].turn)
+	for i in range(0, wild, 2):
 		var tr := GameMap.trees[i]
 		var p := Vector2(tr.x, tr.y)
 		var k := r.randf()
@@ -160,7 +165,7 @@ static func plan() -> Dictionary:
 			var c := river_at(along)
 			var out_ := (river_at(along + 20) - river_at(along - 20)).normalized().orthogonal() * bank
 			var p := c + out_ * (RIVER_HALF - r.randf_range(-8, 26))
-			if GameMap.road(p) < 300 or GameMap.trail(p) < 150 or _taken(p, 80) or r.randf() < 0.35:
+			if GameMap.road(p) < 300 or GameMap.trail(p) < 150 or GameMap.ring_at(p, GameMap.RING_R + 60) >= 0 or _taken(p, 80) or r.randf() < 0.35:
 				continue
 			for j in r.randi_range(1, 4):
 				var q := p + Vector2(r.randf_range(-60, 60), r.randf_range(-60, 60))
