@@ -526,6 +526,9 @@ func _storm() -> void:
 	if f > 0.5 and flashed <= 0.5 and playing:
 		sounds.play("rumble", 0.4, randf_range(0.85, 1.15))
 	flashed = f
+	if world.flutter and playing:
+		sounds.play("flutter", 0.5, 1.15 if world.flutter.kind == "dove" else 0.75)
+	world.flutter = {}
 
 func _ship(e: Dictionary, seen: bool) -> void:
 	var gift: Dictionary = Data.GIFTS[e.gift]

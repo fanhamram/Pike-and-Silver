@@ -63,6 +63,7 @@ func _ready() -> void:
 	clips.buzz = _throat(0.55, [[0.0, 90], [0.15, 190], [0.6, 165], [1.0, 80]], 0.14)
 	clips.howl = _throat(1.7, [[0.0, 210], [0.12, 330], [0.3, 452], [0.7, 430], [1.0, 262]], 0.05)
 	clips.snarl = _throat(0.6, [[0.0, 118], [0.2, 88], [0.6, 104], [1.0, 58]], 0.42)
+	clips.flutter = _mix(range(16).map(func(i): return _noise(0.07, 0.28, 0.30 * (1 - i / 18.0))), 0.042)   # birds fly up
 	clips.rumble = _mix([_noise(2.6, 0.014, 1.0), _noise(2.0, 0.02, 0.8), _noise(1.6, 0.012, 0.9)], 0.35)   # thunder far away
 	drizzle.stream = _rain()
 	drizzle.volume_db = -80
