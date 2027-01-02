@@ -208,6 +208,20 @@ def bark(K):
         plate('barkshoulder%d' % i, under, c, uv, ha, 330, Wt(UpperArm_L=(.35, .7, .95)[i], Chest=(.65, .3, .05)[i]), seed=2.2 + 3 * i, off=.030, th=.014, lift=.014)
 
 # ---------------------------------------------------------------- leaves
+def turned(K, B):
+    "the paint of his leaves: each has a colour of its own and is turning to the next from its edge inward"
+    def paint(t, side, i, x, y, h, dp):
+        k = K.value(t); hu = B.hue[i].astype(int); sd = (np.sin(i * 78.233) * 43758.5453) % 1; c = np.zeros((len(x), 3)); inn = np.zeros_like(c); k = .42 + .74 * (k - .46) + .10 * (sd - .5) - (.02 if side > 0 else .13); zone = A(B.zone)[i]; k = k - .05 * (zone == 'hair') - .03 * (zone == 'kilt') - .04 * (hu == 0) + .17 * (zone == 'hair') * (side < 0)   # the backs of his crown are seen from behind him, against the light
+        NEXT = (1, 2, 4, 1, 2); rib = np.abs(x); ax = np.abs(x); side_ = np.full(len(x), 9.)   # the side veins leave the middle one at an angle
+        for j, n in enumerate(B.kinds):
+            m = B.k[i] == j
+            if m.any(): lo_ = kind(n).lobes; side_[m] = np.min([np.abs((ax[m] * lo[1] - (y[m] - b0) * lo[0]) / np.hypot(*lo)) + 9 * ((y[m] - b0) < -.02) for lo, b0 in [((a, b - b0), b0) for (a, b) in lo_ for b0 in [max(b - a * .9, .02)]]], 0)
+        for n in range(5): m = hu == n; c[m] = 0; c = np.where(m[:, None], tone(k, HUES[n]), c); inn = np.where(m[:, None], tone(k + .05, HUES[NEXT[n]]), inn)
+        nz = noise(t['P'] + 2, 24) - .5; c = mix(c, inn, .85 * sst(.05, .20, dp + .16 * nz + .07 * (sd - .5)))   # it turns from the edge inward
+        v = np.maximum(sst(.022, .009, rib) * sst(1., .8, y), .8 * sst(.014, .006, side_) * sst(.0, .03, dp)); c = mix(c, tone(k + .16, 'leafgold' if side > 0 else 'leafrust'), .62 * v); c = mix(c, c * [.66, .50, .52], .45 * sst(.05, .02, np.abs(side_ - .0)) * (1 - v) * sst(0, .03, dp) + .35 * sst(.06, .03, rib) * (1 - v))
+        c = mix(c, c * [.58, .40, .44], .7 * sst(.030, .006, dp) + .55 * sst(.24, .0, y)); spot = sst(.70, .78, noise(t['P'] + 9, 70)) * sst(.4, .6, noise(t['P'] + 5, 15)); c = mix(c, tone(k - .20, 'leafrust'), .6 * spot); glow(c, .55 * v); return c
+    return paint
+
 def foliage(K):
     J, HC, H, hk, dy, py = K.J, K.HC, K.H, K.hk, K.up, K.py; r = np.random.default_rng(23); L = []
     def leaf(kind_, root, d, n, size, hue, zone, curl=None, fold=None): L.append((kind_, A(root, float), A(d, float) + r.normal(0, .10, 3), A(n, float) + r.normal(0, .12, 3), size * r.uniform(.90, 1.12), r.uniform(.10, .34) if curl is None else curl, r.uniform(.10, .30) if fold is None else fold, hue, zone))
@@ -266,16 +280,6 @@ def foliage(K):
             v = sst(.0, .16, ro[m][:, 1] - P[m][:, 1]); Q = ro[m]; a = np.arctan2(Q[:, 0], Q[:, 2]); fr = np.exp(-(a / .55) ** 2); bk = np.exp(-((np.abs(a) - pi) / .9) ** 2); th_ = (1 - fr) * (1 - .8 * bk); W = np.zeros((m.sum(), len(K.bones))); W[:, ix['Hips']] = 1 - .9 * v; W[:, ix['KiltF']] = .9 * v * fr; W[:, ix['KiltB']] = .9 * v * bk * .8; W[:, ix['Thigh.L']] = .9 * v * th_ * (Q[:, 0] > 0); W[:, ix['Thigh.R']] = .9 * v * th_ * (Q[:, 0] <= 0); o[m] = W / W.sum(1, keepdims=True)
         for s in 'LR': l = K.L[s]; give('fore' + s, **{'Forearm_' + s: 1}); give('upper' + s, **{'UpperArm_' + s: 1}); give('shin' + s, **{'Shin_' + s: 1}); m = zn['lash' + s][i]; o[m] = l.wl(ro[m]) if m.any() else o[m]
         return o
-    def paint(t, side, i, x, y, h, dp):
-        k = K.value(t); hu = B.hue[i].astype(int); sd = (np.sin(i * 78.233) * 43758.5453) % 1; c = np.zeros((len(x), 3)); inn = np.zeros_like(c); k = .42 + .74 * (k - .46) + .10 * (sd - .5) - (.02 if side > 0 else .13); zone = A(B.zone)[i]; k = k - .05 * (zone == 'hair') - .03 * (zone == 'kilt') - .04 * (hu == 0) + .17 * (zone == 'hair') * (side < 0)   # the backs of his crown are seen from behind him, against the light
-        NEXT = (1, 2, 4, 1, 2); rib = np.abs(x); ax = np.abs(x); side_ = np.full(len(x), 9.)   # the side veins leave the middle one at an angle
-        for j, n in enumerate(B.kinds):
-            m = B.k[i] == j
-            if m.any(): lo_ = kind(n).lobes; side_[m] = np.min([np.abs((ax[m] * lo[1] - (y[m] - b0) * lo[0]) / np.hypot(*lo)) + 9 * ((y[m] - b0) < -.02) for lo, b0 in [((a, b - b0), b0) for (a, b) in lo_ for b0 in [max(b - a * .9, .02)]]], 0)
-        for n in range(5): m = hu == n; c[m] = 0; c = np.where(m[:, None], tone(k, HUES[n]), c); inn = np.where(m[:, None], tone(k + .05, HUES[NEXT[n]]), inn)
-        nz = noise(t['P'] + 2, 24) - .5; c = mix(c, inn, .85 * sst(.05, .20, dp + .16 * nz + .07 * (sd - .5)))   # it turns from the edge inward
-        v = np.maximum(sst(.022, .009, rib) * sst(1., .8, y), .8 * sst(.014, .006, side_) * sst(.0, .03, dp)); c = mix(c, tone(k + .16, 'leafgold' if side > 0 else 'leafrust'), .62 * v); c = mix(c, c * [.66, .50, .52], .45 * sst(.05, .02, np.abs(side_ - .0)) * (1 - v) * sst(0, .03, dp) + .35 * sst(.06, .03, rib) * (1 - v))
-        c = mix(c, c * [.58, .40, .44], .7 * sst(.030, .006, dp) + .55 * sst(.24, .0, y)); spot = sst(.70, .78, noise(t['P'] + 9, 70)) * sst(.4, .6, noise(t['P'] + 5, 15)); c = mix(c, tone(k - .20, 'leafrust'), .6 * spot); glow(c, .55 * v); return c
-    B.parts(K, 'leaves', w, paint, back=.42, res=.85); print(len(L), 'leaves')
+    B.parts(K, 'leaves', w, turned(K, B), back=.42, res=.85); print(len(L), 'leaves')
 
 if __name__ == '__main__': finish('Greenman', build, sys.argv[1], *((3072, 2048) if 'final' in sys.argv else (1536, 1024)))

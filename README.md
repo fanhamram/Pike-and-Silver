@@ -1,6 +1,6 @@
 # Pike and Silver
 
-A 1622 pike-and-shot MOBA prototype in Godot 4.8. Five heroes, four lanes, six a side, one player and the computer.
+A 1622 pike-and-shot MOBA prototype in Godot 4.8. Eight heroes, four lanes, six a side, one player and the computer.
 
 ## Open it
 
@@ -36,7 +36,8 @@ Matches count once they have been played to the end, unless the testing tools in
 | --- | --- |
 | Click | move, or attack what you clicked |
 | Q, W, E, R | show where the ability lands, then left-click casts it. Right-click or Escape cancels |
-| | Augustine's spin (Q) and rallying cry (R), Leshy's bloom (R), and Kratt's wind walk (W) and storm (R) fire straight away |
+| | Augustine's spin (Q) and rallying cry (R), Leshy's bloom (R), Kratt's wind walk (W) and storm (R), and the Green Man's slam (E) fire straight away |
+| | The Green Man's ultimate (R) goes off by itself when he or an ally near him falls |
 | W again, as Swan | takes the planted shield up before its time is over |
 | Ctrl or Shift + Q, W, E, R | spend a point on that ability, or click the + above it. Use Shift in a browser, where Ctrl+W closes the tab |
 | A, then click | walk there and attack anything on the way |
@@ -78,6 +79,8 @@ Matches count once they have been played to the end, unless the testing tools in
 | What Condamne's fire looks like | `scripts/flames.gd`, `shaders/flame.gdshader` for the flames, `shaders/scorch.gdshader` for burning ground |
 | What Swan's shield, armor links and wagons look like | `scripts/bulwark.gd` |
 | How wide his planted shield covers, and how many wagons make the fort | `SWAN` in `scripts/data.gd` |
+| What the Green Man's brambles, vines, slam and revival look like | `scripts/thickets.gd`. Its models come from `sculpt/greenman_growths.py` |
+| How long his brambles stand, how his vines pull and drain, and how long the fallen lie before he brings them back | `GREENMAN` in `scripts/data.gd` |
 | What Osman's dead and his growing strength look like | `scripts/risen.gd` |
 | How long Osman's dead and his banner last, and how fast his strength grows and fades | `OSMAN`, `DEAD` and `BANNER` in `scripts/data.gd` |
 | How long things burn, and how much armor melts | `CONDAMNE` in `scripts/data.gd` |
@@ -87,6 +90,8 @@ Matches count once they have been played to the end, unless the testing tools in
 | The ground's look: how rocky, how sandy | `shaders/ground.gdshader` |
 | The river: its course, its width | `BENDS` and `RIVER_HALF` in `scripts/scenery.gd`, and the same numbers in `shaders/land.gdshaderinc` |
 | The water's colours, foam and speed | `shaders/water.gdshader` |
+| How long the day and the night last, and how far everyone sees in the dark | `day`, `night`, `dusk`, `night_hero` and `night_troop` in `scripts/data.gd` |
+| The colours of dusk and moonlight | `GLOW` and `MOON` in `scripts/hours.gd` |
 | The wind and the cloud shadows | `shaders/land.gdshaderinc` |
 | Where abilities land, range circles, the rings under heroes | `shaders/marks.gdshader` for the look, `scripts/marks.gd` for the shapes, `_aim` in `scripts/main.gd` for which ability gets which |
 | The colours that tell whose ability it is | `scripts/marks.gd`: markers on the ground are `YOURS` (blue) for the player's own, `OURS` (white) for a teammate's and `THEIRS` (red) for an enemy's. `scripts/sides.gd` also turns every effect of the enemy's red, and leaves your side's in the hero's colours |
@@ -100,10 +105,10 @@ Matches count once they have been played to the end, unless the testing tools in
 | Lighting | `scripts/world.gd` |
 | Menus, bars, shop | `scripts/hud.gd` |
 
-Jacques, Augustine, Leshy, Kratt, Condamne, Osman and Swan are sculpted and painted by the scripts in `sculpt/`, in the style of League of Legends. So are the troops: hoplites and putti for the Pantheon, jackal-headed troopers and ba-birds for the Balance (`troops.py`, `troop_moves.py`), the towers and the rubble they leave (`towers.py`, `tower_moves.py`), and the base guardians, a brazen bull and a giant scarab (`guardians.py`, `guardian_moves.py`). Cannons, summoning circles and thrones are still plain stand-ins.
+Jacques, Augustine, Leshy, Kratt, Condamne, Osman, Swan and the Green Man are sculpted and painted by the scripts in `sculpt/`, in the style of League of Legends. So are the troops: hoplites and putti for the Pantheon, jackal-headed troopers and ba-birds for the Balance (`troops.py`, `troop_moves.py`), the towers and the rubble they leave (`towers.py`, `tower_moves.py`), and the base guardians, a brazen bull and a giant scarab (`guardians.py`, `guardian_moves.py`). Cannons, summoning circles and thrones are still plain stand-ins.
 `masonry.py` is what the towers and the guardians are made of: their marble, sandstone, paint, gilding and carved signs, and the light painted on them, which is the same from every side because towers and their tops face any way.
-`common.py` holds what every hero shares, `jacques.py`, `augustine.py`, `leshy.py`, `kratt.py`, `condamne.py`, `osman.py` and `swan.py` are the heroes, `swan_arms.py` draws the swan and the chalice on Swan's shield, `swan_wagon.py` is his war wagon, `dead.py` is the dead Osman raises and his banner, `ornament.py` draws the Ottoman vines and medallions on their clothes, `leshy_growths.py` is the roots and mushrooms Leshy makes grow, and the `_moves.py` files are their animations. `wolfe.py` and `werewolf.py` are the two shapes of a planned hero, Wolfe, who has his models but cannot be played yet, and `wolfe_net.py` is the net he throws.
-`greenman.py` is a planned hero who has a model but cannot be played yet. `foliage.py` is what he is made with: vines laid along a body, and leaves grown on it.
+`common.py` holds what every hero shares, `jacques.py`, `augustine.py`, `leshy.py`, `kratt.py`, `condamne.py`, `osman.py`, `swan.py` and `greenman.py` are the heroes, `swan_arms.py` draws the swan and the chalice on Swan's shield, `swan_wagon.py` is his war wagon, `dead.py` is the dead Osman raises and his banner, `ornament.py` draws the Ottoman vines and medallions on their clothes, `leshy_growths.py` is the roots and mushrooms Leshy makes grow, and the `_moves.py` files are their animations. `wolfe.py` and `werewolf.py` are the two shapes of a planned hero, Wolfe, who has his models but cannot be played yet, and `wolfe_net.py` is the net he throws.
+`foliage.py` is what the Green Man is made with: vines laid along a body, and leaves grown on it. `greenman_growths.py` is what his abilities grow: a clump of brambles, a length of vine that joins on to the next, and the flowers that come up round the fallen.
 To rebuild one, inside `sculpt/`: `python jacques.py out.pkl final`, then `python rig.py out.pkl ../models/jacques.glb`. For a troop: `python troops.py hoplite out.pkl`, then `python rig.py out.pkl ../models/pike_0.glb`. For a tower: `python towers.py mirror out.pkl`, then `python rig.py out.pkl ../models/tower2_0.glb`. For a guardian: `python guardians.py bull out.pkl`, then `python rig.py out.pkl ../models/guardian_0.glb`
 (needs numpy, scipy, scikit-image, fast_simplification, trimesh, embreex, xatlas and Pillow, and pymeshlab for the troops, towers, guardians and Swan's wagon, which on Linux also needs the packages `libopengl0` and `libglu1-mesa`).
 To change only how a hero moves, edit their `_moves.py` and run `python move.py ../models/jacques.glb`, which leaves the shape and the paint alone and takes seconds.
@@ -140,6 +145,10 @@ die, leave its reach or go unseen. Attacks and abilities count, poison that is s
 The second tower does not shoot. It burns its target with a beam that does 90 damage a second at first and climbs to 360 over 4 seconds, and starts over whenever it changes target (`BEAM` in `scripts/data.gd`).
 What stands on a tower turns to its target by itself (`scripts/turret.gd`), and the beam, the fire and the flashes are drawn by `scripts/beams.gd` with `shaders/beam.gdshader`, `flare.gdshader` and `brazier.gdshader`. `shaders/tower.gdshader` heats up what glows on them.
 
+**Day and night.** A match begins by day. The first night falls at 4:00 and lasts two and a half minutes, then it is day again for four, and so on. At night heroes see 800 far instead of 1100 and troops 550 instead of 700,
+while towers and guardians have fires and see as far as ever. The sun or the moon beside the clock shows how much is left. Both follow from the match's clock alone (`scripts/hours.gd`), so every computer in a shared match agrees.
+Every shader takes the colour of the hour from `shaders/hours.gdshaderinc`. Firelight on the ground is the green of the picture that says what your team sees: `FIRES` and `lanterns` in `scripts/world.gd` list what burns.
+
 Brush hides heroes and troops from every enemy outside that strip, towers included. Attacking or using an ability from it shows you for a moment, and so does anything that reveals you.
 All sight goes through `_spots` and `sees` in `scripts/game.gd`, so the computer players are fooled by brush too.
 
@@ -147,6 +156,7 @@ All sight goes through `_spots` and `sees` in `scripts/game.gd`, so the computer
 
 ```
 godot --headless -s tests/rules_test.gd
+godot --headless -s tests/map_test.gd        # what changes on the map during a match
 godot --headless -s tests/feel_test.gd       # early presses count, and hits, kills and coins show
 godot --headless -s tests/accounts_test.gd   # accounts keep what was done, also when a file is damaged
 godot --headless -s tests/scenery_test.gd    # the scenery blocks nothing extra and is fair to both sides

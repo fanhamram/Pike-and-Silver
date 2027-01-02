@@ -12,6 +12,7 @@ const TIPS := {
 	dive = "You hurt an enemy hero beside their tower. It shoots you until you leave its reach.",
 	beam = "The second tower's beam burns hotter the longer it stays on you. Step out of its reach and it starts over.",
 	brush = "You are in brush. Enemies outside it cannot see you until you attack or use an ability.",
+	night = "It is night. Heroes and troops see less far until dawn, but towers keep their fires lit. The moon by the clock shows how long it lasts.",
 	shop = "You can afford an item. Walk to a jungle shop, or press B to recall.",
 }
 const SMOKE := Color("e8e4d6")
@@ -47,6 +48,7 @@ var told := {}
 var tip_t := 0.0
 var told_mend := {}        ## health each hero has been given since it was last shown
 var mend_t := 0.0
+var was_night := false      ## so that we notice when it changes
 var mouse := Vector2.ZERO  ## the cursor, on the ground
 
 func _ready() -> void:
@@ -92,6 +94,7 @@ func _reset() -> void:
 	ended = false
 	paused = false
 	tip_t = 0
+	was_night = false
 	hud.close()
 	hud.tip.visible = false
 	hud.slot_key = ""
@@ -423,6 +426,7 @@ func _process(delta: float) -> void:
 			g.step()
 		if n == 4:
 			acc = 0
+		_hours()
 		_events()
 		if g.winner >= 0:
 			if playing and not ended:
@@ -464,6 +468,16 @@ func _camera(dt: float) -> void:
 		world.look_at_point = world.look_at_point.lerp(to + Vector2(0, 55), 1 - pow(0.00001, dt))
 	world.look_at_point = world.look_at_point.clamp(Vector2(200, 200), Vector2(GameMap.SIZE - 200, GameMap.SIZE - 50))
 
+## Nightfall and daybreak. They follow from the clock, so nothing in the rules has to announce them.
+func _hours() -> void:
+	var night := Hours.is_night(g.t)
+	if night == was_night:
+		return
+	was_night = night
+	if me:
+		hud.feed("Night falls. Heroes see less far until dawn" if night else "Day breaks")
+		sounds.play("dusk" if night else "dawn", 1.2)
+
 func _finish() -> void:
 	ended = true
 	armed = ""
@@ -491,7 +505,7 @@ func _draw_ground(dt: float) -> void:
 		ink.ring(r.p, r.r * (1.1 - k * 0.8), 18 * k + 2, r.c, k, 7)
 	rings = rings.filter(func(r): return r.l > 0)
 	for h in g.heroes:
-		if h.cast and h != me and world.shown(h) and not h.dead and not h.cast.lock and (Data.HEROES[h.sub].abilities[h.cast.key].range > 0 or h.cast.key == "Q" or h.sub == "leshy" or h.sub + h.cast.key == "krattR"):
+		if h.cast and h != me and world.shown(h) and not h.dead and not h.cast.lock and (Data.HEROES[h.sub].abilities[h.cast.key].range > 0 or h.cast.key == "Q" or h.sub == "leshy" or h.sub + h.cast.key in ["krattR", "greenmanE"]):
 			_aim(h, h.cast.key, h.cast.to, me != null and h.team != me.team)
 	if me == null or me.dead:
 		return
@@ -499,6 +513,10 @@ func _draw_ground(dt: float) -> void:
 		_aim(me, armed, mouse, false)
 	elif me.cast and not me.cast.lock:
 		_aim(me, me.cast.key, me.cast.to, false)
+	elif hud.telling and hud.telling in me.ranks:  # how far a passive reaches, while you read about it
+		var a: Dictionary = Data.HEROES[me.sub].abilities[hud.telling]
+		if a.has("passive") and Game.wide(me, hud.telling) > 0:
+			world.marks.reach(world.at(me), Game.wide(me, hud.telling), Marks.YOURS, 0.8, 24, world.clock * 0.012)
 	if me.target and not me.target.dead:
 		world.marks.sight(world.at(me.target), me.target.r + 30, Color("d9a6ff") if me.target.team == me.team else Marks.THEIRS, 1, world.clock * 0.16)
 
@@ -577,7 +595,7 @@ func _events() -> void:
 					if e.get("fire") and e.get("dot"):
 						continue  # Flames shows them burning
 					if e.get("dot"):
-						world.puff(e.pos, 60, null, 2, FIRE if e.burn else Sides.of(e.team, Growths.ROT), 90, 5, 0.5)
+						world.puff(e.pos, 60, null, 2, FIRE if e.burn else Sides.of(e.team, Thickets.GOLD if e.with == "greenman" else Growths.ROT), 90, 5, 0.5)
 						continue
 					_hit_seen(e)
 			"dmg":
@@ -590,8 +608,9 @@ func _events() -> void:
 				var to: Unit = g.heroes.filter(func(h): return h.id == e.id)[0]
 				if not world.shown(to):
 					continue
-				if e.from >= 0:
-					world.growths.flow(e.at, to)
+				if e.from >= 0 and not to.vine:  # what the Green Man drains is seen on his vines
+					var lent := g.heroes.any(func(h): return h.id == e.from and h.sub == "greenman" and h.team == to.team)
+					world.growths.flow(e.at, to, Thickets.SPRING if lent else Growths.MINT)
 				told_mend[e.id] = told_mend.get(e.id, 0.0) + e.n
 			"steal":
 				var thief: Unit = g.heroes.filter(func(h): return h.id == e.id)[0]
@@ -680,6 +699,35 @@ func _events() -> void:
 					sounds.play("horn", 1.3)
 					sounds.play("roots", 1.2)
 					world.shake = maxf(world.shake, 7)
+			"quake":
+				if seen:
+					world.thickets.quake(e.pos, e.r, e.a, e.team)
+					sounds.play("boom", 1.0)
+					sounds.play("roots", 0.9)
+					world.shake = maxf(world.shake, 8)
+			"latch":
+				if seen:
+					world.thickets.leaves(e.pos, 80, 10, e.team, 240)
+					sounds.play("thud", 1.3)
+			"torn":
+				if seen:
+					world.thickets.leaves(e.pos, 80, 12, e.team, 260)
+					sounds.play("roots", 0.5, 1.5)
+			"quick":
+				if seen and (me == null or g.heroes.any(func(h): return h.id == e.id and world.shown(h))):
+					world.thickets.leaves(e.pos, 80, 12, e.team, 250)
+					sounds.play("wind", 0.45, 1.3)
+			"rouse":
+				if seen:
+					_ring(e.pos, 110, 0.6, Sides.mark(e.team, Thickets.SPRING))
+					if e.by != e.id and e.by in world.figures:
+						world.figures[e.by].gesture("R")
+					sounds.play("roots", 0.8)
+			"wake":
+				if seen:
+					_ring(e.pos, 190, 0.7, Sides.mark(e.team, Thickets.SPRING))
+					world.thickets.bloom(e.id, e.pos, e.team)
+					sounds.play("bloom", 1.4)
 			"clank":
 				if seen and world.bulwark.clank(e.pos, e.has("wood")):
 					sounds.strike("stone" if e.has("wood") else "blade", 0.5)
@@ -737,7 +785,7 @@ func _events() -> void:
 		told_mend.clear()
 
 ## What a blow sounds like where it lands, by who struck it. Anyone not named here sounds like a blade up close and like a shot from afar.
-const LANDS := { swan = "heavy", augustine = "blade", kratt = "blade", pike = "blade", leshy = "soft", condamne = "sear", jacques = "shot", sprite = "blade", stump = "blade", risen = "blade" }
+const LANDS := { swan = "heavy", greenman = "heavy", augustine = "blade", kratt = "blade", pike = "blade", leshy = "soft", condamne = "sear", jacques = "shot", sprite = "blade", stump = "blade", risen = "blade" }
 
 func _lands(who: String) -> String:
 	return LANDS.get(who, "blade" if Data.HEROES.has(who) and Data.HEROES[who].proj <= 0 else "shot")
@@ -811,6 +859,8 @@ func _attack_seen(e: Dictionary) -> void:
 		sounds.play("bow", 0.8)
 	elif e.sub == "swan":
 		sounds.play("scythe", 0.35, 0.8)
+	elif e.sub == "greenman":
+		sounds.play("roots", 0.3, 1.6)
 	elif e.sub == "risen":
 		sounds.play("clash", 0.2)
 	elif e.sub == "shot" and e.team == 0:
@@ -847,6 +897,12 @@ func _ability_seen(e: Dictionary) -> void:
 	if e.sub == "osman":
 		if e.key == "Q":
 			sounds.play("volley", 1.2)
+		return
+	if e.sub == "greenman":
+		if e.key != "E":  # the slam has an event of its own
+			sounds.play("roots", 1.2 if e.key == "Q" else 0.7, 1.0 if e.key == "Q" else 1.4)
+			if e.key == "W":
+				sounds.play("scythe", 0.9, 0.8)
 		return
 	if e.sub == "swan":
 		if e.key == "Q":
@@ -895,6 +951,7 @@ func _tip_due(k: String) -> bool:
 		"dive": return g.structs[1 - me.team].any(func(l): return l.values().any(func(u): return not u.dead and u.target == me and u.grudge == me))
 		"beam": return g.structs[1 - me.team].any(func(l): return not l.tower2.dead and l.tower2.burning and l.tower2.target == me)
 		"brush": return me.brush >= 0
+		"night": return Hours.is_night(g.t)
 		"shop":
 			var id := g.next_buy(me)
 			return id != "" and me.offerings >= g.quote(me, id).price and g.t > 60 and not g.at_shop(me)

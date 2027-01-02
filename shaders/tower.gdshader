@@ -9,12 +9,16 @@ uniform float painted = 0.62; // how much of the light is already in the texture
 uniform vec3 magic : source_color = vec3(1.0, 0.55, 0.15);
 uniform float heat = 0.0; // 0 at rest, 1 at its hottest
 uniform float hit = 0.0;
+#include "res://shaders/hours.gdshaderinc"
 varying vec3 where;
 varying flat float seen;
+varying flat vec3 day;
 
 void vertex() {
 	where = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	seen = textureLod(sight, NODE_POSITION_WORLD.xz / map_size, 0.0).r;
+	vec4 s = textureLod(sight, NODE_POSITION_WORLD.xz / map_size, 0.0);
+	seen = s.r;
+	day = mix(daylight, hour(s), 0.45);   // its own fire lights it from above and leaves the rest to the moon
 }
 
 void fragment() {
@@ -26,6 +30,7 @@ void fragment() {
 	vec3 n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	c *= mix(vec3(0.34, 0.4, 0.46), vec3(1.0), seen);
 	float live = seen * lit;
+	c *= mix(day, vec3(1.0), live);
 	float beat = 0.5 + 0.5 * sin(TIME * 2.3 + where.y * 0.03);
 	float quiver = 0.9 + 0.1 * sin(TIME * 31.0) * heat;
 	vec3 e = c * painted * (1.0 - 0.45 * live);
