@@ -1,0 +1,1 @@
+float drop(vec3 p, float r) { float k = sst(0., 2.6 * r, p.y); return (length(vec3(p.x, p.y * mix(1., .38, step(0., p.y)), p.z)) - r * (1. - .55 * k)) * .7; }   // a drop about to fall, its round end at the bottom
