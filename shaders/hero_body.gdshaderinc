@@ -23,14 +23,18 @@ uniform float bend = 1.0;  // how strongly the view behind is warped
 uniform float smoke = 0.5; // how dark the mist on the body is
 uniform vec4 glint : source_color = vec4(0.87, 0.95, 0.92, 0.8); // the light along the outline, and its strength
 #endif
+#include "res://shaders/hours.gdshaderinc"
 varying vec3 where;
 varying vec3 from;
 varying flat float seen;
+varying flat vec3 day;
 
 void vertex() {
 	where = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	from = where - vec3(NODE_POSITION_WORLD.x, 0.0, NODE_POSITION_WORLD.z);
-	seen = textureLod(sight, NODE_POSITION_WORLD.xz / map_size, 0.0).r;
+	vec4 s = textureLod(sight, NODE_POSITION_WORLD.xz / map_size, 0.0);
+	seen = s.r;
+	day = mix(vec3(1.0), hour(s), 0.62);   // heroes stand out in the dark
 }
 
 // What polished metal mirrors: warm earth, a bright horizon, blue sky, and the sun.
@@ -59,6 +63,7 @@ void fragment() {
 	c = max(mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 1.10), 0.0);
 	c *= mix(vec3(0.66, 0.64, 0.74), vec3(1.0), smoothstep(0.0, 0.62, high));
 	c = mix(c, vec3(dot(c, vec3(0.3, 0.59, 0.11))) * vec3(0.78, 0.80, 0.98), 0.55 * dazed);
+	c *= day;
 	vec3 e = c * painted * 0.86;
 	// Earth lights the undersides, sky the tops.
 	e += c * mix(vec3(0.12, 0.07, 0.03), vec3(0.0, 0.03, 0.08), n.y * 0.5 + 0.5);

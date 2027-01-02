@@ -131,6 +131,10 @@ var haste_by := 0.0       ## how much faster that is
 var haste := 0.0          ## seconds left of attacking faster, once the veil is gone
 var whirl := {}           ## Kratt's storm: nothing touches him while it turns
 var brace := {}           ## Swan behind his planted shield: t, dur, dir, block
+var vine := {}            ## the Green Man's vines on a victim: on, t, beat, dps, cast
+var quick := 0.0          ## seconds left of him being quick after leaving brush
+var lurked := false       ## he stood in brush a moment ago
+var waking := {}          ## fallen, and about to stand up again: by, t
 var lent := 0.0           ## armor Swan lends this hero while lent_t runs
 var lent_t := 0.0
 var lent_by: Unit = null
@@ -187,4 +191,6 @@ func forget() -> void:  # drop links to other units so they can be freed
 	fire = {}
 	burn = {}
 	drag = {}
+	vine = {}
+	waking = {}
 	last_hero = null
