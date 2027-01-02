@@ -6,15 +6,15 @@ from rig import *
 def read(path):
     b = open(path, 'rb').read(); n = struct.unpack('<I', b[12:16])[0]; return json.loads(b[20:20 + n]), b[28 + n:]
 def skeleton(g, hand):
-    "the bones, and where each hand holds, worked out again from the file. hand: how big the hero's hands are"
+    "the bones, and where each hand holds, worked out again from the file. hand: how big the hero's hands are, or one for each where they differ (grip in S)"
     N = g['nodes']; up = {c: i for i, n in enumerate(N) for c in n.get('children', [])}; name = lambda i: N[i]['name'].replace('_', '.'); B, at = [], {}
     def place(i): at[i] = A(N[i]['translation'], float) + (place(up[i]) if i in up else 0); return at[i]
     for i in g['skins'][0]['joints']: p = up.get(i); B.append((name(i), None if p is None else name(p), place(i)))
     J = {n: p for n, _, p in B}; G = {}
-    for s, x in (('L', 1), ('R', -1)): W = J['Hand.' + s]; a = nrm(W - J['Forearm.' + s]); u = A([0, .15, 1.]); q = nrm(u - a * (a @ u)); G[s] = (W + a * .088 * hand, a, q, np.cross(a, q) * x)
+    for s, x in (('L', 1), ('R', -1)): W = J['Hand.' + s]; a = nrm(W - J['Forearm.' + s]); u = A([0, .15, 1.]); q = nrm(u - a * (a @ u)); G[s] = (W + a * .088 * (hand[s] if isinstance(hand, dict) else hand), a, q, np.cross(a, q) * x)
     return dict(bones=B, grips=G)
 def again(path):
-    g, old = read(path); hero = g['meshes'][0]['name'].lower(); rig = Rig(skeleton(g, importlib.import_module(hero).S['hand'])); gone = {s[k] for a in g['animations'] for s in a['samplers'] for k in ('input', 'output')}
+    g, old = read(path); hero = g['meshes'][0]['name'].lower(); rig = Rig(skeleton(g, (lambda S: S.get('grip', S['hand']))(importlib.import_module(hero).S))); gone = {s[k] for a in g['animations'] for s in a['samplers'] for k in ('input', 'output')}
     buf, views, acc, new = bytearray(), [], [], {}
     def lay(data, **more):
         while len(buf) % 4: buf.append(0)

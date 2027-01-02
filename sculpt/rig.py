@@ -31,6 +31,8 @@ class Rig:
             n = [b + '.' + sd for b in ('UpperArm', 'Forearm', 'Hand')]; X[n[0]] = X['Chest'] + c @ (J[n[0]] - J['Chest']); G, a, gx, p = s.G[sd]; off = np.linalg.norm(G - J[n[2]]); free = k.get('free' + sd); grip = X['Weapon'] + y * k['rg' if sd == 'R' else 'lg'] if free is None else X['Chest'] + c @ (A(free, float) + up - J['Chest'])
             ax = y if free is None else c @ nrm(A(k.get('ax' + sd, (0, .3, 1.)), float))
             if 'on' + sd in k: grip, ax = X['Shield'] + R['Shield'] @ A(k['on' + sd][0], float), R['Shield'] @ nrm(A(k['on' + sd][1], float))   # a hand on the shield: where, and along what it closes
+            if 'plant' + sd in k:   # a hand set down by itself, flat on the ground for instance: where the wrist is, which way the fingers and the palm face, and where the elbow points, all in the figure's own space
+                q, f, pl, el = [A(v, float) for v in k['plant' + sd]]; f = nrm(f); g_ = np.cross(nrm(pl - f * (f @ pl)), f) * x; s.limb(R, X, n, q, el, A([x * .3, -.5, -.8])); R[n[2]] = np.stack([f, g_, np.cross(f, g_)], 1) @ np.stack([a, gx, np.cross(a, gx)], 1).T; continue
             fd = nrm(grip - X[n[0]])
             for _ in range(5): fa = nrm(fd - ax * (ax @ fd)); s.limb(R, X, n, grip - fa * off, c @ A(k.get('pole' + sd, (x * .7, -.8, -.5)), float), A([x * .3, -.5, -.8])); fd = X[n[2]] - X[n[1]]
             H0 = np.stack([a, gx, np.cross(a, gx)], 1); H1 = np.stack([fa, ax, np.cross(fa, ax)], 1); R[n[2]] = H1 @ H0.T
