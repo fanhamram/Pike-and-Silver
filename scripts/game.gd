@@ -2645,7 +2645,7 @@ func _tick_vine(h: Unit, dt: float) -> void:
 
 ## Part of what heals the Green Man goes to the hero beside him who needs it most. He loses nothing by it, and it does not matter whether he had any use for the rest.
 func _lend_health(h: Unit, n: float) -> void:
-	var part := gift(h, "lend")
+	var part := gift(h, "gives")
 	var o := most_wounded(h, gift(h, "near"), true) if part > 0 else null
 	if o:
 		mend(h, o, n * part, h)

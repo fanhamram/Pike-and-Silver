@@ -541,7 +541,7 @@ func _green_man() -> void:
 	j.hp = 100
 	s.vine = { on = a, t = K.vine_time, beat = 0.01, bite = 100.0, cast = { key = "W", paid = true }, far = 500.0 }
 	g._tick_vine(s, 0.02)
-	var part: float = I.lend[1]  # at level 9
+	var part: float = I.gives[1]  # at level 9
 	ok("a share of what he drains goes to a wounded ally", absf(j.hp - 100 - (s.hp - 300) * part) < 0.01 and s.hp > 350, [s.hp, j.hp])
 	s.s.ls = 0.2
 	s.hp = 300
