@@ -664,8 +664,11 @@ func _kratt() -> void:
 	ok("in the open he is seen", g.sees(1, k))
 	var ms := g.speed(k)
 	g.use(k, "W", k.pos)
-	run(0.3)
-	ok("on the wind he is not", k.veil > 0 and not g.sees(1, k))
+	run(K.fade_time * 0.5)
+	ok("halfway through fading he is still seen", k.veil > 0 and g.sees(1, k))
+	ok("and has half the speed", absf(g.speed(k) / ms - 1 - K.stalk_speed * 0.5) < 0.03, g.speed(k) / ms)
+	run(K.fade_time * 0.5 + 0.2)
+	ok("once faded he is not", k.veil > 0 and not g.sees(1, k))
 	ok("and he is faster", absf(g.speed(k) / ms - 1 - K.stalk_speed) < 0.01)
 	put(a, k.pos + Vector2(K.seen_from - 30, 0))
 	run(0.2)
@@ -675,13 +678,42 @@ func _kratt() -> void:
 	ok("until they part again", not g.sees(1, k))
 	k.revealed = 1
 	ok("a reveal beats it", g.sees(1, k))
-	run(K.stalk_time)
-	ok("it ends after 8 seconds", k.veil <= 0 and g.sees(1, k) and g.speed(k) == ms)
+	run(K.stalk_time - 1.2)
+	ok("it lasts nearly 8 seconds more", k.hid >= 1)
+	run(1.0)
+	ok("and then ends", k.veil <= 0 and g.sees(1, k) and g.speed(k) == ms)
 	for what in ["hitting someone", "casting", "being hit"]:
 		k = _with_kratt()
 		g.use(k, "W", k.pos)
-		run(0.3)
-		var was := k.veil > 0
+		run(K.fade_time * 0.8)
+		var got := k.hid
+		match what:
+			"hitting someone":
+				put(a, k.pos + Vector2(200, 0))
+				g.attack(k, a)
+				run(0.5)
+			"casting": g.use(k, "E", a.pos)
+			"being hit": g.damage(a, k, 10, "phys")
+		ok(what + " before he has faded cancels it", got > 0.6 and k.hid == 0 and k.veil <= 0 and g.speed(k) == ms, [got, k.hid, k.veil])
+		ok("with no faster attacks", k.haste <= 0)
+	k = _with_kratt()
+	g.use(k, "W", k.pos)
+	run(K.fade_time * 0.8)
+	g.damage(a, k, 10, "magic", { dot = true })
+	ok("a burn only starts the fade over", k.hid == 0 and k.veil > 0)
+	put(a, k.pos + Vector2(700, 0))
+	run(K.fade_time + 0.2)
+	ok("and then he gets there", k.hid >= 1 and not g.sees(1, k))
+	k = _with_kratt()
+	g.use(k, "W", k.pos)
+	run(K.fade_time + 0.3)
+	g.damage(a, k, 10, "magic", { dot = true })
+	ok("a burn does not give him away once he has faded", k.hid >= 1)
+	for what in ["hitting someone", "casting", "being hit"]:
+		k = _with_kratt()
+		g.use(k, "W", k.pos)
+		run(K.fade_time + 0.3)
+		var was := k.hid >= 1
 		match what:
 			"hitting someone":
 				put(a, k.pos + Vector2(200, 0))
