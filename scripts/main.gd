@@ -13,6 +13,7 @@ const TIPS := {
 	beam = "The second tower's beam burns hotter the longer it stays on you. Step out of its reach and it starts over.",
 	brush = "You are in brush. Enemies outside it cannot see you until you attack or use an ability.",
 	night = "It is night. Heroes and troops see less far until dawn, but towers keep their fires lit. The moon by the clock shows how long it lasts.",
+	fire = "Brush burns when fire touches it, and sometimes lightning strikes it. Burnt brush hides nobody until it has grown back.",
 	ring = "At night the two stone rings on the river are open. Stand still inside one and it carries you to the other, across the map.",
 	ship = "The ship of Isis lands where the minimap shows. Stand by it, with no enemy hero near, and your whole side gets its gift.",
 	shop = "You can afford an item. Walk to a jungle shop, or press B to recall.",
@@ -916,6 +917,16 @@ func _events() -> void:
 					hud.feed(e.s)
 			"ship":
 				_ship(e, seen)
+			"bolt":
+				world.wildfire.strike(e.pos)
+				if seen:
+					_ring(e.pos, e.r, 0.4, Color("fff2c8"))
+					world.shake = maxf(world.shake, 9)
+				if me == null or me.pos.distance_to(e.pos) < 2600:
+					sounds.play("thunder", 1.3 if seen else 0.5)
+			"kindled":
+				if seen:
+					sounds.play("flare", 1.0, 0.8)
 			"cross":
 				if seen:
 					world.wonders.cross(e.pos)
@@ -1166,6 +1177,7 @@ func _tip_due(k: String) -> bool:
 		"beam": return g.structs[1 - me.team].any(func(l): return not l.tower2.dead and l.tower2.burning and l.tower2.target == me)
 		"brush": return me.brush >= 0
 		"night": return Hours.is_night(g.t)
+		"fire": return g.zones.any(func(z): return z.look in ["bolt", "wildfire"] and z.pos.distance_to(me.pos) < 1100)
 		"ring": return Hours.is_night(g.t) and GameMap.ring_at(me.pos, 1500) >= 0
 		"ship": return g.zones.any(func(z): return z.look == "ship" and z.won < 0)
 		"shop":
