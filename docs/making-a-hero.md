@@ -118,6 +118,8 @@ The hero and lane screens pick up a new hero from `HEROES`. Each side gets one h
 
 Anything new that hurts or stops someone has to respect Swan's shield and wagons: say where a blow comes from with `from` in `damage`, or give it `over` when it comes from above or out of the ground, and skip its other effects when `guards` or `walled` says it was stopped.
 
+**Stopping someone.** What one hero does to another is a rule for everyone in `scripts/game.gd`, with the sign that shows it already drawn: `slow`, `weaken` (they deal less damage), `silence` (they can't use abilities, and lose the one they are winding up), and `stun` on the unit. Use these before making a new one. Nothing in them belongs to one hero.
+
 **Online.** On a friend's computer `Game` never runs: everything they see is rebuilt from the state and the events the host sends. New state is sent by itself as long as it follows the few rules in [playing-together.md](playing-together.md). Read them before writing an ability.
 
 Then add the hero to both readmes, and take them off [planned-heroes.md](planned-heroes.md).

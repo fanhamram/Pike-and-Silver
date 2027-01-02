@@ -184,6 +184,7 @@ func _init() -> void:
 	_corvino()
 	_swan()
 	_green_man()
+	_jacinto()
 	_innates()
 	_items()
 	print("%d failed" % failed)
@@ -693,6 +694,227 @@ func _green_man() -> void:
 	ok("the recharge is 90 seconds, and 80 at its best", A.R.cd == [90.0, 90.0, 90.0, 90.0, 80.0])
 
 ## The passives heroes have from the start, besides the four they learn.
+## Jacinto facing Augustine, who stands `far` to the right of him, both with everything learned.
+func _with_jacinto(far := 400.0) -> Unit:
+	fresh(6)
+	var h := g.add_hero("jacinto", 0, "", 0)
+	h.level = 9
+	h.know(5)
+	g.recalc(h)
+	h.hp = h.max_hp
+	h.mana = h.max_mana
+	put(h, GameMap.at(1, GameMap.lengths[1] / 2))
+	h.face = 0
+	put(j, GameMap.HOME[0])
+	put(a, h.pos + Vector2(far, 0))
+	a.face = PI
+	a.ranks.W = 0   # so that none of the damage is delayed
+	g.stop(a)
+	for u in [h, a, j]:
+		u.regen = 0
+		u.mana_regen = 0
+	run(0.1)
+	return h
+
+func _jacinto() -> void:
+	var K := Data.JACINTO
+	var A: Dictionary = Data.HEROES.jacinto.abilities
+	var I: Dictionary = Data.HEROES.jacinto.innate
+
+	# silence, as a rule of its own
+	var h := _with_jacinto()
+	var mana := a.mana
+	g.use(a, "R", a.pos)
+	run(0.2)
+	ok("Augustine is winding up his cry", not a.cast.is_empty() and a.mana < mana)
+	mana = a.mana
+	g.events.clear()
+	ok("a silence takes", g.silence(h, a, 1.5))
+	ok("it breaks off what he was winding up, and the cost is lost", a.cast.is_empty() and a.mana == mana and a.cd.R > 60 and g.events.filter(func(e): return e.k == "mute")[0].cut)
+	ok("he can use nothing, magic or not", not g.use(a, "Q", h.pos) and not g.use(a, "E", h.pos) and a.cd.Q <= 0 and a.mana == mana)
+	var hp := h.hp
+	put(h, a.pos - Vector2(130, 0))
+	g.attack(a, h)
+	run(1.0)
+	ok("but he can still walk up and hit", h.hp < hp, hp - h.hp)
+	ok("a shorter silence does not cut a longer one short", g.silence(h, a, 0.2) and a.mute > 0.4, a.mute)
+	run(0.3)
+	ok("still silent just before it ends", not g.use(a, "Q", h.pos))
+	run(0.3)
+	ok("and free after 1.5 seconds", g.use(a, "Q", h.pos))
+	h = _with_jacinto(300)
+	g.use(a, "E", h.pos)
+	run(0.25)
+	ok("he is charging", not a.dash.is_empty())
+	g.silence(h, a, 1.0)
+	run(0.1)
+	ok("a silence does not stop what is under way", not a.dash.is_empty())
+	h = _with_jacinto()
+	a.ranks.W = 5
+	g.silence(h, a, 2.0)
+	g.damage(h, a, 200, "pure")
+	ok("nor a passive", a.owed > 50, a.owed)
+	h = _with_jacinto()
+	g.silence(h, a, 2.0)
+	g.kill(a, h)
+	ok("death ends it", a.mute <= 0)
+	ok("troops have nothing to silence", not g.silence(h, g.raise(h, h.pos, 0, 5), 1.0))
+	h = _with_jacinto()
+	a.immune = 1
+	ok("nor does it touch someone nothing can hurt", not g.silence(h, a, 1.0) and a.mute <= 0)
+
+	# Penance
+	h = _with_jacinto()
+	hp = h.hp
+	g.damage(a, h, 100, "pure")
+	var plain := hp - h.hp
+	hp = a.hp
+	g.use(h, "Q", a.pos)
+	run(0.8)
+	ok("Penance hurts", a.hp < hp - 50 and h.landed == 1, hp - a.hp)
+	hp = h.hp
+	g.damage(a, h, 100, "pure")
+	ok("and takes 35% off the damage he deals", absf((hp - h.hp) / plain - 0.65) < 0.001, hp - h.hp)
+	hp = h.hp
+	g.damage(a, h, 100, "magic", { cast = { key = "Q", paid = false } })
+	ok("with abilities too", absf((hp - h.hp) / (100.0 * 100 / (100 + h.mres)) - 0.65) < 0.001, hp - h.hp)
+	g.weaken(a, 0.15, 0.3)
+	ok("a weaker cut does not replace it", a.weak == 0.35 and a.weak_t > 1)
+	g.stop(h)
+	run(K.weak_time)
+	hp = h.hp
+	g.damage(a, h, 100, "pure")
+	ok("for 3 seconds", hp - h.hp == plain)
+
+	# Tithe
+	h = _with_jacinto()
+	mana = a.mana
+	hp = a.hp
+	g.use(h, "W", a.pos)
+	run(0.8)
+	ok("Tithe burns 150 mana", absf(mana - a.mana - 150) < 0.01, mana - a.mana)
+	var full := hp - a.hp
+	h = _with_jacinto()
+	a.mana = 20
+	hp = a.hp
+	g.use(h, "W", a.pos)
+	run(0.8)
+	ok("never more than he has", a.mana == 0)
+	ok("and it hurts less when there is less to burn", absf((full - (hp - a.hp)) / g.mitigate(h, a, 130 * K.tithe_hurts, "phys") - 1) < 0.01, [full, hp - a.hp])
+	h = _with_jacinto(300)
+	put(a, GameMap.HOME[1])
+	g._spawn_wave(1, 1)
+	var t: Unit = g.units[-1]
+	put(t, h.pos + Vector2(300, 0))
+	run(0.1)
+	hp = t.hp
+	g.use(h, "W", t.pos)
+	run(0.5)
+	ok("it goes off on troops too", t.hp < hp - 20, hp - t.hp)
+
+	# Vow of Silence
+	for rank in [1, 5]:
+		h = _with_jacinto(300)
+		h.ranks.E = rank
+		hp = a.hp
+		g.use(h, "E", a.pos)
+		run(A.E.cast)
+		g.stop(h)
+		run(0.3)
+		var left := a.mute
+		ok("the vow at rank %d lasts %s seconds" % [rank, A.E.mute[rank - 1]], absf(left - A.E.mute[rank - 1]) < 0.25 and left > A.E.mute[rank - 1] - 0.3 and a.mute_most == A.E.mute[rank - 1], left)
+		ok("and it stings", a.hp < hp and h.landed == 1)
+	for side in [-0.06, 0.06]:
+		h = _with_jacinto()
+		var at: float = A.E.arc / 2 + atan2(a.r, 400) + side
+		put(a, h.pos + Vector2.from_angle(at) * 400)
+		g._release(h, { key = "E", lock = null, dir = 0.0, to = h.pos + Vector2(400, 0) })
+		run(0.4)
+		ok("someone just %s the edge of it %s" % (["inside", "is silenced"] if side < 0 else ["outside", "is not"]), (a.mute > 0) == (side < 0))
+	h = _with_jacinto(A.E.range + a.r + 15)
+	g.use(h, "E", a.pos)
+	run(0.7)
+	ok("it carries no further than its marker", a.mute <= 0)
+
+	# Interdict
+	h = _with_jacinto(500)
+	g.use(h, "R", a.pos)
+	run(A.R.cast + 0.1)
+	ok("the circle is down", g.zones.size() == 1 and g.zones[0].look == "interdict" and a.mute > 0)
+	g.stop(h)
+	hp = a.hp
+	run(3)
+	ok("nobody in it can use anything, however long they stay", a.mute > 0 and not g.use(a, "Q", a.pos))
+	ok("it does no harm besides", a.hp == hp)
+	put(a, g.zones[0].pos + Vector2(A.R.w + a.r + 5, 0))
+	run(K.linger + 0.05)
+	ok("whoever steps out can again", a.mute <= 0 and g.use(a, "Q", a.pos))
+	run(0.6)
+	ok("his own side can use theirs inside it", h.mute <= 0)
+	g.use(a, "R", a.pos)
+	run(0.1)
+	put(a, g.zones[0].pos + Vector2(100, 0))
+	run(0.1)
+	ok("stepping in breaks off what someone was winding up", a.cast.is_empty() and a.mute > 0)
+	run(A.R.lasts[4] - 4.2 + 0.1 + K.linger)
+	ok("it is gone after %s seconds" % A.R.lasts[4], g.zones.is_empty() and a.mute <= 0, g.zones)
+
+	# Swan's shield and wagons
+	h = _with_jacinto(300)
+	var s := g.add_hero("swan", 1, "", 0)
+	s.level = 9
+	s.know(5)
+	g.recalc(s)
+	s.hp = s.max_hp
+	s.mana = s.max_mana
+	put(a, GameMap.HOME[1])
+	put(s, h.pos + Vector2(300, 0))
+	s.face = PI
+	g.stop(s)
+	g.use(s, "W", h.pos)
+	run(0.3)
+	mana = s.mana
+	for k in ["Q", "W", "E"]:
+		g.use(h, k, s.pos)
+		run(0.7)
+	ok("a planted shield stops the order, the bullets and what they carry", s.mute <= 0 and s.weak_t <= 0 and s.mana >= mana and not s.brace.is_empty(), [s.mute, s.weak_t, s.mana - mana])
+	g.silence(h, s, 1.0)
+	ok("one from above gets past it", s.mute > 0)
+	g.use(s, "W", h.pos)
+	ok("he can take the shield up again although he is silenced", s.brace.is_empty())
+
+	# Caught in the Act
+	h = _with_jacinto()
+	hp = a.hp
+	g.damage(h, a, 100, "pure", { atk = true })
+	var calm := hp - a.hp
+	g.use(a, "Q", a.pos)
+	run(0.1)
+	hp = a.hp
+	g.damage(h, a, 100, "pure", { atk = true })
+	ok("he hurts someone who has just used an ability more", absf((hp - a.hp) / calm - 1 - I.caught[1]) < 0.001, (hp - a.hp) / calm)
+	hp = a.hp
+	g.damage(h, a, 100, "pure", { echo = true })
+	ok("what his items do is not counted", absf(hp - a.hp - calm) < 0.01, hp - a.hp)
+	put(a, GameMap.HOME[1])
+	run(I.window)
+	put(a, h.pos + Vector2(400, 0))
+	run(0.1)
+	hp = a.hp
+	g.damage(h, a, 100, "pure", { atk = true })
+	ok("for 3 seconds", absf(hp - a.hp - calm) < 0.01, [hp - a.hp, calm])
+	ok("nobody else gains by it", not g.caught_out(j, a) and not g.caught_out(a, h))
+
+	# his pistols
+	h = _with_jacinto()
+	var hands := []
+	g.attack(h, a)
+	run(5, func():
+		a.hp = a.max_hp
+		if hands.is_empty() or hands[-1] != h.left:
+			hands.append(h.left))
+	ok("the pistols take turns", hands.size() >= 4, hands.size())
+
 func _innates() -> void:
 	ok("an innate passive moves on at levels 1, 7 and 13", [1, 6, 7, 12, 13, 20].map(Data.innate_step) == [1, 1, 2, 2, 3, 3])
 	var odd := []
