@@ -62,6 +62,10 @@ var fire := {}            ## the flame on it: src, dps, t, beat, cast
 var melt_hot := false     ## it was on fire when its armor melted, so more of it went
 var melt := 0.0           ## the share of its armor that has melted away, while melt_t runs
 var melt_t := 0.0
+var shred := 0.0          ## the share of its armor that Condamne's innate passive has softened, while shred_t runs
+var shred_t := 0.0
+var exposed_to: Unit = null  ## the Jacques who can shoot it in the head at once, from afar, while exposed_t runs
+var exposed_t := 0.0
 var root_most := 1.0      ## how long it was held for
 var root_look := "snare"  ## what holds it while root runs: a snare or roots
 var carried: Unit = null
@@ -128,6 +132,7 @@ var fervor := 0.0         ## Osman's growing strength, from 0 to 1
 var fray := 0.0           ## seconds until it starts to fade
 var cheat_cd := 0.0
 var combat := 0.0
+var tally := 0            ## Jacques: attacks since his last headshot
 var respawn := 0.0
 var last_hero: Unit = null
 var last_hero_t := -99.0
@@ -162,6 +167,7 @@ func forget() -> void:  # drop links to other units so they can be freed
 	maker = null
 	under = null
 	grudge = null
+	exposed_to = null
 	carried = null
 	owed_to = null
 	poisons.clear()

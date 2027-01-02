@@ -141,7 +141,7 @@ func glow(u: Unit, side: String, pointed: bool, dt: float, near := 0.0) -> void:
 		flash = 1.0
 	casting = key
 	flash = move_toward(flash, 0.0, dt / 0.55)
-	_fx("power", maxf(flash * flash, 0.55 if u.spin or u.dash or u.whirl else u.fervor * (0.34 + 0.12 * sin(Time.get_ticks_msec() * 0.006))), dt, 30.0)
+	_fx("power", maxf(flash * flash, 0.55 if u.spin or u.dash or u.whirl else maxf(u.fervor * (0.34 + 0.12 * sin(Time.get_ticks_msec() * 0.006)), 0.3 if u.tally > 0 and u.tally >= Game.gift(u, "every") else 0.0)), dt, 30.0)
 	_fx("charge", clampf(1 - u.cast.t / u.cast.dur, 0.02, 1) if u.cast else 0.0, dt, 60.0 if u.cast else 9.0)
 	_fx("blessed", 1.0 if u.rally > 0 or u.immune > 0 else 0.0, dt, 6.0)
 	_veil(u.hid, side, near, dt)

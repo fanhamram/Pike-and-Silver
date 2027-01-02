@@ -622,6 +622,12 @@ func _hero_marks(u: Unit, p: Vector2) -> void:
 		ink.disc(p, 54, Color("ffd54a"), 0.2)
 	if u.revealed > 0 and foe:
 		marks.reach(p, 72, Color("ffc21a"), 1, 4, clock * 0.1, 7)
+	if u.exposed_t > 0 and u.exposed_to == me and me:  # yours to shoot in the head
+		marks.sight(p, 84, Color("ffd257"), clampf(u.exposed_t * 4, 0, 1), clock * 0.5)
+	if u == me and Game.gift(u, "every") > 0:  # his count toward the next headshot, all gold when it is there
+		var n := int(Game.gift(u, "every"))
+		for i in u.tally:
+			ink.arc(p, u.r * 1.5 + 11, u.r * 1.5 + 17, -PI / 2 + TAU * (i + 0.08) / n, TAU * 0.84 / n, Color("ffd257") if u.tally >= n else Color("fff0c8"), 0.95 if u.tally >= n else 0.6, 5)
 	if u.immune > 0:
 		ink.disc(p, 70, Color("fff6c8"), 0.45, 6)
 	if u.stun > 0:
@@ -726,6 +732,9 @@ func _shots() -> void:
 				_tail(q, back, 170, 40, Color("9a3fc0"), 0.5, h)
 				_tail(q, back, 95, 17, Color("7df0b0"), 0.75, h)
 			"ball": _tail(q, back, 40, 6, Color("fff0c8"), 0.7, h)
+			"head":
+				_tail(q, back, 150, 22, Color("ffb52e"), 0.5, h)
+				_tail(q, back, 95, 10, Color("fff4cc"), 0.95, h)
 			"bolt":
 				var big := (1.6 if p.src.sub == "guardian" else 1.0) * clampf((clock - p.born) / 0.16, 0.1, 1)  # the tail grows as it flies
 				p.node.rotation = Vector3(clock * 9, -p.a, 0) if p.src.sub != "guardian" or p.team == 0 else Vector3(0, -p.a, -clock * 11)  # the sun rolls

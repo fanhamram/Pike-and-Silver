@@ -161,6 +161,8 @@ func _bar(u: Unit) -> void:
 		draw_rect(Rect2(o + Vector2(w * i / full, 0), Vector2(1.5, h)), Color(0, 0, 0, 0.45 * a))
 	if u.melt_t > 0:  # a cracked shield for as long as their armor is melted
 		_cracked(o + Vector2(w + 15 * k, 7 * k), k, Color(Flames.FIRE if u.melt_hot else Flames.GOLD, a * clampf(u.melt_t * 3, 0, 1)))
+	if u.shred_t > 0:  # how much of their armor Condamne has softened, beside the shield if it has melted too
+		_say(o + Vector2(w + (50 if u.melt_t > 0 else 26) * k, 14 * k), "-%d%%" % roundi(u.shred * 100), int(19 * k), Flames.FIRE, a * clampf(u.shred_t * 3, 0, 1))
 	draw_circle(o + Vector2(-13, 8) * k, 14 * k, Color(Color("0a120d"), a))
 	_say(o + Vector2(-13, 14) * k, str(u.level), int(17 * k), Look.GOLD, a)
 	_say(q + Vector2(0, -h - 7 * k), u.name, int(18 * k), Look.INK, a)

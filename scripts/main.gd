@@ -765,8 +765,8 @@ func _attack_seen(e: Dictionary) -> void:
 		var big: bool = e.sub == "cannon"
 		var p: Vector2 = e.pos + Vector2.from_angle(e.a) * (150 if e.kind == "hero" else 66)
 		world.puff(p, 34 if big else 110 if e.kind == "hero" else 52, e.a, 8 if big else 4, SMOKE, 130, 16 if big else 11, 1.0, true)
-		world.puff(p, 34 if big else 110 if e.kind == "hero" else 52, e.a, 3, FIRE, 200, 6, 0.18)
-		sounds.play("boom" if big else "bang", 0.8 if e.kind == "hero" else 0.22)
+		world.puff(p, 34 if big else 110 if e.kind == "hero" else 52, e.a, 9 if e.head else 3, FIRE, 300 if e.head else 200, 8 if e.head else 6, 0.25 if e.head else 0.18)
+		sounds.play("boom" if big else "bang", 1.3 if e.head else 0.8 if e.kind == "hero" else 0.22)
 
 func _ability_seen(e: Dictionary) -> void:
 	if e.sub == "leshy":

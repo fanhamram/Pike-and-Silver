@@ -118,6 +118,8 @@ const HEROES := {
 		name = "Jacques", role = "Ranged skirmisher",
 		hp = 590.0, hp_l = 86.0, dmg = 58.0, dmg_l = 5.0, rate = 0.68, rate_l = 0.025, mana = 300.0, mana_l = 28.0, mana_regen = 3.2,
 		range = 610.0, ms = 325.0, armor = 20.0, armor_l = 3.0, mres = 25.0, regen = 1.6, r = 28.0, proj = 1900.0, turn = 0.17, wind = 0.2,
+		innate = { name = "Headshot", every = 5, more = [0.6, 0.7, 0.8], more_other = 1.1, far = 1200.0, window = 1.8,   # after Caitlyn in League of Legends: see _strike and lined_up in game.gd
+			text = "After 5 attacks, Jacques's next one is a headshot for {more} more damage, or 110% more to anyone who is not a hero. Attacks from brush count twice. A hero he traps or wounds can be shot in the head at once, from up to twice as far." },
 		abilities = {
 			Q = { name = "Long Shot", cd = [9.0, 8.5, 8.0, 7.5, 7.0], mana = 45, range = 1350.0, w = 46.0, cast = 0.55,
 				dmg = [60, 105, 150, 195, 240], share = 0.7,
@@ -194,6 +196,8 @@ const HEROES := {
 		name = "Condamne", role = "Ranged mage, burns wide areas", shot = "ember",
 		hp = 565.0, hp_l = 82.0, dmg = 50.0, dmg_l = 3.2, rate = 0.66, rate_l = 0.018, mana = 360.0, mana_l = 36.0, mana_regen = 4.6,
 		range = 550.0, ms = 328.0, armor = 18.0, armor_l = 2.8, mres = 28.0, regen = 1.6, r = 28.0, proj = 1250.0, turn = 0.19, wind = 0.22,
+		innate = { name = "Softened Steel", shred = 0.03, most = 0.24, time = 4.0,
+			text = "Everything Condamne does that hurts an enemy also softens their armor by 3% for 4 seconds, up to 24%. Each beat of her fire counts. They take more damage from everyone, and Melt Armor comes on top." },
 		abilities = {
 			Q = { name = "Firebrand", cd = [9.0, 8.5, 8.0, 7.5, 7.0], mana = 50, range = 900.0, w = 165.0, cast = 0.28, aim = "spot",
 				dmg = [65, 85, 105, 125, 145], dps = [12, 15.5, 19, 22.5, 26],
@@ -233,6 +237,7 @@ const HEROES := {
 ## How the numbers that grow are named to the player. pct shows a share as a percentage, unit follows the number.
 const RANKED := {
 	reach = { label = "Weapon reach" },
+	more = { label = "Headshot damage", pct = true },
 	w = { label = "Radius" },
 	archers = { label = "Archers" },
 	men = { label = "Swordsmen" },

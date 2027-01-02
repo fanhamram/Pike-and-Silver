@@ -305,6 +305,114 @@ func _innates() -> void:
 		if not FileAccess.file_exists("res://ui/%s_innate.svg" % id):
 			odd.append("%s has no icon for it" % id)
 	ok("every innate passive has a name, a text and an icon", odd.is_empty(), odd)
+	_headshots()
+	_softening()
+
+func _headshots() -> void:
+	var I: Dictionary = Data.HEROES.jacques.innate
+	var shoot := func(tg: Unit) -> float:  # what one attack does to that target's health
+		tg.hp = tg.max_hp
+		j.atk_cd = 0
+		g.projs.clear()
+		g._strike(j, tg)
+		while g.projs:
+			g.step()
+		return tg.max_hp - tg.hp
+	fresh()
+	a.ranks.W = 0  # so that nothing he takes is delayed
+	a.regen = 0
+	g.stop(a)
+	var hits := []
+	for i in 12:
+		hits.append(shoot.call(a))
+	var plain: float = hits[0]
+	ok("every sixth attack is a headshot", range(12).all(func(i): return (hits[i] > plain * 1.5) == (i % 6 == 5)), hits.map(roundi))
+	ok("for 60% more at level 1", absf(hits[5] / plain - 1.6) < 0.01, hits[5] / plain)
+	for at in [[7, 1.7], [13, 1.8]]:
+		j.level = at[0]
+		g.recalc(j)
+		j.tally = 0
+		plain = shoot.call(a)
+		j.tally = 5
+		var more: float = shoot.call(a) / plain
+		ok("and %d%% more at level %d" % [roundi(at[1] * 100 - 100), at[0]], absf(more - at[1]) < 0.01, more)
+	j.tally = 0
+	j.know(5)
+	ok("points change nothing about it", absf(Game.gift(j, "more") - 0.8) < 0.001 and j.points() == j.level - 20)
+	j.s.crit = 1.0
+	plain = shoot.call(a) / 2
+	j.tally = 5
+	ok("a critical hit doubles the attack, not what the headshot adds", absf(shoot.call(a) / plain - 2.8) < 0.01)
+
+	fresh()
+	var tower: Unit = g.structs[1][1].tower1
+	plain = g.mitigate(j, tower, j.dmg, "phys")
+	j.tally = 5
+	ok("110% more to anyone who is not a hero", absf(shoot.call(tower) / plain - 2.1) < 0.01)
+	j.tally = 5
+	g._spawn_wave(1, 1)
+	var u: Unit = g.units.filter(func(o): return o.sub == "pike" and o.team == 1)[0]
+	u.hp = g.mitigate(j, u, j.dmg * 2, "phys")
+	ok("and its health bar turns white for one", g.one_hit(j, u))
+	j.tally = 0
+	ok("but not without it", not g.one_hit(j, u))
+	j.brush = 1
+	g._strike(j, a)
+	ok("an attack from brush counts twice", j.tally == 2)
+
+	fresh()
+	g.stop(a)
+	j.face = 0
+	put(a, j.pos + Vector2(1100, 0))
+	g.rehash()
+	g.attack(j, a)
+	j.tally = 3
+	a.revealed = 9
+	var from := j.pos
+	g._expose(j, a)
+	var fired := [0, 0]
+	run(0.5, func():
+		if g.projs and fired[0] == 0:
+			fired[0] += 1
+			fired[1] = j.pos.distance_to(from))
+	ok("he shoots whoever he has just wounded in the head from far off", fired[0] > 0 and fired[1] < 1, fired)
+	ok("once, and it counts toward the next like any attack", a.exposed_t <= 0 and j.tally == 4, j.tally)
+	run(0.5)
+	ok("then he has to walk up again", j.pos.distance_to(from) > 20)
+	for k in ["W", "E"]:
+		fresh(6)
+		g.stop(a)
+		g._release(j, { key = k, lock = null, dir = (a.pos - j.pos).angle(), to = a.pos })
+		var got := [false]
+		run(1.2, func(): got[0] = got[0] or Game.lined_up(j, a))
+		ok("%s opens him to one" % Data.HEROES.jacques.abilities[k].name, got[0])
+		run(I.window)
+		ok("for a moment only", not Game.lined_up(j, a))
+
+func _softening() -> void:
+	var I: Dictionary = Data.HEROES.condamne.innate
+	var c := _with_condamne()
+	a.ranks.W = 0
+	var bare := g.mitigate(j, a, 100, "phys")
+	g.damage(c, a, 10, "phys", { atk = true })
+	ok("any blow of Condamne's softens armor by 3%", absf(g.mitigate(j, a, 100, "phys") - 10000 / (100 + a.armor * 0.97)) < 0.01)
+	ok("and the armor against magic", absf(g.mitigate(c, a, 100, "magic") - 10000 / (100 + a.mres * 0.97)) < 0.01)
+	g.ignite(c, a, 10.0, 1.1, { key = "Q", paid = true })
+	run(1.2)
+	ok("each beat of her fire does it again", absf(a.shred - 0.09) < 0.001, a.shred)
+	for i in 12:
+		g.damage(c, a, 1, "magic", { burn = true, dot = true })
+	ok("up to 24%", is_equal_approx(a.shred, I.most), a.shred)
+	g.melt(c, a, 0.5, 5)
+	ok("on top of what Melt Armor takes", absf(g.mitigate(j, a, 100, "phys") - 10000 / (100 + a.armor * 0.5 * 0.76)) < 0.01)
+	a.melt_t = 0
+	g.damage(j, a, 10, "phys", { atk = true })
+	run(I.time - 0.2)
+	ok("it lasts 4 seconds from the last time she hurt him", a.shred_t > 0)
+	run(0.3)
+	ok("and then his armor is whole", is_equal_approx(g.mitigate(j, a, 100, "phys"), bare))
+	g.damage(j, a, 10, "phys", { atk = true })
+	ok("nobody else softens any", a.shred_t <= 0)
 
 func _brush() -> void:
 	fresh(6)
@@ -859,6 +967,7 @@ func _condamne() -> void:
 	g.use(c, "W", a.pos)
 	run(0.7)
 	ok("the sheet of flame melts 25% of his armor", a.melt_t > 4 and a.melt == A.W.melt[2])
+	a.shred_t = 0  # her innate passive has a test of its own
 	ok("so everyone's blows bite deeper", g.mitigate(j, a, 100, "phys") > bare and absf(g.mitigate(c, a, 100, "phys") - 10000 / (100 + a.armor * 0.75)) < 0.01)
 	ok("and so does magic", absf(g.mitigate(c, a, 100, "magic") - 10000 / (100 + a.mres * 0.75)) < 0.01)
 	run(5)
