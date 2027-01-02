@@ -136,6 +136,7 @@ func _lobby(v: Control) -> void:
 	opts.add_child(Look.shadowed(Look.label("Your lane", 18, Look.INK, Look.bold)))
 	for l in GameMap.LANES:
 		opts.add_child(_pick("%d %s" % [l + 1, LaneSelect.NAMES[l].to_lower()], l == me.lane, func(): net.choose("lane", l)))
+	opts.add_child(Look.button("Wardrobe", main.hud.wardrobe))
 	var ends := HBoxContainer.new()
 	ends.alignment = BoxContainer.ALIGNMENT_CENTER
 	ends.add_theme_constant_override("separation", 8)
@@ -191,14 +192,22 @@ func _team(both: Control, team: int, me: Dictionary) -> void:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 12)
 		b.add_child(row)
-		row.add_child(_pic(s.hero, Vector2(54, 40)))
+		var pic := _pic(s.hero, Vector2(54, 40))
+		row.add_child(pic)
+		_dress(pic, s)
 		var n := Look.label(s.name + (" (you)" if s.peer == me.peer else ""), 20, Look.GOOD if s.peer == me.peer else Look.INK, Look.bold)
 		n.size_flags_horizontal = SIZE_EXPAND_FILL
 		row.add_child(n)
-		row.add_child(Look.label("%s, lane %d" % [Data.HEROES[s.hero].name, s.lane + 1], 18, Look.DIM))
+		row.add_child(Look.label("%s, lane %d" % [Data.HEROES[s.hero].name + (" (%s)" % Skins.named(s.hero, s.skin) if s.skin else ""), s.lane + 1], 18, Look.DIM))
 	var left := net.size - here.size()
 	if left > 0:
 		b.add_child(Look.label("%d computer player%s" % [left, "" if left == 1 else "s"], 18, Look.DIM))
+
+## In what that player chose, as soon as there is a picture of it.
+func _dress(pic: TextureRect, s: Dictionary) -> void:
+	var two: Array = await main.hud.picture(s.hero, s.skin)
+	if is_instance_valid(pic):
+		pic.texture = two[0]
 
 func _pic(id: String, size_: Vector2) -> TextureRect:
 	var pic := TextureRect.new()

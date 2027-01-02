@@ -14,6 +14,13 @@ from common import *
 from kratt import tube, turnm
 from surface import MATERIAL, FEEL
 
+# colours that outfits share
+FEEL['ice'] = (.16, 0); FEEL['snow'] = (.95, 0)
+RAMPS.update(snow=['24345e', '5672a8', '8fb0da', 'c2daf0', 'e2f0fb', 'f5fbff', 'ffffff'], ice=['0c2a58', '1c5c9c', '3c9cd4', '78ccf0', 'b4e8fc', 'e4f9ff', 'ffffff'], fir=['04101c', '0a2230', '123c40', '1e5a4c', '35785a', '68a47a', 'b4d8a8'], ember=['5a0c04', 'a82408', 'e84c0c', 'ff8420', 'ffb84c', 'ffe49a', 'ffffff'], berry=['2c0414', '64081c', 'a81020', 'dc2c24', 'f65a38', 'ff9c70', 'ffe0c8'])
+MATERIAL.update(snow='snow', ice='ice', fir='leaf', berry='ice', ember='leaf')
+RAMPS.update(silver=['23233f', '5a6284', '95a0ba', 'c4ccd8', 'e6eaee', 'f8fafa', 'ffffff'], crimson=['22061a', '520a26', '8c1430', 'be2636', 'de4a44', 'f48a70', 'ffd0b4'], jet=['06050c', '100e18', '1c1a26', '302c3a', '4c4858', '7c788a', 'c0bccc'], royal=['0a0d38', '131c6a', '1a34a0', '2450cc', '3f78e6', '86b2f6', 'd8e8ff'], cream=['4a3a44', '8a7464', 'bca888', 'e0d0ac', 'f4ead0', 'fdf8ea', 'ffffff'])
+MATERIAL.update(silver='gold', crimson='wool', jet='felt', royal='wool', cream='linen')
+
 class Names(tuple):
     def __contains__(s, n): return any(fnmatch.fnmatchcase(n, p) for p in s)
 def dress(hero, without=(), **S):
@@ -30,9 +37,24 @@ def dye(K, names, **to):
             finally: RAMPS.update(was)
         now = {b[0]: RAMPS[b[0]] for b in to.values()}; p['paint'] = paint; p['stuff'] = {**p['stuff'], **{a: b[1] for a, b in to.items()}}
     return K
+def drop(K, names): K.parts[:] = [p for p in K.parts if p['name'] not in Names(names)]   # for a piece that was only needed to measure by
+def inner(K, part, name):
+    "a function or a number the hero's file keeps to itself, found through the shape of one of its pieces: inner(K, 'shirt', 'body')"
+    f = next(p for p in K.parts if p['name'] == part)['f']; return dict(zip(f.__code__.co_freevars, f.__closure__))[name].cell_contents
 def over(K, names, f):
     "paints something more on these pieces: f(t, colour) gives the new colour"
     for p in pick(K, names): p['paint'] = lambda t, old=p['paint']: f(t, old(t))
+def slim(K, names, by):
+    "these pieces that much thinner, to keep them under what is now worn over them"
+    for p in pick(K, names): p['f'] = lambda P, old=p['f']: old(P) + by
+def knees(K, names, much=.45):
+    "lets the front of a skirt ride on the knee behind it, so that no knee comes through on a long step"
+    J = K.J; L, R = K.Wt(Thigh_L=1), K.Wt(Thigh_R=1)
+    def g(P):
+        th = np.arctan2(P[:, 0], P[:, 2]); return (much * sst(J['thigh'][1] - .02, J['knee'][1] + .08, P[:, 1]) * sst(-.25, .55, np.cos(th)))[:, None], sst(-.45, .45, np.sin(th))[:, None]
+    for p in pick(K, names):
+        def w(P, old=p['w']): o = old(P); m, l = g(P); return o * (1 - m) + m * (l * L(P) + (1 - l) * R(P))
+        p['w'] = w
 def sec(P, f=.80): return np.arctan2(P[:, 0], P[:, 2] / f), np.hypot(P[:, 0], P[:, 2] / f)   # angle round the body (0 is the front) and how far out
 def side(P): X = P.copy(); X[:, 0] = np.abs(X[:, 0]); return X
 
@@ -59,6 +81,50 @@ def pelt(K, t, col, k0=0.):
 def strip(P, C, up, w, d):
     "a strap along a curve: w is half its width, d half its thickness. up: what its face looks toward. Gives the distance, the share of its length, and the place across it"
     T, O, D = along(P, C); n = nrm(np.broadcast_to(A(up, float), P.shape) if not callable(up) else up(P)); s = np.einsum('ij,ij->i', O, nrm(np.cross(D, n))); o = np.sqrt(np.maximum((O * O).sum(1) - s * s, 0)); return smax(np.abs(s) - w, o - d, .004), T, s
+def leg(K, x, lo='thigh', hi='knee', up=.02):
+    "along a leg: how far down (0 to 1), how far out, and the angle round it, 0 in front and a quarter turn on the outside. And the Limb"
+    L = Limb(K.J[lo] * [x, 1, 1] + [0, up, 0], K.J[hi] * [x, 1, 1])
+    def at(P): t, r, th = L(P); return t, r, -th * x
+    return at, L
+def boot(K, s, x, col='leather', top=.02, wide=.10, cuff=None, trim=None, sole='jet', stuff='leather', tris=900, toe=.19, spur=None):
+    "a riding boot from below the knee. top: how far down the shin it begins, wide: its radius there. cuff: another colour for the turned down top"
+    Kn, An = K.J['knee'] * [x, 1, 1], K.J['ankle'] * [x, 1, 1]; Q = Limb(Kn, An); fo = A([An[0], 0, An[2]]); tu = nrm(A([.16 * x, 0, 1.])); su = np.cross(A([0, 1., 0]), tu); m = K.metal(spur or 'steel')
+    def fl(P): q = P - fo; return q @ su, q[:, 1], q @ tu
+    def f(P):
+        t, r, th = Q(P); a, y, z = fl(P); w = np.abs(np.sin(t * 22 + 1.3 * np.sin(th + .6))) ** .8 * (sst(.72, .95, t) + .4 * sst(.4, .1, t)); R = prof(t, [(top - .05, wide), (top + .10, wide * .92)] + [q for q in ((.34, .083), (.72, .060), (1.0, .058), (1.2, .058)) if q[0] > top + .16]) * (1 + .05 * w); d = smax((r - R) * .85, np.maximum(t - 1.12, top - t) * Q.L, .01)
+        if cuff: d = np.minimum(d, smax(np.abs(r - prof(t, [(top, wide + .016), (top + .26, wide + .030)]) - .004 * np.sin(th * 5)) * .8 - .008, np.maximum(top - t, t - top - .25 - .03 * np.cos(2 * th)) * Q.L, .006))
+        wd = prof(z, [(-.075, .044), (0, .052), (.10, .062), (.17, .060), (toe + .04, .034)]); hg = prof(z, [(-.08, .10), (0, .115), (.08, .092), (.16, .066), (toe + .05, .046)]); X = np.stack([a / wd, np.maximum(y, -.02) / hg, (z - toe * .42) / (toe * .58 + .065)], 1); g = (np.sum(np.abs(X) ** 2.8, 1) ** (1 / 2.8) - 1) * .050; d = blend(.025, d, g)
+        d = np.minimum(d, smax(g - .008, y - .020, .004)); d = np.minimum(d, smax(g - .009, np.abs(z - .055 - .3 * (y - .08)) - .020, .004))
+        if spur: q = np.stack([a, y, z], 1); d = np.minimum(d, np.minimum(cap(q, (0, .085, -.07), (0, .095, -.125), .008, .006), smax(np.abs(np.hypot(y - .095, z + .135)) - .022, np.abs(a) - .005, .003)))
+        return smax(d, -y, .006)
+    def paint(t):
+        a, y, z = fl(t['P']); u, r, th = Q(t['P']); k = K.value(t) + .03; c = tone(k, col)
+        if cuff: o = (r > prof(u, [(top, wide + .006), (top + .26, wide + .020)])) * (u < top + .30); c = mix(c, tone(k + .05, cuff), o)
+        if trim: e = sst(.045, .035, np.abs(u - top - (.235 + .03 * np.cos(2 * th) if cuff else .03))) * (r > wide * .9); c = dark(mix(c, tone(k + .1, trim), e), e, .4)
+        c = mix(c, tone(k - .12, sole), sst(.022, .018, y)); return mix(c, m(t), (z < -.078) * (np.abs(y - .095) < .035)) if spur else c
+    lo, hi = around([Q.at(top - .05), fo - tu * .10, fo + tu * (toe + .06), fo + [0, .17, 0]], wide + .06); lo[1] = -.02; K.add('boots' + s, f, lo, hi, tris, K.Wt(**{'Shin_' + s: lambda P: sst(1.08, .88, Q(P)[0]) + .02, 'Foot_' + s: lambda P: sst(.88, 1.08, Q(P)[0])}), paint, h=.0055, stuff={col: stuff, sole: 'leather', **({cuff: stuff} if cuff else {})})
+def snowed(K, names, k0=.0, lo=.25, hi=.60, col='snow'):
+    "snow on whatever looks up"
+    def f(t, c): up = t['N'][:, 1] + .9 * (noise(t['P'], 21) - .5) + .35 * (noise(t['P'], 75) - .5); return mix(c, tone(K.value(t) + .16 + k0, col), sst(lo, hi, up))
+    over(K, names, f)
+def icicles(K, name, L, w, tris=500, h=.0046, col='ice'):
+    "L: (where from, how long, how thick)"
+    L = [(A(p, float), l, r) for p, l, r in L]
+    def each(P): return [(smax((np.hypot(P[:, 0] - p[0] - .05 * r * np.sin(9 * v), P[:, 2] - p[2]) - r * prof(v, [(-.10, .5), (.0, 1.), (.15, .86), (.5, .50), (.85, .20), (1., .02)]) * (1 + .10 * np.sin(v * l * 190))) * .9, np.maximum(-.10 - v, v - 1) * l, .004), v) for p, l, r in L for v in [(p[1] - P[:, 1]) / l]]
+    def f(P): return np.min([e[0] for e in each(P)], 0)
+    def paint(t): E = each(t['P']); i = np.stack([e[0] for e in E]).argmin(0); v = np.choose(i % 32, [e[1] for e in E]) if len(E) < 32 else np.stack([e[1] for e in E])[i, np.arange(len(i))]; k = K.value(t); return mix(tone(k + .10 + .12 * np.sin(v * 9), col), tone(k + .20, 'snow'), sst(.12, .0, v))
+    q = A([p for p, _, _ in L]); l, r = max(x[1] for x in L), max(x[2] for x in L); K.add(name, f, q.min(0) - [r * 1.3, l + .01, r * 1.3], q.max(0) + r * 1.3 + .01, tris, w, paint, h=h)
+def bough(K, name, pts, wd, w, tris=620, h=.0060, snow=.6, dens=26., col='fir', lean=.9):
+    "a branch of fir along these places, with needles to both sides and snow lying on it. It should bend downward"
+    cv = curve(pts, 22); sd = nrm(np.cross(nrm(cv[10] - cv[0]), nrm(cv[-1] - cv[10]))); L = np.linalg.norm(np.diff(cv, axis=0), axis=1).sum()
+    def at(P): T, O, D = along(P, cv); s = O @ sd; n = np.einsum('ij,ij->i', O, np.cross(D, sd)); a = np.abs(s) / wd; return T, s, n, a, T * L * dens - a * wd * dens * .75 + .5 * (s > 0), np.einsum('ij,ij->i', O, D)
+    def body(P):
+        T, s, n, a, ph, e = at(P); tw = np.abs((T * L * 7.5 - a * .8 + .35 * (s > 0)) % 1 - .5) * 2; w_ = wd * prof(T, [(0, .25), (.10, .75), (.40, 1.), (.75, .72), (1, .12)]) * (1 - .42 * sst(.35, 1, tw)); comb = np.abs(ph % 1 - .5) * 2; m = n + lean * s * s / wd
+        d = (np.sqrt((s / w_) ** 2 + (m / .0135) ** 2 + (e / .05) ** 2) - 1) * .0135 * .7 + .0035 * comb; d = np.minimum(d, np.sqrt(s * s + n * n + e * e) - .012 * (1 - .6 * T))
+        lump = noise(P, 24); top = (np.sqrt((s / (w_ * .78)) ** 2 + ((m - .010) / (.008 + .030 * np.clip(lump - 1 + snow, 0, 1))) ** 2 + (e / .05) ** 2) - 1) * .018 * .7; return d, top + .05 * (lump < 1 - snow), T, a, comb, ph
+    def f(P): d, top, *_ = body(P); return smin(d, top, .006)
+    def paint(t): d, top, T, a, comb, ph = body(t['P']); k = K.value(t); c = tone(k - .02 - .10 * comb - .30 * sst(.45, .95, np.abs((ph * 3.5) % 1 - .5) * 2) * sst(.08, .2, a) + .10 * sst(.3, 1., a) + .10 * T, col); return mix(c, tone(k + .18, 'snow'), sst(.0015, -.0015, top - d))
+    lo, hi = around(cv, wd * 1.1 + .03); K.add(name, f, lo, hi, tris, w, paint, h=h)
 def rapier(K, name, hilt, tip, w, grip='black', metal='steel', cup=True, tris=900, sheath='black'):
     "a sword in its sheath, with a hilt of bars. hilt: where the guard is"
     a, b = A(hilt, float), A(tip, float); B = Limb(a, b, (0, 0, 1.)); m = K.metal(metal)
