@@ -968,6 +968,9 @@ func _choice(row: Control, title: String, picks: Dictionary, field: String) -> v
 ## How wide the row of heroes is. Their cards share it out, so there is room for more of them.
 const ROW := 1400.0
 
+static func _long(words: String) -> float:
+	return Look.title.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x
+
 func _card(id: String) -> Control:
 	var d: Dictionary = Data.HEROES[id]
 	var p := PanelContainer.new()
@@ -987,8 +990,13 @@ func _card(id: String) -> Control:
 	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	Profile.mark(pic, id)
 	v.add_child(pic)
-	var long := Look.title.get_string_size(d.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x
-	var named := Look.label(d.name, mini(30, floori(30 * wide / long)), Look.GOLD if on else Look.INK, Look.title)  # a long name gets smaller letters, so that every card is as wide as the next
+	var lines: Array = [d.name]  # a name too long for one line of readable letters goes on two
+	if _long(d.name) > wide * 1.8 and " " in d.name:
+		var words: PackedStringArray = d.name.split(" ")
+		var splits := range(1, words.size()).map(func(i): return [" ".join(words.slice(0, i)), " ".join(words.slice(i))])
+		lines = splits.reduce(func(a, b): return a if maxf(_long(a[0]), _long(a[1])) <= maxf(_long(b[0]), _long(b[1])) else b)
+	var named := Look.label("\n".join(lines), mini(30 if lines.size() == 1 else 17, floori(30 * wide / lines.map(_long).max())), Look.GOLD if on else Look.INK, Look.title)  # a long name gets smaller letters, so that every card is as wide as the next
+	named.add_theme_constant_override("line_spacing", -4)
 	named.custom_minimum_size.y = Look.title.get_height(30)
 	named.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	v.add_child(named)
@@ -1095,7 +1103,7 @@ func picture(id: String, skin: String) -> Array:
 		vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 		var env := Environment.new()
 		env.background_mode = Environment.BG_COLOR
-		env.background_color = { jacques = Color("35604a"), leshy = Color("4a4060"), kratt = Color("5e4a34"), condamne = Color("3a3148"), osman = Color("4b3a36"), corvino = Color("6e4247"), swan = Color("3d4a66"), greenman = Color("33483a"), wolfe = Color("3f4a38"), werewolf = Color("4a3a34"), jacinto = Color("453a5e") }.get(id, Color("44566a"))
+		env.background_color = { jacques = Color("35604a"), leshy = Color("4a4060"), kratt = Color("5e4a34"), condamne = Color("3a3148"), osman = Color("4b3a36"), corvino = Color("6e4247"), swan = Color("3d4a66"), greenman = Color("33483a"), wolfe = Color("3f4a38"), golem = Color("2f5058"), werewolf = Color("4a3a34"), jacinto = Color("453a5e") }.get(id, Color("44566a"))
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 		env.ambient_light_color = Color("c8d6f0")
 		env.ambient_light_energy = 0.95
