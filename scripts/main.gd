@@ -579,6 +579,17 @@ func _events() -> void:
 				var thief: Unit = g.heroes.filter(func(h): return h.id == e.id)[0]
 				if seen and world.shown(thief):
 					world.growths.flow(e.at, thief, Winds.STEEL)
+			"pluck":
+				if seen:
+					world.puff(e.pos, 30, null, 12 if e.big else 7, Sides.of(e.team, Growths.MINT), 150, 7, 0.7)
+					sounds.play("land", 0.9, 1.3)
+			"doom":
+				if seen:
+					_ring(e.pos, 150, 0.5, Sides.mark(e.team, Risen.SOUL))
+					world.risen.dig(e.pos, 46, e.team, true)
+					sounds.play("drum", 1.5)
+				if seen or mine:
+					hud.overlay.word(e.pos + Vector2(0, -110), "Fights on", Sides.mark(e.team, Risen.SOUL), 26)
 			"text": hud.overlay.word(e.pos, e.s, { bad = Look.BAD, deny = Color("d9a6ff"), gold = Color("ffd54a"), fire = Flames.FIRE }[e.c], 24)
 			"coin":
 				if mine:

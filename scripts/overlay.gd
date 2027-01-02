@@ -156,6 +156,8 @@ func _bar(u: Unit) -> void:
 	if u.owed > 1:  # the damage Augustine has put off
 		var part := minf(f, u.owed / full)
 		draw_rect(Rect2(o + Vector2(w * (f - part), 0), Vector2(w * part, h)), Color("ffb347"))
+	if u.doomed:  # how long Osman still fights on
+		draw_rect(Rect2(o, Vector2(w * clampf(u.doomed.t / u.doomed.dur, 0, 1), h)), Color(Risen.SOUL, a))
 	draw_rect(Rect2(o + Vector2(0, h + 1), Vector2(w * u.mana / u.max_mana, 5 * k)), Color(Color("5b8cff"), a))
 	for i in range(200, int(full), 200):
 		draw_rect(Rect2(o + Vector2(w * i / full, 0), Vector2(1.5, h)), Color(0, 0, 0, 0.45 * a))
@@ -166,6 +168,8 @@ func _bar(u: Unit) -> void:
 	var stolen := "-%d%% attack" % roundi(u.robbed * 100) if u.robbed_t > 0 else "+%d attack" % roundi(u.loot) if u.loot >= 1 else ""
 	if stolen:  # what Kratt has taken from them, or holds himself
 		_say(o + Vector2(w / 2, 34 * k), stolen, int(16 * k), Winds.STEEL, a * (clampf(u.robbed_t * 3, 0, 1) if u.robbed_t > 0 else 1.0))
+	if u.crowd > 0:  # what Augustine gains from being surrounded
+		_say(o + Vector2(w / 2, (50 if stolen else 34) * k), "+%d armor" % roundi(u.crowd * Game.gift(u, "tough")), int(16 * k), Winds.STEEL, a)
 	draw_circle(o + Vector2(-13, 8) * k, 14 * k, Color(Color("0a120d"), a))
 	_say(o + Vector2(-13, 14) * k, str(u.level), int(17 * k), Look.GOLD, a)
 	_say(q + Vector2(0, -h - 7 * k), u.name, int(18 * k), Look.INK, a)

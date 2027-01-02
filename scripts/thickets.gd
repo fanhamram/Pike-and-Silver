@@ -196,7 +196,7 @@ func _hold(h: Unit) -> void:
 	for i in 4:  # what they lose runs along the vines to him
 		var k := fmod(w.clock * 1.7 + i / 4.0, 1.0)
 		var q := p.lerp(w.at(h), k)
-		w.ink.disc(q, 15 * sin(k * PI) + 4, c, 0.85 * sin(k * PI), high + 14)
+		w.ink.line(q, q.move_toward(p, 46), 17 * sin(k * PI) + 3, c, 0.9 * sin(k * PI), high + 14, 0)
 	var n := 6
 	for loop in 2 if u.kind == "hero" else 1:  # wound about their body
 		var r: float = (u.r * 1.02 + 4) * (1 if loop else 1.12)

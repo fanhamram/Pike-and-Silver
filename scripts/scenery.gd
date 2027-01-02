@@ -187,19 +187,28 @@ static func _brush(put: Callable, r: RandomNumberGenerator) -> void:
 		var twin := GameMap.brush_at(GameMap.mir(GameMap.brush_middle(n)))
 		if twin < n:
 			continue   # planted along with its mirror image
+		var grow := func(p: Vector2) -> void:
+			if GameMap.brush_gap(n, p) > -20:
+				return
+			var k := r.randf_range(0.9, 1.0)
+			var size := r.randf_range(0.88, 1.08)
+			for q: Vector2 in [p, GameMap.mir(p)]:
+				var at := n if q == p else twin
+				put.call("brush_greek" if side(q) < 0 and absf(river(q)) > RIVER_HALF + 20 else "brush_desert", q, size, Color(k, k, k, (at + 1) / 64.0))
+		if b.has("r"):
+			for w in [-50.0, 0.0, 50.0]:
+				var wide := TAU / GameMap.RING_PARTS
+				var many := roundi(wide * (b.r + w) / 46)
+				for i in many:
+					var turn: float = b.turn + wide * (i + (0.75 if w == 0 else 0.25)) / many + r.randf_range(-8, 8) / b.r
+					grow.call(b.c + Vector2.from_angle(turn) * (b.r + w + r.randf_range(-7, 7)))
+			continue
 		var d: Vector2 = (b.b - b.a).normalized()
 		var l: float = b.a.distance_to(b.b)
 		var s := -GameMap.BRUSH_R
 		while s < (l + GameMap.BRUSH_R if twin != n else l / 2 - 20):
 			for w in [-50.0, 0.0, 50.0]:
-				var p: Vector2 = b.a + d * (s + (24.0 if w == 0 else 0.0) + r.randf_range(-8, 8)) + d.orthogonal() * (w + r.randf_range(-7, 7))
-				if GameMap.brush_gap(n, p) > -20:
-					continue
-				var k := r.randf_range(0.9, 1.0)
-				var size := r.randf_range(0.88, 1.08)
-				for q: Vector2 in [p, GameMap.mir(p)]:
-					var at := n if q == p else twin
-					put.call("brush_greek" if side(q) < 0 and absf(river(q)) > RIVER_HALF + 20 else "brush_desert", q, size, Color(k, k, k, (at + 1) / 64.0))
+				grow.call(b.a + d * (s + (24.0 if w == 0 else 0.0) + r.randf_range(-8, 8)) + d.orthogonal() * (w + r.randf_range(-7, 7)))
 			s += 46
 
 static func _walls(put: Callable) -> void:

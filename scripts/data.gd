@@ -158,6 +158,8 @@ const HEROES := {
 		name = "Augustine", role = "Melee vanguard",
 		hp = 735.0, hp_l = 110.0, dmg = 62.0, dmg_l = 4.5, rate = 0.7, rate_l = 0.022, mana = 280.0, mana_l = 24.0, mana_regen = 3.0,
 		range = 150.0, ms = 345.0, armor = 32.0, armor_l = 4.0, mres = 32.0, regen = 4.0, r = 32.0, proj = 0.0, turn = 0.18, wind = 0.24,
+		innate = { name = "Against the Odds", tough = [6, 9, 12], near = 700.0,
+			text = "Augustine gains {tough} armor against attacks and abilities for each enemy hero near him. Those his side cannot see do not count." },
 		abilities = {
 			Q = { name = "Halberd Spin", cd = [8.0, 7.5, 7.0, 6.5, 6.0], mana = 40, range = 0.0, w = 290.0, cast = 0.12,
 				dmg = [80, 135, 190, 245, 300], share = 0.8,
@@ -177,6 +179,8 @@ const HEROES := {
 		name = "Leshy", role = "Support, heals and poisons", support = true, shot = "spore",
 		hp = 610.0, hp_l = 88.0, dmg = 48.0, dmg_l = 3.0, rate = 0.66, rate_l = 0.018, mana = 340.0, mana_l = 34.0, mana_regen = 4.2,
 		range = 525.0, ms = 330.0, armor = 22.0, armor_l = 3.0, mres = 30.0, regen = 2.5, r = 30.0, proj = 1200.0, turn = 0.23, wind = 0.22,
+		innate = { name = "New Growth", mushroom = [30, 45, 60], big = 3.0, time = 10.0, most = 6,
+			text = "When anyone Leshy has poisoned dies, a mushroom grows where they fell. The first hurt hero of his side to reach it within 10 seconds gets {mushroom} health back, or three times as much if a hero died there." },
 		abilities = {
 			Q = { name = "Draining Rot", cd = [8.0, 7.5, 7.0, 6.5, 6.0], mana = 50, range = 950.0, w = 60.0, cast = 0.3,
 				dmg = [20, 34, 48, 62, 76], dps = [15, 23, 31, 39, 47],
@@ -238,6 +242,8 @@ const HEROES := {
 		name = "Osman", role = "Ranged summoner, strongest in long fights", shot = "reed",
 		hp = 600.0, hp_l = 90.0, dmg = 52.0, dmg_l = 4.0, rate = 0.66, rate_l = 0.022, mana = 320.0, mana_l = 30.0, mana_regen = 3.6,
 		range = 575.0, ms = 330.0, armor = 21.0, armor_l = 3.0, mres = 26.0, regen = 1.8, r = 28.0, proj = 1700.0, wind = 0.22,
+		innate = { name = "Not Buried Yet", last = [2.5, 3.25, 4.0],
+			text = "A killing blow does not stop Osman at once. He fights on for {last}, and nothing can hurt or heal him. Then he falls." },
 		abilities = {
 			Q = { name = "Dead Men's Volley", cd = [9.0, 8.5, 8.0, 7.5, 7.0], mana = 50, range = 900.0, w = [150, 170, 190, 210, 230], cast = 0.4, aim = "spot",
 				dmg = [70, 105, 140, 175, 210], share = 0.5, archers = [2, 3, 4, 5, 6],
@@ -301,6 +307,9 @@ const RANKED := {
 	reach = { label = "Weapon reach" },
 	more = { label = "Headshot damage", pct = true },
 	steal = { label = "Attack damage stolen", pct = true },
+	tough = { label = "Armor for each enemy hero" },
+	mushroom = { label = "Mushroom's healing" },
+	last = { label = "Fights on", unit = " seconds" },
 	quick = { label = "Move and attack speed", pct = true },
 	w = { label = "Radius" },
 	archers = { label = "Archers" },

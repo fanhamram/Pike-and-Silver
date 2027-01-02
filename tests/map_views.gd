@@ -23,7 +23,7 @@ func _init() -> void:
 	var L := GameMap.lengths
 	var spots := {
 		greek_lane = GameMap.at(1, L[1] * 0.33), desert_lane = GameMap.at(1, L[1] * 0.67), middle = GameMap.at(1, L[1] * 0.5), greek_jungle = GameMap.camps[1], desert_jungle = GameMap.mir(GameMap.camps[1]),
-		greek_gate = GameMap.CORNER[0] + Vector2.from_angle(GameMap.gates[0][1]) * GameMap.BASE_R, desert_gate = GameMap.CORNER[1] + Vector2.from_angle(GameMap.gates[1][1]) * GameMap.BASE_R, greek_edge = GameMap.at(0, L[0] * 0.3), desert_edge = GameMap.at(3, L[3] * 0.7), shop = GameMap.SHOPS[0], ford = Scenery.river_at(-1275), river = Scenery.river_at(-2300), brush_greek = GameMap.brush_middle(4), brush_desert = GameMap.brush_middle(5), brush_river = GameMap.brush_middle(24), river_edge = Scenery.river_at(4353),  greek_base = GameMap.THRONE[0], desert_base = GameMap.THRONE[1] }
+		greek_gate = GameMap.CORNER[0] + Vector2.from_angle(GameMap.gates[0][1]) * GameMap.BASE_R, desert_gate = GameMap.CORNER[1] + Vector2.from_angle(GameMap.gates[1][1]) * GameMap.BASE_R, greek_edge = GameMap.at(0, L[0] * 0.3), desert_edge = GameMap.at(3, L[3] * 0.7), shop = GameMap.SHOPS[0], shop_desert = GameMap.SHOPS[1], ford = Scenery.river_at(-1275), river = Scenery.river_at(-2300), brush_greek = GameMap.brush_middle(4), brush_desert = GameMap.brush_middle(5), brush_river = GameMap.brush_middle(24), river_edge = Scenery.river_at(4353),  greek_base = GameMap.THRONE[0], desert_base = GameMap.THRONE[1] }
 	RenderingServer.render_loop_enabled = true
 	for n in spots:
 		if not only.is_empty() and not n in only:
